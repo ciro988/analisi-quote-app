@@ -1,12 +1,9 @@
 import datetime
-import re
-import unicodedata
 import requests
 import streamlit as st
 from groq import Groq
 
 st.set_page_config(page_title="QuotaRadar", page_icon="⚽", layout="centered")
-
 st.title("⚽ QuotaRadar")
 st.caption("Scanner quote 1.10 - 1.20, coppe europee e tiri in porta giocatori.")
 
@@ -14,8 +11,8 @@ try:
     GROQ_KEY = st.secrets["GROQ_API_KEY"]
     ODDS_KEY = st.secrets["ODDS_API_KEY"]
     FOOTBALL_KEY = st.secrets["FOOTBALL_API_KEY"]
-except Exception:
-    st.error("Chiavi API mancanti. Controlla la sezione Secrets di Streamlit.")
+except Exception as e:
+    st.error(f"Errore Secrets: {e}")
     st.stop()
 
 client = Groq(api_key=GROQ_KEY)
@@ -37,311 +34,343 @@ MARKET_LABELS = {
 }
 
 
-def _norm_text(text):
-    nfkd = unicodedata.normalize("NFKD", text or "")
-    ascii_only = "".join(ch for ch in nfkd if not unicodedata.combining(ch))
-    return re.sub(r"[^a-z0-9\s]", " ", ascii_only.lower()).strip()
+def clean_name(s):
+    return " ".join((s or "").lower().replace("-", " ").replace(".", " ").split())
 
 
-def format_readable_outcome(market_key, outcome_name, point, home_team, away_team):
+def format_outcome(market_key, name, point, home, away):
     if market_key == "h2h":
-        if outcome_name == home_team:
-            return f"1 - Vittoria {home_team}"
-        if outcome_name == away_team:
-            return f"2 - Vittoria {away_team}"
-        if outcome_name.lower() == "draw":
+        if name == home:
+            return f"1 - Vittoria {home}"
+        if name == away:
+            return f"2 - Vittoria {away}"
+        if str(name).lower() == "draw":
             return "X - Pareggio"
-        return outcome_name
+        return str(name)
     if market_key == "totals":
-        low = outcome_name.lower()
-        side = "Over" if low == "over" else ("Under" if low == "under" else outcome_name)
+        low = str(name).lower()
+        side = "Over" if low == "over" else ("Under" if low == "under" else str(name))
         return f"{side} {point} Gol" if point is not None else side
-    return f"{outcome_name} ({point})" if point is not None else outcome_name
+    return f"{name} ({point})" if point is not None else str(name)
 
 
-def fetch_filtered_matches(sport_key, market_key, min_odd, max_odd):
+def fetch_matches(sport_key, market_key, min_odd, max_odd):
     url = f"https://api.the-odds-api.com/v4/sports/{sport_key}/odds"
-    params = {
-        "apiKey": ODDS_KEY,
-        "regions": "eu",
-        "markets": market_key,
-        "oddsFormat": "decimal",
-    }
-    resp = requests.get(url, params=params, timeout=20)
-    if resp.status_code != 200:
-        return None, f"Errore API Quote ({resp.status_code}): {resp.text}"
+    params = {"apiKey": ODDS_KEY, "regions": "eu", "markets": market_key, "oddsFormat": "decimal"}
+    r = requests.get(url, params=params, timeout=20)
+    if r.status_code != 200:
+        return None, f"Errore The Odds API ({r.status_code}): {r.text}"
 
-    matches = []
-    for event in resp.json():
-        home = event.get("home_team", "")
-        away = event.get("away_team", "")
-        commence = event.get("commence_time", "")
-
-        best_picks = {}
-        for bookie in event.get("bookmakers", []):
-            b_title = bookie.get("title", "Bookmaker")
-            for m in bookie.get("markets", []):
+    out = []
+    for ev in r.json():
+        home = ev.get("home_team", "")
+        away = ev.get("away_team", "")
+        commence = ev.get("commence_time", "")
+        picks = {}
+        for bk in ev.get("bookmakers", []):
+            bname = bk.get("title", "Bookmaker")
+            for m in bk.get("markets", []):
                 if m.get("key") != market_key:
                     continue
-                for outcome in m.get("outcomes", []):
-                    name = outcome.get("name", "")
-                    point = outcome.get("point")
-                    price = outcome.get("price")
+                for o in m.get("outcomes", []):
+                    price = o.get("price")
                     if price is None:
                         continue
-                    odd_val = float(price)
-                    if min_odd <= odd_val <= max_odd:
-                        readable = format_readable_outcome(market_key, name, point, home, away)
-                        current = best_picks.get(readable)
-                        if current is None or odd_val > current["odd"]:
-                            best_picks[readable] = {
-                                "pick": readable,
-                                "odd": odd_val,
-                                "implied_prob": round(100.0 / odd_val, 1),
-                                "bookmaker": b_title,
+                    odd = float(price)
+                    if min_odd <= odd <= max_odd:
+                        label = format_outcome(market_key, o.get("name", ""), o.get("point"), home, away)
+                        if label not in picks or odd > picks[label]["odd"]:
+                            picks[label] = {
+                                "pick": label,
+                                "odd": odd,
+                                "prob": round(100.0 / odd, 1),
+                                "bookmaker": bname,
                             }
-
-        if best_picks:
-            matches.append({
-                "id": event.get("id", ""),
-                "home": home,
-                "away": away,
+        if picks:
+            out.append({
+                "id": ev.get("id", ""),
                 "match": f"{home} vs {away}",
-                "commence_time": commence,
-                "picks": list(best_picks.values()),
+                "commence": commence,
+                "picks": list(picks.values()),
             })
+    return out, None
 
-    return matches, None
 
-
-def fetch_upcoming_events(sport_key):
+def fetch_events(sport_key):
     url = f"https://api.the-odds-api.com/v4/sports/{sport_key}/events"
-    resp = requests.get(url, params={"apiKey": ODDS_KEY}, timeout=20)
-    if resp.status_code != 200:
-        return None, f"Errore caricamento partite ({resp.status_code}): {resp.text}"
-    return resp.json(), None
+    r = requests.get(url, params={"apiKey": ODDS_KEY}, timeout=20)
+    if r.status_code != 200:
+        return None, f"Errore calendario ({r.status_code}): {r.text}"
+    return r.json(), None
 
 
-def fetch_player_shots_odds_map(sport_key, event_id):
+def fetch_player_odds_map(sport_key, event_id):
     url = f"https://api.the-odds-api.com/v4/sports/{sport_key}/events/{event_id}/odds"
-    params = {
-        "apiKey": ODDS_KEY,
-        "regions": "eu,uk,us",
-        "markets": "player_shots_on_target",
-        "oddsFormat": "decimal",
-    }
-    resp = requests.get(url, params=params, timeout=20)
-    if resp.status_code != 200:
-        return {}, f"Quote tiri in porta non disponibili ({resp.status_code})."
+    params = {"apiKey": ODDS_KEY, "regions": "eu,uk,us", "markets": "player_shots_on_target", "oddsFormat": "decimal"}
+    r = requests.get(url, params=params, timeout=20)
+    if r.status_code != 200:
+        return {}, f"Quote tiri in porta non disponibili ({r.status_code})."
 
-    data = resp.json()
-    best_by_player = {}
-
-    for bookie in data.get("bookmakers", []):
-        b_title = bookie.get("title", "Bookmaker")
-        for m in bookie.get("markets", []):
+    mapping = {}
+    for bk in r.json().get("bookmakers", []):
+        bname = bk.get("title", "Bookmaker")
+        for m in bk.get("markets", []):
             if m.get("key") != "player_shots_on_target":
                 continue
-            for outcome in m.get("outcomes", []):
-                raw_player = outcome.get("description") or outcome.get("name", "")
-                side = outcome.get("name", "")
-                point = outcome.get("point")
-                price = outcome.get("price")
-                if not raw_player or price is None:
+            for o in m.get("outcomes", []):
+                pname = o.get("description") or o.get("name", "")
+                side = o.get("name", "")
+                point = o.get("point")
+                price = o.get("price")
+                if not pname or price is None:
                     continue
-
-                odd_val = float(price)
-                norm_p = _norm_text(raw_player)
-                line_label = f"{side} {point} in porta".strip() if point is not None else side
-                is_over = side.lower() == "over"
-
-                existing = best_by_player.get(norm_p)
-                if existing is None:
-                    best_by_player[norm_p] = {
-                        "raw_name": raw_player,
-                        "line": line_label,
-                        "odd": odd_val,
-                        "bookmaker": b_title,
-                        "is_over": is_over,
-                    }
-                else:
-                    if (is_over and not existing["is_over"]) or (
-                        is_over == existing["is_over"] and odd_val > existing["odd"]
-                    ):
-                        best_by_player[norm_p] = {
-                            "raw_name": raw_player,
-                            "line": line_label,
-                            "odd": odd_val,
-                            "bookmaker": b_title,
-                            "is_over": is_over,
-                        }
-
-    return best_by_player, None
+                odd = float(price)
+                key = clean_name(pname)
+                line = f"{side} {point} in porta".strip() if point is not None else side
+                is_over = str(side).lower() == "over"
+                cur = mapping.get(key)
+                if cur is None or (is_over and not cur["is_over"]) or (is_over == cur["is_over"] and odd > cur["odd"]):
+                    mapping[key] = {"line": line, "odd": odd, "bookmaker": bname, "is_over": is_over}
+    return mapping, None
 
 
-def _match_player_odd(player_name, odds_map):
-    if not odds_map or not player_name:
+def match_odd(player_name, mapping):
+    if not mapping or not player_name:
         return None
-    norm_player = _norm_text(player_name)
-    if norm_player in odds_map:
-        return odds_map[norm_player]
-
-    p_tokens = [t for t in norm_player.split() if len(t) > 1]
-    if not p_tokens:
+    k_exact = clean_name(player_name)
+    if k_exact in mapping:
+        return mapping[k_exact]
+    parts = [p for p in k_exact.split() if len(p) > 1]
+    if not parts:
         return None
-
-    last_name = p_tokens[-1]
-    best_candidate = None
+    last = parts[-1]
+    best = None
     best_score = 0
-
-    for k, val in odds_map.items():
-        k_tokens = k.split()
-        score = 0
-        if last_name in k_tokens:
-            score += 2
-        for tok in p_tokens:
-            if tok in k_tokens:
-                score += 1
+    for k, v in mapping.items():
+        ktok = k.split()
+        score = (2 if last in ktok else 0) + sum(1 for p in parts if p in ktok)
         if score > best_score:
             best_score = score
-            best_candidate = val
+            best = v
+    return best if best_score >= 2 else None
 
-    return best_candidate if best_score >= 2 else None
 
-
-def _clean_team_queries(team_name):
-    queries = [team_name.strip()]
-    prefixes = ["AS ", "AC ", "FC ", "SS ", "US ", "SSC ", "CF ", "RC ", "SC ", "OGC "]
-    cleaned = team_name.strip()
-    for p in prefixes:
-        if cleaned.upper().startswith(p):
-            cleaned = cleaned[len(p):].strip()
-            queries.append(cleaned)
+def team_queries(name):
+    base = (name or "").strip()
+    out = [base]
+    for pref in ("AS ", "AC ", "FC ", "SS ", "US ", "SSC ", "CF ", "RC ", "SC ", "OGC "):
+        if base.upper().startswith(pref):
+            base = base[len(pref):].strip()
+            out.append(base)
             break
-    words = cleaned.split()
+    words = base.split()
     if len(words) > 1:
-        queries.append(words[0])
-        queries.append(words[-1])
-    seen = []
-    for q in queries:
-        if q and q not in seen:
-            seen.append(q)
-    return seen
+        out.append(words[0])
+        out.append(words[-1])
+    uniq = []
+    for item in out:
+        if item and item not in uniq:
+            uniq.append(item)
+    return uniq
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def get_top_shooters_api_football(team_name, league_id):
+def get_shooters(team_name, league_id):
     headers = {"x-apisports-key": FOOTBALL_KEY}
     base_url = "https://v3.football.api-sports.io"
-
     team_id = None
-    resolved_team = team_name
+    resolved = team_name
 
-    for q in _clean_team_queries(team_name):
-        t_resp = requests.get(f"{base_url}/teams", headers=headers, params={"search": q}, timeout=15)
-        if t_resp.status_code in (401, 403):
-            return [], f"Chiave API-Football non attiva o non valida ({t_resp.status_code})."
-        if t_resp.status_code != 200:
+    for q in team_queries(team_name):
+        r = requests.get(f"{base_url}/teams", headers=headers, params={"search": q}, timeout=15)
+        if r.status_code in (401, 403):
+            return [], f"Chiave API-Football non attiva ({r.status_code})."
+        if r.status_code != 200:
             continue
-        teams_data = t_resp.json().get("response", [])
-        if teams_data:
-            team_id = teams_data[0]["team"]["id"]
-            resolved_team = teams_data[0]["team"]["name"]
+        arr = r.json().get("response", [])
+        if arr:
+            team_id = arr[0]["team"]["id"]
+            resolved = arr[0]["team"]["name"]
             break
 
     if not team_id:
         return [], f"Squadra {team_name} non trovata su API-Football."
 
-    current_year = datetime.date.today().year
-    seasons_to_try = [current_year, current_year - 1, current_year - 2]
-
-    for season in seasons_to_try:
-        p_resp = requests.get(
+    yr = datetime.date.today().year
+    for season in (yr, yr - 1, yr - 2):
+        r = requests.get(
             f"{base_url}/players",
             headers=headers,
             params={"team": team_id, "league": league_id, "season": season},
             timeout=20,
         )
-        if p_resp.status_code != 200:
+        if r.status_code != 200:
             continue
-        p_data = p_resp.json().get("response", [])
-        if not p_data:
-            continue
-
+        rows = r.json().get("response", [])
         temp = []
-        for entry in p_data:
-            p_info = entry.get("player", {})
-            stats_list = entry.get("statistics", [])
-            if not stats_list:
+        for item in rows:
+            pinfo = item.get("player", {})
+            st_list = item.get("statistics", [])
+            if not st_list:
                 continue
-            st_main = stats_list[0]
-            games = st_main.get("games", {}).get("appearences") or 0
-            shots_on = st_main.get("shots", {}).get("on") or 0
-
+            s0 = st_list[0]
+            games = s0.get("games", {}).get("appearences") or 0
+            shots_on = s0.get("shots", {}).get("on") or 0
             if shots_on > 0 and games > 0:
                 temp.append({
-                    "player": p_info.get("name", "Giocatore"),
-                    "team": resolved_team,
+                    "player": pinfo.get("name", "Giocatore"),
+                    "team": resolved,
                     "season": season,
                     "games": games,
                     "shots_on": shots_on,
                     "avg_shots_on": round(shots_on / games, 2),
                 })
-
         if temp:
-            ranked = sorted(temp, key=lambda x: (x["avg_shots_on"], x["shots_on"]), reverse=True)
-            return ranked[:6], None
+            temp.sort(key=lambda x: (x["avg_shots_on"], x["shots_on"]), reverse=True)
+            return temp[:6], None
 
-    return [], f"Nessuna statistica tiri in porta trovata per {resolved_team}."
+    return [], f"Nessuna statistica tiri in porta trovata per {resolved}."
 
 
-def analyze_risk_with_ai(match_name, league_name, market_label, pick_label, odd):
-    lines = [
-        "Analizza questa giocata calcistica in italiano in modo oggettivo e schematico:",
-        f"- Campionato: {league_name}",
-        f"- Partita: {match_name}",
-        f"- Mercato: {market_label}",
-        f"- Esito selezionato: {pick_label}",
-        f"- Quota: {odd:.2f}",
-        "Indica in 3 punti brevi:",
-        "1) Livello di rischio (Basso / Medio / Alto)",
-        "2) Fattori di attenzione principali su questa quota",
-        "3) Valutazione sintetica sull'affidabilita dell'esito (senza incitare al gioco).",
-    ]
-    prompt = "\n".join(lines)
-    completion = client.chat.completions.create(
+def ask_ai(prompt):
+    res = client.chat.completions.create(
         model="openai/gpt-oss-120b",
         messages=[{"role": "user", "content": prompt}],
         temperature=0.3,
         max_tokens=900,
     )
-    return completion.choices[0].message.content
+    return res.choices[0].message.content
 
 
-def analyze_player_shots_risk_with_ai(match_name, league_name, player_stat):
-    odd_info = (
-        f"{player_stat['odd']:.2f} ({player_stat['line']} su {player_stat['bookmaker']})"
-        if player_stat.get("odd") is not None
-        else "Non disponibile"
-    )
-    lines = [
-        "Analizza il rischio statistico e di quota di questo calciatore sui tiri in porta in italiano:",
-        f"- Campionato: {league_name}",
-        f"- Partita: {match_name}",
-        f"- Calciatore: {player_stat['player']} ({player_stat['team']})",
-        f"- Media tiri in porta a partita: {player_stat['avg_shots_on']}",
-        f"- Tiri in porta totali: {player_stat['shots_on']} in {player_stat['games']} presenze (stag. {player_stat['season']})",
-        f"- Quota tiri in porta: {odd_info}",
-        "Indica in 3 punti brevi:",
-        "1) Livello di rischio (Basso / Medio / Alto)",
-        "2) Coerenza tra media tiri in porta e quota",
-        "3) Sintesi finale oggettiva (senza incitare al gioco).",
-    ]
-    prompt = "\n".join(lines)
-    completion = client.chat.completions.create(
-        model="openai/gpt-oss-120b",
-        messages=[{"role": "user", "content": prompt}],
-        temperature=0.3,
-        max_tokens=900,
-    )
-    return completion
+try:
+    league_name = st.selectbox("Campionato / Coppa", list(LEAGUES.keys()))
+    league = LEAGUES[league_name]
+    tab1, tab2 = st.tabs(["Scanner Quote & Esito", "Tiri in Porta Giocatori"])
+
+    with tab1:
+        c1, c2 = st.columns(2)
+        with c1:
+            min_o, max_o = st.slider("Fascia Quota", 1.01, 2.50, (1.10, 1.20), 0.01)
+        with c2:
+            mkt = st.selectbox("Mercato base", ["h2h", "totals"], format_func=lambda x: MARKET_LABELS.get(x, x))
+
+        if st.button("Cerca partite e esito consigliato", type="primary", use_container_width=True):
+            with st.spinner("Scansione quote in corso..."):
+                matches, err = fetch_matches(league["odds_key"], mkt, min_o, max_o)
+            st.session_state["m_res"] = matches
+            st.session_state["m_err"] = err
+            st.session_state["m_league"] = league_name
+            st.session_state["m_label"] = MARKET_LABELS.get(mkt, mkt)
+
+        if st.session_state.get("m_err"):
+            st.error(st.session_state["m_err"])
+        elif "m_res" in st.session_state:
+            matches = st.session_state["m_res"]
+            if not matches:
+                st.info("Nessuna partita trovata nella fascia quota selezionata.")
+            for i, ev in enumerate(matches):
+                with st.container(border=True):
+                    st.subheader(ev["match"])
+                    st.caption(f"Orario UTC: {ev['commence']}")
+                    for j, pk in enumerate(ev["picks"]):
+                        st.success(
+                            f"Esito consigliato: **{pk['pick']}** | "
+                            f"Quota: **{pk['odd']:.2f}** ({pk['bookmaker']}) | "
+                            f"Prob. implicita: **{pk['prob']}%**"
+                        )
+                        if st.button("Analizza rischio con IA", key=f"ai_m_{i}_{j}_{ev['id']}"):
+                            with st.spinner("Analisi IA in corso..."):
+                                p_txt = (
+                                    f"Analizza in italiano in 3 punti brevi questa giocata:\n"
+                                    f"Competizione: {st.session_state.get('m_league', '')}\n"
+                                    f"Partita: {ev['match']}\n"
+                                    f"Mercato: {st.session_state.get('m_label', '')}\n"
+                                    f"Esito: {pk['pick']} @ {pk['odd']:.2f}\n"
+                                    f"Indica: 1) Rischio (Basso/Medio/Alto), 2) Fattori chiave, 3) Sintesi prudente."
+                                )
+                                st.markdown(ask_ai(p_txt))
+
+    with tab2:
+        st.write("Media tiri in porta a partita dei giocatori e quota associata.")
+        if st.button("Carica partite della competizione", use_container_width=True):
+            with st.spinner("Caricamento calendario..."):
+                ev_list, ev_err = fetch_events(league["odds_key"])
+            st.session_state["ev_list"] = ev_list or []
+            st.session_state["ev_err"] = ev_err
+
+        if st.session_state.get("ev_err"):
+            st.error(st.session_state["ev_err"])
+        elif st.session_state.get("ev_list"):
+            ev_map = {
+                f"{e.get('home_team')} vs {e.get('away_team')} ({str(e.get('commence_time', ''))[:10]})": e
+                for e in st.session_state["ev_list"]
+            }
+            sel = st.selectbox("Seleziona la partita", list(ev_map.keys()))
+            chosen = ev_map[sel]
+
+            if st.button("Analizza Tiri in Porta Giocatori", type="primary", use_container_width=True):
+                h_team = chosen.get("home_team", "")
+                a_team = chosen.get("away_team", "")
+                ev_id = chosen.get("id", "")
+                with st.spinner("Analisi giocatori e quote in corso..."):
+                    h_list, eh = get_shooters(h_team, league["af_id"])
+                    a_list, ea = get_shooters(a_team, league["af_id"])
+                    omap, eodd = fetch_player_odds_map(league["odds_key"], ev_id)
+
+                merged = []
+                for s in (h_list + a_list):
+                    item = dict(s)
+                    m_odd = match_odd(s["player"], omap)
+                    item["odd"] = m_odd["odd"] if m_odd else None
+                    item["line"] = m_odd["line"] if m_odd else None
+                    item["bookmaker"] = m_odd["bookmaker"] if m_odd else None
+                    merged.append(item)
+
+                merged.sort(key=lambda x: (x["avg_shots_on"], x["shots_on"]), reverse=True)
+                st.session_state["p_merged"] = merged
+                st.session_state["p_eh"] = eh
+                st.session_state["p_ea"] = ea
+                st.session_state["p_eodd"] = eodd
+                st.session_state["p_match"] = f"{h_team} vs {a_team}"
+                st.session_state["p_league"] = league_name
+
+        if "p_merged" in st.session_state:
+            merged = st.session_state["p_merged"]
+            if merged:
+                top = merged[0]
+                q_top = f"Quota: **{top['odd']:.2f}** ({top['line']} - {top['bookmaker']})" if top["odd"] else "Quota: N/D"
+                st.success(
+                    f"Top media tiri in porta: **{top['player']}** ({top['team']}) | "
+                    f"Media: **{top['avg_shots_on']}** tiri in porta/partita "
+                    f"({top['shots_on']} in {top['games']} gare) | {q_top}"
+                )
+                for idx, p in enumerate(merged[:8]):
+                    with st.container(border=True):
+                        q_str = f"**Quota: {p['odd']:.2f}** ({p['line']} - {p['bookmaker']})" if p["odd"] else "Quota: N/D"
+                        st.write(
+                            f"**{idx + 1}. {p['player']}** ({p['team']}) — "
+                            f"Media tiri in porta: **{p['avg_shots_on']}** "
+                            f"({p['shots_on']} in porta / {p['games']} gare) | {q_str}"
+                        )
+                        if st.button("Analizza rischio giocatore con IA", key=f"ai_p_{idx}_{p['player']}"):
+                            with st.spinner("Analisi IA giocatore in corso..."):
+                                p_txt = (
+                                    f"Analizza in italiano in 3 punti brevi questo giocatore sui tiri in porta:\n"
+                                    f"Competizione: {st.session_state.get('p_league', '')}\n"
+                                    f"Partita: {st.session_state.get('p_match', '')}\n"
+                                    f"Giocatore: {p['player']} ({p['team']})\n"
+                                    f"Media tiri in porta: {p['avg_shots_on']} ({p['shots_on']} in {p['games']} gare)\n"
+                                    f"Quota: {p['odd'] if p['odd'] else 'N/D'}\n"
+                                    f"Indica: 1) Rischio statistico, 2) Coerenza media/quota, 3) Sintesi prudente."
+                                )
+                                st.markdown(ask_ai(p_txt))
+            else:
+                if st.session_state.get("p_eh"):
+                    st.warning(st.session_state["p_eh"])
+                if st.session_state.get("p_ea"):
+                    st.warning(st.session_state["p_ea"])
+                if st.session_state.get("p_eodd"):
+                    st.info(st.session_state["p_eodd"])
+
+except Exception as e:
+    st.error(f"Errore runtime: {e}")
