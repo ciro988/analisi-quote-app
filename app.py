@@ -145,11 +145,16 @@ def find_odd(pname, mp):
 def queries_for_team(name):
     base = (name or "").strip()
     out = [base]
-    for pref in ("AS ", "AC ", "FC ", "SS ", "US ", "SSC ", "CF ", "RC ", "SC ", "OGC "):
+    for pref in ("AS ", "AC ", "FC ", "SS ", "US ", "SSC ", "CF ", "RC ", "SC ", "OGC ", "FK ", "SK ", "BK ", "IF ", "AFC "):
         if base.upper().startswith(pref):
             base = base[len(pref):].strip()
             out.append(base)
             break
+    for suf in (" FK", " FC", " SK", " BK", " IF", " CF", " AFC", " SC", " AC", " AS"):
+        if base.upper().endswith(suf):
+            trimmed = base[:-len(suf)].strip()
+            if trimmed:
+                out.append(trimmed)
     words = base.split()
     if len(words) > 1:
         out.extend([words[0], words[-1]])
@@ -165,29 +170,38 @@ def get_shooters(team_name, league_id):
     headers = {"x-apisports-key": FOOTBALL_KEY}
     base_url = "https://v3.football.api-sports.io"
     tid, resolved = None, team_name
+    last_api_err = ""
 
     for q in queries_for_team(team_name):
         r = requests.get(f"{base_url}/teams", headers=headers, params={"search": q}, timeout=15)
         if r.status_code in (401, 403):
             return [], f"Chiave API-Football non attiva ({r.status_code})."
         if r.status_code != 200:
+            last_api_err = f"HTTP {r.status_code}"
             continue
-        arr = r.json().get("response", [])
+        payload = r.json()
+        errs = payload.get("errors")
+        if errs:
+            last_api_err = str(errs)
+            continue
+        arr = payload.get("response", [])
         if arr:
             tid = arr[0]["team"]["id"]
             resolved = arr[0]["team"]["name"]
             break
 
     if not tid:
-        return [], f"Squadra {team_name} non trovata su API-Football."
+        extra = f" ({last_api_err})" if last_api_err else ""
+        return [], f"Squadra {team_name} non trovata su API-Football{extra}."
 
     yr = datetime.date.today().year
     for season in (yr, yr - 1, yr - 2):
         r = requests.get(f"{base_url}/players", headers=headers, params={"team": tid, "league": league_id, "season": season}, timeout=20)
         if r.status_code != 200:
             continue
+        rows = r.json().get("response", [])
         temp = []
-        for item in r.json().get("response", []):
+        for item in rows:
             pinfo = item.get("player", {})
             st_list = item.get("statistics", [])
             if not st_list:
