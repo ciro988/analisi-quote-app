@@ -10,7 +10,7 @@ st.caption("Scanner quote, selezione esiti, esito più probabile IA e tiri in po
 try:
     GROQ_KEY = st.secrets["GROQ_API_KEY"]
     ODDS_KEY = st.secrets["ODDS_API_KEY"]
-    FOOTBALL_KEY = st.secrets["FOOTBALL_API_KEY"]
+    SPORTAPI_KEY = st.secrets["SPORTAPI_KEY"]
 except Exception as e:
     st.error(f"Errore Secrets: {e}")
     st.stop()
@@ -18,14 +18,14 @@ except Exception as e:
 client = Groq(api_key=GROQ_KEY)
 
 LEAGUES = {
-    "Serie A": {"odds_key": "soccer_italy_serie_a", "af_id": 135},
-    "Premier League": {"odds_key": "soccer_epl", "af_id": 39},
-    "LaLiga": {"odds_key": "soccer_spain_la_liga", "af_id": 140},
-    "Bundesliga": {"odds_key": "soccer_germany_bundesliga", "af_id": 78},
-    "Ligue 1": {"odds_key": "soccer_france_ligue_one", "af_id": 61},
-    "Champions League": {"odds_key": "soccer_uefa_champs_league", "af_id": 2},
-    "Europa League": {"odds_key": "soccer_uefa_europa_league", "af_id": 3},
-    "Conference League": {"odds_key": "soccer_uefa_europa_conference_league", "af_id": 848},
+    "Serie A": "soccer_italy_serie_a",
+    "Premier League": "soccer_epl",
+    "LaLiga": "soccer_spain_la_liga",
+    "Bundesliga": "soccer_germany_bundesliga",
+    "Ligue 1": "soccer_france_ligue_one",
+    "Champions League": "soccer_uefa_champs_league",
+    "Europa League": "soccer_uefa_europa_league",
+    "Conference League": "soccer_uefa_europa_conference_league",
 }
 
 ALL_MARKETS = {
@@ -44,9 +44,13 @@ ALL_MARKETS = {
 ROLE_MAP = {
     "attacker": "Attaccante",
     "forward": "Attaccante",
+    "fw": "Attaccante",
     "midfielder": "Centrocampista",
+    "mf": "Centrocampista",
     "defender": "Difensore",
+    "df": "Difensore",
     "goalkeeper": "Portiere",
+    "gk": "Portiere",
 }
 
 
@@ -249,128 +253,139 @@ def queries_for_team(name):
     return uniq
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
-def get_squad_players(base_url, headers, team_id):
-    r = requests.get(f"{base_url}/players/squads", headers=headers, params={"team": team_id}, timeout=15)
-    if r.status_code != 200:
-        return []
-    resp = r.json().get("response", [])
-    return resp[0].get("players", []) if resp else []
+def extract_list_from_payload(payload):
+    if isinstance(payload, list):
+        return payload
+    if isinstance(payload, dict):
+        for k in ("data", "response", "players", "squad", "teams", "items", "results"):
+            v = payload.get(k)
+            if isinstance(v, list):
+                return v
+    return []
 
 
-def sum_player_season_stats(st_list, target_team_id=None):
-    total_games = 0
-    total_shots_on = 0
-    role_found = None
-    for st_item in st_list or []:
-        t_obj = st_item.get("team") or {}
-        if target_team_id and t_obj.get("id") and t_obj.get("id") != target_team_id:
-            continue
-        g_obj = st_item.get("games") or {}
-        s_obj = st_item.get("shots") or {}
-        g_val = g_obj.get("appearences") or 0
-        so_val = s_obj.get("on")
-        if so_val is None:
-            so_val = 0
-        total_games += int(g_val)
-        total_shots_on += int(so_val)
-        if not role_found and g_obj.get("position"):
-            role_found = g_obj.get("position")
-    return total_games, total_shots_on, role_found
+def parse_player_record(rec, default_team, season):
+    p_obj = rec.get("player") if isinstance(rec.get("player"), dict) else rec
+    stats = rec.get("statistics") or rec.get("stats") or rec
+    if isinstance(stats, list):
+        tot_g = 0
+        tot_so = 0
+        pos_val = p_obj.get("position") or rec.get("position")
+        for s_item in stats:
+            if not isinstance(s_item, dict):
+                continue
+            g_obj = s_item.get("games") if isinstance(s_item.get("games"), dict) else s_item
+            sh_obj = s_item.get("shots") if isinstance(s_item.get("shots"), dict) else s_item
+            g_v = g_obj.get("appearences") or g_obj.get("appearances") or g_obj.get("games") or g_obj.get("matches") or 0
+            so_v = (
+                sh_obj.get("on")
+                or sh_obj.get("shots_on_target")
+                or sh_obj.get("shotsOnTarget")
+                or s_item.get("shots_on_target")
+                or 0
+            )
+            tot_g += int(g_v or 0)
+            tot_so += int(so_v or 0)
+            if not pos_val and (g_obj.get("position") or s_item.get("position")):
+                pos_val = g_obj.get("position") or s_item.get("position")
+        games = tot_g
+        shots_on = tot_so
+    else:
+        pos_val = p_obj.get("position") or rec.get("position") or (stats.get("position") if isinstance(stats, dict) else None)
+        g_raw = (
+            stats.get("appearances")
+            or stats.get("appearences")
+            or stats.get("matches")
+            or stats.get("games")
+            or rec.get("appearances")
+            or rec.get("games")
+            or 0
+        ) if isinstance(stats, dict) else 0
+        so_raw = (
+            stats.get("shots_on_target")
+            or stats.get("shotsOnTarget")
+            or stats.get("shots_on")
+            or ((stats.get("shots") or {}).get("on") if isinstance(stats.get("shots"), dict) else None)
+            or rec.get("shots_on_target")
+            or 0
+        ) if isinstance(stats, dict) else 0
+        games = int(g_raw or 0)
+        shots_on = int(so_raw or 0)
+
+    pname = p_obj.get("name") or rec.get("player_name") or rec.get("name") or "Giocatore"
+    avg_on = round(shots_on / games, 2) if games > 0 else 0.0
+    return {
+        "id": p_obj.get("id") or rec.get("id"),
+        "player": pname,
+        "role": fmt_role(pos_val),
+        "team": default_team,
+        "season": season,
+        "games": games,
+        "shots_on": shots_on,
+        "avg_shots_on": avg_on,
+    }
 
 
 @st.cache_data(ttl=1800, show_spinner=False)
-def get_shooters(team_name, league_id):
-    headers = {"x-apisports-key": (FOOTBALL_KEY or "").strip()}
-    base_url = "https://v3.football.api-sports.io"
+def get_shooters_sportapi(team_name):
+    headers = {"X-Api-Key": (SPORTAPI_KEY or "").strip()}
+    base_url = "https://sportapi.ai/api"
     tid, resolved, last_err = None, team_name, ""
 
     for q in queries_for_team(team_name):
-        r = requests.get(f"{base_url}/teams", headers=headers, params={"search": q}, timeout=15)
-        if r.status_code in (401, 403):
-            return [], f"Chiave API-Football non attiva ({r.status_code})."
-        if r.status_code != 200:
-            last_err = f"HTTP {r.status_code}"
-            continue
-        payload = r.json()
-        if payload.get("errors"):
-            last_err = str(payload.get("errors"))
-            continue
-        arr = payload.get("response", [])
-        if arr:
-            tid = arr[0]["team"]["id"]
-            resolved = arr[0]["team"]["name"]
+        for path, params in [
+            ("/teams", {"search": q}),
+            ("/teams", {"name": q}),
+            ("/search", {"q": q}),
+        ]:
+            r = requests.get(f"{base_url}{path}", headers=headers, params=params, timeout=15)
+            if r.status_code in (401, 403):
+                return [], f"Chiave SportAPI non valida o non autorizzata ({r.status_code})."
+            if r.status_code != 200:
+                last_err = f"HTTP {r.status_code}"
+                continue
+            items = extract_list_from_payload(r.json())
+            for it in items:
+                if not isinstance(it, dict):
+                    continue
+                t_obj = it.get("team") if isinstance(it.get("team"), dict) else it
+                cand_id = t_obj.get("id") or it.get("id")
+                cand_name = t_obj.get("name") or it.get("name")
+                if cand_id and cand_name:
+                    if norm(q) in norm(cand_name) or norm(cand_name) in norm(team_name):
+                        tid = cand_id
+                        resolved = cand_name
+                        break
+            if tid:
+                break
+        if tid:
             break
 
     if not tid:
-        return [], f"Squadra {team_name} non trovata su API-Football{f' ({last_err})' if last_err else ''}."
+        return [], f"Squadra {team_name} non trovata su SportAPI{f' ({last_err})' if last_err else ''}."
 
-    squad = get_squad_players(base_url, headers, tid)
-    squad_ids = {p.get("id") for p in squad if p.get("id") is not None}
-    squad_pos_by_id = {p.get("id"): p.get("position") for p in squad if p.get("id") is not None}
     yr = datetime.date.today().year
-    rows, chosen_season = [], yr
+    rows = []
 
-    for season in (yr, yr - 1, yr - 2):
-        r = requests.get(
-            f"{base_url}/players",
-            headers=headers,
-            params={"team": tid, "season": season},
-            timeout=20,
-        )
+    candidate_calls = [
+        (f"/teams/{tid}/players/statistics", {}),
+        (f"/teams/{tid}/squad", {}),
+        (f"/players/statistics", {"team_id": tid}),
+        (f"/players", {"team_id": tid}),
+    ]
+    for path, prm in candidate_calls:
+        r = requests.get(f"{base_url}{path}", headers=headers, params=prm, timeout=20)
         if r.status_code != 200:
             continue
-        temp = []
-        any_shots_on = False
-        for item in r.json().get("response", []):
-            pinfo = item.get("player", {})
-            pid = pinfo.get("id")
-            if squad_ids and pid not in squad_ids:
-                continue
-            st_list = item.get("statistics", [])
-            if not st_list:
-                continue
-            games, shots_on, pos_st = sum_player_season_stats(st_list, tid)
-            if shots_on > 0:
-                any_shots_on = True
-            avg_on = round(shots_on / games, 2) if games > 0 else 0.0
-            raw_role = pos_st or squad_pos_by_id.get(pid)
-            temp.append({
-                "id": pid,
-                "player": pinfo.get("name", "Giocatore"),
-                "role": fmt_role(raw_role),
-                "team": resolved,
-                "season": season,
-                "games": games,
-                "shots_on": shots_on,
-                "avg_shots_on": avg_on,
-            })
-        if temp and any_shots_on:
-            rows, chosen_season = temp, season
-            break
-        if temp and not rows:
-            rows, chosen_season = temp, season
-
-    if squad:
-        ex_ids = {x["id"] for x in rows if x.get("id") is not None}
-        ex_names = {norm(x["player"]) for x in rows}
-        for sp in squad:
-            sp_id, sp_name = sp.get("id"), sp.get("name", "Giocatore")
-            if (sp_id is not None and sp_id in ex_ids) or (norm(sp_name) in ex_names):
-                continue
-            rows.append({
-                "id": sp_id,
-                "player": sp_name,
-                "role": fmt_role(sp.get("position")),
-                "team": resolved,
-                "season": chosen_season,
-                "games": 0,
-                "shots_on": 0,
-                "avg_shots_on": 0.0,
-            })
+        raw_list = extract_list_from_payload(r.json())
+        if raw_list:
+            parsed = [parse_player_record(x, resolved, yr) for x in raw_list if isinstance(x, dict)]
+            if parsed:
+                rows = parsed
+                break
 
     if not rows:
-        return [], f"Nessun giocatore in rosa trovato per {resolved}."
+        return [], f"Nessun giocatore in rosa trovato su SportAPI per {resolved}."
 
     rows.sort(key=lambda x: (x["avg_shots_on"], x["shots_on"], x["games"]), reverse=True)
     return rows, None
@@ -412,7 +427,7 @@ def render_team_column(title_prefix, team_players, err_msg, match_str, league_st
     st.success(
         f"Top tiratore ({top['role']}): **{top['player']}** | "
         f"Media: **{top['avg_shots_on']}** tiri in porta/partita "
-        f"({top['shots_on']} in {top['games']} gare, st. {top['season']}) | {q_top}"
+        f"({top['shots_on']} in {top['games']} gare) | {q_top}"
     )
 
     for idx, p in enumerate(team_players):
@@ -436,7 +451,7 @@ def render_team_column(title_prefix, team_players, err_msg, match_str, league_st
 
 def run():
     league_name = st.selectbox("Campionato / Coppa", list(LEAGUES.keys()))
-    league = LEAGUES[league_name]
+    sport_key = LEAGUES[league_name]
     tab1, tab2 = st.tabs(["Scanner Quote & Esito", "Tiri in Porta Giocatori"])
 
     with tab1:
@@ -451,14 +466,13 @@ def run():
             min_o, max_o = st.slider("Fascia Quota", 1.01, 10.00, (1.10, 1.25), 0.01)
         with c2:
             bookie_choice = st.text_input("Filtro Bookmaker (es. Tutti, Pinnacle, Unibet)", value="Tutti")
-        st.caption("Feed quote: The Odds API (Sisal non è incluso in questo feed).")
 
         if st.button("Cerca partite e esito consigliato", type="primary", use_container_width=True):
             if not sel_mkts:
                 st.warning("Seleziona almeno un mercato.")
             else:
                 with st.spinner("Scansione quote in corso..."):
-                    raw_ev, b_list, err = fetch_odds_events(league["odds_key"], sel_mkts)
+                    raw_ev, b_list, err = fetch_odds_events(sport_key, sel_mkts)
                 st.session_state.update({
                     "raw_ev": raw_ev,
                     "b_list": b_list,
@@ -505,106 +519,4 @@ def run():
                                 st.session_state.get("m_league", ""),
                                 ev["match"],
                                 ev["picks"],
-                            )
-                    if st.session_state.get(f"best_txt_{i}_{ev['id']}"):
-                        st.info(st.session_state[f"best_txt_{i}_{ev['id']}"])
-
-                    for j, pk in enumerate([lbl_map[x] for x in chosen_lbls if x in lbl_map]):
-                        st.success(
-                            f"Esito: **{pk['pick']}** | Quota: **{pk['odd']:.2f}** "
-                            f"({pk['bookmaker']}) | Prob. implicita: **{pk['prob']}%**"
-                        )
-                        if st.button("Analizza rischio con IA", key=f"risk_{i}_{j}_{ev['id']}"):
-                            with st.spinner("Analisi IA in corso..."):
-                                pt = (
-                                    f"Analizza in 3 punti brevi in italiano: "
-                                    f"{st.session_state.get('m_league','')} | {ev['match']} | "
-                                    f"{pk['pick']} @ {pk['odd']:.2f}. Indica: 1) Rischio, 2) Fattori chiave, 3) Sintesi prudente."
-                                )
-                                st.markdown(ask_ai(pt))
-
-    with tab2:
-        st.write("Giocatori divisi tra squadra in casa e squadra fuori casa, con ruolo e ordinati da chi tira di più a chi tira di meno in porta.")
-        b_filter_p = st.text_input("Filtro Bookmaker Giocatori", value="Tutti", key="bfp")
-
-        if st.button("Carica partite della competizione", use_container_width=True):
-            with st.spinner("Caricamento calendario..."):
-                ev_list, ev_err = get_events(league["odds_key"])
-            st.session_state.update({"ev_list": ev_list or [], "ev_err": ev_err})
-
-        if st.session_state.get("ev_err"):
-            st.error(st.session_state["ev_err"])
-        elif st.session_state.get("ev_list"):
-            ev_map = {
-                f"{e.get('home_team')} vs {e.get('away_team')} ({str(e.get('commence_time', ''))[:10]})": e
-                for e in st.session_state["ev_list"]
-            }
-            sel_ev = st.selectbox("Seleziona la partita", list(ev_map.keys()))
-            chosen = ev_map[sel_ev]
-
-            if st.button("Analizza Tiri in Porta Giocatori", type="primary", use_container_width=True):
-                ht, at, eid = chosen.get("home_team", ""), chosen.get("away_team", ""), chosen.get("id", "")
-                with st.spinner("Analisi rose casa/trasferta, ruoli e quote in corso..."):
-                    hl, eh = get_shooters(ht, league["af_id"])
-                    al, ea = get_shooters(at, league["af_id"])
-                    omap, eodd = get_player_odds_map(league["odds_key"], eid, b_filter_p)
-
-                def attach_odds_and_sort(plist):
-                    res = []
-                    for s in plist:
-                        item = dict(s)
-                        mo = find_odd(s["player"], omap)
-                        item.update({
-                            "odd": mo["odd"] if mo else None,
-                            "line": mo["line"] if mo else None,
-                            "bookmaker": mo["bookmaker"] if mo else None,
-                        })
-                        res.append(item)
-                    res.sort(key=lambda x: (x["avg_shots_on"], x["shots_on"], x["games"]), reverse=True)
-                    return res
-
-                st.session_state.update({
-                    "p_home": attach_odds_and_sort(hl),
-                    "p_away": attach_odds_and_sort(al),
-                    "p_ht": ht,
-                    "p_at": at,
-                    "p_eh": eh,
-                    "p_ea": ea,
-                    "p_eodd": eodd,
-                    "p_match": f"{ht} vs {at}",
-                    "p_league": league_name,
-                })
-
-        if "p_home" in st.session_state or "p_away" in st.session_state:
-            if st.session_state.get("p_eodd"):
-                st.info(st.session_state["p_eodd"])
-            match_str = st.session_state.get("p_match", "")
-            league_str = st.session_state.get("p_league", "")
-            ht_lbl = st.session_state.get("p_ht", "Squadra Casa")
-            at_lbl = st.session_state.get("p_at", "Squadra Trasferta")
-
-            col_h, col_a = st.columns(2)
-            with col_h:
-                render_team_column(
-                    f"🏠 Casa: {ht_lbl}",
-                    st.session_state.get("p_home") or [],
-                    st.session_state.get("p_eh"),
-                    match_str,
-                    league_str,
-                    "home",
-                )
-            with col_a:
-                render_team_column(
-                    f"✈️ Trasferta: {at_lbl}",
-                    st.session_state.get("p_away") or [],
-                    st.session_state.get("p_ea"),
-                    match_str,
-                    league_str,
-                    "away",
-                )
-
-
-try:
-    run()
-except Exception as e:
-    st.error(f"Errore runtime: {e}")
+                         
