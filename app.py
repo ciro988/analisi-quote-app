@@ -127,7 +127,14 @@ def filter_matches_by_criteria(raw_events, selected_markets, bookie_filter, min_
                         continue
                     odd = float(price)
                     if min_o <= odd <= max_o:
-                        lbl = fmt_outcome(mkey, o.get("name", ""), o.get("point"), o.get("description", ""), home, away)
+                        lbl = fmt_outcome(
+                            mkey,
+                            o.get("name", ""),
+                            o.get("point"),
+                            o.get("description", ""),
+                            home,
+                            away,
+                        )
                         if lbl not in picks or odd > picks[lbl]["odd"]:
                             picks[lbl] = {
                                 "pick": lbl,
@@ -157,7 +164,12 @@ def get_events(sport_key):
 
 def get_player_odds_map(sport_key, event_id, bookie_filter="Tutti"):
     url = f"https://api.the-odds-api.com/v4/sports/{sport_key}/events/{event_id}/odds"
-    params = {"apiKey": ODDS_KEY, "regions": "eu,uk,us", "markets": "player_shots_on_target", "oddsFormat": "decimal"}
+    params = {
+        "apiKey": ODDS_KEY,
+        "regions": "eu,uk,us",
+        "markets": "player_shots_on_target",
+        "oddsFormat": "decimal",
+    }
     r = requests.get(url, params=params, timeout=20)
     if r.status_code != 200:
         return {}, f"Quote tiri in porta non disponibili ({r.status_code})."
@@ -277,7 +289,12 @@ def get_shooters(team_name, league_id, include_full_squad=True):
     chosen_season = yr
 
     for season in (yr, yr - 1, yr - 2):
-        r = requests.get(f"{base_url}/players", headers=headers, params={"team": tid, "league": league_id, "season": season}, timeout=20)
+        r = requests.get(
+            f"{base_url}/players",
+            headers=headers,
+            params={"team": tid, "league": league_id, "season": season},
+            timeout=20,
+        )
         if r.status_code != 200:
             continue
         temp = []
@@ -363,7 +380,7 @@ def pick_most_probable_ai(league_name, match_name, picks):
     return ask_ai(prompt)
 
 
-try:
+def render_app():
     league_name = st.selectbox("Campionato / Coppa", list(LEAGUES.keys()))
     league = LEAGUES[league_name]
     tab1, tab2 = st.tabs(["Scanner Quote & Esito", "Tiri in Porta Giocatori"])
@@ -480,9 +497,4 @@ try:
                 f"{e.get('home_team')} vs {e.get('away_team')} ({str(e.get('commence_time',''))[:10]})": e
                 for e in st.session_state["ev_list"]
             }
-            chosen = ev_map[st.selectbox("Seleziona la partita", list(ev_map.keys()))]
-
-            if st.button("Analizza Tiri in Porta Giocatori", type="primary", use_container_width=True):
-                ht, at, eid = chosen.get("home_team", ""), chosen.get("away_team", ""), chosen.get("id", "")
-                with st.spinner("Analisi rosa completa e quote in corso..."):
-       
+            chosen = ev_map[st.selectbox("Seleziona la partita", list(ev_map.key
