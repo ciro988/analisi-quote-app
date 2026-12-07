@@ -5,7 +5,7 @@ from groq import Groq
 
 st.set_page_config(page_title="QuotaRadar", page_icon="⚽", layout="centered")
 st.title("⚽ QuotaRadar")
-st.caption("Scanner quote, mercati multipli, rosa completa e tiri in porta giocatori.")
+st.caption("Scanner quote, selezione esiti, esito più probabile IA e tiri in porta giocatori.")
 
 try:
     GROQ_KEY = st.secrets["GROQ_API_KEY"]
@@ -65,7 +65,11 @@ def fmt_outcome(mkt, name, point, desc, home, away):
     if mkt == "correct_score":
         return f"Risultato Esatto {s_name}"
     if mkt in ("totals", "totals_h1", "alternate_corners", "h1_corners"):
-        unit = "Angoli 1°T" if mkt == "h1_corners" else ("Angoli" if mkt == "alternate_corners" else ("Gol 1°T" if mkt == "totals_h1" else "Gol"))
+        unit = (
+            "Angoli 1°T"
+            if mkt == "h1_corners"
+            else ("Angoli" if mkt == "alternate_corners" else ("Gol 1°T" if mkt == "totals_h1" else "Gol"))
+        )
         side = "Over" if low == "over" else ("Under" if low == "under" else s_name)
         return f"{side} {point} {unit}" if point is not None else f"{side} {unit}"
     if mkt == "player_shots_on_target":
@@ -133,11 +137,12 @@ def filter_matches_by_criteria(raw_events, selected_markets, bookie_filter, min_
                             }
 
         if picks:
+            ordered_picks = sorted(picks.values(), key=lambda x: x["prob"], reverse=True)
             out.append({
                 "id": ev.get("id", ""),
                 "match": f"{home} vs {away}",
                 "commence": ev.get("commence_time", ""),
-                "picks": list(picks.values()),
+                "picks": ordered_picks,
             })
     return out
 
@@ -339,6 +344,25 @@ def ask_ai(prompt):
     return res.choices[0].message.content
 
 
+def pick_most_probable_ai(league_name, match_name, picks):
+    summary_lines = [
+        f"- {p['pick']} | Quota: {p['odd']:.2f} | Prob. implicita: {p['prob']}% | Bookmaker: {p['bookmaker']}"
+        for p in picks
+    ]
+    prompt = (
+        "Sei un analista sportivo. Analizza questi esiti disponibili per la partita ed estrapola UN SOLO risultato "
+        "principale più probabile e coerente da valutare, senza elencare tutti gli altri come consigliati.\n"
+        f"Competizione: {league_name}\n"
+        f"Partita: {match_name}\n"
+        "Esiti disponibili:\n" + "\n".join(summary_lines) + "\n"
+        "Rispondi in italiano in modo conciso con:\n"
+        "1) Esito più probabile estratto (uno solo)\n"
+        "2) Motivazione statistica e di probabilità implicita\n"
+        "3) Rischio principale da tenere d'occhio (senza incitare al gioco)."
+    )
+    return ask_ai(prompt)
+
+
 try:
     league_name = st.selectbox("Campionato / Coppa", list(LEAGUES.keys()))
     league = LEAGUES[league_name]
@@ -391,19 +415,53 @@ try:
             )
             if not matches:
                 st.info("Nessuna partita trovata con questi filtri di quota, mercato o bookmaker.")
+
             for i, ev in enumerate(matches):
                 with st.container(border=True):
                     st.subheader(ev["match"])
                     st.caption(f"Orario UTC: {ev['commence']}")
-                    for j, pk in enumerate(ev["picks"]):
-                        st.success(f"Esito consigliato: **{pk['pick']}** | Quota: **{pk['odd']:.2f}** ({pk['bookmaker']}) | Prob. implicita: **{pk['prob']}%**")
-                        if st.button("Analizza rischio con IA", key=f"ai_m_{i}_{j}_{ev['id']}"):
+
+                    all_labels = [f"{p['pick']} (@ {p['odd']:.2f} - {p['prob']}%)" for p in ev["picks"]]
+                    label_to_pick = {f"{p['pick']} (@ {p['odd']:.2f} - {p['prob']}%)": p for p in ev["picks"]}
+
+                    chosen_labels = st.multiselect(
+                        "Seleziona gli esiti da mostrare per questa partita",
+                        options=all_labels,
+                        default=all_labels[:1],
+                        key=f"sel_picks_{i}_{ev['id']}",
+                    )
+
+                    if st.button("Estrai esito più probabile con IA", key=f"ai_best_{i}_{ev['id']}"):
+                        with st.spinner("Analisi IA per estrarre l'esito più probabile..."):
+                            best_txt = pick_most_probable_ai(
+                                st.session_state.get("m_league", ""),
+                                ev["match"],
+                                ev["picks"],
+                            )
+                        st.session_state[f"best_out_{i}_{ev['id']}"] = best_txt
+
+                    if st.session_state.get(f"best_out_{i}_{ev['id']}"):
+                        st.info(st.session_state[f"best_out_{i}_{ev['id']}"])
+
+                    shown_picks = [label_to_pick[lbl] for lbl in chosen_labels if lbl in label_to_pick]
+                    for j, pk in enumerate(shown_picks):
+                        st.success(
+                            f"Esito selezionato: **{pk['pick']}** | "
+                            f"Quota: **{pk['odd']:.2f}** ({pk['bookmaker']}) | "
+                            f"Prob. implicita: **{pk['prob']}%**"
+                        )
+                        if st.button("Analizza rischio esito con IA", key=f"ai_m_{i}_{j}_{ev['id']}"):
                             with st.spinner("Analisi IA in corso..."):
-                                pt = f"Analizza in 3 punti brevi in italiano: {st.session_state.get('m_league','')} | {ev['match']} | {pk['pick']} @ {pk['odd']:.2f} ({pk['bookmaker']}). Indica: 1) Rischio, 2) Fattori chiave, 3) Sintesi prudente."
+                                pt = (
+                                    f"Analizza in 3 punti brevi in italiano: "
+                                    f"{st.session_state.get('m_league','')} | {ev['match']} | "
+                                    f"{pk['pick']} @ {pk['odd']:.2f} ({pk['bookmaker']}). "
+                                    f"Indica: 1) Rischio, 2) Fattori chiave, 3) Sintesi prudente."
+                                )
                                 st.markdown(ask_ai(pt))
 
     with tab2:
-        st.write("Giocatori della rosa attuale con media tiri in porta a partita e quota associata.")
+        st.write("Giocatori della rosa attuale ordinati da chi tira di più a chi tira di meno in porta.")
         c_p1, c_p2 = st.columns(2)
         with c_p1:
             b_filter_p = st.text_input("Filtro Bookmaker Tiri Giocatori", value="Tutti", key="b_filter_p")
@@ -418,42 +476,13 @@ try:
         if st.session_state.get("ev_err"):
             st.error(st.session_state["ev_err"])
         elif st.session_state.get("ev_list"):
-            ev_map = {f"{e.get('home_team')} vs {e.get('away_team')} ({str(e.get('commence_time',''))[:10]})": e for e in st.session_state["ev_list"]}
+            ev_map = {
+                f"{e.get('home_team')} vs {e.get('away_team')} ({str(e.get('commence_time',''))[:10]})": e
+                for e in st.session_state["ev_list"]
+            }
             chosen = ev_map[st.selectbox("Seleziona la partita", list(ev_map.keys()))]
 
             if st.button("Analizza Tiri in Porta Giocatori", type="primary", use_container_width=True):
                 ht, at, eid = chosen.get("home_team", ""), chosen.get("away_team", ""), chosen.get("id", "")
                 with st.spinner("Analisi rosa completa e quote in corso..."):
-                    hl, eh = get_shooters(ht, league["af_id"], include_full_squad=True)
-                    al, ea = get_shooters(at, league["af_id"], include_full_squad=True)
-                    omap, eodd = get_player_odds_map(league["odds_key"], eid, b_filter_p)
-                merged = []
-                for s in (hl + al):
-                    item = dict(s)
-                    mo = find_odd(s["player"], omap)
-                    item.update({"odd": mo["odd"] if mo else None, "line": mo["line"] if mo else None, "bookmaker": mo["bookmaker"] if mo else None})
-                    merged.append(item)
-                merged.sort(key=lambda x: (x["avg_shots_on"], x["shots_on"], x["games"]), reverse=True)
-                st.session_state.update({"p_merged": merged, "p_eh": eh, "p_ea": ea, "p_eodd": eodd, "p_match": f"{ht} vs {at}", "p_league": league_name})
-
-        if "p_merged" in st.session_state:
-            merged = st.session_state["p_merged"]
-            if merged:
-                top = merged[0]
-                q_top = f"Quota: **{top['odd']:.2f}** ({top['line']} - {top['bookmaker']})" if top["odd"] else "Quota: N/D"
-                st.success(f"Top media tiri in porta (in rosa): **{top['player']}** ({top['team']}) | Media: **{top['avg_shots_on']}** tiri in porta/partita ({top['shots_on']} in {top['games']} gare) | {q_top}")
-                for idx, p in enumerate(merged[:max_show]):
-                    with st.container(border=True):
-                        q_str = f"**Quota: {p['odd']:.2f}** ({p['line']} - {p['bookmaker']})" if p["odd"] else "Quota: N/D"
-                        st.write(f"**{idx+1}. {p['player']}** ({p['team']}) — Media tiri in porta: **{p['avg_shots_on']}** ({p['shots_on']} in porta / {p['games']} gare) | {q_str}")
-                        if st.button("Analizza rischio giocatore con IA", key=f"ai_p_{idx}_{p['player']}"):
-                            with st.spinner("Analisi IA giocatore in corso..."):
-                                pt = f"Analizza in 3 punti brevi in italiano questo giocatore della rosa attuale sui tiri in porta: {st.session_state.get('p_league','')} | {st.session_state.get('p_match','')} | {p['player']} ({p['team']}) | Media tiri in porta: {p['avg_shots_on']} ({p['shots_on']} in {p['games']} gare) | Quota: {p['odd'] or 'N/D'}. Indica: 1) Rischio statistico, 2) Coerenza media/quota, 3) Sintesi prudente."
-                                st.markdown(ask_ai(pt))
-            else:
-                for err_k in ("p_eh", "p_ea", "p_eodd"):
-                    if st.session_state.get(err_k):
-                        st.warning(st.session_state[err_k])
-
-except Exception as e:
-    st.error(f"Errore runtime: {e}")
+       
