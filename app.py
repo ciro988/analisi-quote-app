@@ -446,4 +446,43 @@ def run():
 
                 def attach_odds_and_sort(plist):
                     res = []
+                    for s in plist:
+                        item = dict(s)
+                        mo = find_odd(s["player"], omap)
+                        item.update({"odd": mo["odd"] if mo else None, "line": mo["line"] if mo else None, "bookmaker": mo["bookmaker"] if mo else None})
+                        res.append(item)
+                    res.sort(key=lambda x: (x["avg_shots_on"], x["shots_on"], x["games"]), reverse=True)
+                    return res
+
+                st.session_state.update({
+                    "p_home": attach_odds_and_sort(hl),
+                    "p_away": attach_odds_and_sort(al),
+                    "p_ht": ht,
+                    "p_at": at,
+                    "p_eh": eh,
+                    "p_ea": ea,
+                    "p_eodd": eodd,
+                    "p_match": f"{ht} vs {at}",
+                    "p_league": league_name,
+                })
+
+        if "p_home" in st.session_state or "p_away" in st.session_state:
+            if st.session_state.get("p_eodd"):
+                st.info(st.session_state["p_eodd"])
+            match_str = st.session_state.get("p_match", "")
+            league_str = st.session_state.get("p_league", "")
+            ht_lbl = st.session_state.get("p_ht", "Squadra Casa")
+            at_lbl = st.session_state.get("p_at", "Squadra Trasferta")
+
+            col_h, col_a = st.columns(2)
+            with col_h:
+                render_team_column(f"🏠 Casa: {ht_lbl}", st.session_state.get("p_home") or [], st.session_state.get("p_eh"), match_str, league_str, "home")
+            with col_a:
+                render_team_column(f"✈️ Trasferta: {at_lbl}", st.session_state.get("p_away") or [], st.session_state.get("p_ea"), match_str, league_str, "away")
+
+
+try:
+    run()
+except Exception as e:
+    st.error(f"Errore runtime: {e}")
         
