@@ -237,4 +237,111 @@ def get_top_shooters_api_football(team_name, league_id):
     team_id = None
     resolved_team = team_name
 
-    for q in _clean_team
+    for q in _clean_team_queries(team_name):
+        t_resp = requests.get(f"{base_url}/teams", headers=headers, params={"search": q}, timeout=15)
+        if t_resp.status_code in (401, 403):
+            return [], f"Chiave API-Football non attiva o non valida ({t_resp.status_code})."
+        if t_resp.status_code != 200:
+            continue
+        teams_data = t_resp.json().get("response", [])
+        if teams_data:
+            team_id = teams_data[0]["team"]["id"]
+            resolved_team = teams_data[0]["team"]["name"]
+            break
+
+    if not team_id:
+        return [], f"Squadra {team_name} non trovata su API-Football."
+
+    current_year = datetime.date.today().year
+    seasons_to_try = [current_year, current_year - 1, current_year - 2]
+
+    for season in seasons_to_try:
+        p_resp = requests.get(
+            f"{base_url}/players",
+            headers=headers,
+            params={"team": team_id, "league": league_id, "season": season},
+            timeout=20,
+        )
+        if p_resp.status_code != 200:
+            continue
+        p_data = p_resp.json().get("response", [])
+        if not p_data:
+            continue
+
+        temp = []
+        for entry in p_data:
+            p_info = entry.get("player", {})
+            stats_list = entry.get("statistics", [])
+            if not stats_list:
+                continue
+            st_main = stats_list[0]
+            games = st_main.get("games", {}).get("appearences") or 0
+            shots_on = st_main.get("shots", {}).get("on") or 0
+
+            if shots_on > 0 and games > 0:
+                temp.append({
+                    "player": p_info.get("name", "Giocatore"),
+                    "team": resolved_team,
+                    "season": season,
+                    "games": games,
+                    "shots_on": shots_on,
+                    "avg_shots_on": round(shots_on / games, 2),
+                })
+
+        if temp:
+            ranked = sorted(temp, key=lambda x: (x["avg_shots_on"], x["shots_on"]), reverse=True)
+            return ranked[:6], None
+
+    return [], f"Nessuna statistica tiri in porta trovata per {resolved_team}."
+
+
+def analyze_risk_with_ai(match_name, league_name, market_label, pick_label, odd):
+    lines = [
+        "Analizza questa giocata calcistica in italiano in modo oggettivo e schematico:",
+        f"- Campionato: {league_name}",
+        f"- Partita: {match_name}",
+        f"- Mercato: {market_label}",
+        f"- Esito selezionato: {pick_label}",
+        f"- Quota: {odd:.2f}",
+        "Indica in 3 punti brevi:",
+        "1) Livello di rischio (Basso / Medio / Alto)",
+        "2) Fattori di attenzione principali su questa quota",
+        "3) Valutazione sintetica sull'affidabilita dell'esito (senza incitare al gioco).",
+    ]
+    prompt = "\n".join(lines)
+    completion = client.chat.completions.create(
+        model="openai/gpt-oss-120b",
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0.3,
+        max_tokens=900,
+    )
+    return completion.choices[0].message.content
+
+
+def analyze_player_shots_risk_with_ai(match_name, league_name, player_stat):
+    odd_info = (
+        f"{player_stat['odd']:.2f} ({player_stat['line']} su {player_stat['bookmaker']})"
+        if player_stat.get("odd") is not None
+        else "Non disponibile"
+    )
+    lines = [
+        "Analizza il rischio statistico e di quota di questo calciatore sui tiri in porta in italiano:",
+        f"- Campionato: {league_name}",
+        f"- Partita: {match_name}",
+        f"- Calciatore: {player_stat['player']} ({player_stat['team']})",
+        f"- Media tiri in porta a partita: {player_stat['avg_shots_on']}",
+        f"- Tiri in porta totali: {player_stat['shots_on']} in {player_stat['games']} presenze (stag. {player_stat['season']})",
+        f"- Quota tiri in porta: {odd_info}",
+        "Indica in 3 punti brevi:",
+        "1) Livello di rischio (Basso / Medio / Alto)",
+        "2) Coerenza tra media tiri in porta e quota",
+        "3) Sintesi finale oggettiva (senza incitare al gioco).",
+    ]
+    prompt = "\n".join(lines)
+    completion = client.chat.completions.create(
+        model="openai/gpt-oss-120b",
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0.3,
+        max_tokens=900,
+    )
+    return completion
