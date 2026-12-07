@@ -41,9 +41,24 @@ ALL_MARKETS = {
     "player_shots_on_target": "Tiri in Porta Giocatori",
 }
 
+ROLE_MAP = {
+    "attacker": "Attaccante",
+    "forward": "Attaccante",
+    "midfielder": "Centrocampista",
+    "defender": "Difensore",
+    "goalkeeper": "Portiere",
+}
+
 
 def norm(s):
     return " ".join((s or "").lower().replace("-", " ").replace(".", " ").split())
+
+
+def fmt_role(raw_pos):
+    if not raw_pos:
+        return "Ruolo N/D"
+    low = str(raw_pos).strip().lower()
+    return ROLE_MAP.get(low, str(raw_pos).strip().title())
 
 
 def fmt_outcome(mkt, name, point, desc, home, away):
@@ -232,6 +247,7 @@ def get_shooters(team_name, league_id):
 
     squad = get_squad_players(base_url, headers, tid)
     squad_ids = {p.get("id") for p in squad if p.get("id") is not None}
+    squad_pos_by_id = {p.get("id"): p.get("position") for p in squad if p.get("id") is not None}
     yr = datetime.date.today().year
     rows, chosen_season = [], yr
 
@@ -252,9 +268,11 @@ def get_shooters(team_name, league_id):
             games = s0.get("games", {}).get("appearences") or 0
             shots_on = s0.get("shots", {}).get("on") or 0
             avg_on = round(shots_on / games, 2) if games > 0 else 0.0
+            raw_role = s0.get("games", {}).get("position") or squad_pos_by_id.get(pid)
             temp.append({
                 "id": pid,
                 "player": pinfo.get("name", "Giocatore"),
+                "role": fmt_role(raw_role),
                 "team": resolved,
                 "season": season,
                 "games": games,
@@ -275,6 +293,7 @@ def get_shooters(team_name, league_id):
             rows.append({
                 "id": sp_id,
                 "player": sp_name,
+                "role": fmt_role(sp.get("position")),
                 "team": resolved,
                 "season": chosen_season,
                 "games": 0,
@@ -307,6 +326,40 @@ def ai_most_probable(league_name, match_name, picks):
         "Rispondi in italiano in 3 punti brevi: 1) Esito più probabile (uno solo), 2) Motivazione, 3) Rischio principale."
     )
     return ask_ai(prompt)
+
+
+def render_team_column(title_prefix, team_players, err_msg, match_str, league_str, side_tag):
+    st.subheader(f"{title_prefix}")
+    if err_msg:
+        st.warning(err_msg)
+    if not team_players:
+        st.info("Nessun giocatore disponibile per questa squadra.")
+        return
+
+    top = team_players[0]
+    q_top = f"Quota: **{top['odd']:.2f}** ({top['line']} - {top['bookmaker']})" if top["odd"] else "Quota: N/D"
+    st.success(
+        f"Top tiratore ({top['role']}): **{top['player']}** | "
+        f"Media: **{top['avg_shots_on']}** tiri in porta/partita ({top['shots_on']} in {top['games']} gare) | {q_top}"
+    )
+
+    for idx, p in enumerate(team_players):
+        with st.container(border=True):
+            q_str = f"**Quota: {p['odd']:.2f}** ({p['line']} - {p['bookmaker']})" if p["odd"] else "Quota: N/D"
+            st.write(
+                f"**{idx + 1}. {p['player']}** — *{p['role']}* | "
+                f"Media tiri in porta: **{p['avg_shots_on']}** "
+                f"({p['shots_on']} in porta / {p['games']} gare) | {q_str}"
+            )
+            if st.button("Analizza rischio giocatore con IA", key=f"aip_{side_tag}_{idx}_{p['player']}"):
+                with st.spinner("Analisi IA in corso..."):
+                    pt = (
+                        f"Analizza in 3 punti brevi in italiano questo giocatore ({p['role']}) della rosa: "
+                        f"{league_str} | {match_str} | {p['player']} ({p['team']}) | "
+                        f"Media tiri in porta: {p['avg_shots_on']} ({p['shots_on']} in {p['games']} gare) | "
+                        f"Quota: {p['odd'] or 'N/D'}. Indica: 1) Rischio statistico, 2) Coerenza media/quota, 3) Sintesi prudente."
+                    )
+                    st.markdown(ask_ai(pt))
 
 
 def run():
@@ -369,12 +422,8 @@ def run():
                                 st.markdown(ask_ai(pt))
 
     with tab2:
-        st.write("Giocatori della rosa attuale ordinati da chi tira di più a chi tira di meno in porta.")
-        cp1, cp2 = st.columns(2)
-        with cp1:
-            b_filter_p = st.text_input("Filtro Bookmaker Giocatori", value="Tutti", key="bfp")
-        with cp2:
-            max_show = st.slider("Giocatori da mostrare", 5, 25, 10, 1)
+        st.write("Giocatori divisi tra squadra in casa e squadra fuori casa, con ruolo e ordinati da chi tira di più a chi tira di meno in porta.")
+        b_filter_p = st.text_input("Filtro Bookmaker Giocatori", value="Tutti", key="bfp")
 
         if st.button("Carica partite della competizione", use_container_width=True):
             with st.spinner("Caricamento calendario..."):
@@ -390,40 +439,11 @@ def run():
 
             if st.button("Analizza Tiri in Porta Giocatori", type="primary", use_container_width=True):
                 ht, at, eid = chosen.get("home_team", ""), chosen.get("away_team", ""), chosen.get("id", "")
-                with st.spinner("Analisi rosa e quote in corso..."):
+                with st.spinner("Analisi rose casa/trasferta, ruoli e quote in corso..."):
                     hl, eh = get_shooters(ht, league["af_id"])
                     al, ea = get_shooters(at, league["af_id"])
                     omap, eodd = get_player_odds_map(league["odds_key"], eid, b_filter_p)
-                merged = []
-                for s in (hl + al):
-                    item = dict(s)
-                    mo = find_odd(s["player"], omap)
-                    item.update({"odd": mo["odd"] if mo else None, "line": mo["line"] if mo else None, "bookmaker": mo["bookmaker"] if mo else None})
-                    merged.append(item)
-                merged.sort(key=lambda x: (x["avg_shots_on"], x["shots_on"], x["games"]), reverse=True)
-                st.session_state.update({"p_merged": merged, "p_eh": eh, "p_ea": ea, "p_eodd": eodd, "p_match": f"{ht} vs {at}", "p_league": league_name})
 
-        if "p_merged" in st.session_state:
-            merged = st.session_state["p_merged"]
-            if merged:
-                top = merged[0]
-                q_top = f"Quota: **{top['odd']:.2f}** ({top['line']} - {top['bookmaker']})" if top["odd"] else "Quota: N/D"
-                st.success(f"N°1 in porta (in rosa): **{top['player']}** ({top['team']}) | Media: **{top['avg_shots_on']}** tiri in porta/partita ({top['shots_on']} in {top['games']} gare) | {q_top}")
-                for idx, p in enumerate(merged[:max_show]):
-                    with st.container(border=True):
-                        q_str = f"**Quota: {p['odd']:.2f}** ({p['line']} - {p['bookmaker']})" if p["odd"] else "Quota: N/D"
-                        st.write(f"**{idx + 1}. {p['player']}** ({p['team']}) — Media tiri in porta: **{p['avg_shots_on']}** ({p['shots_on']} in porta / {p['games']} gare) | {q_str}")
-                        if st.button("Analizza rischio giocatore con IA", key=f"aip_{idx}_{p['player']}"):
-                            with st.spinner("Analisi IA in corso..."):
-                                pt = f"Analizza in 3 punti brevi in italiano questo giocatore della rosa: {st.session_state.get('p_league','')} | {st.session_state.get('p_match','')} | {p['player']} ({p['team']}) | Media tiri in porta: {p['avg_shots_on']} ({p['shots_on']} in {p['games']} gare) | Quota: {p['odd'] or 'N/D'}. Indica: 1) Rischio, 2) Coerenza media/quota, 3) Sintesi prudente."
-                                st.markdown(ask_ai(pt))
-            else:
-                for ek in ("p_eh", "p_ea", "p_eodd"):
-                    if st.session_state.get(ek):
-                        st.warning(st.session_state[ek])
-
-
-try:
-    run()
-except Exception as e:
-    st.error(f"Errore runtime: {e}")
+                def attach_odds_and_sort(plist):
+                    res = []
+        
