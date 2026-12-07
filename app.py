@@ -519,4 +519,106 @@ def run():
                                 st.session_state.get("m_league", ""),
                                 ev["match"],
                                 ev["picks"],
-                         
+                            )
+                    if st.session_state.get(f"best_txt_{i}_{ev['id']}"):
+                        st.info(st.session_state[f"best_txt_{i}_{ev['id']}"])
+
+                    for j, pk in enumerate([lbl_map[x] for x in chosen_lbls if x in lbl_map]):
+                        st.success(
+                            f"Esito: **{pk['pick']}** | Quota: **{pk['odd']:.2f}** "
+                            f"({pk['bookmaker']}) | Prob. implicita: **{pk['prob']}%**"
+                        )
+                        if st.button("Analizza rischio con IA", key=f"risk_{i}_{j}_{ev['id']}"):
+                            with st.spinner("Analisi IA in corso..."):
+                                pt = (
+                                    f"Analizza in 3 punti brevi in italiano: "
+                                    f"{st.session_state.get('m_league','')} | {ev['match']} | "
+                                    f"{pk['pick']} @ {pk['odd']:.2f}. Indica: 1) Rischio, 2) Fattori chiave, 3) Sintesi prudente."
+                                )
+                                st.markdown(ask_ai(pt))
+
+    with tab2:
+        st.write("Giocatori divisi tra squadra in casa e squadra fuori casa, con ruolo e ordinati da chi tira di più a chi tira di meno in porta.")
+        b_filter_p = st.text_input("Filtro Bookmaker Giocatori", value="Tutti", key="bfp")
+
+        if st.button("Carica partite della competizione", use_container_width=True):
+            with st.spinner("Caricamento calendario..."):
+                ev_list, ev_err = get_events(sport_key)
+            st.session_state.update({"ev_list": ev_list or [], "ev_err": ev_err})
+
+        if st.session_state.get("ev_err"):
+            st.error(st.session_state["ev_err"])
+        elif st.session_state.get("ev_list"):
+            ev_map = {
+                f"{e.get('home_team')} vs {e.get('away_team')} ({str(e.get('commence_time', ''))[:10]})": e
+                for e in st.session_state["ev_list"]
+            }
+            sel_ev = st.selectbox("Seleziona la partita", list(ev_map.keys()))
+            chosen = ev_map[sel_ev]
+
+            if st.button("Analizza Tiri in Porta Giocatori", type="primary", use_container_width=True):
+                ht, at, eid = chosen.get("home_team", ""), chosen.get("away_team", ""), chosen.get("id", "")
+                with st.spinner("Analisi rose casa/trasferta, ruoli e quote in corso..."):
+                    hl, eh = get_shooters_sportapi(ht)
+                    al, ea = get_shooters_sportapi(at)
+                    omap, eodd = get_player_odds_map(sport_key, eid, b_filter_p)
+
+                def attach_odds_and_sort(plist):
+                    res = []
+                    for s in plist:
+                        item = dict(s)
+                        mo = find_odd(s["player"], omap)
+                        item.update({
+                            "odd": mo["odd"] if mo else None,
+                            "line": mo["line"] if mo else None,
+                            "bookmaker": mo["bookmaker"] if mo else None,
+                        })
+                        res.append(item)
+                    res.sort(key=lambda x: (x["avg_shots_on"], x["shots_on"], x["games"]), reverse=True)
+                    return res
+
+                st.session_state.update({
+                    "p_home": attach_odds_and_sort(hl),
+                    "p_away": attach_odds_and_sort(al),
+                    "p_ht": ht,
+                    "p_at": at,
+                    "p_eh": eh,
+                    "p_ea": ea,
+                    "p_eodd": eodd,
+                    "p_match": f"{ht} vs {at}",
+                    "p_league": league_name,
+                })
+
+        if "p_home" in st.session_state or "p_away" in st.session_state:
+            if st.session_state.get("p_eodd"):
+                st.info(st.session_state["p_eodd"])
+            match_str = st.session_state.get("p_match", "")
+            league_str = st.session_state.get("p_league", "")
+            ht_lbl = st.session_state.get("p_ht", "Squadra Casa")
+            at_lbl = st.session_state.get("p_at", "Squadra Trasferta")
+
+            col_h, col_a = st.columns(2)
+            with col_h:
+                render_team_column(
+                    f"🏠 Casa: {ht_lbl}",
+                    st.session_state.get("p_home") or [],
+                    st.session_state.get("p_eh"),
+                    match_str,
+                    league_str,
+                    "home",
+                )
+            with col_a:
+                render_team_column(
+                    f"✈️ Trasferta: {at_lbl}",
+                    st.session_state.get("p_away") or [],
+                    st.session_state.get("p_ea"),
+                    match_str,
+                    league_str,
+                    "away",
+                )
+
+
+try:
+    run()
+except Exception as e:
+    st.error(f"Errore runtime: {e}")
