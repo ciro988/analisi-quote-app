@@ -521,8 +521,7 @@ def run():
                 with st.container(border=True):
                     st.subheader(ev["match"])
                     st.caption(f"Orario UTC: {ev['commence']}")
- lbl_map = {f"{p['pick']} (@ {p['odd']:.2f} - {p['prob']}%)": p for p)
-            in ev["picks"]}
+ lbl_map = {f"{p['pick']} (@ {p['odd']:.2f} - {p['prob']}%)": p for p in ev["picks"]}
                     all_lbls = list(lbl_map.keys())
                     chosen_lbls = st.multiselect(
                         "Scegli gli esiti da visualizzare",
