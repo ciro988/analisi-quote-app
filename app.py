@@ -33,7 +33,6 @@ market = st.selectbox(
     "Mercato base (The Odds API)",
     ["double_chance", "h2h", "totals"],
     format_func=lambda x: {
-        "double_chance": "Doppia Chance (1X / X2 / 12)",
         "h2h": "1X2 Finale (Esito secco)",
         "totals": "Under / Over Gol"
     }[x]
