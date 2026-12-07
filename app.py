@@ -184,4 +184,191 @@ def get_top_shooters_api_football(team_name, league_id):
             params={"team": team_id, "league": league_id, "season": season},
             timeout=20,
         )
-        if p_resp.
+        if p_resp.status_code != 200:
+            continue
+        p_data = p_resp.json().get("response", [])
+        if not p_data:
+            continue
+
+        temp = []
+        for entry in p_data:
+            p_info = entry.get("player", {})
+            stats_list = entry.get("statistics", [])
+            if not stats_list:
+                continue
+            st_main = stats_list[0]
+            games = st_main.get("games", {}).get("appearences") or 0
+            shots_on = st_main.get("shots", {}).get("on") or 0
+            shots_tot = st_main.get("shots", {}).get("total") or 0
+            goals = st_main.get("goals", {}).get("total") or 0
+
+            if shots_on > 0 and games > 0:
+                temp.append({
+                    "player": p_info.get("name", "Giocatore"),
+                    "team": resolved_team,
+                    "season": season,
+                    "games": games,
+                    "shots_on": shots_on,
+                    "shots_tot": shots_tot,
+                    "shots_on_per_game": round(shots_on / games, 2),
+                    "goals": goals,
+                })
+
+        if temp:
+            players_ranked = sorted(temp, key=lambda x: (x["shots_on_per_game"], x["shots_on"]), reverse=True)
+            break
+
+    if not players_ranked:
+        return [], f"Nessuna statistica tiri trovata per {resolved_team}."
+
+    return players_ranked[:5], None
+
+
+def analyze_risk_with_ai(match_name, league_name, market_label, pick_label, odd):
+    lines = [
+        "Analizza questa giocata calcistica in italiano in modo oggettivo e schematico:",
+        f"- Campionato: {league_name}",
+        f"- Partita: {match_name}",
+        f"- Mercato: {market_label}",
+        f"- Esito selezionato: {pick_label}",
+        f"- Quota: {odd:.2f}",
+        "Indica in 3 punti brevi:",
+        "1) Livello di rischio (Basso / Medio / Alto)",
+        "2) Fattori di attenzione principali su questa quota",
+        "3) Valutazione sintetica sull'affidabilita dell'esito (senza incitare al gioco).",
+    ]
+    prompt = "\n".join(lines)
+    completion = client.chat.completions.create(
+        model="openai/gpt-oss-120b",
+        messages=[{"role": "user", "content": prompt}],
+        temperature=0.3,
+        max_tokens=900,
+    )
+    return completion.choices[0].message.content
+
+
+selected_league_name = st.selectbox("Campionato", list(LEAGUES.keys()))
+league_cfg = LEAGUES[selected_league_name]
+
+tab_quote, tab_tiri = st.tabs(["Scanner Quote & Esito", "Tiri in Porta Giocatori"])
+
+with tab_quote:
+    col1, col2 = st.columns(2)
+    with col1:
+        min_odd, max_odd = st.slider(
+            "Fascia Quota",
+            min_value=1.01,
+            max_value=2.50,
+            value=(1.10, 1.20),
+            step=0.01,
+        )
+    with col2:
+        market = st.selectbox(
+            "Mercato base",
+            ["h2h", "totals"],
+            format_func=lambda x: MARKET_LABELS.get(x, x),
+        )
+
+    if st.button("Cerca partite e esito consigliato", type="primary", use_container_width=True):
+        with st.spinner("Scansione quote in corso..."):
+            results, err = fetch_filtered_matches(
+                league_cfg["odds_key"],
+                market,
+                min_odd,
+                max_odd,
+            )
+        st.session_state["scan_results"] = results
+        st.session_state["scan_error"] = err
+        st.session_state["scan_league"] = selected_league_name
+        st.session_state["scan_market_label"] = MARKET_LABELS.get(market, market)
+
+    if st.session_state.get("scan_error"):
+        st.error(st.session_state["scan_error"])
+    elif "scan_results" in st.session_state:
+        results = st.session_state["scan_results"]
+        if not results:
+            st.info("Nessuna partita trovata nella fascia quota selezionata.")
+        else:
+            for idx, item in enumerate(results):
+                with st.container(border=True):
+                    st.subheader(item["match"])
+                    st.caption(f"Orario UTC: {item['commence_time']}")
+                    for p_idx, pick in enumerate(item["picks"]):
+                        msg_esito = (
+                            f"Esito consigliato: **{pick['pick']}** | "
+                            f"Quota: **{pick['odd']:.2f}** ({pick['bookmaker']}) | "
+                            f"Prob. implicita: **{pick['implied_prob']}%**"
+                        )
+                        st.success(msg_esito)
+                        btn_key = f"ai_{idx}_{p_idx}_{item['id']}_{pick['pick']}"
+                        if st.button("Analizza rischio con IA", key=btn_key):
+                            with st.spinner("Valutazione IA in corso..."):
+                                ai_text = analyze_risk_with_ai(
+                                    item["match"],
+                                    st.session_state.get("scan_league", ""),
+                                    st.session_state.get("scan_market_label", ""),
+                                    pick["pick"],
+                                    pick["odd"],
+                                )
+                            st.markdown(ai_text)
+
+with tab_tiri:
+    st.write("Trova il calciatore con le migliori statistiche di tiri in porta e controlla le quote.")
+    if st.button("Carica partite del campionato", use_container_width=True):
+        with st.spinner("Caricamento calendario partite..."):
+            ev_list, ev_err = fetch_upcoming_events(league_cfg["odds_key"])
+        st.session_state["events_list"] = ev_list or []
+        st.session_state["events_err"] = ev_err
+
+    if st.session_state.get("events_err"):
+        st.error(st.session_state["events_err"])
+    elif st.session_state.get("events_list"):
+        events = st.session_state["events_list"]
+        event_map = {
+            f"{e.get('home_team')} vs {e.get('away_team')} ({e.get('commence_time', '')[:10]})": e
+            for e in events
+        }
+        chosen_label = st.selectbox("Seleziona la partita", list(event_map.keys()))
+        chosen_ev = event_map[chosen_label]
+
+        if st.button("Analizza Tiri in Porta Giocatori", type="primary", use_container_width=True):
+            home_t = chosen_ev.get("home_team", "")
+            away_t = chosen_ev.get("away_team", "")
+            ev_id = chosen_ev.get("id", "")
+
+            with st.spinner("Analisi statistiche giocatori e quote in corso..."):
+                home_shooters, err_h = get_top_shooters_api_football(home_t, league_cfg["af_id"])
+                away_shooters, err_a = get_top_shooters_api_football(away_t, league_cfg["af_id"])
+                props_odds, err_props = fetch_player_shots_odds(league_cfg["odds_key"], ev_id)
+
+            all_shooters = home_shooters + away_shooters
+            all_shooters.sort(key=lambda x: (x["shots_on_per_game"], x["shots_on"]), reverse=True)
+
+            if all_shooters:
+                best = all_shooters[0]
+                msg_top = (
+                    f"Top Tiratore in Porta: **{best['player']}** ({best['team']}) | "
+                    f"Media: **{best['shots_on_per_game']}** tiri in porta/partita "
+                    f"({best['shots_on']} in porta su {best['shots_tot']} totali in {best['games']} gare - stag. {best['season']})"
+                )
+                st.success(msg_top)
+                st.markdown("**Classifica migliori tiratori delle due squadre:**")
+                for s in all_shooters[:6]:
+                    riga = (
+                        f"- **{s['player']}** ({s['team']}): **{s['shots_on_per_game']}** tiri in porta/partita "
+                        f"({s['shots_on']} in porta, {s['goals']} gol, {s['games']} presenze)"
+                    )
+                    st.write(riga)
+            else:
+                if err_h:
+                    st.warning(err_h)
+                if err_a:
+                    st.warning(err_a)
+
+            st.divider()
+            st.markdown("**Quote Bookmaker - Tiri in Porta:**")
+            if props_odds:
+                for p in props_odds[:12]:
+                    st.write(f"- **{p['player']}** - {p['line']} @ **{p['odd']:.2f}** ({p['bookmaker']})")
+            else:
+                st.info(err_props or "Nessuna quota tiri in porta pubblicata per questa partita al momento.")
