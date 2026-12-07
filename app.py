@@ -257,7 +257,7 @@ def extract_list_from_payload(payload):
     if isinstance(payload, list):
         return payload
     if isinstance(payload, dict):
-        for k in ("data", "response", "players", "squad", "teams", "items", "results"):
+        for k in ("data", "response", "players", "squad", "teams", "items", "results", "fixtures", "matches"):
             v = payload.get(k)
             if isinstance(v, list):
                 return v
@@ -330,21 +330,32 @@ def parse_player_record(rec, default_team, season):
 def get_shooters_sportapi(team_name):
     headers = {"X-Api-Key": (SPORTAPI_KEY or "").strip()}
     base_url = "https://sportapi.ai/api"
-    tid, resolved, last_err = None, team_name, ""
+    tid, resolved, debug_log = None, team_name, []
 
     for q in queries_for_team(team_name):
         for path, params in [
             ("/teams", {"search": q}),
             ("/teams", {"name": q}),
-            ("/search", {"q": q}),
+            ("/teams", {}),
         ]:
-            r = requests.get(f"{base_url}{path}", headers=headers, params=params, timeout=15)
-            if r.status_code in (401, 403):
-                return [], f"Chiave SportAPI non valida o non autorizzata ({r.status_code})."
-            if r.status_code != 200:
-                last_err = f"HTTP {r.status_code}"
+            try:
+                r = requests.get(f"{base_url}{path}", headers=headers, params=params, timeout=15)
+            except Exception as ex:
+                debug_log.append(f"{path}({params}) -> {ex}")
                 continue
-            items = extract_list_from_payload(r.json())
+            if r.status_code in (401, 403):
+                return [], f"Chiave SportAPI non valida o non autorizzata ({r.status_code}).", f"HTTP {r.status_code}: {r.text[:200]}"
+            if r.status_code != 200:
+                debug_log.append(f"{path}({params}) -> HTTP {r.status_code}")
+                continue
+            try:
+                raw_json = r.json()
+            except Exception:
+                debug_log.append(f"{path}({params}) -> non-JSON: {r.text[:120]}")
+                continue
+            items = extract_list_from_payload(raw_json)
+            if not items and isinstance(raw_json, dict):
+                debug_log.append(f"{path}({params}) -> chiavi: {list(raw_json.keys())}")
             for it in items:
                 if not isinstance(it, dict):
                     continue
@@ -362,20 +373,22 @@ def get_shooters_sportapi(team_name):
             break
 
     if not tid:
-        return [], f"Squadra {team_name} non trovata su SportAPI{f' ({last_err})' if last_err else ''}."
+        dbg_txt = " | ".join(debug_log[:6]) if debug_log else "nessuna risposta utile"
+        return [], f"Squadra {team_name} non trovata su SportAPI.", dbg_txt
 
     yr = datetime.date.today().year
     rows = []
 
     candidate_calls = [
-        (f"/teams/{tid}/players/statistics", {}),
         (f"/teams/{tid}/squad", {}),
-        (f"/players/statistics", {"team_id": tid}),
-        (f"/players", {"team_id": tid}),
+        (f"/teams/{tid}/players", {}),
+        (f"/teams/{tid}/players/statistics", {}),
+        ("/players", {"team_id": tid}),
     ]
     for path, prm in candidate_calls:
         r = requests.get(f"{base_url}{path}", headers=headers, params=prm, timeout=20)
         if r.status_code != 200:
+            debug_log.append(f"{path} -> HTTP {r.status_code}")
             continue
         raw_list = extract_list_from_payload(r.json())
         if raw_list:
@@ -385,10 +398,11 @@ def get_shooters_sportapi(team_name):
                 break
 
     if not rows:
-        return [], f"Nessun giocatore in rosa trovato su SportAPI per {resolved}."
+        dbg_txt = " | ".join(debug_log[:8]) if debug_log else "rosa vuota"
+        return [], f"Nessun giocatore in rosa trovato su SportAPI per {resolved}.", dbg_txt
 
     rows.sort(key=lambda x: (x["avg_shots_on"], x["shots_on"], x["games"]), reverse=True)
-    return rows, None
+    return rows, None, ""
 
 
 def ask_ai(prompt):
@@ -414,10 +428,13 @@ def ai_most_probable(league_name, match_name, picks):
     return ask_ai(prompt)
 
 
-def render_team_column(title_prefix, team_players, err_msg, match_str, league_str, side_tag):
+def render_team_column(title_prefix, team_players, err_msg, dbg_msg, match_str, league_str, side_tag):
     st.subheader(title_prefix)
     if err_msg:
         st.warning(err_msg)
+    if dbg_msg:
+        with st.expander("Dettaglio risposta SportAPI"):
+            st.code(dbg_msg)
     if not team_players:
         st.info("Nessun giocatore disponibile per questa squadra.")
         return
@@ -504,121 +521,4 @@ def run():
                 with st.container(border=True):
                     st.subheader(ev["match"])
                     st.caption(f"Orario UTC: {ev['commence']}")
-                    lbl_map = {f"{p['pick']} (@ {p['odd']:.2f} - {p['prob']}%)": p for p in ev["picks"]}
-                    all_lbls = list(lbl_map.keys())
-                    chosen_lbls = st.multiselect(
-                        "Scegli gli esiti da visualizzare",
-                        options=all_lbls,
-                        default=all_lbls[:1],
-                        key=f"sel_{i}_{ev['id']}",
-                    )
-
-                    if st.button("Estrai esito più probabile con IA", key=f"best_{i}_{ev['id']}"):
-                        with st.spinner("Analisi IA in corso..."):
-                            st.session_state[f"best_txt_{i}_{ev['id']}"] = ai_most_probable(
-                                st.session_state.get("m_league", ""),
-                                ev["match"],
-                                ev["picks"],
-                            )
-                    if st.session_state.get(f"best_txt_{i}_{ev['id']}"):
-                        st.info(st.session_state[f"best_txt_{i}_{ev['id']}"])
-
-                    for j, pk in enumerate([lbl_map[x] for x in chosen_lbls if x in lbl_map]):
-                        st.success(
-                            f"Esito: **{pk['pick']}** | Quota: **{pk['odd']:.2f}** "
-                            f"({pk['bookmaker']}) | Prob. implicita: **{pk['prob']}%**"
-                        )
-                        if st.button("Analizza rischio con IA", key=f"risk_{i}_{j}_{ev['id']}"):
-                            with st.spinner("Analisi IA in corso..."):
-                                pt = (
-                                    f"Analizza in 3 punti brevi in italiano: "
-                                    f"{st.session_state.get('m_league','')} | {ev['match']} | "
-                                    f"{pk['pick']} @ {pk['odd']:.2f}. Indica: 1) Rischio, 2) Fattori chiave, 3) Sintesi prudente."
-                                )
-                                st.markdown(ask_ai(pt))
-
-    with tab2:
-        st.write("Giocatori divisi tra squadra in casa e squadra fuori casa, con ruolo e ordinati da chi tira di più a chi tira di meno in porta.")
-        b_filter_p = st.text_input("Filtro Bookmaker Giocatori", value="Tutti", key="bfp")
-
-        if st.button("Carica partite della competizione", use_container_width=True):
-            with st.spinner("Caricamento calendario..."):
-                ev_list, ev_err = get_events(sport_key)
-            st.session_state.update({"ev_list": ev_list or [], "ev_err": ev_err})
-
-        if st.session_state.get("ev_err"):
-            st.error(st.session_state["ev_err"])
-        elif st.session_state.get("ev_list"):
-            ev_map = {
-                f"{e.get('home_team')} vs {e.get('away_team')} ({str(e.get('commence_time', ''))[:10]})": e
-                for e in st.session_state["ev_list"]
-            }
-            sel_ev = st.selectbox("Seleziona la partita", list(ev_map.keys()))
-            chosen = ev_map[sel_ev]
-
-            if st.button("Analizza Tiri in Porta Giocatori", type="primary", use_container_width=True):
-                ht, at, eid = chosen.get("home_team", ""), chosen.get("away_team", ""), chosen.get("id", "")
-                with st.spinner("Analisi rose casa/trasferta, ruoli e quote in corso..."):
-                    hl, eh = get_shooters_sportapi(ht)
-                    al, ea = get_shooters_sportapi(at)
-                    omap, eodd = get_player_odds_map(sport_key, eid, b_filter_p)
-
-                def attach_odds_and_sort(plist):
-                    res = []
-                    for s in plist:
-                        item = dict(s)
-                        mo = find_odd(s["player"], omap)
-                        item.update({
-                            "odd": mo["odd"] if mo else None,
-                            "line": mo["line"] if mo else None,
-                            "bookmaker": mo["bookmaker"] if mo else None,
-                        })
-                        res.append(item)
-                    res.sort(key=lambda x: (x["avg_shots_on"], x["shots_on"], x["games"]), reverse=True)
-                    return res
-
-                st.session_state.update({
-                    "p_home": attach_odds_and_sort(hl),
-                    "p_away": attach_odds_and_sort(al),
-                    "p_ht": ht,
-                    "p_at": at,
-                    "p_eh": eh,
-                    "p_ea": ea,
-                    "p_eodd": eodd,
-                    "p_match": f"{ht} vs {at}",
-                    "p_league": league_name,
-                })
-
-        if "p_home" in st.session_state or "p_away" in st.session_state:
-            if st.session_state.get("p_eodd"):
-                st.info(st.session_state["p_eodd"])
-            match_str = st.session_state.get("p_match", "")
-            league_str = st.session_state.get("p_league", "")
-            ht_lbl = st.session_state.get("p_ht", "Squadra Casa")
-            at_lbl = st.session_state.get("p_at", "Squadra Trasferta")
-
-            col_h, col_a = st.columns(2)
-            with col_h:
-                render_team_column(
-                    f"🏠 Casa: {ht_lbl}",
-                    st.session_state.get("p_home") or [],
-                    st.session_state.get("p_eh"),
-                    match_str,
-                    league_str,
-                    "home",
-                )
-            with col_a:
-                render_team_column(
-                    f"✈️ Trasferta: {at_lbl}",
-                    st.session_state.get("p_away") or [],
-                    st.session_state.get("p_ea"),
-                    match_str,
-                    league_str,
-                    "away",
-                )
-
-
-try:
-    run()
-except Exception as e:
-    st.error(f"Errore runtime: {e}")
+ 
