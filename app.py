@@ -8,7 +8,7 @@ from groq import Groq
 st.set_page_config(page_title="QuotaRadar", page_icon="⚽", layout="centered")
 
 st.title("⚽ QuotaRadar")
-st.caption("Scanner quote 1.10 - 1.20, esiti consigliati e tiri in porta giocatori con quota.")
+st.caption("Scanner quote 1.10 - 1.20, coppe europee e tiri in porta giocatori.")
 
 try:
     GROQ_KEY = st.secrets["GROQ_API_KEY"]
@@ -26,6 +26,9 @@ LEAGUES = {
     "LaLiga": {"odds_key": "soccer_spain_la_liga", "af_id": 140},
     "Bundesliga": {"odds_key": "soccer_germany_bundesliga", "af_id": 78},
     "Ligue 1": {"odds_key": "soccer_france_ligue_one", "af_id": 61},
+    "Champions League": {"odds_key": "soccer_uefa_champs_league", "af_id": 2},
+    "Europa League": {"odds_key": "soccer_uefa_europa_league", "af_id": 3},
+    "Conference League": {"odds_key": "soccer_uefa_europa_conference_league", "af_id": 848},
 }
 
 MARKET_LABELS = {
@@ -34,7 +37,7 @@ MARKET_LABELS = {
 }
 
 
-def _norm_text(text: str) -> str:
+def _norm_text(text):
     nfkd = unicodedata.normalize("NFKD", text or "")
     ascii_only = "".join(ch for ch in nfkd if not unicodedata.combining(ch))
     return re.sub(r"[^a-z0-9\s]", " ", ascii_only.lower()).strip()
@@ -150,10 +153,9 @@ def fetch_player_shots_odds_map(sport_key, event_id):
                 odd_val = float(price)
                 norm_p = _norm_text(raw_player)
                 line_label = f"{side} {point} in porta".strip() if point is not None else side
+                is_over = side.lower() == "over"
 
                 existing = best_by_player.get(norm_p)
-                # Preferisce Over se presente, altrimenti quota migliore
-                is_over = side.lower() == "over"
                 if existing is None:
                     best_by_player[norm_p] = {
                         "raw_name": raw_player,
@@ -177,7 +179,7 @@ def fetch_player_shots_odds_map(sport_key, event_id):
     return best_by_player, None
 
 
-def _match_player_odd(player_name: str, odds_map: dict):
+def _match_player_odd(player_name, odds_map):
     if not odds_map or not player_name:
         return None
     norm_player = _norm_text(player_name)
@@ -235,7 +237,4 @@ def get_top_shooters_api_football(team_name, league_id):
     team_id = None
     resolved_team = team_name
 
-    for q in _clean_team_queries(team_name):
-        t_resp = requests.get(f"{base_url}/teams", headers=headers, params={"search": q}, timeout=15)
-        if t_resp.status_code in (401, 403):
-            return [], f"Chiave API-Football non attiva o non valida ({t_resp.status_code})."
+    for q in _clean_team
