@@ -167,7 +167,7 @@ def queries_for_team(name):
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def get_shooters(team_name, league_id):
-    headers = {"x-apisports-key": FOOTBALL_KEY}
+    headers = {"x-apisports-key": (FOOTBALL_KEY or "").strip()}
     base_url = "https://v3.football.api-sports.io"
     tid, resolved = None, team_name
     last_api_err = ""
@@ -199,9 +199,8 @@ def get_shooters(team_name, league_id):
         r = requests.get(f"{base_url}/players", headers=headers, params={"team": tid, "league": league_id, "season": season}, timeout=20)
         if r.status_code != 200:
             continue
-        rows = r.json().get("response", [])
         temp = []
-        for item in rows:
+        for item in r.json().get("response", []):
             pinfo = item.get("player", {})
             st_list = item.get("statistics", [])
             if not st_list:
