@@ -290,4 +290,17 @@ try:
                 q_top = f"Quota: **{top['odd']:.2f}** ({top['line']} - {top['bookmaker']})" if top["odd"] else "Quota: N/D"
                 st.success(f"Top media tiri in porta: **{top['player']}** ({top['team']}) | Media: **{top['avg_shots_on']}** tiri in porta/partita ({top['shots_on']} in {top['games']} gare) | {q_top}")
                 for idx, p in enumerate(merged[:8]):
-                    with st.container(border
+                    with st.container(border=True):
+                        q_str = f"**Quota: {p['odd']:.2f}** ({p['line']} - {p['bookmaker']})" if p["odd"] else "Quota: N/D"
+                        st.write(f"**{idx+1}. {p['player']}** ({p['team']}) — Media tiri in porta: **{p['avg_shots_on']}** ({p['shots_on']} in porta / {p['games']} gare) | {q_str}")
+                        if st.button("Analizza rischio giocatore con IA", key=f"ai_p_{idx}_{p['player']}"):
+                            with st.spinner("Analisi IA giocatore in corso..."):
+                                pt = f"Analizza in 3 punti brevi in italiano questo giocatore sui tiri in porta: {st.session_state.get('p_league','')} | {st.session_state.get('p_match','')} | {p['player']} ({p['team']}) | Media tiri in porta: {p['avg_shots_on']} ({p['shots_on']} in {p['games']} gare) | Quota: {p['odd'] or 'N/D'}. Indica: 1) Rischio statistico, 2) Coerenza media/quota, 3) Sintesi prudente."
+                                st.markdown(ask_ai(pt))
+            else:
+                for err_k in ("p_eh", "p_ea", "p_eodd"):
+                    if st.session_state.get(err_k):
+                        st.warning(st.session_state[err_k])
+
+except Exception as e:
+    st.error(f"Errore runtime: {e}")
