@@ -5,27 +5,29 @@ from groq import Groq
 
 st.set_page_config(page_title="QuotaRadar", page_icon="⚽", layout="centered")
 st.title("⚽ QuotaRadar")
-st.caption("Scanner quote, selezione esiti, esito più probabile IA e tiri in porta giocatori.")
+st.caption("Scanner quote, supporto Sisal opzionale, esito più probabile IA e tiri in porta giocatori.")
 
 try:
     GROQ_KEY = st.secrets["GROQ_API_KEY"]
     ODDS_KEY = st.secrets["ODDS_API_KEY"]
     FOOTBALL_KEY = st.secrets["FOOTBALL_API_KEY"]
 except Exception as e:
-    st.error(f"Errore Secrets: {e}")
+    st.error(f"Errore Secrets obbligatori: {e}")
     st.stop()
+
+SISAL_API_IO_KEY = st.secrets.get("ODDS_API_IO_KEY") or st.secrets.get("SISAL_API_KEY") or ""
 
 client = Groq(api_key=GROQ_KEY)
 
 LEAGUES = {
-    "Serie A": {"odds_key": "soccer_italy_serie_a", "af_id": 135},
-    "Premier League": {"odds_key": "soccer_epl", "af_id": 39},
-    "LaLiga": {"odds_key": "soccer_spain_la_liga", "af_id": 140},
-    "Bundesliga": {"odds_key": "soccer_germany_bundesliga", "af_id": 78},
-    "Ligue 1": {"odds_key": "soccer_france_ligue_one", "af_id": 61},
-    "Champions League": {"odds_key": "soccer_uefa_champs_league", "af_id": 2},
-    "Europa League": {"odds_key": "soccer_uefa_europa_league", "af_id": 3},
-    "Conference League": {"odds_key": "soccer_uefa_europa_conference_league", "af_id": 848},
+    "Serie A": {"odds_key": "soccer_italy_serie_a", "af_id": 135, "oio_sport": "football-italy-serie-a"},
+    "Premier League": {"odds_key": "soccer_epl", "af_id": 39, "oio_sport": "football-england-premier-league"},
+    "LaLiga": {"odds_key": "soccer_spain_la_liga", "af_id": 140, "oio_sport": "football-spain-la-liga"},
+    "Bundesliga": {"odds_key": "soccer_germany_bundesliga", "af_id": 78, "oio_sport": "football-germany-bundesliga"},
+    "Ligue 1": {"odds_key": "soccer_france_ligue_one", "af_id": 61, "oio_sport": "football-france-ligue-1"},
+    "Champions League": {"odds_key": "soccer_uefa_champs_league", "af_id": 2, "oio_sport": "football-uefa-champions-league"},
+    "Europa League": {"odds_key": "soccer_uefa_europa_league", "af_id": 3, "oio_sport": "football-uefa-europa-league"},
+    "Conference League": {"odds_key": "soccer_uefa_europa_conference_league", "af_id": 848, "oio_sport": "football-uefa-conference-league"},
 }
 
 ALL_MARKETS = {
@@ -80,7 +82,11 @@ def fmt_outcome(mkt, name, point, desc, home, away):
     if mkt == "correct_score":
         return f"Risultato Esatto {sn}"
     if mkt in ("totals", "totals_h1", "alternate_corners", "h1_corners"):
-        u = "Angoli 1°T" if mkt == "h1_corners" else ("Angoli" if mkt == "alternate_corners" else ("Gol 1°T" if mkt == "totals_h1" else "Gol"))
+        u = (
+            "Angoli 1°T"
+            if mkt == "h1_corners"
+            else ("Angoli" if mkt == "alternate_corners" else ("Gol 1°T" if mkt == "totals_h1" else "Gol"))
+        )
         side = "Over" if low == "over" else ("Under" if low == "under" else sn)
         return f"{side} {point} {u}" if point is not None else f"{side} {u}"
     if mkt == "player_shots_on_target":
@@ -88,8 +94,60 @@ def fmt_outcome(mkt, name, point, desc, home, away):
     return f"{sn} ({point})" if point is not None else sn
 
 
-def fetch_odds_events(sport_key, markets_list):
-    url = f"https://api.the-odds-api.com/v4/sports/{sport_key}/odds"
+def fetch_sisal_odds_api_io(sport_slug):
+    if not SISAL_API_IO_KEY:
+        return [], "Chiave Sisal / Odds-API.io non configurata nei Secrets."
+    url = "https://api.odds-api.io/v3/odds"
+    params = {"apiKey": SISAL_API_IO_KEY.strip(), "sport": sport_slug, "bookmakers": "Sisal IT"}
+    r = requests.get(url, params=params, timeout=25)
+    if r.status_code != 200:
+        return [], f"Errore feed Sisal ({r.status_code}): {r.text}"
+    data = r.json()
+    events_src = data if isinstance(data, list) else data.get("data") or data.get("events") or []
+    normalized_events = []
+    for ev in events_src:
+        home = ev.get("home") or ev.get("home_team") or ""
+        away = ev.get("away") or ev.get("away_team") or ""
+        commence = ev.get("commence_time") or ev.get("date") or ""
+        bks = ev.get("bookmakers") or {}
+        out_bks = []
+        if isinstance(bks, dict):
+            for bname, mkts_obj in bks.items():
+                if "sisal" not in norm(bname):
+                    continue
+                m_list = []
+                if isinstance(mkts_obj, list):
+                    for m in mkts_obj:
+                        m_list.append({
+                            "key": m.get("key") or m.get("name") or "h2h",
+                            "outcomes": m.get("outcomes") or [],
+                        })
+                out_bks.append({"title": bname, "markets": m_list})
+        elif isinstance(bks, list):
+            for bk in bks:
+                bname = bk.get("title") or bk.get("name") or "Sisal IT"
+                if "sisal" not in norm(bname):
+                    continue
+                out_bks.append({"title": bname, "markets": bk.get("markets") or []})
+        if out_bks:
+            normalized_events.append({
+                "id": str(ev.get("id") or f"{home}_{away}"),
+                "home_team": home,
+                "away_team": away,
+                "commence_time": commence,
+                "bookmakers": out_bks,
+            })
+    return normalized_events, None
+
+
+def fetch_odds_events(league_cfg, markets_list, source_mode="The Odds API"):
+    if source_mode == "Sisal (Odds-API.io)":
+        evs, serr = fetch_sisal_odds_api_io(league_cfg["oio_sport"])
+        if serr:
+            return None, [], serr
+        return evs, ["Sisal IT"], None
+
+    url = f"https://api.the-odds-api.com/v4/sports/{league_cfg['odds_key']}/odds"
     params = {"apiKey": ODDS_KEY, "regions": "eu,uk", "markets": ",".join(markets_list), "oddsFormat": "decimal"}
     r = requests.get(url, params=params, timeout=25)
     if r.status_code == 422:
@@ -115,7 +173,7 @@ def filter_matches(raw_ev, sel_mkts, bookie_filter, min_o, max_o):
                 continue
             for m in bk.get("markets", []):
                 mkey = m.get("key", "")
-                if mkey not in sel_mkts:
+                if sel_mkts and mkey not in sel_mkts:
                     continue
                 for o in m.get("outcomes", []):
                     price = o.get("price")
@@ -219,7 +277,28 @@ def get_squad_players(base_url, headers, team_id):
     return resp[0].get("players", []) if resp else []
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
+def sum_player_season_stats(st_list, target_team_id=None):
+    total_games = 0
+    total_shots_on = 0
+    role_found = None
+    for st_item in st_list or []:
+        t_obj = st_item.get("team") or {}
+        if target_team_id and t_obj.get("id") and t_obj.get("id") != target_team_id:
+            continue
+        g_obj = st_item.get("games") or {}
+        s_obj = st_item.get("shots") or {}
+        g_val = g_obj.get("appearences") or 0
+        so_val = s_obj.get("on")
+        if so_val is None:
+            so_val = 0
+        total_games += int(g_val)
+        total_shots_on += int(so_val)
+        if not role_found and g_obj.get("position"):
+            role_found = g_obj.get("position")
+    return total_games, total_shots_on, role_found
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
 def get_shooters(team_name, league_id):
     headers = {"x-apisports-key": (FOOTBALL_KEY or "").strip()}
     base_url = "https://v3.football.api-sports.io"
@@ -252,10 +331,11 @@ def get_shooters(team_name, league_id):
     rows, chosen_season = [], yr
 
     for season in (yr, yr - 1, yr - 2):
-        r = requests.get(f"{base_url}/players", headers=headers, params={"team": tid, "league": league_id, "season": season}, timeout=20)
+        r = requests.get(f"{base_url}/players", headers=headers, params={"team": tid, "season": season}, timeout=20)
         if r.status_code != 200:
             continue
         temp = []
+        any_shots_on = False
         for item in r.json().get("response", []):
             pinfo = item.get("player", {})
             pid = pinfo.get("id")
@@ -264,11 +344,11 @@ def get_shooters(team_name, league_id):
             st_list = item.get("statistics", [])
             if not st_list:
                 continue
-            s0 = st_list[0]
-            games = s0.get("games", {}).get("appearences") or 0
-            shots_on = s0.get("shots", {}).get("on") or 0
+            games, shots_on, pos_st = sum_player_season_stats(st_list, tid)
+            if shots_on > 0:
+                any_shots_on = True
             avg_on = round(shots_on / games, 2) if games > 0 else 0.0
-            raw_role = s0.get("games", {}).get("position") or squad_pos_by_id.get(pid)
+            raw_role = pos_st or squad_pos_by_id.get(pid)
             temp.append({
                 "id": pid,
                 "player": pinfo.get("name", "Giocatore"),
@@ -279,9 +359,11 @@ def get_shooters(team_name, league_id):
                 "shots_on": shots_on,
                 "avg_shots_on": avg_on,
             })
-        if temp:
+        if temp and any_shots_on:
             rows, chosen_season = temp, season
             break
+        if temp and not rows:
+            rows, chosen_season = temp, season
 
     if squad:
         ex_ids = {x["id"] for x in rows if x.get("id") is not None}
@@ -329,7 +411,7 @@ def ai_most_probable(league_name, match_name, picks):
 
 
 def render_team_column(title_prefix, team_players, err_msg, match_str, league_str, side_tag):
-    st.subheader(f"{title_prefix}")
+    st.subheader(title_prefix)
     if err_msg:
         st.warning(err_msg)
     if not team_players:
@@ -340,7 +422,7 @@ def render_team_column(title_prefix, team_players, err_msg, match_str, league_st
     q_top = f"Quota: **{top['odd']:.2f}** ({top['line']} - {top['bookmaker']})" if top["odd"] else "Quota: N/D"
     st.success(
         f"Top tiratore ({top['role']}): **{top['player']}** | "
-        f"Media: **{top['avg_shots_on']}** tiri in porta/partita ({top['shots_on']} in {top['games']} gare) | {q_top}"
+        f"Media: **{top['avg_shots_on']}** tiri in porta/partita ({top['shots_on']} in {top['games']} gare, st. {top['season']}) | {q_top}"
     )
 
     for idx, p in enumerate(team_players):
@@ -368,121 +450,31 @@ def run():
     tab1, tab2 = st.tabs(["Scanner Quote & Esito", "Tiri in Porta Giocatori"])
 
     with tab1:
+        source_options = ["The Odds API"] + (["Sisal (Odds-API.io)"] if SISAL_API_IO_KEY else [])
+        source_mode = st.selectbox("Sorgente Quote", source_options)
+        if not SISAL_API_IO_KEY:
+            st.caption("Per attivare Sisal: aggiungi `ODDS_API_IO_KEY` nei Secrets di Streamlit (The Odds API non include Sisal).")
+
         sel_mkts = st.multiselect("Mercati da cercare", list(ALL_MARKETS.keys()), default=["h2h", "totals"], format_func=lambda x: ALL_MARKETS.get(x, x))
         c1, c2 = st.columns(2)
         with c1:
             min_o, max_o = st.slider("Fascia Quota", 1.01, 10.00, (1.10, 1.25), 0.01)
         with c2:
-            bookie_choice = st.text_input("Filtro Bookmaker (es. Tutti, Pinnacle, Unibet)", value="Tutti")
-        st.caption("Nota: The Odds API non include Sisal; lascia 'Tutti' per vedere i bookmaker disponibili.")
+            bookie_choice = st.text_input("Filtro Bookmaker (es. Tutti, Sisal, Pinnacle)", value="Sisal" if source_mode != "The Odds API" else "Tutti")
 
         if st.button("Cerca partite e esito consigliato", type="primary", use_container_width=True):
-            if not sel_mkts:
-                st.warning("Seleziona almeno un mercato.")
-            else:
-                with st.spinner("Scansione quote in corso..."):
-                    raw_ev, b_list, err = fetch_odds_events(league["odds_key"], sel_mkts)
-                st.session_state.update({"raw_ev": raw_ev, "b_list": b_list, "m_err": err, "m_league": league_name, "m_mkts": sel_mkts, "m_bookie": bookie_choice, "m_min": min_o, "m_max": max_o})
+            with st.spinner("Scansione quote in corso..."):
+                raw_ev, b_list, err = fetch_odds_events(league, sel_mkts, source_mode)
+            st.session_state.update({
+                "raw_ev": raw_ev,
+                "b_list": b_list,
+                "m_err": err,
+                "m_league": league_name,
+                "m_mkts": sel_mkts,
+                "m_bookie": bookie_choice,
+                "m_min": min_o,
+                "m_max": max_o,
+            })
 
         if st.session_state.get("m_err"):
-            st.error(st.session_state["m_err"])
-        elif "raw_ev" in st.session_state:
-            b_avail = st.session_state.get("b_list") or []
-            if b_avail:
-                st.caption("Bookmaker presenti: " + ", ".join(b_avail[:12]))
-            matches = filter_matches(
-                st.session_state.get("raw_ev"),
-                st.session_state.get("m_mkts") or ["h2h"],
-                st.session_state.get("m_bookie", "Tutti"),
-                st.session_state.get("m_min", 1.10),
-                st.session_state.get("m_max", 1.25),
-            )
-            if not matches:
-                st.info("Nessuna partita trovata con questi filtri.")
-
-            for i, ev in enumerate(matches):
-                with st.container(border=True):
-                    st.subheader(ev["match"])
-                    st.caption(f"Orario UTC: {ev['commence']}")
-                    lbl_map = {f"{p['pick']} (@ {p['odd']:.2f} - {p['prob']}%)": p for p in ev["picks"]}
-                    all_lbls = list(lbl_map.keys())
-                    chosen_lbls = st.multiselect("Scegli gli esiti da visualizzare", options=all_lbls, default=all_lbls[:1], key=f"sel_{i}_{ev['id']}")
-
-                    if st.button("Estrai esito più probabile con IA", key=f"best_{i}_{ev['id']}"):
-                        with st.spinner("Analisi IA in corso..."):
-                            st.session_state[f"best_txt_{i}_{ev['id']}"] = ai_most_probable(st.session_state.get("m_league", ""), ev["match"], ev["picks"])
-                    if st.session_state.get(f"best_txt_{i}_{ev['id']}"):
-                        st.info(st.session_state[f"best_txt_{i}_{ev['id']}"])
-
-                    for j, pk in enumerate([lbl_map[x] for x in chosen_lbls if x in lbl_map]):
-                        st.success(f"Esito: **{pk['pick']}** | Quota: **{pk['odd']:.2f}** ({pk['bookmaker']}) | Prob. implicita: **{pk['prob']}%**")
-                        if st.button("Analizza rischio con IA", key=f"risk_{i}_{j}_{ev['id']}"):
-                            with st.spinner("Analisi IA in corso..."):
-                                pt = f"Analizza in 3 punti brevi in italiano: {st.session_state.get('m_league','')} | {ev['match']} | {pk['pick']} @ {pk['odd']:.2f}. Indica: 1) Rischio, 2) Fattori chiave, 3) Sintesi prudente."
-                                st.markdown(ask_ai(pt))
-
-    with tab2:
-        st.write("Giocatori divisi tra squadra in casa e squadra fuori casa, con ruolo e ordinati da chi tira di più a chi tira di meno in porta.")
-        b_filter_p = st.text_input("Filtro Bookmaker Giocatori", value="Tutti", key="bfp")
-
-        if st.button("Carica partite della competizione", use_container_width=True):
-            with st.spinner("Caricamento calendario..."):
-                ev_list, ev_err = get_events(league["odds_key"])
-            st.session_state.update({"ev_list": ev_list or [], "ev_err": ev_err})
-
-        if st.session_state.get("ev_err"):
-            st.error(st.session_state["ev_err"])
-        elif st.session_state.get("ev_list"):
-            ev_map = {f"{e.get('home_team')} vs {e.get('away_team')} ({str(e.get('commence_time', ''))[:10]})": e for e in st.session_state["ev_list"]}
-            sel_ev = st.selectbox("Seleziona la partita", list(ev_map.keys()))
-            chosen = ev_map[sel_ev]
-
-            if st.button("Analizza Tiri in Porta Giocatori", type="primary", use_container_width=True):
-                ht, at, eid = chosen.get("home_team", ""), chosen.get("away_team", ""), chosen.get("id", "")
-                with st.spinner("Analisi rose casa/trasferta, ruoli e quote in corso..."):
-                    hl, eh = get_shooters(ht, league["af_id"])
-                    al, ea = get_shooters(at, league["af_id"])
-                    omap, eodd = get_player_odds_map(league["odds_key"], eid, b_filter_p)
-
-                def attach_odds_and_sort(plist):
-                    res = []
-                    for s in plist:
-                        item = dict(s)
-                        mo = find_odd(s["player"], omap)
-                        item.update({"odd": mo["odd"] if mo else None, "line": mo["line"] if mo else None, "bookmaker": mo["bookmaker"] if mo else None})
-                        res.append(item)
-                    res.sort(key=lambda x: (x["avg_shots_on"], x["shots_on"], x["games"]), reverse=True)
-                    return res
-
-                st.session_state.update({
-                    "p_home": attach_odds_and_sort(hl),
-                    "p_away": attach_odds_and_sort(al),
-                    "p_ht": ht,
-                    "p_at": at,
-                    "p_eh": eh,
-                    "p_ea": ea,
-                    "p_eodd": eodd,
-                    "p_match": f"{ht} vs {at}",
-                    "p_league": league_name,
-                })
-
-        if "p_home" in st.session_state or "p_away" in st.session_state:
-            if st.session_state.get("p_eodd"):
-                st.info(st.session_state["p_eodd"])
-            match_str = st.session_state.get("p_match", "")
-            league_str = st.session_state.get("p_league", "")
-            ht_lbl = st.session_state.get("p_ht", "Squadra Casa")
-            at_lbl = st.session_state.get("p_at", "Squadra Trasferta")
-
-            col_h, col_a = st.columns(2)
-            with col_h:
-                render_team_column(f"🏠 Casa: {ht_lbl}", st.session_state.get("p_home") or [], st.session_state.get("p_eh"), match_str, league_str, "home")
-            with col_a:
-                render_team_column(f"✈️ Trasferta: {at_lbl}", st.session_state.get("p_away") or [], st.session_state.get("p_ea"), match_str, league_str, "away")
-
-
-try:
-    run()
-except Exception as e:
-    st.error(f"Errore runtime: {e}")
-        
+ 
