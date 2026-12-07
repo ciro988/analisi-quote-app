@@ -163,4 +163,25 @@ def get_top_shooters_api_football(team_name, league_id):
     teams_data = t_resp.json().get("response", [])
     if not teams_data:
         short_name = team_name.split()[0]
-        t_resp = requests.get(f"{base_url}/teams", headers=headers, params={"search": short_name},
+        t_resp = requests.get(f"{base_url}/teams", headers=headers, params={"search": short_name}, timeout=15)
+        teams_data = t_resp.json().get("response", []) if t_resp.status_code == 200 else []
+
+    if not teams_data:
+        return [], f"Squadra {team_name} non trovata su API-Football."
+
+    team_id = teams_data[0]["team"]["id"]
+    resolved_team = teams_data[0]["team"]["name"]
+
+    current_year = datetime.date.today().year
+    seasons_to_try = [current_year, current_year - 1, current_year - 2]
+
+    players_ranked = []
+
+    for season in seasons_to_try:
+        p_resp = requests.get(
+            f"{base_url}/players",
+            headers=headers,
+            params={"team": team_id, "league": league_id, "season": season},
+            timeout=20,
+        )
+        if p_resp.
