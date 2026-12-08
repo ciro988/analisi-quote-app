@@ -8,7 +8,6 @@ as bookmaker-quoted odds.
 from __future__ import annotations
 
 from collections import defaultdict
-from datetime import date
 from typing import Any, Dict, List
 
 
@@ -20,7 +19,7 @@ def _norm(value: Any) -> str:
 
 
 def odds_api_double_chance_candidates(
-    events: List[Dict[str, Any]], start_date: str = ""
+    events: List[Dict[str, Any]], start_date: str = "", after_time: str = ""
 ) -> List[Dict[str, Any]]:
     """Convert complete bookmaker h2h prices into margin-free DC fair prices."""
     candidates: List[Dict[str, Any]] = []
@@ -35,6 +34,15 @@ def odds_api_double_chance_candidates(
             continue
         if start_date and event_date < start_date:
             continue
+        if after_time and commence:
+            try:
+                from datetime import datetime
+                kickoff = datetime.fromisoformat(commence.replace("Z", "+00:00"))
+                cutoff = datetime.fromisoformat(after_time.replace("Z", "+00:00"))
+                if kickoff <= cutoff:
+                    continue
+            except ValueError:
+                continue
         home_key, away_key = _norm(home), _norm(away)
         match_name = f"{home} vs {away}"
         for bookmaker in event.get("bookmakers") or []:
