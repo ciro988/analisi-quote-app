@@ -2,6 +2,7 @@ import datetime
 import io
 import requests
 import streamlit as st
+import streamlit.components.v1 as components
 from groq import Groq
 from PIL import Image
 
@@ -46,16 +47,6 @@ st.markdown(
             font-size: 0.78rem;
             font-weight: 700;
         }
-        .qr-clock {
-            background: rgba(15, 23, 42, 0.72);
-            border: 1px solid rgba(110, 231, 183, 0.45);
-            color: #a7f3d0;
-            padding: 8px 14px;
-            border-radius: 12px;
-            font-family: monospace;
-            font-size: 0.95rem;
-            font-weight: 700;
-        }
         .qr-subbox {
             background: #f8fafc;
             border: 1px solid #e2e8f0;
@@ -85,28 +76,73 @@ st.markdown(
             margin-bottom: 10px;
             color: #0f172a;
         }
+        .qr-weather-box {
+            background: #eff6ff;
+            border: 1px solid #bfdbfe;
+            border-left: 4px solid #0284c7;
+            border-radius: 10px;
+            padding: 10px 14px;
+            margin: 8px 0 12px 0;
+            color: #0f172a;
+            font-size: 0.92rem;
+        }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-now_dt = datetime.datetime.now()
-clock_str = now_dt.strftime("%d/%m/%Y · %H:%M:%S")
-
 st.markdown(
-    f"""
+    """
     <div class="qr-hero">
         <div class="qr-hero-top">
             <div>
                 <div class="qr-badge">⚡ QUOTARADAR PRO DASHBOARD</div>
                 <h1>⚽ QuotaRadar</h1>
             </div>
-            <div class="qr-clock">🕒 Ora: {clock_str}</div>
+            <div id="qr-live-clock-host"></div>
         </div>
-        <p>Quote live, tiri totali e in porta, partite/minuti/ammonizioni/espulsioni giocatori, classifiche, risultati, H2H, corner prossime partite e 2-3 pronostici con % di esattezza.</p>
+        <p>Quote live, tiri totali e in porta, partite/minuti/ammonizioni/espulsioni giocatori, classifiche, risultati, H2H, corner prossime partite, meteo giornata e 2-3 pronostici con % di esattezza.</p>
     </div>
     """,
     unsafe_allow_html=True,
+)
+
+components.html(
+    """
+    <script>
+    (function() {
+        function updateClock() {
+            const doc = window.parent.document;
+            const host = doc.getElementById("qr-live-clock-host");
+            if (!host) return;
+            let badge = doc.getElementById("qr-clock-display");
+            if (!badge) {
+                badge = doc.createElement("div");
+                badge.id = "qr-clock-display";
+                badge.style.cssText = [
+                    "background: rgba(15, 23, 42, 0.72)",
+                    "border: 1px solid rgba(110, 231, 183, 0.45)",
+                    "color: #a7f3d0",
+                    "padding: 8px 14px",
+                    "border-radius: 12px",
+                    "font-family: monospace",
+                    "font-size: 0.95rem",
+                    "font-weight: 700"
+                ].join(";");
+                host.appendChild(badge);
+            }
+            const now = new Date();
+            const pad = (n) => String(n).padStart(2, "0");
+            const dateStr = pad(now.getDate()) + "/" + pad(now.getMonth() + 1) + "/" + now.getFullYear();
+            const timeStr = pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds());
+            badge.textContent = "🕒 Ora: " + dateStr + " · " + timeStr;
+        }
+        updateClock();
+        setInterval(updateClock, 1000);
+    })();
+    </script>
+    """,
+    height=0,
 )
 
 try:
@@ -117,17 +153,51 @@ except Exception as e:
     st.error(f"Errore Secrets: {e}")
     st.stop()
 
+BBS_KEY = st.secrets.get("BIGBALLS_API_KEY", "").strip()
 client = Groq(api_key=GROQ_KEY)
 
 LEAGUES = {
-    "🇮🇹 Serie A": ("soccer_italy_serie_a", 3),
-    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 Premier League": ("soccer_epl", 24),
-    "🇪🇸 LaLiga": ("soccer_spain_la_liga", 1),
-    "🇩🇪 Bundesliga": ("soccer_germany_bundesliga", 2),
-    "🇫🇷 Ligue 1": ("soccer_france_ligue_one", 9),
-    "🏆 Champions League": ("soccer_uefa_champs_league", 18),
-    "🥈 Europa League": ("soccer_uefa_europa_league", 22),
-    "🥉 Conference League": ("soccer_uefa_europa_conference_league", 23),
+    "🇮🇹 Serie A": ("soccer_italy_serie_a", 3, "serie-a", "Rome"),
+    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 Premier League": ("soccer_epl", 24, "epl", "London"),
+    "🇪🇸 LaLiga": ("soccer_spain_la_liga", 1, "la-liga", "Madrid"),
+    "🇩🇪 Bundesliga": ("soccer_germany_bundesliga", 2, "bundesliga", "Berlin"),
+    "🇫🇷 Ligue 1": ("soccer_france_ligue_one", 9, "ligue-1", "Paris"),
+    "🏆 Champions League": ("soccer_uefa_champs_league", 18, "champions-league", "Nyon"),
+    "🥈 Europa League": ("soccer_uefa_europa_league", 22, "europa-league", "Nyon"),
+    "🥉 Conference League": ("soccer_uefa_europa_conference_league", 23, "conference-league", "Nyon"),
+}
+
+TEAM_CITIES = {
+    "inter": "Milan", "milan": "Milan", "atalanta": "Bergamo", "como": "Como", "monza": "Monza",
+    "juventus": "Turin", "torino": "Turin", "lazio": "Rome", "roma": "Rome",
+    "napoli": "Naples", "fiorentina": "Florence", "bologna": "Bologna",
+    "genoa": "Genoa", "sampdoria": "Genoa", "parma": "Parma", "verona": "Verona",
+    "hellas verona": "Verona", "udinese": "Udine", "cagliari": "Cagliari",
+    "empoli": "Empoli", "lecce": "Lecce", "venezia": "Venice", "sassuolo": "Sassuolo",
+    "arsenal": "London", "chelsea": "London", "tottenham": "London", "spurs": "London",
+    "west ham": "London", "crystal palace": "London", "fulham": "London", "brentford": "London",
+    "manchester city": "Manchester", "man city": "Manchester",
+    "manchester united": "Manchester", "man utd": "Manchester",
+    "liverpool": "Liverpool", "everton": "Liverpool", "aston villa": "Birmingham",
+    "newcastle": "Newcastle upon Tyne", "brighton": "Brighton", "wolves": "Wolverhampton",
+    "wolverhampton": "Wolverhampton", "nottingham forest": "Nottingham", "bournemouth": "Bournemouth",
+    "leicester": "Leicester", "ipswich": "Ipswich", "southampton": "Southampton",
+    "real madrid": "Madrid", "atletico madrid": "Madrid", "getafe": "Getafe", "rayo vallecano": "Madrid",
+    "barcelona": "Barcelona", "espanyol": "Barcelona", "sevilla": "Seville", "real betis": "Seville",
+    "betis": "Seville", "valencia": "Valencia", "villarreal": "Villarreal",
+    "athletic bilbao": "Bilbao", "athletic club": "Bilbao", "real sociedad": "San Sebastian",
+    "celta vigo": "Vigo", "osasuna": "Pamplona", "mallorca": "Palma", "girona": "Girona",
+    "alaves": "Vitoria-Gasteiz", "las palmas": "Las Palmas", "valladolid": "Valladolid",
+    "bayern munich": "Munich", "bayern": "Munich", "borussia dortmund": "Dortmund", "dortmund": "Dortmund",
+    "rb leipzig": "Leipzig", "leipzig": "Leipzig", "bayer leverkusen": "Leverkusen", "leverkusen": "Leverkusen",
+    "stuttgart": "Stuttgart", "eintracht frankfurt": "Frankfurt", "frankfurt": "Frankfurt",
+    "wolfsburg": "Wolfsburg", "freiburg": "Freiburg", "hoffenheim": "Sinsheim",
+    "mainz": "Mainz", "augsburg": "Augsburg", "union berlin": "Berlin",
+    "werder bremen": "Bremen", "borussia monchengladbach": "Monchengladbach",
+    "paris saint germain": "Paris", "psg": "Paris", "marseille": "Marseille",
+    "lyon": "Lyon", "monaco": "Monaco", "lille": "Lille", "nice": "Nice",
+    "rennes": "Rennes", "lens": "Lens", "strasbourg": "Strasbourg", "toulouse": "Toulouse",
+    "nantes": "Nantes", "brest": "Brest", "montpellier": "Montpellier", "reims": "Reims",
 }
 
 MARKETS = {
@@ -252,8 +322,206 @@ def _pick_num(dicts, keys):
     return 0, False
 
 
+def _weather_desc(code):
+    mapping = {
+        0: "☀️ Sereno",
+        1: "🌤️ Prevalentemente sereno",
+        2: "⛅ Parzialmente nuvoloso",
+        3: "☁️ Coperto",
+        45: "🌫️ Nebbia",
+        48: "🌫️ Nebbia con brina",
+        51: "🌦️ Pioviggine leggera",
+        53: "🌦️ Pioviggine moderata",
+        55: "🌧️ Pioviggine intensa",
+        61: "🌧️ Pioggia debole",
+        63: "🌧️ Pioggia moderata",
+        65: "⛈️ Pioggia forte",
+        71: "🌨️ Neve debole",
+        73: "🌨️ Neve moderata",
+        75: "❄️ Neve forte",
+        80: "🌦️ Rovesci deboli",
+        81: "🌧️ Rovesci moderati",
+        82: "⛈️ Rovesci forti",
+        95: "⛈️ Temporale",
+        96: "⛈️ Temporale con grandine",
+        99: "⛈️ Temporale forte con grandine",
+    }
+    return mapping.get(_to_int(code), f"🌡️ Condizione {code}")
+
+
+def resolve_match_city(home_team, fallback_city="Rome"):
+    hn = norm(home_team)
+    for k, city in TEAM_CITIES.items():
+        if k in hn:
+            return city
+    return fallback_city
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def fetch_match_weather(home_team, date_str="", fallback_city="Rome"):
+    city = resolve_match_city(home_team, fallback_city)
+    try:
+        g = requests.get(
+            "https://geocoding-api.open-meteo.com/v1/search",
+            params={"name": city, "count": 1, "language": "it"},
+            timeout=10,
+        )
+        g_res = (g.json() or {}).get("results") or []
+        if not g_res:
+            return None
+        lat = g_res[0]["latitude"]
+        lon = g_res[0]["longitude"]
+        resolved_city = g_res[0].get("name") or city
+
+        clean_date = str(date_str or "")[:10]
+        try:
+            target_d = datetime.date.fromisoformat(clean_date) if len(clean_date) == 10 else datetime.date.today()
+        except Exception:
+            target_d = datetime.date.today()
+
+        today = datetime.date.today()
+        daily_vars = "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max"
+
+        if target_d < (today - datetime.timedelta(days=2)):
+            w = requests.get(
+                "https://archive-api.open-meteo.com/v1/archive",
+                params={
+                    "latitude": lat,
+                    "longitude": lon,
+                    "start_date": target_d.isoformat(),
+                    "end_date": target_d.isoformat(),
+                    "daily": "weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max",
+                    "timezone": "Europe/Rome",
+                },
+                timeout=10,
+            )
+        else:
+            w = requests.get(
+                "https://api.open-meteo.com/v1/forecast",
+                params={
+                    "latitude": lat,
+                    "longitude": lon,
+                    "start_date": target_d.isoformat(),
+                    "end_date": target_d.isoformat(),
+                    "daily": daily_vars,
+                    "timezone": "Europe/Rome",
+                },
+                timeout=10,
+            )
+
+        if w.status_code != 200:
+            return None
+        daily = (w.json() or {}).get("daily") or {}
+        codes = daily.get("weather_code") or []
+        tmax = daily.get("temperature_2m_max") or []
+        tmin = daily.get("temperature_2m_min") or []
+        precip = daily.get("precipitation_probability_max") or []
+        wind = daily.get("wind_speed_10m_max") or []
+
+        if not codes and not tmax:
+            return None
+
+        w_txt = _weather_desc(codes[0]) if codes else "N/D"
+        t_txt = f"{tmin[0]}°C / {tmax[0]}°C" if (tmin and tmax) else (f"{tmax[0]}°C" if tmax else "N/D")
+        p_txt = f"{precip[0]}%" if precip else "N/D"
+        wi_txt = f"{wind[0]} km/h" if wind else "N/D"
+
+        return {
+            "city": resolved_city,
+            "date": target_d.isoformat(),
+            "condition": w_txt,
+            "temp": t_txt,
+            "precip": p_txt,
+            "wind": wi_txt,
+            "summary": f"{resolved_city} ({target_d.isoformat()}): {w_txt} · Temp {t_txt} · Pioggia {p_txt} · Vento {wi_txt}",
+        }
+    except Exception:
+        return None
+
+
+def render_weather_banner(weather_obj, match_label=""):
+    if not weather_obj:
+        return
+    prefix = f"<strong>{match_label}</strong> · " if match_label else ""
+    st.markdown(
+        f"<div class='qr-weather-box'>🌤️ <strong>Meteo giornata</strong> — {prefix}"
+        f"📍 <strong>{weather_obj['city']}</strong> ({weather_obj['date']}) · "
+        f"{weather_obj['condition']} · 🌡️ <strong>{weather_obj['temp']}</strong> · "
+        f"💧 Pioggia: <strong>{weather_obj['precip']}</strong> · 💨 Vento: <strong>{weather_obj['wind']}</strong></div>",
+        unsafe_allow_html=True,
+    )
+
+
+def _bbs_headers():
+    return {"x-api-key": BBS_KEY, "Authorization": f"Bearer {BBS_KEY}"}
+
+
+def _bbs_fetch_player_extras(player_name, team_name):
+    """Prova a recuperare tiri in porta, ammonizioni ed espulsioni da BigBallsData."""
+    if not BBS_KEY:
+        return None, None
+    hdr = _bbs_headers()
+    base = "https://api.bigballsdata.com/v1"
+    log = []
+
+    def same_name(a, b):
+        na, nb = norm(a), norm(b)
+        if not na or not nb:
+            return False
+        if na == nb or na in nb or nb in na:
+            return True
+        pa = [w for w in na.split() if len(w) > 2]
+        pb = [w for w in nb.split() if len(w) > 2]
+        return bool(pa and pb and set(pa) & set(pb))
+
+    try:
+        r = requests.get(f"{base}/players", headers=hdr, params={"sport": "football", "search": player_name}, timeout=10)
+        if r.status_code == 200:
+            items = grab_list(r.json())
+            cand = None
+            for it in items:
+                if not isinstance(it, dict):
+                    continue
+                pname = it.get("name") or it.get("full_name") or it.get("player_name") or ""
+                tname = it.get("team_name") or (it.get("team", {}) if isinstance(it.get("team"), dict) else {}).get("name") or ""
+                if same_name(pname, player_name):
+                    cand = it
+                    if match_team(tname, team_name):
+                        break
+            if cand and (cand.get("id") or cand.get("player_id")):
+                pid = cand.get("id") or cand.get("player_id")
+                rs = requests.get(f"{base}/players/{pid}/stats", headers=hdr, params={"sport": "football"}, timeout=10)
+                if rs.status_code == 200:
+                    sp = rs.json() if isinstance(rs.json(), dict) else {}
+                    s_dicts = [sp]
+                    for k in ("data", "stats", "statistics", "totals", "season"):
+                        if isinstance(sp.get(k), dict):
+                            s_dicts.append(sp[k])
+                        elif isinstance(sp.get(k), list) and sp[k] and isinstance(sp[k][0], dict):
+                            s_dicts.append(sp[k][0])
+                    son, h_son = _pick_num(s_dicts, ("shots_on_target", "shotsOnTarget", "on_target", "shots_on"))
+                    stot, h_stot = _pick_num(s_dicts, ("shots_total", "shotsTotal", "shots"))
+                    yel, h_yel = _pick_num(s_dicts, ("yellow_cards", "yellowCards", "yellow", "yellow_card"))
+                    red, h_red = _pick_num(s_dicts, ("red_cards", "redCards", "red", "red_card"))
+                    mins, h_mins = _pick_num(s_dicts, ("mins_played", "minutes_played", "minutes", "mins"))
+                    return {
+                        "shots_total": stot, "has_shots_tot": h_stot,
+                        "shots_on": son, "has_shots_on": h_son,
+                        "yellow": yel, "has_yel": h_yel,
+                        "red": red, "has_red": h_red,
+                        "mins_played": mins, "has_mins": h_mins,
+                    }, f"BBS hit({pname})"
+                else:
+                    log.append(f"BBS /players/{pid}/stats->{rs.status_code}")
+        else:
+            log.append(f"BBS /players->{r.status_code}")
+    except Exception as ex:
+        log.append(f"BBS err->{ex}")
+
+    return None, " | ".join(log) if log else None
+
+
 def _extract_cards_from_events_and_stats(base, hdr, player_name, match_dicts):
-    """Recupera ammonizioni ed espulsioni da /fixtures/{id}/events."""
     yel_total = 0
     red_total = 0
     has_yel = False
@@ -437,14 +705,12 @@ def parse_roster_entry(rec, team_name):
     }
 
 
-def fetch_player_totals_stats(base, hdr, player_name, tid, shirt_num=None, hist_limit=10):
+def fetch_player_totals_stats(base, hdr, player_name, tid, shirt_num=None, hist_limit=10, team_name=""):
     params = {"name": player_name, "team_id": tid}
     if shirt_num:
         params["shirt_number"] = shirt_num
     r = requests.get(f"{base}/players/stats", headers=hdr, params=params, timeout=12)
-    if r.status_code != 200:
-        return None, f"/players/stats({player_name})->{r.status_code}"
-    payload = r.json() if isinstance(r.json(), dict) else {}
+    payload = r.json() if (r.status_code == 200 and isinstance(r.json(), dict)) else {}
     p_obj = payload.get("player") if isinstance(payload.get("player"), dict) else {}
     role = role_it(p_obj.get("position") or "")
 
@@ -520,6 +786,25 @@ def fetch_player_totals_stats(base, hdr, player_name, tid, shirt_num=None, hist_
         if has_ev_r and not h_red:
             red, h_red = ev_red, True
 
+    extra_log = None
+    if BBS_KEY and (not h_son or not h_yel or not h_red):
+        bbs_ext, extra_log = _bbs_fetch_player_extras(player_name, team_name)
+        if bbs_ext:
+            if bbs_ext.get("has_shots_on") and not h_son:
+                son, h_son = bbs_ext["shots_on"], True
+            if bbs_ext.get("has_shots_tot") and not h_stot:
+                stot, h_stot = bbs_ext["shots_total"], True
+            if bbs_ext.get("has_yel") and not h_yel:
+                yel, h_yel = bbs_ext["yellow"], True
+            if bbs_ext.get("has_red") and not h_red:
+                red, h_red = bbs_ext["red"], True
+            if bbs_ext.get("has_mins") and not h_mins:
+                mins, h_mins = bbs_ext["mins_played"], True
+
+    err_msg = None if r.status_code == 200 else f"/players/stats({player_name})->{r.status_code}"
+    if extra_log and not payload:
+        err_msg = extra_log
+
     g = max(games_used, 0)
     return {
         "role": role,
@@ -534,7 +819,7 @@ def fetch_player_totals_stats(base, hdr, player_name, tid, shirt_num=None, hist_
         "has_mins": h_mins,
         "has_yel": h_yel,
         "has_red": h_red,
-    }, None
+    }, err_msg
 
 
 def resolve_team_id(base, hdr, team_name, league_id=None, mdate=""):
@@ -649,7 +934,7 @@ def get_shooters_both_shots(team_name, league_id=None, mdate="", hist_limit=10):
     rows = []
     hits = 0
     for pl in roster[:16]:
-        st_data, st_err = fetch_player_totals_stats(base, hdr, pl["player"], tid, pl.get("shirt"), hist_limit=hist_limit)
+        st_data, st_err = fetch_player_totals_stats(base, hdr, pl["player"], tid, pl.get("shirt"), hist_limit=hist_limit, team_name=res_name)
         if st_err:
             log.append(st_err)
         row = {
@@ -672,7 +957,8 @@ def get_shooters_both_shots(team_name, league_id=None, mdate="", hist_limit=10):
             hits += 1
         rows.append(row)
 
-    dbg_txt = f"Team ID: {tid} ({res_name}) | Giocatori: {len(rows)} (con stats: {hits})" + (f" | {' | '.join(log[:3])}" if log else "")
+    bbs_tag = "BBS attivo" if BBS_KEY else "BBS non configurato"
+    dbg_txt = f"Team ID: {tid} ({res_name}) | Giocatori: {len(rows)} (con stats: {hits}) | {bbs_tag}" + (f" | {' | '.join(log[:3])}" if log else "")
     return rows, tid, hits > 0, None, dbg_txt
 
 
@@ -889,7 +1175,7 @@ def ask_ai(prompt):
     ).choices[0].message.content
 
 
-def build_2_3_picks_prompt(league_lbl, match_lbl, picks_txt="", corners_info=""):
+def build_2_3_picks_prompt(league_lbl, match_lbl, picks_txt="", corners_info="", weather_txt=""):
     return (
         "Sei un analista sportivo. Per questa partita fornisci ESATTAMENTE 2 o 3 opzioni di pronostico tra cui l'utente possa scegliere "
         "(es. una opzione sull'esito 1X2/DC, una su Over/Under Gol e una su Over/Under Calci d'Angolo).\n"
@@ -900,6 +1186,7 @@ def build_2_3_picks_prompt(league_lbl, match_lbl, picks_txt="", corners_info="")
         "Alla fine aggiungi una riga 'Somma e consiglio finale' con una sintesi pratica.\n\n"
         f"Competizione: {league_lbl}\n"
         f"Partita: {match_lbl}\n"
+        f"{weather_txt}\n"
         f"{corners_info}\n"
         f"{picks_txt}"
     )
@@ -989,7 +1276,7 @@ def run():
     with col_info:
         st.metric("Competizione attiva", league_name.split(" ", 1)[-1])
 
-    sk, league_id = LEAGUES[league_name]
+    sk, league_id, _, default_city = LEAGUES[league_name]
 
     t1, t2, t3, t4, t5 = st.tabs([
         "📊 1. Quote & 2-3 Pronostici",
@@ -1017,6 +1304,7 @@ def run():
                     "raw_ev": raw_ev, "blist": blist, "m_err": err,
                     "m_league": league_name, "m_mkts": sel_mkts,
                     "m_bookie": bookie_c, "m_min": min_o, "m_max": max_o,
+                    "m_city": default_city,
                 })
 
         if st.session_state.get("m_err"):
@@ -1037,13 +1325,16 @@ def run():
                 with st.container(border=True):
                     st.subheader(f"⚽ {ev['match']}")
                     st.caption(f"🕒 Orario UTC: {ev['commence']}")
+                    w_obj = fetch_match_weather(ev["home"], ev.get("commence", ""), st.session_state.get("m_city", default_city))
+                    render_weather_banner(w_obj)
                     lmap = {f"{p['pick']} (@ {p['odd']:.2f} - {p['prob']}%)": p for p in ev["picks"]}
                     chosen = st.multiselect("Scegli gli esiti da visualizzare", options=list(lmap.keys()), default=list(lmap.keys())[:2], key=f"sel_{i}_{ev['id']}")
                     if st.button("🎯 Genera 2-3 pronostici con % esattezza", key=f"best_{i}_{ev['id']}"):
                         with st.spinner("Elaborazione 2-3 pronostici..."):
                             lines = "\n".join(f"- {p['pick']} | Quota: {p['odd']:.2f} | Prob. implicita: {p['prob']}% | {p['bookmaker']}" for p in ev["picks"][:10])
+                            w_txt = f"Meteo giornata: {w_obj['summary']}" if w_obj else ""
                             st.session_state[f"btxt_{i}_{ev['id']}"] = ask_ai(
-                                build_2_3_picks_prompt(st.session_state.get("m_league", ""), ev["match"], f"Quote disponibili:\n{lines}")
+                                build_2_3_picks_prompt(st.session_state.get("m_league", ""), ev["match"], f"Quote disponibili:\n{lines}", weather_txt=w_txt)
                             )
                     if st.session_state.get(f"btxt_{i}_{ev['id']}"):
                         st.info(st.session_state[f"btxt_{i}_{ev['id']}"])
@@ -1072,10 +1363,11 @@ def run():
             ch = emap[st.selectbox("Seleziona la partita", list(emap.keys()))]
             if st.button("🚀 Interroga Statistiche Giocatori", type="primary", use_container_width=True):
                 ht, at, eid, mdate = ch.get("home_team", ""), ch.get("away_team", ""), ch.get("id", ""), str(ch.get("commence_time", ""))[:10]
-                with st.spinner("Interrogazione statistiche giocatori in corso..."):
+                with st.spinner("Interrogazione statistiche giocatori e meteo in corso..."):
                     hl, h_tid, rh, eh, dh = get_shooters_both_shots(ht, league_id, mdate, hist_limit=hist_limit)
                     al, a_tid, ra, ea, da = get_shooters_both_shots(at, league_id, mdate, hist_limit=hist_limit)
                     omap = get_player_sot_odds(sk, eid, "Tutti")
+                    m_weather = fetch_match_weather(ht, mdate, default_city)
 
                 st.session_state.update({
                     "p_raw_home": hl, "p_raw_away": al,
@@ -1087,9 +1379,11 @@ def run():
                     "p_match": f"{ht} vs {at}",
                     "p_league": league_name,
                     "p_omap": omap,
+                    "p_weather": m_weather,
                 })
 
         if "p_raw_home" in st.session_state or "p_raw_away" in st.session_state:
+            render_weather_banner(st.session_state.get("p_weather"), st.session_state.get("p_match", ""))
             omap_cur = st.session_state.get("p_omap") or {}
 
             def prep_shots(lst):
@@ -1194,7 +1488,7 @@ def run():
                         st.write(f"- {line}")
 
     with t5:
-        st.markdown("Prende le squadre direttamente dalle **prossime partite** della competizione e calcola **partite giocate**, **corner totali** in casa e fuori casa, e **differenza tra casa e trasferta**.")
+        st.markdown("Prende le squadre direttamente dalle **prossime partite** della competizione e calcola **partite giocate**, **corner totali** in casa e fuori casa, **differenza tra casa e trasferta** e **meteo della giornata**.")
         if st.button("📆 Carica prossime partite", use_container_width=True):
             with st.spinner("Caricamento prossime partite..."):
                 up_matches = fetch_upcoming_league_matches(league_id)
@@ -1204,14 +1498,16 @@ def run():
         if up_list:
             up_map = {f"{m['home_team']} vs {m['away_team']} ({m['date']})": m for m in up_list}
             sel_up = up_map[st.selectbox("Seleziona una prossima partita", list(up_map.keys()), key="sel_up_corner")]
-            if st.button("🚩 Calcola Corner Casa vs Trasferta e 2-3 Pronostici", type="primary", use_container_width=True):
-                with st.spinner("Calcolo partite, corner totali e pronostici..."):
+            if st.button("🚩 Calcola Corner Casa vs Trasferta, Meteo e 2-3 Pronostici", type="primary", use_container_width=True):
+                with st.spinner("Calcolo partite, corner totali, meteo e pronostici..."):
+                    ref_d = sel_up.get("date") or datetime.date.today().isoformat()
                     cres = fetch_corners_home_away_totals(
                         sel_up["home_team"],
                         sel_up["away_team"],
                         league_id,
-                        sel_up.get("date") or datetime.date.today().isoformat(),
+                        ref_d,
                     )
+                    w_obj = fetch_match_weather(sel_up["home_team"], ref_d, default_city)
                     h_c_txt = f"{cres['home_corners']} corner totali in {cres['home_games']} partite in casa" if cres["home_has"] else f"corner N/D ({cres['home_games']} partite in casa)"
                     a_c_txt = f"{cres['away_corners']} corner totali in {cres['away_games']} partite fuori casa" if cres["away_has"] else f"corner N/D ({cres['away_games']} partite fuori casa)"
                     diff_txt = f"{cres['diff_corners']:+d} corner (Casa - Trasferta)" if cres["diff_corners"] is not None else "Differenza N/D"
@@ -1220,16 +1516,18 @@ def run():
                         f"{cres['away_team']}: {a_c_txt} | "
                         f"Differenza casa/trasferta: {diff_txt}"
                     )
+                    w_txt = f"Meteo giornata: {w_obj['summary']}" if w_obj else ""
                     picks_23 = ask_ai(
-                        build_2_3_picks_prompt(league_name, f"{cres['home_team']} vs {cres['away_team']}", corners_info=c_info)
+                        build_2_3_picks_prompt(league_name, f"{cres['home_team']} vs {cres['away_team']}", corners_info=c_info, weather_txt=w_txt)
                     )
-                st.session_state["c_match_res"] = {"cres": cres, "picks_23": picks_23}
+                st.session_state["c_match_res"] = {"cres": cres, "picks_23": picks_23, "weather": w_obj}
         else:
             st.info("Clicca su **Carica prossime partite** per scegliere una gara della competizione.")
 
         if "c_match_res" in st.session_state:
             pack = st.session_state["c_match_res"]
             cr = pack["cres"]
+            render_weather_banner(pack.get("weather"), f"{cr['home_team']} vs {cr['away_team']}")
             col_h, col_a, col_s = st.columns(3)
             with col_h:
                 render_team_header("🏠", f"{cr['home_team']} (In Casa)", cr.get("home_id"))
