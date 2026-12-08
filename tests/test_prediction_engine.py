@@ -214,6 +214,43 @@ class OddsHelperTests(unittest.TestCase):
         self.assertIsNotNone(result)
         self.assertGreaterEqual(result["Vincita lorda potenziale"], 25.0)
 
+
+    def test_manual_candidates_include_goal_totals_btts_and_handicap_when_returned(self):
+        from odds_helpers import odds_api_match_outcome_candidates
+        event = {
+            "id": "event-123",
+            "home_team": "Home FC",
+            "away_team": "Away FC",
+            "commence_time": "2099-01-01T18:00:00Z",
+            "bookmakers": [{
+                "title": "Book A",
+                "markets": [
+                    {"key": "totals", "outcomes": [
+                        {"name": "Over", "point": 1.5, "price": 1.25},
+                        {"name": "Under", "point": 1.5, "price": 3.8},
+                        {"name": "Over", "point": 2.5, "price": 1.9},
+                        {"name": "Under", "point": 2.5, "price": 1.9},
+                    ]},
+                    {"key": "btts", "outcomes": [
+                        {"name": "Yes", "price": 1.8},
+                        {"name": "No", "price": 2.0},
+                    ]},
+                    {"key": "spreads", "outcomes": [
+                        {"name": "Home FC", "point": -1.5, "price": 2.1},
+                        {"name": "Away FC", "point": 1.5, "price": 1.7},
+                    ]},
+                ],
+            }],
+        }
+        rows = odds_api_match_outcome_candidates([event])
+        self.assertIn("Totale gol 1.5", {row["Mercato"] for row in rows})
+        self.assertIn("Totale gol 2.5", {row["Mercato"] for row in rows})
+        self.assertIn("Entrambe le squadre segnano", {row["Mercato"] for row in rows})
+        self.assertIn("Handicap 1.5", {row["Mercato"] for row in rows})
+        self.assertEqual({row["ID evento"] for row in rows}, {"event-123"})
+        self.assertTrue(all(row["Quota"] > 1 for row in rows))
+
+
 if __name__ == "__main__":
     unittest.main()
 
