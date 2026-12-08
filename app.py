@@ -504,6 +504,32 @@ st.markdown(
         .wp-section-nav [data-testid="stButton"] button {
             min-height:54px!important;border-radius:13px!important;font-weight:900!important;
         }
+
+        /* Stili globali Streamlit: i widget non ereditano sempre il wrapper HTML */
+        [data-testid="stButton"] > button {
+            background:linear-gradient(135deg,#102b50,#174a78)!important;
+            color:#ffffff!important;border:1px solid #2d5b83!important;
+            border-radius:13px!important;min-height:52px!important;
+            font-weight:900!important;box-shadow:0 4px 12px rgba(16,43,80,.12)!important;
+        }
+        [data-testid="stButton"] > button p,
+        [data-testid="stButton"] > button span {color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;}
+        [data-testid="stButton"] > button:hover {
+            background:linear-gradient(135deg,#087e69,#0a9b7c)!important;border-color:#087e69!important;
+        }
+        [data-testid="stButton"] > button:focus:not(:active) {border:2px solid #0a9b7c!important;}
+        [data-baseweb="select"] {background:#ffffff!important;color:#10243a!important;}
+        [data-baseweb="select"] > div {background:#ffffff!important;border:2px solid #7189a2!important;}
+        [data-baseweb="select"] [class*="singleValue"],
+        [data-baseweb="select"] [class*="placeholder"],
+        [data-baseweb="select"] [class*="valueContainer"] *,
+        [data-baseweb="select"] input {
+            color:#10243a!important;-webkit-text-fill-color:#10243a!important;opacity:1!important;
+        }
+        [data-baseweb="popover"] [role="option"] *,
+        [role="listbox"] [role="option"] * {
+            color:#10243a!important;-webkit-text-fill-color:#10243a!important;
+        }
         @media(max-width:700px) {
             [data-testid="stSelectbox"] [data-baseweb="select"] > div {min-height:54px!important;}
             [data-baseweb="popover"] [role="option"] {min-height:46px!important;padding-top:11px!important;padding-bottom:11px!important;}
