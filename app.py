@@ -464,6 +464,53 @@ st.markdown(
         .wp-home-nav [data-testid="stButton"] button p {color:#ffffff!important;}
         .wp-home-nav [data-testid="stButton"] button:hover {background:#087e69!important;}
         }
+
+        /* Ultimo override mirato ai menu: il tema sportsbook resta invariato,
+           ma il testo del valore e del placeholder deve essere leggibile su mobile. */
+        html body [data-testid="stSelectbox"] [data-baseweb="select"],
+        html body [data-testid="stSelectbox"] [data-baseweb="select"] > div,
+        html body [data-testid="stSelectbox"] [role="combobox"] {
+            background-color:#ffffff!important;
+            color:#102b50!important;
+            border-color:#8da2b8!important;
+            opacity:1!important;
+        }
+        html body [data-testid="stSelectbox"] [data-baseweb="select"] *,
+        html body [data-testid="stSelectbox"] [role="combobox"] * {
+            color:#102b50!important;
+            -webkit-text-fill-color:#102b50!important;
+            opacity:1!important;
+            text-shadow:none!important;
+        }
+        html body [data-testid="stSelectbox"] input,
+        html body [data-testid="stSelectbox"] input::placeholder {
+            color:#102b50!important;
+            -webkit-text-fill-color:#102b50!important;
+            opacity:1!important;
+        }
+        html body [data-baseweb="popover"],
+        html body [data-baseweb="popover"] [data-baseweb="menu"],
+        html body [data-baseweb="popover"] [role="listbox"] {
+            background:#ffffff!important;
+            color:#102b50!important;
+            opacity:1!important;
+        }
+        html body [data-baseweb="popover"] [role="option"],
+        html body [data-baseweb="popover"] [role="option"] *,
+        html body [data-baseweb="menu"] li,
+        html body [data-baseweb="menu"] li * {
+            background:#ffffff!important;
+            color:#102b50!important;
+            -webkit-text-fill-color:#102b50!important;
+            opacity:1!important;
+            text-shadow:none!important;
+        }
+        html body [data-baseweb="popover"] [role="option"]:hover,
+        html body [data-baseweb="popover"] [role="option"][aria-selected="true"] {
+            background:#e2f5ef!important;
+            color:#075b50!important;
+            -webkit-text-fill-color:#075b50!important;
+        }
     </style>
     """,
     unsafe_allow_html=True,
