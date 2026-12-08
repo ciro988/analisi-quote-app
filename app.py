@@ -130,7 +130,49 @@ HIGHLIGHTLY_API_KEY = get_secret("HIGHLIGHTLY_API_KEY") or get_secret("SPORTAPI_
 
 
 # ==============================================================================
-# 3. COSTANTI & UTILITY
+# 3. BANNER + OROLOGIO REAL-TIME
+# ==============================================================================
+def render_banner() -> None:
+    now_str = datetime.now(ROME_TZ).strftime("%d/%m/%Y · %H:%M:%S")
+    st.markdown(
+        f"""
+        <div class="qr-banner">
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
+                <div>
+                    <div class="qr-badge">⚡ QUOTARADAR 3-API · HIGHLIGHTLY + THE ODDS API + GROQ IA</div>
+                    <h1 class="qr-title">⚽ QuotaRadar</h1>
+                    <p class="qr-sub">Risultati precedenti, statistiche giocatori nei match (ammonizioni, espulsioni, tiri totali & in porta), statistiche rosa, pronostici per evento con quota & pronostico IA.</p>
+                </div>
+                <div id="qr-live-clock" style="background:rgba(2,6,23,0.65); border:1px solid rgba(255,255,255,0.28); color:#ffffff; padding:7px 14px; border-radius:999px; font-family:monospace; font-weight:700; font-size:0.88rem;">
+                    🕒 Ora: {now_str}
+                </div>
+            </div>
+        </div>
+        <script>
+            (function() {{
+                function tickClock() {{
+                    const el = document.getElementById("qr-live-clock");
+                    if (!el) return;
+                    const now = new Date();
+                    const s = new Intl.DateTimeFormat("it-IT", {{
+                        timeZone: "Europe/Rome",
+                        day: "2-digit", month: "2-digit", year: "numeric",
+                        hour: "2-digit", minute: "2-digit", second: "2-digit"
+                    }}).format(now).replace(", ", " · ");
+                    el.textContent = "🕒 Ora: " + s;
+                }}
+                tickClock();
+                if (window.__qrClockTimer) clearInterval(window.__qrClockTimer);
+                window.__qrClockTimer = setInterval(tickClock, 1000);
+            }})();
+        </script>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
+# ==============================================================================
+# 4. COSTANTI & UTILITY
 # ==============================================================================
 COMPETITIONS = [
     ("Serie A", "Italy", "Serie A", "soccer_italy_serie_a"),
@@ -161,13 +203,8 @@ def norm_text(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", txt.lower()).strip()
 
 
-def is_goalkeeper(role: str) -> bool:
-    r = (role or "").strip().upper()
-    return any(tok in r for tok in ("GK", "GOALKEEPER", "PORTIERE")) or r == "G"
-
-
 # ==============================================================================
-# 4. CLIENT HIGHLIGHTLY & THE ODDS API
+# 5. CLIENT HIGHLIGHTLY & THE ODDS API
 # ==============================================================================
 HL_BASE = "https://soccer.highlightly.net"
 
@@ -399,7 +436,7 @@ def resolve_team_id(team_name: str, api_key: str) -> str:
 
 
 # ==============================================================================
-# 5. RISULTATI PRECEDENTI & STATISTICHE GIOCATORI (PER MATCH GIOCATO + ROSA)
+# 6. RISULTATI PRECEDENTI & STATISTICHE GIOCATORI (PER MATCH GIOCATO + ROSA)
 # ==============================================================================
 @st.cache_data(ttl=300, show_spinner=False)
 def get_previous_matches_and_player_logs(
@@ -409,12 +446,6 @@ def get_previous_matches_and_player_logs(
     api_key: str,
     max_matches: int = 5,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]]]:
-    """
-    Restituisce:
-    1) previous_matches: risultati precedenti della squadra + statistiche di squadra del match
-    2) match_player_logs: statistiche dei giocatori nelle singole partite giocate (ammonizioni, espulsioni, tiri totali, tiri in porta, gol, assist, minuti)
-    3) squad_summary: statistiche aggregate dei giocatori in rosa
-    """
     if not api_key:
         return [], [], []
 
@@ -606,7 +637,7 @@ def get_previous_matches_and_player_logs(
 
 
 # ==============================================================================
-# 6. GENERATORE PRONOSTICI PER OGNI EVENTO & PRONOSTICO IA PIÙ FATTIBILE
+# 7. GENERATORE PRONOSTICI PER OGNI EVENTO & PRONOSTICO IA PIÙ FATTIBILE
 # ==============================================================================
 def build_event_predictions(
     hn: str,
@@ -665,7 +696,6 @@ def build_event_predictions(
     )
 
     exp_goals = avg_h_gf + avg_a_gf
-    # Esito 1X2 / Doppia Chance
     h_strength = (avg_h_gf + avg_a_gs) + 0.25
     a_strength = (avg_a_gf + avg_h_gs)
     tot_str = max(0.5, h_strength + a_strength)
@@ -678,15 +708,9 @@ def build_event_predictions(
         sel_1x2 = f"2 ({an}) o Doppia Chance X2"
         prob_1x2 = min(88.0, round(p_2 + 10.0, 1))
 
-    # Over / Under Gol & Gol/NoGol
-    if exp_goals >= 2.5:
-        sel_gol = "Over 1.5 Gol (oppure Over 2.5 se quota alta)"
-        prob_gol = min(89.0, round(62.0 + (exp_goals - 2.2) * 10.0, 1))
-    else:
-        sel_gol = "Over 1.5 Gol"
-        prob_gol = max(58.0, min(80.0, round(55.0 + exp_goals * 8.0, 1)))
+    sel_gol = "Over 1.5 Gol" if exp_goals < 2.5 else "Over 1.5 Gol (o Over 2.5 Gol)"
+    prob_gol = min(89.0, max(60.0, round(62.0 + (exp_goals - 2.0) * 9.0, 1)))
 
-    # Over 0.5 Squadre
     p_h05 = min(92.0, max(55.0, round(52.0 + avg_h_gf * 18.0, 1)))
     p_a05 = min(92.0, max(55.0, round(52.0 + avg_a_gf * 18.0, 1)))
     if p_h05 >= p_a05:
@@ -696,19 +720,15 @@ def build_event_predictions(
         sel_05 = f"{an} Over 0.5 Gol"
         prob_05 = p_a05
 
-    # Corner
     sel_cor = "Over 8.5 Corner" if avg_corners >= 8.8 else "Under 10.5 Corner"
     prob_cor = min(86.0, max(60.0, round(60.0 + abs(avg_corners - 9.0) * 4.5, 1)))
 
-    # Tiri Totali & Tiri in Porta
     sel_sot = "Over 7.5 Tiri in Porta Totali" if avg_sot >= 7.5 else "Over 19.5 Tiri Totali"
     prob_sot = min(85.0, max(60.0, round(61.0 + max(0.0, avg_sot - 6.5) * 4.0, 1)))
 
-    # Cartellini
     sel_card = "Over 3.5 Cartellini" if avg_cards >= 3.6 else "Under 5.5 Cartellini"
     prob_card = min(84.0, max(60.0, round(60.0 + abs(avg_cards - 3.6) * 5.0, 1)))
 
-    # Controllo eventuale quota reale da The Odds API
     real_odd_hint = ""
     for ev in odds_events or []:
         if norm_text(hn)[:5] in norm_text(ev.get("home_team") or "") and norm_text(an)[:5] in norm_text(ev.get("away_team") or ""):
@@ -822,7 +842,7 @@ def ask_groq_best_pick(prompt: str, groq_key: str) -> str:
 
 
 # ==============================================================================
-# 7. INTERFACCIA PRINCIPALE (SENZA MOSTRARE KEY)
+# 8. INTERFACCIA PRINCIPALE (SENZA MOSTRARE KEY)
 # ==============================================================================
 with st.sidebar:
     st.title("⚙️ Stato Servizi")
@@ -889,9 +909,6 @@ tab_prev, tab_squad, tab_events_ia = st.tabs(
     ]
 )
 
-# ==============================================================================
-# STEP 1: RISULTATI PRECEDENTI + STATISTICHE GIOCATORI NELLE PARTITE GIOCATE
-# ==============================================================================
 with tab_prev:
     st.markdown('<div class="qr-box"><div class="qr-box-title">📜 Risultati Precedenti delle Squadre</div>', unsafe_allow_html=True)
     p_left, p_right = st.columns(2)
@@ -928,10 +945,6 @@ with tab_prev:
             st.info("Nessun log giocatori nei match precedenti per l'ospite.")
     st.markdown("</div>", unsafe_allow_html=True)
 
-
-# ==============================================================================
-# STEP 2: STATISTICHE DEI GIOCATORI IN ROSA
-# ==============================================================================
 with tab_squad:
     st.markdown('<div class="qr-box"><div class="qr-box-title">👥 Statistiche dei Giocatori in Rosa</div>', unsafe_allow_html=True)
     s_left, s_right = st.columns(2)
@@ -949,10 +962,6 @@ with tab_squad:
             st.info("Statistiche giocatori in rosa non disponibili per l'ospite.")
     st.markdown("</div>", unsafe_allow_html=True)
 
-
-# ==============================================================================
-# STEP 3: PRONOSTICI PER OGNI EVENTO, QUOTA & PRONOSTICO IA PIÙ FATTIBILE
-# ==============================================================================
 with tab_events_ia:
     st.markdown(
         '<div class="qr-box"><div class="qr-box-title">📊 Pronostici per Ogni Evento e Sezione (Probabilità % e Quota Indicativa)</div>',
