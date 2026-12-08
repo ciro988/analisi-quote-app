@@ -51,3 +51,75 @@ class PredictionEngineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OddsHelperTests(unittest.TestCase):
+    def setUp(self):
+        from odds_helpers import odds_api_double_chance_candidates, build_double_chance_accumulator
+        self.candidates_fn = odds_api_double_chance_candidates
+        self.accumulator_fn = build_double_chance_accumulator
+
+    def test_derives_margin_free_double_chance_from_complete_h2h(self):
+        event = {
+            "home_team": "Home FC",
+            "away_team": "Away FC",
+            "commence_time": "2026-12-09T20:00:00Z",
+            "bookmakers": [{
+                "title": "ExampleBook",
+                "markets": [{
+                    "key": "h2h",
+                    "outcomes": [
+                        {"name": "Home FC", "price": 2.0},
+                        {"name": "Draw", "price": 3.5},
+                        {"name": "Away FC", "price": 4.0},
+                    ],
+                }],
+            }],
+        }
+        rows = self.candidates_fn([event], start_date="2026-12-08")
+        self.assertEqual({row["Selezione"] for row in rows}, {"1X", "12", "X2"})
+        self.assertTrue(all(row["Quota"] > 1 for row in rows))
+        self.assertTrue(all("teorica" in row["Categoria"].lower() for row in rows))
+
+    def test_does_not_invent_double_chance_when_draw_is_missing(self):
+        event = {
+            "home_team": "Home FC",
+            "away_team": "Away FC",
+            "commence_time": "2026-12-09T20:00:00Z",
+            "bookmakers": [{
+                "title": "ExampleBook",
+                "markets": [{
+                    "key": "h2h",
+                    "outcomes": [
+                        {"name": "Home FC", "price": 2.0},
+                        {"name": "Away FC", "price": 4.0},
+                    ],
+                }],
+            }],
+        }
+        self.assertEqual(self.candidates_fn([event]), [])
+
+    def test_accumulator_calculates_stake_return_for_up_to_four_matches(self):
+        events = []
+        for index in range(4):
+            events.append({
+                "home_team": f"Home {index}",
+                "away_team": f"Away {index}",
+                "commence_time": f"2026-12-{9 + index:02d}T20:00:00Z",
+                "bookmakers": [{
+                    "title": "ExampleBook",
+                    "markets": [{
+                        "key": "h2h",
+                        "outcomes": [
+                            {"name": f"Home {index}", "price": 2.0},
+                            {"name": "Draw", "price": 3.5},
+                            {"name": f"Away {index}", "price": 4.0},
+                        ],
+                    }],
+                }],
+            })
+        rows = self.candidates_fn(events)
+        result = self.accumulator_fn(rows, 10.0, max_legs=4)
+        self.assertIsNotNone(result)
+        self.assertEqual(result["Numero partite"], 4)
+        self.assertAlmostEqual(result["Ritorno lordo teorico"], 10.0 * result["Quota complessiva equa"], places=2)
