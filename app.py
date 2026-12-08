@@ -249,6 +249,53 @@ st.markdown(
         [data-testid="stExpander"] { background:#0d1b2b!important;border:1px solid #294158!important;border-radius:12px!important; }
         .qr-status-pill { background:#092e2c!important;border:1px solid #167b69!important;color:#6ee7bd!important; }
         @media(max-width:700px){.block-container{padding-left:.65rem!important;padding-right:.65rem!important}.qr-banner{padding:16px!important}.wp-visuals{display:none!important}div[data-testid="stRadio"] label{padding:.42rem .55rem!important;font-size:.78rem!important}}
+
+
+        /* Leggibilità menu a tendina: testo chiaro su superfici scure */
+        div[data-testid="stSelectbox"] [data-baseweb="select"] > div {
+            background-color: #071321 !important;
+            border: 1px solid #52718f !important;
+        }
+        div[data-testid="stSelectbox"] [data-baseweb="select"] *,
+        div[data-testid="stSelectbox"] [data-baseweb="select"] input {
+            color: #f7fbff !important;
+            -webkit-text-fill-color: #f7fbff !important;
+            opacity: 1 !important;
+        }
+        div[data-testid="stSelectbox"] [data-baseweb="select"] input::placeholder {
+            color: #b7c8da !important;
+            -webkit-text-fill-color: #b7c8da !important;
+            opacity: 1 !important;
+        }
+        /* Il menu delle opzioni viene renderizzato fuori dal contenitore dello selectbox */
+        [data-baseweb="popover"],
+        [data-baseweb="popover"] > div,
+        [data-baseweb="menu"],
+        [role="listbox"] {
+            background: #102238 !important;
+            color: #f7fbff !important;
+            border: 1px solid #42617e !important;
+        }
+        [role="option"],
+        [data-baseweb="menu"] li {
+            background: #102238 !important;
+            color: #f7fbff !important;
+            -webkit-text-fill-color: #f7fbff !important;
+            opacity: 1 !important;
+            font-weight: 600 !important;
+        }
+        [role="option"]:hover,
+        [role="option"][aria-selected="true"],
+        [data-baseweb="menu"] li:hover {
+            background: #174b55 !important;
+            color: #ffffff !important;
+            -webkit-text-fill-color: #ffffff !important;
+        }
+        [data-baseweb="popover"] [data-baseweb="menu"] *,
+        [role="listbox"] * {
+            color: #f7fbff !important;
+            -webkit-text-fill-color: #f7fbff !important;
+        }
     </style>
     """,
     unsafe_allow_html=True,
