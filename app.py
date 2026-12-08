@@ -3368,9 +3368,9 @@ st.markdown(
     <div class="wp-match-hero">
         <div class="wp-match-kicker">⚽ EVENTO SELEZIONATO · {lg_info.get("name") or t_league}</div>
         <div class="wp-match-teams">
-            <div class="wp-match-team"><span class="wp-team-side">CASA</span><strong>{hn}</strong></div>
+            <div class="wp-match-team"><span class="wp-team-side" style="color:#d5e4f2!important;-webkit-text-fill-color:#d5e4f2!important">CASA</span><strong style="color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;text-shadow:0 1px 2px #06182c">{hn}</strong></div>
             <div class="wp-match-versus">VS</div>
-            <div class="wp-match-team wp-match-away"><span class="wp-team-side">TRASFERTA</span><strong>{an}</strong></div>
+            <div class="wp-match-team wp-match-away"><span class="wp-team-side" style="color:#d5e4f2!important;-webkit-text-fill-color:#d5e4f2!important">TRASFERTA</span><strong style="color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;text-shadow:0 1px 2px #06182c">{an}</strong></div>
         </div>
         <div class="wp-match-meta">📅 {m_date or "Data non disponibile"} <span>·</span> 🎯 {market_menu_label(selected_menu_item)}</div>
     </div>
