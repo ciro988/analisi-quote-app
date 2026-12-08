@@ -346,6 +346,8 @@ st.markdown(
             div[data-testid="stSelectbox"] label {font-size:.72rem!important;}
             .stButton>button {min-height:46px!important;}
 
+        }
+        
         /* Contrasto definitivo: regole dopo i vecchi temi in conflitto */
         .stApp,[data-testid="stAppViewContainer"] {background:#071321!important;color:#eaf2fb!important;}
         [data-testid="stAppViewContainer"] .stMarkdown,
@@ -372,6 +374,48 @@ st.markdown(
             [data-testid="stSelectbox"] [data-baseweb="select"] {min-height:48px!important;}
             [role="option"] {min-height:44px!important;padding-top:10px!important;padding-bottom:10px!important;}
         }
+
+        /* WINPULSE sportsbook skin: chiaro, alto contrasto, con header navy */
+        .stApp,[data-testid="stAppViewContainer"] {background:#f1f4f8!important;color:#142238!important;}
+        [data-testid="stHeader"] {background:#102b50!important;}
+        [data-testid="stAppViewContainer"] .stMarkdown,
+        [data-testid="stAppViewContainer"] .stMarkdown p,
+        [data-testid="stAppViewContainer"] .stMarkdown li,
+        [data-testid="stAppViewContainer"] .stMarkdown strong,
+        [data-testid="stAppViewContainer"] .stText,
+        [data-testid="stAppViewContainer"] [data-testid="stCaptionContainer"],
+        [data-testid="stAppViewContainer"] label,
+        [data-testid="stAppViewContainer"] [data-testid="stWidgetLabel"] p {color:#142238!important;}
+        .qr-banner {background:linear-gradient(115deg,#102b50,#174a78 65%,#087e69)!important;border:0!important;border-radius:0 0 20px 20px!important;}
+        .qr-banner .qr-title,.qr-banner .qr-sub,.qr-banner .qr-badge,.qr-banner #qr-live-clock {color:#fff!important;}
+        .qr-box {background:#fff!important;border:1px solid #d8e0e9!important;border-radius:16px!important;box-shadow:0 5px 18px rgba(13,36,62,.07)!important;color:#142238!important;}
+        .qr-box-title {color:#102b50!important;font-weight:900!important;}
+        [data-testid="stSelectbox"] label,[data-testid="stTextInput"] label,[data-testid="stNumberInput"] label {color:#18314d!important;font-weight:800!important;}
+        [data-testid="stSelectbox"] [data-baseweb="select"] > div {background:#fff!important;border:1.5px solid #aebed0!important;min-height:48px!important;}
+        [data-testid="stSelectbox"] [data-baseweb="select"] *,
+        [data-testid="stSelectbox"] [data-baseweb="select"] input {color:#12243a!important;-webkit-text-fill-color:#12243a!important;opacity:1!important;}
+        [data-baseweb="popover"],[data-baseweb="popover"] > div,[data-baseweb="menu"],[role="listbox"] {background:#fff!important;color:#12243a!important;border:1px solid #aebed0!important;box-shadow:0 12px 30px #102b5026!important;}
+        [role="option"],[data-baseweb="menu"] li,[role="option"] *,[data-baseweb="menu"] li * {background:#fff!important;color:#12243a!important;-webkit-text-fill-color:#12243a!important;opacity:1!important;font-weight:650!important;}
+        [role="option"]:hover,[role="option"][aria-selected="true"],[data-baseweb="menu"] li:hover {background:#e2f5ef!important;color:#075b50!important;-webkit-text-fill-color:#075b50!important;}
+        [data-testid="stTextInput"] input,[data-testid="stNumberInput"] input,[data-testid="stDateInput"] input,[data-testid="stTextArea"] textarea {background:#fff!important;color:#12243a!important;-webkit-text-fill-color:#12243a!important;border:1px solid #aebed0!important;}
+        [data-testid="stRadio"] label {background:#fff!important;border:1px solid #cbd6e2!important;border-radius:12px!important;padding:9px 12px!important;}
+        [data-testid="stRadio"] label p {color:#18314d!important;font-weight:800!important;}
+        [data-testid="stRadio"] label:has(input:checked) {background:#0b8d72!important;border-color:#0b8d72!important;}
+        [data-testid="stRadio"] label:has(input:checked) p {color:#fff!important;}
+        .wp-home-nav [data-testid="stButton"] button {background:#102b50!important;color:#fff!important;border:1px solid #244e78!important;border-radius:12px!important;min-height:48px!important;font-weight:850!important;}
+        .wp-home-nav [data-testid="stButton"] button:hover {background:#087e69!important;border-color:#087e69!important;}
+        .wp-event-card {background:#fff;border:1px solid #d9e2ec;border-radius:14px;padding:13px 14px;margin:6px 0;box-shadow:0 4px 12px rgba(16,43,80,.06);color:#142238;}
+        .wp-event-league {font-size:.68rem;color:#087e69;font-weight:900;letter-spacing:.07em;text-transform:uppercase;margin-bottom:8px;}
+        .wp-event-teams {font-size:.96rem;font-weight:850;color:#102b50;line-height:1.5;}
+        .wp-event-date {font-size:.75rem;color:#60758c;margin-top:6px;font-weight:650;}
+        .wp-match-hero {background:linear-gradient(125deg,#102b50,#174a78)!important;border:0!important;}
+        .wp-match-hero * {color:#fff!important;}
+        .stButton>button {border-radius:11px!important;font-weight:800!important;}
+        @media(max-width:700px) {
+            .block-container {padding-left:.55rem!important;padding-right:.55rem!important;padding-top:.45rem!important;}
+            .qr-banner {padding:15px!important;}
+            .wp-home-nav [data-testid="stButton"] button {font-size:.78rem!important;padding:7px 3px!important;}
+            .wp-event-card {padding:11px!important;}
         }
     </style>
     """,
@@ -2838,7 +2882,23 @@ with st.sidebar:
     auto_step_enabled = st.toggle("Auto-aggiornamento continuo", value=False, key="tgl_auto_step")
     step_interval_sec = st.slider("Intervallo (secondi)", min_value=15, max_value=120, value=30, step=5, key="sld_step_sec")
 
+
 render_banner(cur_lbl_init)
+
+st.markdown('<div class="wp-home-nav">', unsafe_allow_html=True)
+nav_cols = st.columns(4)
+nav_targets = [
+    ("🏠 HOME", "Classifica Aggiornata"),
+    ("⚽ PARTITE", "Prossime Partite"),
+    ("📊 STATISTICHE", "Statistiche Squadre Casa/Trasferta"),
+    ("🧾 SCHEDINA", "Generatore Scommessa"),
+]
+for nav_col, (nav_label, nav_target) in zip(nav_cols, nav_targets):
+    with nav_col:
+        if st.button(nav_label, key="wp_nav_" + nav_target, use_container_width=True):
+            st.session_state["sb_stat_section"] = nav_target
+            st.rerun()
+st.markdown('</div>', unsafe_allow_html=True)
 
 st.markdown(
     """
@@ -3013,8 +3073,25 @@ with c3:
 
 st.markdown("</div>", unsafe_allow_html=True)
 
-if not chosen_key or not selected_menu_item:
-    st.info("Seleziona una partita e un mercato per aprire il pannello di analisi.")
+
+if not chosen_key:
+    st.markdown("### ⚽ Partite in programma")
+    st.caption("Seleziona una partita dal menu qui sopra per aprire quote, mercati e analisi. Le partite mostrate provengono dai dati disponibili.")
+    event_cols = st.columns(2)
+    for idx, fixture in enumerate(pool[:8]):
+        home_name = get_side_info(fixture, "home")[0] or "Squadra casa"
+        away_name = get_side_info(fixture, "away")[0] or "Squadra ospite"
+        fixture_date = get_m_date(fixture) or "Data non disponibile"
+        with event_cols[idx % 2]:
+            st.markdown(
+                f'<div class="wp-event-card"><div class="wp-event-league">{lg_info.get("name") or t_league}</div><div class="wp-event-teams">{home_name}<br>VS<br>{away_name}</div><div class="wp-event-date">📅 {fixture_date}</div></div>',
+                unsafe_allow_html=True,
+            )
+    st.info("Scegli una partita dal menu «Partita in programma» per continuare.")
+    st.stop()
+
+if not selected_menu_item:
+    st.info("Partita selezionata. Ora scegli un mercato dal menu «Mercato da analizzare» per visualizzare quote e statistiche.")
     st.stop()
 
 hn, hid, an, aid, m_date = m_map[chosen_key]
