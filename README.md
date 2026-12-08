@@ -41,3 +41,7 @@ Add the secret in Streamlit as:
 ```toml
 FOOTBALL_CHARTS_API_KEY = "your_key_here"
 ```
+
+
+## Brand
+WINPULSE — Football Intelligence. Piattaforma di analisi calcistica con dati verificabili, statistiche di squadra e giocatori e copertura dei principali campionati europei. Le informazioni statistiche non costituiscono garanzie di risultato né consigli di scommessa.

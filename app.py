@@ -20,7 +20,7 @@ from prediction_engine import market_recommendation, shortlist_matches
 # 1. CONFIGURAZIONE PAGINA & STILE QUOTARADAR
 # ==============================================================================
 st.set_page_config(
-    page_title="QuotaRadar — Football Analytics Dashboard",
+    page_title="WINPULSE — Football Intelligence",
     page_icon="⚽",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -51,9 +51,9 @@ st.markdown(
         }
         .qr-badge {
             display: inline-block;
-            background: rgba(16, 185, 129, 0.22);
-            border: 1px solid rgba(110, 231, 183, 0.45);
-            color: #a7f3d0;
+            background: rgba(190, 242, 100, 0.18);
+            border: 1px solid rgba(190, 242, 100, 0.48);
+            color: #d9f99d;
             font-size: 0.72rem;
             font-weight: 800;
             letter-spacing: 0.06em;
@@ -160,19 +160,19 @@ st.markdown(
             background-color: #06665f !important;
         }
 
-        /* QuotaRadar 2026: interfaccia analytics responsive */
+        /* WINPULSE: interfaccia football intelligence responsive */
         :root { color-scheme: light; }
         .stApp { background: #f3f6fb !important; color: #172338 !important; }
         [data-testid="stHeader"] { background: rgba(243,246,251,.92) !important; }
         .block-container { max-width: 1540px !important; padding-top: 1.15rem !important; }
         .qr-banner {
             background: radial-gradient(circle at 88% 12%, rgba(32,201,151,.22), transparent 28%),
-                        linear-gradient(118deg,#081426 0%,#102d49 58%,#075c5a 100%) !important;
+                        linear-gradient(105deg,rgba(5,12,25,.97) 0%,rgba(5,24,39,.88) 48%,rgba(5,35,42,.58) 100%), url("https://images.unsplash.com/photo-1772707763637-b33140951647?auto=format&fit=crop&fm=jpg&q=80&w=2200") center 48% / cover no-repeat !important;
             border: 1px solid rgba(115,230,202,.28) !important;
             border-radius: 22px !important; padding: 24px 26px !important;
             box-shadow: 0 18px 42px rgba(9,26,48,.18) !important;
         }
-        .qr-title { letter-spacing: -.045em !important; font-size: clamp(1.8rem,4vw,2.55rem) !important; }
+        .qr-title { color:#f8fafc !important; text-shadow:0 2px 18px rgba(0,0,0,.28); letter-spacing: -.045em !important; font-size: clamp(1.8rem,4vw,2.55rem) !important; }
         .qr-sub { max-width: 760px; line-height: 1.55 !important; color: #d7e5f2 !important; }
         .qr-box, div[data-testid="stVerticalBlockBorderWrapper"] {
             border-radius: 18px !important; border: 1px solid #dce5ef !important;
@@ -200,15 +200,15 @@ st.markdown(
             padding: .48rem .78rem; font-weight: 750; color: #334963 !important;
         }
         div[data-testid="stRadio"] label:has(input:checked) {
-            background: #0c746d !important; border-color: #0c746d !important; color: white !important;
+            background: #84cc16 !important; border-color: #84cc16 !important; color: #102014 !important;
         }
         div[data-testid="stRadio"] label:has(input:checked) p { color: white !important; }
         .stButton > button {
-            background: linear-gradient(115deg,#087e72,#0b9585) !important;
+            background: linear-gradient(115deg,#84cc16,#bef264) !important; color:#102014 !important;
             border: 0 !important; border-radius: 11px !important; min-height: 43px !important;
             font-weight: 800 !important; box-shadow: 0 5px 13px rgba(8,126,114,.16);
         }
-        .stButton > button:hover { background: #075f5a !important; transform: translateY(-1px); }
+        .stButton > button:hover { background: #65a30d !important; color:#fff !important; transform: translateY(-1px); }
         [data-testid="stDataFrame"], [data-testid="stTable"] {
             border: 1px solid #e0e8f1; border-radius: 13px; overflow: hidden;
         }
@@ -218,6 +218,7 @@ st.markdown(
             .block-container { padding-left: .8rem !important; padding-right: .8rem !important; }
             .qr-banner { padding: 18px !important; border-radius: 16px !important; }
             .qr-box { padding: 13px !important; }
+            .wp-visuals { display:none !important; }
             div[data-testid="stRadio"] > div { flex-wrap: wrap !important; }
             div[data-testid="stRadio"] label { padding: .38rem .55rem; font-size: .82rem; }
         }
@@ -279,9 +280,13 @@ def render_banner(season_label: str = "") -> None:
         <div class="qr-banner">
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
                 <div>
-                    <div class="qr-badge">⚡ QUOTARADAR · FOOTBALL ANALYTICS · STAGIONE {s_lbl}</div>
-                    <h1 class="qr-title">⚽ QuotaRadar</h1>
-                    <p class="qr-sub">Dashboard calcistica: classifiche, forma, statistiche squadra e giocatori, mercati supportati e quote reali disponibili.</p>
+                    <div class="qr-badge">⚡ WINPULSE · FOOTBALL INTELLIGENCE · STAGIONE {s_lbl}</div>
+                    <h1 class="qr-title">⚽ WINPULSE</h1>
+                    <p class="qr-sub">Football intelligence: forma, dati delle squadre e dei giocatori, tiri in porta e statistiche verificabili dei principali campionati europei.</p>
+                </div>
+                <div class="wp-visuals" style="display:flex;gap:10px;align-items:center;">
+                    <img src="https://images.unsplash.com/photo-1772707763637-b33140951647?auto=format&fit=crop&w=520&q=75" alt="Calciatori in campo sotto le luci dello stadio" style="width:118px;height:82px;object-fit:cover;border-radius:12px;border:1px solid rgba(217,249,157,.45);box-shadow:0 8px 20px rgba(0,0,0,.24);"/>
+                    <img src="https://images.unsplash.com/photo-1745997632578-d973c2cec775?auto=format&fit=crop&w=520&q=75" alt="Partita di calcio in uno stadio illuminato" style="width:118px;height:82px;object-fit:cover;border-radius:12px;border:1px solid rgba(217,249,157,.45);box-shadow:0 8px 20px rgba(0,0,0,.24);"/>
                 </div>
                 <div id="qr-live-clock" style="background:rgba(2,6,23,0.72); border:1px solid rgba(110,231,183,0.45); color:#ecfdf5; padding:8px 16px; border-radius:999px; font-family:monospace; font-weight:800; font-size:0.94rem;">
                     🕒 Ora: {now_str}
@@ -510,7 +515,7 @@ def sportapi_get(path: str, params_json: str = "{}", api_key: str = "", sync_tic
     for idx_v, auth_hdr in enumerate(auth_variants):
         headers = {
             "Accept": "application/json",
-            "User-Agent": "QuotaRadar/4.5",
+            "User-Agent": "WINPULSE/1.0",
             **auth_hdr,
         }
         try:
