@@ -6,15 +6,31 @@ statistics when those inputs are unavailable.
 """
 from __future__ import annotations
 
-from math import exp, factorial
+from math import exp, factorial, isfinite
 from typing import Any, Dict, List, Optional
 
 
 def _num(value: Any) -> float:
+    """Convert optional numeric values; missing/invalid values are not evidence."""
     try:
-        return max(0.0, float(value or 0))
+        number = float(value)
+        return max(0.0, number) if isfinite(number) else 0.0
     except (TypeError, ValueError):
         return 0.0
+
+
+def _valid_stat(row: Dict[str, Any], key: str) -> Optional[float]:
+    """Return a real non-negative statistic, or None when absent/invalid."""
+    value = row.get(key)
+    if value is None or (isinstance(value, str) and not value.strip()):
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if not isfinite(number) or number < 0:
+        return None
+    return number
 
 
 def _poisson(lam: float, limit: int = 12) -> List[float]:
@@ -26,18 +42,20 @@ def _poisson(lam: float, limit: int = 12) -> List[float]:
 
 def estimate_match(home: Dict[str, Any], away: Dict[str, Any]) -> Dict[str, Any]:
     """Estimate full-time 1X2, totals and BTTS from actual season aggregates."""
-    h_pg, a_pg = _num(home.get("PG")), _num(away.get("PG"))
-    required = ("GF", "GS")
-    if h_pg < 5 or a_pg < 5 or any(home.get(k) is None for k in required) or any(
-        away.get(k) is None for k in required
+    h_pg, a_pg = _valid_stat(home, "PG"), _valid_stat(away, "PG")
+    h_gf, h_gs = _valid_stat(home, "GF"), _valid_stat(home, "GS")
+    a_gf, a_gs = _valid_stat(away, "GF"), _valid_stat(away, "GS")
+    if (
+        h_pg is None or a_pg is None or h_pg < 5 or a_pg < 5
+        or h_gf is None or h_gs is None or a_gf is None or a_gs is None
     ):
         return {
             "available": False,
-            "reason": "Dati stagionali insufficienti: servono almeno 5 partite e gol fatti/subiti per entrambe le squadre.",
+            "reason": "Dati stagionali insufficienti o non validi: servono almeno 5 partite e valori verificabili di gol fatti/subiti per entrambe le squadre.",
         }
 
-    h_attack, h_defence = _num(home["GF"]) / h_pg, _num(home["GS"]) / h_pg
-    a_attack, a_defence = _num(away["GF"]) / a_pg, _num(away["GS"]) / a_pg
+    h_attack, h_defence = h_gf / h_pg, h_gs / h_pg
+    a_attack, a_defence = a_gf / a_pg, a_gs / a_pg
 
     # Blend each team's scoring rate with the opponent's goals-conceded rate.
     lambda_home = ((h_attack + a_defence) / 2.0) * 1.08
