@@ -212,7 +212,7 @@ def render_banner(season_label: str = "") -> None:
         <div class="qr-banner">
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
                 <div>
-                    <div class="qr-badge">⚡ QUOTARADAR 3-API · STAGIONE {s_lbl} · SPORTAPI + THE ODDS API + GROQ IA</div>
+                    <div class="qr-badge">⚡ QUOTARADAR · STAGIONE {s_lbl} · SPORTAPI + HIGHLIGHTLY + THE ODDS API + GROQ IA</div>
                     <h1 class="qr-title">⚽ QuotaRadar</h1>
                     <p class="qr-sub">Classifica aggiornata volta per volta, menù a tendina voce per voce su tutti gli eventi, percentuale pronostico IA su rendimento stagionale, statistiche complete giocatori e quota indicativa.</p>
                 </div>
@@ -402,7 +402,7 @@ def sportapi_get(path: str, params_json: str = "{}", api_key: str = "", sync_tic
     url = f"{SPORTAPI_BASE}{clean_path}"
     headers = {
         "Accept": "application/json",
-        "User-Agent": "QuotaRadar/3.0",
+        "User-Agent": "QuotaRadar/3.1",
         "X-API-Key": api_key,
     }
     try:
@@ -428,6 +428,7 @@ def hl_get(path: str, params_json: str = "{}", api_key: str = "", rapid_key: str
     headers: Dict[str, str] = {"Accept": "application/json"}
     if api_key:
         headers["x-api-key"] = api_key
+        headers["x-rapidapi-key"] = api_key
     if rapid_key:
         headers["x-rapidapi-key"] = rapid_key
     try:
@@ -548,7 +549,10 @@ def get_side_info(match: dict, side: str) -> tuple[str, str]:
                 return tname, tid
         elif isinstance(sub, str) and sub:
             return sub, ""
-    return str(match.get(f"{side}_team_name") or match.get(f"{side}TeamName") or ""), str(match.get(f"{side}_team_id") or match.get(f"{side}TeamId") or "")
+    return (
+        str(match.get(f"{side}_team_name") or match.get(f"{side}TeamName") or ""),
+        str(match.get(f"{side}_team_id") or match.get(f"{side}TeamId") or ""),
+    )
 
 
 def get_m_date(match: dict) -> str:
@@ -738,7 +742,8 @@ def load_matches_merged(
                 for m in extract_rows(res):
                     if not isinstance(m, dict):
                         continue
-                    lg_m = norm_text(str(m.get("league_name") or (m.get("league") or {}).get("name") if isinstance(m.get("league"), dict) else ""))
+                    lg_raw = m.get("league_name") or ((m.get("league") or {}).get("name") if isinstance(m.get("league"), dict) else "")
+                    lg_m = norm_text(str(lg_raw or ""))
                     if league_name and lg_m and norm_text(league_name) not in lg_m and lg_m not in norm_text(league_name):
                         continue
                     _add_if_current_season(m)
@@ -1361,7 +1366,7 @@ def load_standings_sportapi(
 def resolve_team_id(team_name: str, sportapi_key: str = "", hl_api_key: str = "", rapid_key: str = "", sync_tick: int = 0) -> str:
     if not team_name:
         return ""
-    clean = re.sub(r"(AC|AS|FC|US|SS|ACF|SSC|Hellas|Calcio)", "", team_name, flags=re.I).strip()
+    clean = re.sub(r"\b(AC|AS|FC|US|SS|ACF|SSC|Hellas|Calcio)\b", "", team_name, flags=re.I).strip()
     if sportapi_key:
         for q in dict.fromkeys([team_name.strip(), clean]):
             slug = re.sub(r"[^a-z0-9]+", "-", norm_text(q)).strip("-")
@@ -2225,6 +2230,7 @@ with st.sidebar:
     st.caption(f"Stagione attiva: **{cur_lbl_init}** (dal {cur_start_init})")
     st.caption("Le chiavi API sono lette solo dai Secrets.")
     st.write("SportAPI:", "✅ Attiva" if SPORTAPI_KEY else "⚠️ Mancante")
+    st.write("Highlightly:", "✅ Attiva" if (HIGHLIGHTLY_API_KEY or RAPIDAPI_KEY) else "⚠️ Mancante")
     st.write("The Odds API:", "✅ Attiva" if ODDS_API_KEY else "⚠️ Mancante")
     st.write("Groq IA:", "✅ Attiva" if GROQ_API_KEY else "⚠️ Mancante")
     st.divider()
