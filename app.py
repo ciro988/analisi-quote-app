@@ -590,6 +590,64 @@ h1,h2,h3,h4{color:#102b50!important}
 .qr-status-pill{background:#e1f7ef!important;color:#075b50!important;border-color:#8ed8c2!important}
 @media(max-width:700px){.block-container{padding-left:.55rem!important;padding-right:.55rem!important;padding-top:.45rem!important}.qr-banner{padding:15px!important;min-height:120px!important}.qr-box{padding:12px!important}.wp-home-nav [data-testid="stButton"] button{min-height:48px!important;font-size:.78rem!important;padding:6px 3px!important}[data-testid="stMetric"]{padding:9px!important}[data-testid="stDataFrame"]{overflow-x:auto!important}}
 
+
+        /* FIX DEFINITIVO: tutti i livelli del controllo selectbox devono essere chiari.
+           Streamlit/BaseWeb applica il colore scuro anche al wrapper e alla freccia su mobile. */
+        html body div[data-testid="stSelectbox"] > div,
+        html body div[data-testid="stSelectbox"] > div > div,
+        html body div[data-testid="stSelectbox"] [data-baseweb="select"],
+        html body div[data-testid="stSelectbox"] [data-baseweb="select"] > div,
+        html body div[data-testid="stSelectbox"] [role="combobox"] {
+            background-color: #ffffff !important;
+            background: #ffffff !important;
+            color: #102b50 !important;
+            border-color: #9aacc0 !important;
+            -webkit-text-fill-color: #102b50 !important;
+            opacity: 1 !important;
+        }
+        html body div[data-testid="stSelectbox"] [data-baseweb="select"] [class*="singleValue"],
+        html body div[data-testid="stSelectbox"] [data-baseweb="select"] [class*="placeholder"],
+        html body div[data-testid="stSelectbox"] [data-baseweb="select"] [class*="input"],
+        html body div[data-testid="stSelectbox"] [data-baseweb="select"] [class*="indicator"],
+        html body div[data-testid="stSelectbox"] [data-baseweb="select"] svg {
+            background-color: #ffffff !important;
+            color: #102b50 !important;
+            fill: #102b50 !important;
+            -webkit-text-fill-color: #102b50 !important;
+            opacity: 1 !important;
+        }
+        html body div[data-testid="stSelectbox"] [data-baseweb="select"] input {
+            background: transparent !important;
+            color: #102b50 !important;
+            -webkit-text-fill-color: #102b50 !important;
+        }
+        html body [data-baseweb="popover"],
+        html body [data-baseweb="popover"] > div,
+        html body [data-baseweb="popover"] [data-baseweb="menu"],
+        html body [data-baseweb="popover"] [role="listbox"],
+        html body [role="listbox"] {
+            background: #ffffff !important;
+            color: #102b50 !important;
+            border-color: #c5d2df !important;
+        }
+        html body [data-baseweb="popover"] [role="option"],
+        html body [data-baseweb="popover"] [role="option"] *,
+        html body [role="listbox"] [role="option"],
+        html body [role="listbox"] [role="option"] * {
+            background: #ffffff !important;
+            color: #102b50 !important;
+            -webkit-text-fill-color: #102b50 !important;
+            opacity: 1 !important;
+        }
+        html body [data-baseweb="popover"] [role="option"]:hover,
+        html body [data-baseweb="popover"] [role="option"][aria-selected="true"],
+        html body [role="listbox"] [role="option"]:hover,
+        html body [role="listbox"] [role="option"][aria-selected="true"] {
+            background: #dff5ee !important;
+            color: #075b50 !important;
+            -webkit-text-fill-color: #075b50 !important;
+        }
+
 </style>
     """,
     unsafe_allow_html=True,
