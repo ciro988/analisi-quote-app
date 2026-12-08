@@ -93,7 +93,7 @@ st.markdown(
             padding: 14px 16px;
             margin-top: 10px;
         }
-        /* Menù a tendina più piccoli, con nomi ben leggibili e senza cursore di scrittura */
+        /* Menù a tendina compatti, nomi ben leggibili e senza cursore di scrittura */
         div[data-testid="stSelectbox"] label {
             font-size: 0.88rem !important;
             font-weight: 800 !important;
@@ -405,7 +405,7 @@ def resolve_league(country: str, league_name: str, api_key: str, rapid_key: str 
         "name": league_name or "Serie A",
         "country": country or "Italy",
         "season": now_yr,
-        "seasons": [now_yr, now_yr - 1],
+        "seasons": [now_yr, now_yr - 1, now_yr - 2],
     }
     if not api_key and not rapid_key:
         return fallback
@@ -443,9 +443,7 @@ def resolve_league(country: str, league_name: str, api_key: str, rapid_key: str 
                 yrs.append(int(str(raw_s)[:4]))
             except Exception:
                 pass
-        yrs = sorted(set(yrs), reverse=True)
-        if not yrs:
-            yrs = [now_yr, now_yr - 1]
+        yrs = sorted(set(yrs + [now_yr, now_yr - 1, now_yr - 2]), reverse=True)
         return {
             "id": lid,
             "name": item.get("name") or league_name or "Serie A",
@@ -532,7 +530,7 @@ def load_matches_merged(league_id: int | None, season: int, odds_events: list[di
     today_dt = datetime.now(ROME_TZ).date()
 
     if (api_key or rapid_key) and league_id:
-        for delta in range(-30, 14):
+        for delta in range(-35, 14):
             d_iso = (today_dt + timedelta(days=delta)).isoformat()
             try:
                 res = hl_get("/matches", json.dumps({"leagueId": league_id, "date": d_iso, "limit": 50}), api_key, rapid_key)
@@ -578,7 +576,6 @@ def load_matches_merged(league_id: int | None, season: int, odds_events: list[di
 
 
 def build_standings_from_matches(matches: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Calcola la classifica aggiornata dalle partite concluse se l'endpoint standings non restituisce dati aggiornati."""
     acc: Dict[str, Dict[str, Any]] = {}
     for m in matches or []:
         tup = parse_score_tuple(get_m_score(m))
@@ -615,7 +612,6 @@ def build_standings_from_matches(matches: List[Dict[str, Any]]) -> List[Dict[str
 
 
 def build_standings_from_teams_and_matches(teams_in_matches: List[Tuple[str, str]], matches: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Costruisce una tabella classifica ordinata anche quando ci sono solo le squadre in programma/giocate."""
     base = build_standings_from_matches(matches)
     seen = {norm_text(r["Squadra"]) for r in base}
     for tname, _tid in teams_in_matches:
@@ -639,6 +635,41 @@ def build_standings_from_teams_and_matches(teams_in_matches: List[Tuple[str, str
     return base
 
 
+def normalize_standings_df_rows(df: pd.DataFrame) -> List[Dict[str, Any]]:
+    rows: List[Dict[str, Any]] = []
+    for _, r in df.iterrows():
+        sq = str(r.get("Squadra") or "").strip()
+        if not sq:
+            continue
+        pg = max(0, int(to_num(r.get("PG"))))
+        v = max(0, int(to_num(r.get("V"))))
+        p = max(0, int(to_num(r.get("P"))))
+        s = max(0, int(to_num(r.get("S"))))
+        gf = max(0, int(to_num(r.get("GF"))))
+        gs = max(0, int(to_num(r.get("GS"))))
+        dr = gf - gs
+        pt_raw = r.get("Pt")
+        pt = int(to_num(pt_raw)) if (pt_raw is not None and str(pt_raw).strip() != "") else (v * 3 + p)
+        rows.append(
+            {
+                "Pos": 0,
+                "Squadra": sq,
+                "PG": pg,
+                "V": v,
+                "P": p,
+                "S": s,
+                "GF": gf,
+                "GS": gs,
+                "DR": dr,
+                "Pt": pt,
+            }
+        )
+    rows.sort(key=lambda x: (-x["Pt"], -x["DR"], -x["GF"], x["Squadra"]))
+    for idx, item in enumerate(rows, start=1):
+        item["Pos"] = idx
+    return rows
+
+
 @st.cache_data(ttl=120, show_spinner=False)
 def load_standings_hl(
     league_id: int | None,
@@ -648,15 +679,8 @@ def load_standings_hl(
     fallback_matches_json: str = "[]",
     fallback_teams_json: str = "[]",
 ) -> Tuple[List[Dict[str, Any]], int, str]:
-    """
-    Carica la classifica aggiornata del campionato per (leagueId, season).
-    Usa nell'ordine:
-      1. Highlightly /standings per le stagioni disponibili
-      2. Ricostruzione da partite giocate
-      3. Tabella squadre della competizione se disponibile
-    """
     now_yr = datetime.now(ROME_TZ).year
-    candidate_seasons = list(dict.fromkeys([s for s in (seasons or []) if s] + [now_yr, now_yr - 1]))
+    candidate_seasons = list(dict.fromkeys([s for s in (seasons or []) if s] + [now_yr, now_yr - 1, now_yr - 2]))
 
     best_api_rows: List[Dict[str, Any]] = []
     best_api_season = candidate_seasons[0] if candidate_seasons else now_yr
@@ -1448,7 +1472,7 @@ for m in all_matches:
     if an_m:
         teams_pairs_all.append([an_m, aid_m])
 
-standings_rows, standings_season, standings_source = load_standings_hl(
+raw_standings_rows, standings_season, standings_source = load_standings_hl(
     lg_id,
     lg_seasons,
     HIGHLIGHTLY_API_KEY,
@@ -1456,6 +1480,12 @@ standings_rows, standings_season, standings_source = load_standings_hl(
     fallback_matches_json=played_fb_json,
     fallback_teams_json=json.dumps(teams_pairs_all[:80], default=str),
 )
+
+# Se l'utente ha salvato o modificato una classifica aggiornata per questo campionato, la usiamo subito
+custom_stand_key = f"qr_custom_standings_{sel_comp}"
+if custom_stand_key in st.session_state and st.session_state[custom_stand_key]:
+    standings_rows = st.session_state[custom_stand_key]
+    standings_source = "Classifica Aggiornata Manuale/Salvata"
 
 today_iso = datetime.now(ROME_TZ).date().isoformat()
 upcoming = sorted(
@@ -1523,7 +1553,17 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-if st.button("🧠 Approfondisci con IA su Questo Evento"):
+b_col1, b_col2 = st.columns([1.4, 1.4])
+with b_col1:
+    deep_ai_clicked = st.button("🧠 Approfondisci con IA su Questo Evento", key="btn_deep_ai")
+with b_col2:
+    refresh_cache_clicked = st.button("🔄 Aggiorna Dati API (Senza Perdere Menù)", key="btn_refresh_api")
+
+if refresh_cache_clicked:
+    st.cache_data.clear()
+    st.rerun()
+
+if deep_ai_clicked:
     prompt = (
         f"Campionato: {lg_info.get('name')} (Stagione {standings_season}). Partita: {hn} vs {an} ({m_date}).\n"
         f"Evento selezionato: {selected_menu_item}\n"
@@ -1540,7 +1580,7 @@ if st.button("🧠 Approfondisci con IA su Questo Evento"):
 st.markdown("</div>", unsafe_allow_html=True)
 
 # ==============================================================================
-# CLASSIFICA AGGIORNATA SEMPRE VISIBILE SOTTO + SCHEDE DETTAGLIO
+# CLASSIFICA AGGIORNATA SEMPRE VISIBILE SOTTO + MODIFICA/APPLICA ALLE STATISTICHE
 # ==============================================================================
 st.markdown(
     f'<div class="qr-box"><div class="qr-box-title">🏆 Classifica Aggiornata — {lg_info.get("name")} (Stagione {standings_season} · Fonte: {standings_source})</div>',
@@ -1548,7 +1588,22 @@ st.markdown(
 )
 if standings_rows:
     df_st = pd.DataFrame(standings_rows)
-    st.dataframe(df_st, use_container_width=True, hide_index=True)
+    edited_df = st.data_editor(
+        df_st,
+        use_container_width=True,
+        hide_index=True,
+        num_rows="dynamic",
+        key=f"editor_stand_{sel_comp}",
+    )
+    ed_c1, ed_c2 = st.columns([1.2, 1.2])
+    with ed_c1:
+        if st.button("✅ Applica Classifica Aggiornata alle Statistiche", key=f"apply_stand_{sel_comp}"):
+            st.session_state[custom_stand_key] = normalize_standings_df_rows(edited_df)
+            st.rerun()
+    with ed_c2:
+        if custom_stand_key in st.session_state and st.button("↩️ Ripristina Classifica Automatica", key=f"reset_stand_{sel_comp}"):
+            del st.session_state[custom_stand_key]
+            st.rerun()
 else:
     st.info("Nessun dato classifica restituito al momento per questo campionato.")
 st.markdown("</div>", unsafe_allow_html=True)
