@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import io
 import os
 import re
 import unicodedata
@@ -184,6 +185,7 @@ SPORTAPI_KEY = get_secret("SPORTAPI_KEY")
 HIGHLIGHTLY_API_KEY = get_secret("HIGHLIGHTLY_API_KEY")
 RAPIDAPI_KEY = get_secret("RAPIDAPI_KEY")
 API_FOOTBALL_KEY = get_secret("API_FOOTBALL_KEY")
+FOOTBALL_CHARTS_API_KEY = get_secret("FOOTBALL_CHARTS_API_KEY")
 
 
 def get_current_season_bounds(now_dt: Optional[datetime] = None) -> Tuple[int, str, str]:
@@ -498,6 +500,47 @@ def hl_get(path: str, params_json: str = "{}", api_key: str = "", rapid_key: str
         raise APIError(err_msg) from exc
 
 
+
+
+# Football Charts: provider alternativo per classifiche, risultati e calendario.
+FOOTBALL_CHARTS_BASE = "https://api.football-charts.com/api/v1"
+
+def football_charts_league_code(country: str, league_name: str) -> str:
+    c, l = norm_text(country), norm_text(league_name)
+    mapping = {
+        ("italy", "serie a"): "italy1", ("italy", "serie b"): "italy2",
+        ("england", "premier league"): "premier", ("england", "championship"): "cha",
+        ("spain", "la liga"): "spain1", ("spain", "primera division"): "spain1",
+        ("germany", "bundesliga"): "germany1", ("germany", "2 bundesliga"): "germany2",
+        ("france", "ligue 1"): "france1", ("netherlands", "eredivisie"): "netherlands1",
+        ("portugal", "primeira liga"): "portugal1",
+    }
+    return mapping.get((c, l), "")
+
+@st.cache_data(ttl=900, show_spinner=False)
+def football_charts_csv(league_code: str, resource: str, season_label: str = "", api_key: str = "", sync_tick: int = 0) -> List[Dict[str, Any]]:
+    if not league_code or resource not in ("table", "fixtures", "results"):
+        return []
+    params = {"format": "csv"}
+    if resource in ("table", "results") and season_label:
+        params["season"] = season_label
+    headers = {"Accept": "text/csv"}
+    if api_key:
+        headers["Authorization"] = f"Bearer {api_key}"
+    try:
+        response = requests.get(f"{FOOTBALL_CHARTS_BASE}/leagues/{league_code}/{resource}/",
+                                params=params, headers=headers, timeout=18)
+        if response.status_code != 200:
+            _record_diag(f"Football Charts HTTP {response.status_code} su {resource}: {(response.text or '')[:120]}")
+            return []
+        frame = pd.read_csv(io.StringIO(response.text))
+        if frame.empty:
+            return []
+        frame = frame.where(pd.notna(frame), None)
+        return frame.to_dict(orient="records")
+    except Exception as exc:
+        _record_diag(f"Football Charts {resource}: {exc}")
+        return []
 
 API_FOOTBALL_BASE = "https://v3.football.api-sports.io"
 
@@ -1026,6 +1069,8 @@ def load_matches_merged(
     rapid_key: str = "",
     sync_tick: int = 0,
     skip_sportapi: bool = False,
+    football_charts_key: str = "",
+    football_charts_code: str = "",
 ) -> list[dict]:
     collected: dict[str, dict] = {}
     today_dt = datetime.now(ROME_TZ).date()
@@ -1111,6 +1156,29 @@ def load_matches_merged(
                     _add_if_current_season(m)
             except Exception:
                 pass
+
+    # Current-season fixtures/results fallback from Football Charts.
+    if football_charts_code:
+        for resource in ("fixtures", "results"):
+            rows = football_charts_csv(football_charts_code, resource, season_label, football_charts_key, sync_tick)
+            for row in rows:
+                home = str(row.get("home_team") or "").strip()
+                away = str(row.get("away_team") or "").strip()
+                match_date = str(row.get("match_date") or row.get("date") or row.get("kickoff_utc") or "")[:10]
+                if not home or not away or not match_date or not is_in_current_season(match_date, season_start_iso):
+                    continue
+                hg, ag = row.get("home_goals"), row.get("away_goals")
+                played = hg is not None and ag is not None and str(hg).strip() != "" and str(ag).strip() != ""
+                fixture = {
+                    "id": f"fc_{resource}_{match_date}_{norm_text(home)}_{norm_text(away)}",
+                    "start_time": str(row.get("kickoff_utc") or row.get("match_date") or match_date),
+                    "home_team": {"name": home, "id": ""},
+                    "away_team": {"name": away, "id": ""},
+                    "score": f"{int(float(hg))}-{int(float(ag))}" if played else "-",
+                    "status": "Conclusa" if played else str(row.get("status") or "Programmata"),
+                    "_source": "Football Charts",
+                }
+                _add_if_current_season(fixture)
 
     existing_keys = {
         (get_m_date(m), norm_text(get_side_info(m, "home")[0])[:8], norm_text(get_side_info(m, "away")[0])[:8])
@@ -1572,6 +1640,8 @@ def load_standings_sportapi(
     api_football_key: str = "",
     api_country: str = "",
     api_league_name: str = "",
+    football_charts_key: str = "",
+    football_charts_code: str = "",
 ) -> Tuple[List[Dict[str, Any]], str, str]:
     cur_yr, active_lbl, _ = get_current_season_bounds(datetime.now(ROME_TZ))
     target_yr = int(season or cur_yr)
@@ -1583,6 +1653,29 @@ def load_standings_sportapi(
     except Exception:
         fb_matches = []
     derived_from_matches = compute_match_derived_team_stats(fb_matches)
+
+    if football_charts_code:
+        fc_rows = football_charts_csv(football_charts_code, "table", target_lbl, football_charts_key, sync_tick)
+        parsed_fc: List[Dict[str, Any]] = []
+        for r in fc_rows:
+            team = str(r.get("team") or "").strip()
+            if not team:
+                continue
+            pg, v, p = int(to_num(r.get("played"))), int(to_num(r.get("won"))), int(to_num(r.get("drawn")))
+            lost = int(to_num(r.get("lost")))
+            gf, gs, pts = int(to_num(r.get("goals_for"))), int(to_num(r.get("goals_against"))), int(to_num(r.get("points")))
+            seed = {"Pos": int(to_num(r.get("position"))), "team_id": "", "Squadra": team,
+                    "PG": pg, "V": v, "P": p, "S": lost, "GF": gf, "GS": gs,
+                    "DR": int(to_num(r.get("goal_difference"))), "Pt": pts}
+            form = str(r.get("last_5_form") or "").strip()
+            if form:
+                seed["Forma"] = form
+            parsed_fc.append(_enrich_standings_row_metrics(seed, derived_from_matches))
+        if parsed_fc:
+            parsed_fc.sort(key=lambda x: (-x["Pt"], -x["DR"], -x["GF"], x["Squadra"]))
+            for idx, item in enumerate(parsed_fc, 1):
+                item["Pos"] = idx
+            return parsed_fc, target_lbl, f"Football Charts /table ({target_lbl})"
 
     if api_football_key:
         try:
@@ -2106,6 +2199,7 @@ with st.sidebar:
         st.write("SportAPI:", "✅ Attiva" if SPORTAPI_KEY else "⚠️ Mancante")
     st.write("Highlightly:", "✅ Attiva" if (HIGHLIGHTLY_API_KEY or RAPIDAPI_KEY) else "⚠️ Mancante")
     st.write("API-Football:", "✅ Chiave configurata" if API_FOOTBALL_KEY else "⚠️ Mancante")
+    st.write("Football Charts:", "✅ Chiave configurata" if FOOTBALL_CHARTS_API_KEY else "⚠️ Senza chiave (limite ridotto)")
     st.write("The Odds API:", "✅ Attiva" if ODDS_API_KEY else "⚠️ Mancante")
     st.write("Groq IA:", "✅ Attiva" if GROQ_API_KEY else "⚠️ Mancante")
     st.divider()
@@ -2146,6 +2240,8 @@ all_matches = load_matches_merged(
     RAPIDAPI_KEY,
     sync_tick_val,
     skip_sportapi=skip_sa,
+    football_charts_key=FOOTBALL_CHARTS_API_KEY,
+    football_charts_code=football_charts_league_code(t_country, t_league),
 )
 skip_sa = _is_sportapi_unauthorized_blocked()
 
@@ -2181,6 +2277,8 @@ try:
         api_football_key=API_FOOTBALL_KEY,
         api_country=t_country,
         api_league_name=t_league,
+        football_charts_key=FOOTBALL_CHARTS_API_KEY,
+        football_charts_code=football_charts_league_code(t_country, t_league),
     )
     if isinstance(loaded_rows, list):
         standings_rows = loaded_rows
