@@ -20,13 +20,14 @@ jobs:
         with:
           python-version: "3.11"
 
-      - name: Install dependencies and Playwright
+      - name: Install dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install requests playwright
-          python -m playwright install chromium
+          pip install requests
 
-      - name: Run Sofascore sync script
+      - name: Run sync script
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: python scripts/sync_sofascore.py
 
       - name: Commit updated data if changed
