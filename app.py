@@ -9,10 +9,10 @@ import streamlit as st
 from groq import Groq
 
 # ==============================================================================
-# CONFIGURAZIONE PAGINA & STILE CLASSICO QUOTARADAR (ALTO CONTRASTO)
+# CONFIGURAZIONE PAGINA & STILE QUOTARADAR (CHIARO, LEGGIBILE, MOBILE-READY)
 # ==============================================================================
 st.set_page_config(
-    page_title="QuotaRadar — Highlightly Stats & Quote",
+    page_title="QuotaRadar Pro — Quote, Giocatori & Statistiche",
     page_icon="⚽",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -24,7 +24,7 @@ st.markdown(
     """
     <style>
         .stApp {
-            background-color: #f8fafc;
+            background-color: #f1f5f9;
             color: #0f172a;
         }
         .block-container {
@@ -32,7 +32,7 @@ st.markdown(
             padding-bottom: 3rem;
             max-width: 1280px;
         }
-        .qr-top-card {
+        .qr-header {
             background: linear-gradient(125deg, #064e3b 0%, #065f46 55%, #0f172a 100%);
             color: #ffffff;
             border-radius: 18px;
@@ -40,7 +40,7 @@ st.markdown(
             margin-bottom: 16px;
             box-shadow: 0 10px 24px rgba(15, 23, 42, 0.14);
         }
-        .qr-top-badge {
+        .qr-badge {
             display: inline-block;
             background: rgba(16, 185, 129, 0.22);
             border: 1px solid rgba(110, 231, 183, 0.45);
@@ -52,18 +52,18 @@ st.markdown(
             border-radius: 999px;
             margin-bottom: 8px;
         }
-        .qr-top-title {
+        .qr-title {
             font-size: 1.85rem;
             font-weight: 800;
             margin: 0;
             color: #ffffff;
         }
-        .qr-top-sub {
+        .qr-sub {
             margin: 6px 0 0 0;
             color: #e2e8f0;
             font-size: 0.92rem;
         }
-        .qr-panel {
+        .qr-card {
             background: #ffffff;
             border: 1px solid #cbd5e1;
             border-radius: 14px;
@@ -71,7 +71,7 @@ st.markdown(
             margin-bottom: 14px;
             box-shadow: 0 3px 10px rgba(15, 23, 42, 0.04);
         }
-        .qr-panel-title {
+        .qr-card-title {
             font-size: 1.04rem;
             font-weight: 800;
             color: #0f172a;
@@ -127,12 +127,12 @@ def render_banner() -> None:
     now_str = datetime.now(ROME_TZ).strftime("%d/%m/%Y · %H:%M:%S")
     st.markdown(
         f"""
-        <div class="qr-top-card">
+        <div class="qr-header">
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
                 <div>
-                    <div class="qr-top-badge">⚡ QUOTARADAR PRO DASHBOARD · HIGHLIGHTLY</div>
-                    <h1 class="qr-top-title">⚽ QuotaRadar</h1>
-                    <p class="qr-top-sub">Prossima giornata, quote & fascia quote alta %, giocatori casa/ospite (gol fatti/subiti, cartellini, presenze, minuti), medie statistiche, tutti gli eventi, meteo e pronostici IA.</p>
+                    <div class="qr-badge">⚡ QUOTARADAR PRO · HIGHLIGHTLY + ODDS + GROQ IA</div>
+                    <h1 class="qr-title">⚽ QuotaRadar</h1>
+                    <p class="qr-sub">Prossime partite reali, filtro fascia quote alta %, giocatori casa/ospite (gol fatti/subiti, cartellini, minuti, tiri), medie statistiche, tutti gli eventi, meteo e pronostici IA.</p>
                 </div>
                 <div id="qr-live-time" style="background:rgba(2,6,23,0.65); border:1px solid rgba(255,255,255,0.28); color:#ffffff; padding:7px 14px; border-radius:999px; font-family:monospace; font-weight:700; font-size:0.88rem;">
                     🕒 Ora: {now_str}
@@ -175,20 +175,21 @@ class HLAPIError(Exception):
     pass
 
 
-def _hl_headers(api_key: str, rapid: bool = False) -> dict:
+def _hl_headers(api_key: str, mode: int = 0) -> dict:
     h = {"Accept": "application/json"}
     if not api_key:
         return h
-    if rapid:
+    if mode == 0:
         h["x-rapidapi-key"] = api_key
-    else:
+    elif mode == 1:
         h["x-api-key"] = api_key
+    else:
         h["Authorization"] = f"Bearer {api_key}"
     return h
 
 
 @st.cache_data(ttl=180, show_spinner=False)
-def hl_request(path: str, params_json: str = "{}", api_key: str = "") -> dict:
+def hl_get(path: str, params_json: str = "{}", api_key: str = "") -> dict:
     if not api_key:
         raise HLAPIError("Chiave HIGHLIGHTLY_API_KEY mancante nei Secrets.")
     params = json.loads(params_json) if params_json else {}
@@ -197,9 +198,9 @@ def hl_request(path: str, params_json: str = "{}", api_key: str = "") -> dict:
 
     for base in HL_BASES:
         url = f"{base}{clean_path}"
-        for is_rapid in (False, True):
+        for mode in (0, 1, 2):
             try:
-                resp = requests.get(url, params=params, headers=_hl_headers(api_key, is_rapid), timeout=18)
+                resp = requests.get(url, params=params, headers=_hl_headers(api_key, mode), timeout=16)
                 if resp.status_code == 200:
                     payload = resp.json()
                     if isinstance(payload, dict):
@@ -207,7 +208,7 @@ def hl_request(path: str, params_json: str = "{}", api_key: str = "") -> dict:
                     if isinstance(payload, list):
                         return {"data": payload}
                 else:
-                    last_err = f"HTTP {resp.status_code} su {url}: {resp.text[:160]}"
+                    last_err = f"HTTP {resp.status_code} su {url}: {resp.text[:140]}"
             except requests.RequestException as exc:
                 last_err = f"Errore rete su {url}: {exc}"
     raise HLAPIError(last_err)
@@ -230,7 +231,7 @@ def extract_rows(payload: dict | list) -> list:
 
 
 # ==============================================================================
-# HELPER DATI CAMPIONATO, PARTITE, GIOCATORI, QUOTE & METEO
+# CATALOGO COMPETIZIONI & STADI
 # ==============================================================================
 COMPETITIONS = [
     ("Serie A", "Italy", "Serie A", "soccer_italy_serie_a"),
@@ -262,6 +263,8 @@ STADIUM_LOCATIONS = {
     "parma": (44.7959, 10.3383, "Parma"),
     "genoa": (44.4165, 8.9525, "Genova"),
     "monza": (45.6156, 9.2811, "Monza"),
+    "verona": (45.4354, 10.9686, "Verona"),
+    "empoli": (43.7263, 10.9550, "Empoli"),
 }
 
 
@@ -278,6 +281,9 @@ def prob_pct(odd: float) -> float:
     return round((1.0 / odd) * 100.0, 1) if odd > 1.0 else 0.0
 
 
+# ==============================================================================
+# RISOLUZIONE CAMPIONATO & PARTITE (INCROCIO HIGHLIGHTLY + THE ODDS API)
+# ==============================================================================
 @st.cache_data(ttl=1800, show_spinner=False)
 def resolve_league(country: str, league_name: str, api_key: str) -> dict:
     params = {"limit": 50}
@@ -285,10 +291,10 @@ def resolve_league(country: str, league_name: str, api_key: str) -> dict:
         params["leagueName"] = league_name
     if country:
         params["countryName"] = country
-    res = hl_request("/leagues", json.dumps(params), api_key)
+    res = hl_get("/leagues", json.dumps(params), api_key)
     rows = extract_rows(res)
     if not rows and league_name:
-        res = hl_request("/leagues", json.dumps({"limit": 100, "leagueName": league_name}), api_key)
+        res = hl_get("/leagues", json.dumps({"limit": 100, "leagueName": league_name}), api_key)
         rows = extract_rows(res)
     item = rows[0] if rows else {}
     seasons = item.get("seasons") or []
@@ -326,9 +332,17 @@ def get_side_info(match: dict, side: str) -> tuple[str, str]:
 
 
 def get_m_date(match: dict) -> str:
-    for k in ("date", "startDate", "timestamp", "utcDate", "matchDate"):
+    for k in ("date", "startDate", "timestamp", "utcDate", "matchDate", "commence_time"):
         if match.get(k):
             return str(match[k])[:10]
+    return ""
+
+
+def get_m_time(match: dict) -> str:
+    for k in ("date", "startDate", "timestamp", "utcDate", "commence_time"):
+        v = str(match.get(k) or "")
+        if len(v) >= 16 and "T" in v:
+            return v[11:16]
     return ""
 
 
@@ -344,143 +358,6 @@ def get_m_score(match: dict) -> str:
     if hg is not None and ag is not None:
         return f"{hg} - {ag}"
     return "-"
-
-
-@st.cache_data(ttl=300, show_spinner=False)
-def load_matches(league_id: int | None, season: int, api_key: str) -> list[dict]:
-    params: dict = {"limit": 100}
-    if league_id:
-        params["leagueId"] = league_id
-    if season:
-        params["season"] = season
-    res = hl_request("/matches", json.dumps(params), api_key)
-    rows = extract_rows(res)
-    if not rows and league_id:
-        res = hl_request("/matches", json.dumps({"limit": 100, "leagueId": league_id}), api_key)
-        rows = extract_rows(res)
-    return rows
-
-
-def filter_and_sort_matches(matches: list[dict], mode: str = "next_round") -> list[dict]:
-    today_dt = datetime.now(ROME_TZ).date()
-    today_iso = today_dt.isoformat()
-    horizon_14 = (today_dt + timedelta(days=14)).isoformat()
-
-    with_dates = []
-    for m in matches:
-        ds = get_m_date(m) or "9999-12-31"
-        with_dates.append((ds, m))
-
-    upcoming = [(ds, m) for ds, m in with_dates if ds >= today_iso]
-    upcoming.sort(key=lambda x: x[0])
-
-    past = [(ds, m) for ds, m in with_dates if ds < today_iso]
-    past.sort(key=lambda x: x[0], reverse=True)
-
-    if mode == "next_round":
-        near = [m for ds, m in upcoming if ds <= horizon_14]
-        return near if near else [m for _, m in upcoming[:12]]
-    if mode == "upcoming_all":
-        return [m for _, m in upcoming]
-    if mode == "recent":
-        return [m for _, m in past[:25]]
-    return [m for _, m in (upcoming + past)]
-
-
-@st.cache_data(ttl=600, show_spinner=False)
-def find_team_id_by_name(t_name: str, api_key: str) -> str:
-    if not t_name:
-        return ""
-    try:
-        res = hl_request("/teams", json.dumps({"name": t_name, "limit": 10}), api_key)
-        rows = extract_rows(res)
-        if rows:
-            for r in rows:
-                if t_name.lower() in str(r.get("name") or "").lower():
-                    return str(r.get("id") or "")
-            return str(rows[0].get("id") or "")
-    except Exception:
-        pass
-    return ""
-
-
-@st.cache_data(ttl=600, show_spinner=False)
-def load_team_players(team_id: str, team_name_lbl: str, league_name: str, match_id: str, side_key: str, api_key: str) -> list[dict]:
-    resolved_id = team_id or find_team_id_by_name(team_name_lbl, api_key)
-    rows = []
-
-    if resolved_id:
-        for params in ({"teamId": int(resolved_id), "limit": 50}, {"team": int(resolved_id), "limit": 50}):
-            try:
-                res = hl_request("/players", json.dumps(params), api_key)
-                found = extract_rows(res)
-                if found:
-                    rows = found
-                    break
-            except Exception:
-                pass
-
-    if not rows and match_id:
-        try:
-            lu = hl_request(f"/lineups/{match_id}", "{}", api_key)
-            side_obj = lu.get("homeTeam" if side_key == "home" else "awayTeam") or {}
-            if isinstance(side_obj, dict):
-                for r in side_obj.get("initialLineup") or []:
-                    if isinstance(r, list):
-                        rows.extend(r)
-                    elif isinstance(r, dict):
-                        rows.append(r)
-                rows.extend(side_obj.get("substitutes") or [])
-        except Exception:
-            pass
-
-    enriched = []
-    for p in rows[:22]:
-        pid = p.get("id") or p.get("playerId")
-        pname = p.get("fullName") or p.get("name") or "Giocatore"
-        pos = (p.get("position") or {}).get("main") if isinstance(p.get("position"), dict) else (p.get("position") or "-")
-        gp = mins = gf = gs_c = ast = yc = syc = rc = 0
-
-        if pid is not None and str(pid).isdigit():
-            try:
-                st_raw = hl_request(f"/players/{pid}/statistics", "{}", api_key)
-                p_objs = extract_rows(st_raw)
-                p_obj = p_objs[0] if p_objs else (st_raw if isinstance(st_raw, dict) else {})
-                per_comp = p_obj.get("perCompetition") or []
-                if isinstance(per_comp, list) and per_comp:
-                    matching = [
-                        c for c in per_comp
-                        if league_name and league_name.lower() in str(c.get("league") or c.get("competition") or "").lower()
-                    ]
-                    entries = matching if matching else per_comp
-                    for e in entries:
-                        gp += int(to_num(e.get("gamesPlayed")))
-                        mins += int(to_num(e.get("minutesPlayed")))
-                        gf += int(to_num(e.get("goals")))
-                        gs_c += int(to_num(e.get("goalsConceded")))
-                        ast += int(to_num(e.get("assists")))
-                        yc += int(to_num(e.get("yellowCards")))
-                        syc += int(to_num(e.get("secondYellowCards")))
-                        rc += int(to_num(e.get("redCards")))
-            except Exception:
-                pass
-
-        enriched.append(
-            {
-                "Giocatore": pname,
-                "Ruolo": pos,
-                "Partite Giocate": gp,
-                "Minuti Giocati": mins,
-                "Gol Fatti": gf,
-                "Gol Subiti": gs_c,
-                "Assist": ast,
-                "Gialli": yc,
-                "2° Giallo": syc,
-                "Rossi": rc,
-                "Tot. Cartellini": yc + syc + rc,
-            }
-        )
-    return enriched
 
 
 @st.cache_data(ttl=120, show_spinner=False)
@@ -500,6 +377,267 @@ def load_odds(sport_key: str, odds_key: str) -> list[dict]:
     return []
 
 
+@st.cache_data(ttl=300, show_spinner=False)
+def load_smart_matches(league_id: int | None, season: int, odds_events: list[dict], api_key: str) -> list[dict]:
+    """
+    Carica le partite da Highlightly interrogando sia la finestra date dei prossimi giorni
+    sia il calendario generale, e arricchisce con le partite reali della prossima giornata
+    da The Odds API (cosi' non mostra mai solo partite lontane del 2027).
+    """
+    collected: dict[str, dict] = {}
+    today_dt = datetime.now(ROME_TZ).date()
+
+    # 1. Cerca su Highlightly per date specifiche dei prossimi 10 giorni
+    if league_id:
+        for delta in range(-3, 11):
+            d_iso = (today_dt + timedelta(days=delta)).isoformat()
+            try:
+                res = hl_get(
+                    "/matches",
+                    json.dumps({"leagueId": league_id, "date": d_iso, "limit": 40}),
+                    api_key,
+                )
+                for m in extract_rows(res):
+                    mid = str(m.get("id") or f"{get_m_date(m)}_{get_side_info(m, 'home')[0]}_{get_side_info(m, 'away')[0]}")
+                    collected[mid] = m
+            except Exception:
+                pass
+
+    # 2. Se poche partite, interroga anche /matches con leagueId e season (piu' offset)
+    if len(collected) < 15 and league_id:
+        for off in (0, 100, 200):
+            try:
+                params = {"leagueId": league_id, "season": season, "limit": 100, "offset": off}
+                res = hl_get("/matches", json.dumps(params), api_key)
+                rows = extract_rows(res)
+                if not rows:
+                    break
+                for m in rows:
+                    mid = str(m.get("id") or f"{get_m_date(m)}_{get_side_info(m, 'home')[0]}_{get_side_info(m, 'away')[0]}")
+                    collected[mid] = m
+            except Exception:
+                break
+
+    # 3. Integra anche le partite della prossima giornata reale da The Odds API se mancano
+    existing_pairs = {
+        (get_m_date(m), get_side_info(m, "home")[0].lower()[:6], get_side_info(m, "away")[0].lower()[:6])
+        for m in collected.values()
+    }
+    for idx, ev in enumerate(odds_events or []):
+        hn = str(ev.get("home_team") or "")
+        an = str(ev.get("away_team") or "")
+        c_time = str(ev.get("commence_time") or "")
+        d_iso = c_time[:10]
+        pair_key = (d_iso, hn.lower()[:6], an.lower()[:6])
+        if hn and an and pair_key not in existing_pairs:
+            syn_id = f"odds_{idx}_{d_iso}"
+            collected[syn_id] = {
+                "id": syn_id,
+                "date": c_time,
+                "homeTeam": {"name": hn, "id": ""},
+                "awayTeam": {"name": an, "id": ""},
+                "score": "-",
+                "_source": "odds_api",
+            }
+
+    return list(collected.values())
+
+
+def select_matches_window(matches: list[dict], mode: str) -> list[dict]:
+    today_iso = datetime.now(ROME_TZ).date().isoformat()
+    upcoming = [m for m in matches if (get_m_date(m) or "9999-12-31") >= today_iso]
+    upcoming.sort(key=lambda x: get_m_date(x) or "9999-12-31")
+
+    recent = [m for m in matches if (get_m_date(m) or "0000-01-01") < today_iso]
+    recent.sort(key=lambda x: get_m_date(x) or "0000-01-01", reverse=True)
+
+    if mode == "next_round":
+        return upcoming[:15] if upcoming else recent[:15]
+    if mode == "recent":
+        return recent[:25]
+    return upcoming + recent
+
+
+# ==============================================================================
+# GIOCATORI CASA & OSPITE (DA ULTIMI MATCH / BOX SCORE / LINEUPS / PLAYER STATS)
+# ==============================================================================
+@st.cache_data(ttl=900, show_spinner=False)
+def resolve_team_id(team_name: str, api_key: str) -> str:
+    if not team_name:
+        return ""
+    clean = re.sub(r"\b(AC|AS|FC|US|SS|ACF|SSC|Hellas)\b", "", team_name, flags=re.I).strip()
+    for query_name in dict.fromkeys([team_name.strip(), clean]):
+        if not query_name:
+            continue
+        try:
+            res = hl_get("/teams", json.dumps({"name": query_name, "limit": 10}), api_key)
+            rows = extract_rows(res)
+            if rows:
+                for r in rows:
+                    if query_name.lower() in str(r.get("name") or "").lower():
+                        return str(r.get("id") or "")
+                return str(rows[0].get("id") or "")
+        except Exception:
+            pass
+    return ""
+
+
+@st.cache_data(ttl=600, show_spinner=False)
+def get_roster_with_stats(team_id: str, team_name_lbl: str, league_name: str, api_key: str) -> list[dict]:
+    """
+    Recupera i giocatori reali della squadra dagli ultimi match giocati (box-score / lineups)
+    e li arricchisce con le statistiche stagionali / giocatori (gol fatti, gol subiti,
+    cartellini gialli/rossi, presenze, minuti giocati).
+    """
+    tid = team_id or resolve_team_id(team_name_lbl, api_key)
+    if not tid or not str(tid).isdigit():
+        return []
+
+    tid_int = int(tid)
+    recent_match_ids: list[str] = []
+
+    # 1. Prova /last-five-games?teamId=...
+    try:
+        l5 = hl_get("/last-five-games", json.dumps({"teamId": tid_int}), api_key)
+        for m in extract_rows(l5):
+            if m.get("id"):
+                recent_match_ids.append(str(m["id"]))
+    except Exception:
+        pass
+
+    # 2. Integra con /matches?homeTeamId=... e awayTeamId=...
+    if len(recent_match_ids) < 3:
+        for side_param in ("homeTeamId", "awayTeamId"):
+            try:
+                ms = hl_get("/matches", json.dumps({side_param: tid_int, "limit": 15}), api_key)
+                rows = extract_rows(ms)
+                rows.sort(key=lambda x: get_m_date(x), reverse=True)
+                for m in rows:
+                    if get_m_score(m) != "-" and m.get("id"):
+                        mid_s = str(m["id"])
+                        if mid_s not in recent_match_ids:
+                            recent_match_ids.append(mid_s)
+            except Exception:
+                pass
+
+    players_map: dict[str, dict] = {}
+
+    # 3. Estrae giocatori e statistiche da /box-score/{mid} degli ultimi match disputati
+    for mid in recent_match_ids[:3]:
+        try:
+            box = hl_get(f"/box-score/{mid}", "{}", api_key)
+            teams_arr = box.get("data") if isinstance(box.get("data"), list) else []
+            for tb in teams_arr:
+                t_obj = tb.get("team") if isinstance(tb.get("team"), dict) else {}
+                tb_id = str(t_obj.get("id") or "")
+                tb_name = str(t_obj.get("name") or "").lower()
+                if tb_id != str(tid_int) and team_name_lbl.lower()[:5] not in tb_name:
+                    continue
+                for p in tb.get("players") or []:
+                    pi = p.get("player") if isinstance(p.get("player"), dict) else p
+                    sb = p.get("statistics") if isinstance(p.get("statistics"), dict) else p
+                    pid = str(pi.get("id") or p.get("id") or "")
+                    pname = pi.get("fullName") or pi.get("name") or p.get("name") or "Giocatore"
+                    key = pid if pid and pid != "0" else pname
+                    if key not in players_map:
+                        players_map[key] = {
+                            "id": pid,
+                            "Giocatore": pname,
+                            "Ruolo": p.get("position") or pi.get("position") or "-",
+                            "Partite Giocate": 0,
+                            "Minuti Giocati": 0,
+                            "Gol Fatti": 0,
+                            "Gol Subiti": 0,
+                            "Assist": 0,
+                            "Tiri": 0,
+                            "In Porta": 0,
+                            "Gialli": 0,
+                            "Rossi": 0,
+                        }
+                    rec = players_map[key]
+                    mins = int(to_num(p.get("minutesPlayed") if p.get("minutesPlayed") is not None else sb.get("minutesPlayed")))
+                    if mins > 0:
+                        rec["Partite Giocate"] += 1
+                    rec["Minuti Giocati"] += mins
+                    rec["Gol Fatti"] += int(to_num(sb.get("goalsScored") if sb.get("goalsScored") is not None else sb.get("goals")))
+                    rec["Gol Subiti"] += int(to_num(sb.get("goalsConceded")))
+                    rec["Assist"] += int(to_num(sb.get("assists")))
+                    rec["Tiri"] += int(to_num(sb.get("shotsTotal")))
+                    rec["In Porta"] += int(to_num(sb.get("shotsOnTarget")))
+                    rec["Gialli"] += int(to_num(sb.get("yellowCards") if sb.get("yellowCards") is not None else sb.get("cardsYellow")))
+                    rec["Rossi"] += int(to_num(sb.get("redCards") if sb.get("redCards") is not None else sb.get("cardsRed")))
+        except Exception:
+            pass
+
+    # 4. Fallback su /lineups/{mid} se il box-score non era disponibile
+    if not players_map and recent_match_ids:
+        try:
+            lu = hl_get(f"/lineups/{recent_match_ids[0]}", "{}", api_key)
+            for side_k in ("homeTeam", "awayTeam"):
+                t_obj = lu.get(side_k) if isinstance(lu.get(side_k), dict) else {}
+                if str(t_obj.get("id") or "") == str(tid_int) or team_name_lbl.lower()[:5] in str(t_obj.get("name") or "").lower():
+                    all_p = []
+                    for r in t_obj.get("initialLineup") or []:
+                        if isinstance(r, list):
+                            all_p.extend(r)
+                        elif isinstance(r, dict):
+                            all_p.append(r)
+                    all_p.extend(t_obj.get("substitutes") or [])
+                    for pl in all_p:
+                        pname = pl.get("name") or "Giocatore"
+                        players_map[pname] = {
+                            "id": str(pl.get("id") or ""),
+                            "Giocatore": pname,
+                            "Ruolo": pl.get("position") or "-",
+                            "Partite Giocate": 0,
+                            "Minuti Giocati": 0,
+                            "Gol Fatti": 0,
+                            "Gol Subiti": 0,
+                            "Assist": 0,
+                            "Tiri": 0,
+                            "In Porta": 0,
+                            "Gialli": 0,
+                            "Rossi": 0,
+                        }
+        except Exception:
+            pass
+
+    # 5. Integra totali stagionali da /players/{id}/statistics quando disponibili
+    final_rows = []
+    for rec in list(players_map.values())[:22]:
+        pid = rec.pop("id", "")
+        if pid and pid.isdigit() and int(pid) > 0:
+            try:
+                pst = hl_get(f"/players/{pid}/statistics", "{}", api_key)
+                p_objs = extract_rows(pst)
+                p_obj = p_objs[0] if p_objs else (pst if isinstance(pst, dict) else {})
+                per_comp = p_obj.get("perCompetition") or []
+                if isinstance(per_comp, list) and per_comp:
+                    matching = [
+                        c for c in per_comp
+                        if league_name and league_name.lower() in str(c.get("league") or c.get("competition") or "").lower()
+                    ]
+                    target_entries = matching[:1] if matching else per_comp[:1]
+                    for e in target_entries:
+                        rec["Partite Giocate"] = int(to_num(e.get("gamesPlayed"))) or rec["Partite Giocate"]
+                        rec["Minuti Giocati"] = int(to_num(e.get("minutesPlayed"))) or rec["Minuti Giocati"]
+                        rec["Gol Fatti"] = int(to_num(e.get("goals"))) or rec["Gol Fatti"]
+                        rec["Gol Subiti"] = int(to_num(e.get("goalsConceded"))) or rec["Gol Subiti"]
+                        rec["Assist"] = int(to_num(e.get("assists"))) or rec["Assist"]
+                        rec["Gialli"] = int(to_num(e.get("yellowCards"))) or rec["Gialli"]
+                        rec["Rossi"] = int(to_num(e.get("redCards")) + to_num(e.get("secondYellowCards"))) or rec["Rossi"]
+            except Exception:
+                pass
+        rec["Tot. Cartellini"] = rec["Gialli"] + rec["Rossi"]
+        final_rows.append(rec)
+
+    final_rows.sort(key=lambda x: (x["Minuti Giocati"], x["Partite Giocate"]), reverse=True)
+    return final_rows
+
+
+# ==============================================================================
+# METEO & GROQ IA
+# ==============================================================================
 @st.cache_data(ttl=300, show_spinner=False)
 def load_weather(home_team: str, d_str: str) -> dict:
     low = (home_team or "").lower()
@@ -604,7 +742,7 @@ SECTIONS_MENU = [
     "6. Meteo Giornata & Pronostici IA",
 ]
 
-st.markdown('<div class="qr-panel"><div class="qr-panel-title">🏆 Competizione & Navigazione (Aggiornamento Automatico)</div>', unsafe_allow_html=True)
+st.markdown('<div class="qr-card"><div class="qr-card-title">🏆 Competizione & Navigazione (Aggiornamento Automatico)</div>', unsafe_allow_html=True)
 c_comp, c_sec, c_win, c_btn = st.columns([1.3, 2.0, 1.0, 0.7])
 with c_comp:
     comp_labels = [x[0] for x in COMPETITIONS] + ["Personalizzata..."]
@@ -612,17 +750,12 @@ with c_comp:
 with c_sec:
     sel_section = st.selectbox("Seleziona funzione", options=SECTIONS_MENU, index=0, key="qr_sec")
 with c_win:
-    date_mode = st.selectbox(
-        "Finestra partite",
-        options=["next_round", "upcoming_all", "recent", "all"],
-        format_func=lambda x: {
-            "next_round": "Prossima giornata (14gg)",
-            "upcoming_all": "Tutte le prossime",
-            "recent": "Risultati recenti",
-            "all": "Tutto il calendario",
-        }[x],
+    win_mode = st.selectbox(
+        "Partite da mostrare",
+        options=["next_round", "recent", "all"],
+        format_func=lambda x: {"next_round": "Prossime partite", "recent": "Risultati recenti", "all": "Tutte"}[x],
         index=0,
-        key="qr_date_mode",
+        key="qr_win_mode",
     )
 with c_btn:
     st.markdown("<div style='height:26px'></div>", unsafe_allow_html=True)
@@ -657,26 +790,22 @@ except HLAPIError as err:
 lg_id = lg_info.get("id")
 lg_season = lg_info.get("season") or datetime.now(ROME_TZ).year
 
-try:
-    raw_matches = load_matches(lg_id, lg_season, HIGHLIGHTLY_API_KEY)
-except HLAPIError as err:
-    st.error(f"Errore partite Highlightly: {err}")
-    raw_matches = []
-
-ms = filter_and_sort_matches(raw_matches, mode=date_mode)
+odds_events_live = load_odds(odds_key, ODDS_API_KEY)
+all_matches_pool = load_smart_matches(lg_id, lg_season, odds_events_live, HIGHLIGHTLY_API_KEY)
+ms = select_matches_window(all_matches_pool, mode=win_mode)
 
 m1, m2, m3, m4 = st.columns(4)
 m1.metric("Competizione Attiva", lg_info.get("name") or t_league)
 m2.metric("Paese", lg_info.get("country") or t_country or "Internazionale")
 m3.metric("Stagione", str(lg_season))
-m4.metric("Partite Filtrate", str(len(ms)))
+m4.metric("Partite Disponibili", str(len(ms)))
 
 
 # ==============================================================================
 # 1. PROSSIMA GIORNATA, QUOTE & FILTRO QUOTA (ALTA %)
 # ==============================================================================
 if sel_section == "1. Prossima Giornata, Quote & Filtro Quota (Alta %)":
-    st.markdown('<div class="qr-panel"><div class="qr-panel-title">🎯 Prossima Giornata, Quote & Filtro Fascia Quote</div>', unsafe_allow_html=True)
+    st.markdown('<div class="qr-card"><div class="qr-card-title">🎯 Prossima Giornata, Quote & Filtro Fascia Quote</div>', unsafe_allow_html=True)
 
     f1, f2, f3 = st.columns(3)
     with f1:
@@ -691,20 +820,20 @@ if sel_section == "1. Prossima Giornata, Quote & Filtro Quota (Alta %)":
         hn, _ = get_side_info(m, "home")
         an, _ = get_side_info(m, "away")
         ds = get_m_date(m)
+        tm = get_m_time(m)
         sc = get_m_score(m)
         if hn or an:
-            upcoming_rows.append({"Data": ds, "Partita": f"{hn} vs {an}", "Esito/Stato": sc})
+            upcoming_rows.append({"Data": ds, "Ora": tm or "-", "Partita": f"{hn} vs {an}", "Esito/Stato": sc})
 
-    st.markdown("#### 📅 Partite Selezionate")
+    st.markdown("#### 📅 Prossime Partite della Giornata")
     if upcoming_rows:
         st.dataframe(pd.DataFrame(upcoming_rows), use_container_width=True, hide_index=True)
     else:
         st.info("Nessuna partita disponibile nella finestra scelta.")
 
     st.markdown(f"#### 💰 Quote nella Fascia [{q_min:.2f} – {q_max:.2f}] (Ordinate per Alta % Probabilità)")
-    odds_list = load_odds(odds_key, ODDS_API_KEY)
     picks = []
-    for ev in odds_list:
+    for ev in odds_events_live:
         match_str = f"{ev.get('home_team', '')} vs {ev.get('away_team', '')}"
         dt_str = str(ev.get("commence_time", ""))[:16].replace("T", " ")
         for bk in ev.get("bookmakers", []):
@@ -743,9 +872,9 @@ if sel_section == "1. Prossima Giornata, Quote & Filtro Quota (Alta %)":
                 "Indica i pronostici con maggiore probabilità di uscita, % stimata e analisi."
             )
             with st.spinner("Analisi in corso..."):
-                st.markdown(f'<div class="qr-panel"><div class="qr-panel-title">🧠 Analisi Pronostici Alta %</div>{ask_ai(prompt, GROQ_API_KEY)}</div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="qr-card"><div class="qr-card-title">🧠 Analisi Pronostici Alta %</div>{ask_ai(prompt, GROQ_API_KEY)}</div>', unsafe_allow_html=True)
     else:
-        st.info("Nessuna quota nella fascia impostata (oppure imposta ODDS_API_KEY nei Secrets).")
+        st.info("Nessuna quota nella fascia impostata (oppure prova ad allargare il range, es. 1.10 – 2.20).")
     st.markdown("</div>", unsafe_allow_html=True)
 
 
@@ -753,66 +882,40 @@ if sel_section == "1. Prossima Giornata, Quote & Filtro Quota (Alta %)":
 # 2. GIOCATORI CASA & OSPITE (GOL FATTI/SUBITI, CARTELLINI, PARTITE, MINUTI)
 # ==============================================================================
 elif sel_section == "2. Giocatori Casa & Ospite (Gol, Cartellini, Partite, Minuti)":
-    st.markdown('<div class="qr-panel"><div class="qr-panel-title">👥 Giocatori Squadra Casa & Ospite (Gol Fatti/Subiti, Cartellini, Presenze, Minuti)</div>', unsafe_allow_html=True)
+    st.markdown('<div class="qr-card"><div class="qr-card-title">👥 Giocatori Squadra Casa & Ospite (Gol Fatti/Subiti, Cartellini, Presenze, Minuti, Tiri)</div>', unsafe_allow_html=True)
 
     if not ms:
-        st.warning("Nessuna partita disponibile nella finestra selezionata.")
+        st.warning("Nessuna partita disponibile.")
     else:
         m_choices = {}
         for idx, m in enumerate(ms):
             hn, hid = get_side_info(m, "home")
             an, aid = get_side_info(m, "away")
-            mid = str(m.get("id") or m.get("matchId") or idx)
-            lbl = f"[{mid}] {get_m_date(m)} · {hn} vs {an} ({get_m_score(m)})"
+            mid = str(m.get("id") or idx)
+            lbl = f"{get_m_date(m)} · {hn} vs {an} ({get_m_score(m)})"
             m_choices[lbl] = (mid, hn, hid, an, aid)
 
-        picked_m = st.selectbox("Seleziona partita (evento)", options=list(m_choices.keys()), key="qr_ev_players")
+        picked_m = st.selectbox("Seleziona partita della prossima giornata", options=list(m_choices.keys()), key="qr_ev_players")
         mid, h_name, h_id, a_name, a_id = m_choices[picked_m]
 
         col_h, col_a = st.columns(2)
         with col_h:
             st.markdown(f"#### 🏠 Casa: {h_name or 'Squadra Casa'}")
-            h_players = load_team_players(h_id, h_name, lg_info.get("name") or t_league, mid, "home", HIGHLIGHTLY_API_KEY)
+            with st.spinner(f"Caricamento giocatori {h_name}..."):
+                h_players = get_roster_with_stats(h_id, h_name, lg_info.get("name") or t_league, HIGHLIGHTLY_API_KEY)
             if h_players:
                 st.dataframe(pd.DataFrame(h_players), use_container_width=True, hide_index=True)
             else:
-                st.info("Giocatori casa non ancora disponibili per questa partita/squadra.")
+                st.info("Nessun dato giocatore trovato per la squadra di casa.")
 
         with col_a:
             st.markdown(f"#### ✈️ Ospite: {a_name or 'Squadra Ospite'}")
-            a_players = load_team_players(a_id, a_name, lg_info.get("name") or t_league, mid, "away", HIGHLIGHTLY_API_KEY)
+            with st.spinner(f"Caricamento giocatori {a_name}..."):
+                a_players = get_roster_with_stats(a_id, a_name, lg_info.get("name") or t_league, HIGHLIGHTLY_API_KEY)
             if a_players:
                 st.dataframe(pd.DataFrame(a_players), use_container_width=True, hide_index=True)
             else:
-                st.info("Giocatori ospite non ancora disponibili per questa partita/squadra.")
-
-        try:
-            box = hl_request(f"/box-score/{mid}", "{}", HIGHLIGHTLY_API_KEY)
-            box_teams = box.get("data") if isinstance(box.get("data"), list) else []
-            box_rows = []
-            for tb in box_teams:
-                t_lbl = ((tb.get("team") or {}).get("name")) if isinstance(tb.get("team"), dict) else "Squadra"
-                for p in tb.get("players") or []:
-                    pi = p.get("player") if isinstance(p.get("player"), dict) else p
-                    sb = p.get("statistics") if isinstance(p.get("statistics"), dict) else p
-                    box_rows.append(
-                        {
-                            "Squadra": t_lbl,
-                            "Giocatore": pi.get("name") or pi.get("fullName") or p.get("name") or "-",
-                            "Minuti": to_num(p.get("minutesPlayed") if p.get("minutesPlayed") is not None else sb.get("minutesPlayed")),
-                            "Gol": to_num(sb.get("goalsScored") if sb.get("goalsScored") is not None else sb.get("goals")),
-                            "Subiti": to_num(sb.get("goalsConceded")),
-                            "Tiri": to_num(sb.get("shotsTotal")),
-                            "In Porta": to_num(sb.get("shotsOnTarget")),
-                            "Gialli": to_num(sb.get("yellowCards") if sb.get("yellowCards") is not None else sb.get("cardsYellow")),
-                            "Rossi": to_num(sb.get("redCards") if sb.get("redCards") is not None else sb.get("cardsRed")),
-                        }
-                    )
-            if box_rows:
-                st.markdown("#### 📋 Box Score Specifico del Match Selezionato")
-                st.dataframe(pd.DataFrame(box_rows), use_container_width=True, hide_index=True)
-        except HLAPIError:
-            pass
+                st.info("Nessun dato giocatore trovato per la squadra ospite.")
 
     st.markdown("</div>", unsafe_allow_html=True)
 
@@ -821,7 +924,7 @@ elif sel_section == "2. Giocatori Casa & Ospite (Gol, Cartellini, Partite, Minut
 # 3. TUTTI GLI EVENTI GIOCABILI
 # ==============================================================================
 elif sel_section == "3. Tutti gli Eventi Giocabili (1X2, Gol, 1T, Corner, Tiri, Cartellini)":
-    st.markdown('<div class="qr-panel"><div class="qr-panel-title">🎲 Tutti gli Eventi Giocabili</div>', unsafe_allow_html=True)
+    st.markdown('<div class="qr-card"><div class="qr-card-title">🎲 Tutti gli Eventi Giocabili</div>', unsafe_allow_html=True)
 
     ev_type = st.selectbox(
         "Seleziona evento da giocare",
@@ -837,17 +940,20 @@ elif sel_section == "3. Tutti gli Eventi Giocabili (1X2, Gol, 1T, Corner, Tiri, 
 
     if ms:
         m_map = {
-            f"[{m.get('id')}] {get_m_date(m)} · {get_side_info(m, 'home')[0]} vs {get_side_info(m, 'away')[0]}": str(m.get("id"))
+            f"{get_m_date(m)} · {get_side_info(m, 'home')[0]} vs {get_side_info(m, 'away')[0]}": (
+                str(m.get("id") or ""),
+                get_side_info(m, "home")[0],
+                get_side_info(m, "away")[0],
+            )
             for m in ms
-            if m.get("id") is not None
         }
         chosen_m = st.selectbox("Partita", options=list(m_map.keys()))
-        mid = m_map[chosen_m]
+        mid, hn, an = m_map[chosen_m]
 
         stats_found = []
-        if ev_type in ("Corner (Squadra / Totali / Over-Under)", "Tiri Totali & Tiri in Porta", "Cartellini (Gialli / Rossi / Totali)"):
+        if mid.isdigit() and ev_type in ("Corner (Squadra / Totali / Over-Under)", "Tiri Totali & Tiri in Porta", "Cartellini (Gialli / Rossi / Totali)"):
             try:
-                st_res = hl_request(f"/statistics/{mid}", "{}", HIGHLIGHTLY_API_KEY)
+                st_res = hl_get(f"/statistics/{mid}", "{}", HIGHLIGHTLY_API_KEY)
                 for entry in extract_rows(st_res):
                     tname = ((entry.get("team") or {}).get("name")) if isinstance(entry.get("team"), dict) else "Squadra"
                     for s in entry.get("statistics") or []:
@@ -868,12 +974,12 @@ elif sel_section == "3. Tutti gli Eventi Giocabili (1X2, Gol, 1T, Corner, Tiri, 
 
         if st.button("⚡ Calcola Pronostici & % per questo Evento"):
             prompt = (
-                f"Partita: {chosen_m} ({lg_info.get('name')}). Evento: {ev_type}.\n"
-                f"Statistiche rilevate: {stats_found if stats_found else 'Usa valori medi della competizione'}.\n"
+                f"Partita: {hn} vs {an} ({chosen_m}, {lg_info.get('name')}). Evento: {ev_type}.\n"
+                f"Statistiche rilevate: {stats_found if stats_found else 'Usa medie storiche della competizione'}.\n"
                 "Suggerisci 3 giocate mirate su questo evento con % stimata di probabilità e motivazione."
             )
             with st.spinner("Calcolo pronostici evento..."):
-                st.markdown(f'<div class="qr-panel"><div class="qr-panel-title">📌 Pronostici Evento: {ev_type}</div>{ask_ai(prompt, GROQ_API_KEY)}</div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="qr-card"><div class="qr-card-title">📌 Pronostici Evento: {ev_type}</div>{ask_ai(prompt, GROQ_API_KEY)}</div>', unsafe_allow_html=True)
     else:
         st.info("Nessuna partita disponibile.")
     st.markdown("</div>", unsafe_allow_html=True)
@@ -883,49 +989,34 @@ elif sel_section == "3. Tutti gli Eventi Giocabili (1X2, Gol, 1T, Corner, Tiri, 
 # 4. MEDIE STATISTICHE & ANALISI MATCH
 # ==============================================================================
 elif sel_section == "4. Medie Statistiche & Analisi Match":
-    st.markdown('<div class="qr-panel"><div class="qr-panel-title">📈 Medie Statistiche Squadre & Giocatori</div>', unsafe_allow_html=True)
+    st.markdown('<div class="qr-card"><div class="qr-card-title">📈 Medie Statistiche Squadre & Giocatori</div>', unsafe_allow_html=True)
     if ms:
         m_map = {
-            f"[{m.get('id')}] {get_m_date(m)} · {get_side_info(m, 'home')[0]} vs {get_side_info(m, 'away')[0]} ({get_m_score(m)})": str(m.get("id"))
+            f"{get_m_date(m)} · {get_side_info(m, 'home')[0]} vs {get_side_info(m, 'away')[0]}": (
+                get_side_info(m, "home")[0],
+                get_side_info(m, "home")[1],
+                get_side_info(m, "away")[0],
+                get_side_info(m, "away")[1],
+            )
             for m in ms
-            if m.get("id") is not None
         }
         sel_m = st.selectbox("Seleziona partita", options=list(m_map.keys()))
-        mid = m_map[sel_m]
-        try:
-            box = hl_request(f"/box-score/{mid}", "{}", HIGHLIGHTLY_API_KEY)
-            rows = []
-            for tb in (box.get("data") or []):
-                tname = ((tb.get("team") or {}).get("name")) if isinstance(tb.get("team"), dict) else "Squadra"
-                for p in tb.get("players") or []:
-                    pi = p.get("player") if isinstance(p.get("player"), dict) else p
-                    sb = p.get("statistics") if isinstance(p.get("statistics"), dict) else p
-                    rows.append(
-                        {
-                            "Squadra": tname,
-                            "Giocatore": pi.get("name") or pi.get("fullName") or p.get("name") or "-",
-                            "Minuti": to_num(p.get("minutesPlayed") if p.get("minutesPlayed") is not None else sb.get("minutesPlayed")),
-                            "Tiri": to_num(sb.get("shotsTotal")),
-                            "In Porta": to_num(sb.get("shotsOnTarget")),
-                            "Gol Fatti": to_num(sb.get("goalsScored") if sb.get("goalsScored") is not None else sb.get("goals")),
-                            "Gol Subiti": to_num(sb.get("goalsConceded")),
-                            "Gialli": to_num(sb.get("yellowCards") if sb.get("yellowCards") is not None else sb.get("cardsYellow")),
-                            "Rossi": to_num(sb.get("redCards") if sb.get("redCards") is not None else sb.get("cardsRed")),
-                        }
-                    )
-            if rows:
-                df_m = pd.DataFrame(rows)
-                c1, c2, c3, c4, c5 = st.columns(5)
-                c1.metric("Media Minuti", f"{df_m['Minuti'].mean():.1f}")
-                c2.metric("Media Tiri", f"{df_m['Tiri'].mean():.2f}")
-                c3.metric("Media In Porta", f"{df_m['In Porta'].mean():.2f}")
-                c4.metric("Media Gol Fatti", f"{df_m['Gol Fatti'].mean():.2f}")
-                c5.metric("Media Cartellini", f"{(df_m['Gialli'] + df_m['Rossi']).mean():.2f}")
-                st.dataframe(df_m, use_container_width=True, hide_index=True)
-            else:
-                st.info("Statistiche box score non ancora disponibili per questa partita.")
-        except HLAPIError as err:
-            st.warning(f"Dettaglio non disponibile: {err}")
+        hn, hid, an, aid = m_map[sel_m]
+        h_r = get_roster_with_stats(hid, hn, lg_info.get("name") or t_league, HIGHLIGHTLY_API_KEY)
+        a_r = get_roster_with_stats(aid, an, lg_info.get("name") or t_league, HIGHLIGHTLY_API_KEY)
+        combined = [dict(Squadra=hn, **x) for x in h_r] + [dict(Squadra=an, **x) for x in a_r]
+
+        if combined:
+            df_m = pd.DataFrame(combined)
+            c1, c2, c3, c4, c5 = st.columns(5)
+            c1.metric("Media Minuti", f"{df_m['Minuti Giocati'].mean():.1f}")
+            c2.metric("Media Tiri", f"{df_m['Tiri'].mean():.2f}")
+            c3.metric("Media In Porta", f"{df_m['In Porta'].mean():.2f}")
+            c4.metric("Media Gol Fatti", f"{df_m['Gol Fatti'].mean():.2f}")
+            c5.metric("Media Cartellini", f"{df_m['Tot. Cartellini'].mean():.2f}")
+            st.dataframe(df_m, use_container_width=True, hide_index=True)
+        else:
+            st.info("Statistiche giocatori non ancora disponibili per le due squadre.")
     st.markdown("</div>", unsafe_allow_html=True)
 
 
@@ -933,10 +1024,10 @@ elif sel_section == "4. Medie Statistiche & Analisi Match":
 # 5. CLASSIFICA, RISULTATI & H2H
 # ==============================================================================
 elif sel_section == "5. Classifica, Risultati & H2H":
-    st.markdown('<div class="qr-panel"><div class="qr-panel-title">🏆 Classifica, Risultati & Scontri Diretti (H2H)</div>', unsafe_allow_html=True)
+    st.markdown('<div class="qr-card"><div class="qr-card-title">🏆 Classifica & Risultati Recenti</div>', unsafe_allow_html=True)
     if lg_id:
         try:
-            st_res = hl_request("/standings", json.dumps({"leagueId": lg_id, "season": lg_season}), HIGHLIGHTLY_API_KEY)
+            st_res = hl_get("/standings", json.dumps({"leagueId": lg_id, "season": lg_season}), HIGHLIGHTLY_API_KEY)
             groups = st_res.get("groups") or extract_rows(st_res)
             t_rows = []
             for g in groups:
@@ -961,7 +1052,7 @@ elif sel_section == "5. Classifica, Risultati & H2H":
         except HLAPIError as err:
             st.warning(f"Errore classifica: {err}")
 
-    recent_list = filter_and_sort_matches(raw_matches, mode="recent")
+    recent_list = select_matches_window(all_matches_pool, mode="recent")
     res_rows = [
         {
             "Data": get_m_date(x),
@@ -981,7 +1072,7 @@ elif sel_section == "5. Classifica, Risultati & H2H":
 # 6. METEO GIORNATA & PRONOSTICI IA
 # ==============================================================================
 elif sel_section == "6. Meteo Giornata & Pronostici IA":
-    st.markdown('<div class="qr-panel"><div class="qr-panel-title">🌤️ Meteo Giornata & Pronostici IA</div>', unsafe_allow_html=True)
+    st.markdown('<div class="qr-card"><div class="qr-card-title">🌤️ Meteo Giornata & Pronostici IA</div>', unsafe_allow_html=True)
     if ms:
         m_sel = {
             f"{get_side_info(m, 'home')[0]} vs {get_side_info(m, 'away')[0]} ({get_m_date(m)})": (
@@ -1008,7 +1099,7 @@ elif sel_section == "6. Meteo Giornata & Pronostici IA":
                 "Indica i 3 pronostici più adatti con % stimata di probabilità e motivazione."
             )
             with st.spinner("Elaborazione pronostici IA..."):
-                st.markdown(f'<div class="qr-panel"><div class="qr-panel-title">🧠 Pronostici Consigliati</div>{ask_ai(prompt, GROQ_API_KEY)}</div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="qr-card"><div class="qr-card-title">🧠 Pronostici Consigliati</div>{ask_ai(prompt, GROQ_API_KEY)}</div>', unsafe_allow_html=True)
     else:
         st.info("Nessuna partita disponibile.")
     st.markdown("</div>", unsafe_allow_html=True)
