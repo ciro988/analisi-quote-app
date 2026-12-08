@@ -1132,6 +1132,8 @@ def load_matches_merged(
     skip_sportapi: bool = False,
     football_charts_key: str = "",
     football_charts_code: str = "",
+    api_football_key: str = "",
+    api_country: str = "",
 ) -> list[dict]:
     collected: dict[str, dict] = {}
     today_dt = datetime.now(ROME_TZ).date()
@@ -1249,6 +1251,57 @@ def load_matches_merged(
                     "_source": "Football Charts",
                 }
                 _add_if_current_season(fixture)
+
+    # API-Football fornisce fixture con ID ufficiale e risultati FT; è anche
+    # la base per interrogare le statistiche dettagliate della singola partita.
+    if api_football_key:
+        try:
+            api_league_id = api_football_resolve_league(api_country, league_name, season, api_football_key)
+            if api_league_id:
+                date_to = today_dt.isoformat()
+                first = api_football_get(
+                    "fixtures",
+                    json.dumps({"league": api_league_id, "season": int(season), "from": season_start_iso, "to": date_to, "page": 1}),
+                    api_football_key,
+                )
+                fixture_rows = list(first.get("response") or [])
+                pages = min(10, max(1, int(to_num((first.get("paging") or {}).get("total")))))
+                for page_no in range(2, pages + 1):
+                    page_payload = api_football_get(
+                        "fixtures",
+                        json.dumps({"league": api_league_id, "season": int(season), "from": season_start_iso, "to": date_to, "page": page_no}),
+                        api_football_key,
+                    )
+                    fixture_rows.extend(page_payload.get("response") or [])
+                for item in fixture_rows:
+                    fx = item.get("fixture") or {}
+                    teams = item.get("teams") or {}
+                    goals = item.get("goals") or {}
+                    home_obj, away_obj = teams.get("home") or {}, teams.get("away") or {}
+                    home, away = str(home_obj.get("name") or ""), str(away_obj.get("name") or "")
+                    date_raw = str(fx.get("date") or "")
+                    if not home or not away or not date_raw:
+                        continue
+                    status_obj = fx.get("status") or {}
+                    status_short = str(status_obj.get("short") or "")
+                    is_finished = status_short in {"FT", "AET", "PEN"}
+                    hg, ag = goals.get("home"), goals.get("away")
+                    has_score = is_finished and hg is not None and ag is not None
+                    normalized = {
+                        "id": str(fx.get("id") or ""),
+                        "start_time": date_raw,
+                        "home_team": {"name": home, "id": str(home_obj.get("id") or "")},
+                        "away_team": {"name": away, "id": str(away_obj.get("id") or "")},
+                        "score": f"{int(hg)}-{int(ag)}" if has_score else "-",
+                        "status": "Conclusa" if is_finished else str(status_obj.get("long") or "Programmata"),
+                        "_source": "API-Football",
+                        "_api_football_fixture_id": fx.get("id"),
+                    }
+                    _add_if_current_season(normalized)
+            else:
+                _record_diag(f"API-Football: competizione non risolta per {league_name} ({api_country}), stagione {season}.")
+        except Exception as exc:
+            _record_diag(f"API-Football calendario/risultati {league_name}: {exc}")
 
     existing_keys = {
         (get_m_date(m), norm_text(get_side_info(m, "home")[0])[:8], norm_text(get_side_info(m, "away")[0])[:8])
@@ -2316,6 +2369,8 @@ all_matches = load_matches_merged(
     skip_sportapi=skip_sa,
     football_charts_key=FOOTBALL_CHARTS_API_KEY,
     football_charts_code=football_charts_league_code(t_country, t_league),
+    api_football_key=API_FOOTBALL_KEY,
+    api_country=t_country,
 )
 skip_sa = _is_sportapi_unauthorized_blocked()
 
