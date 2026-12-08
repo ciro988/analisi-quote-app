@@ -1070,7 +1070,7 @@ def get_m_status(match: dict) -> str:
 ODDS_IO_BASE = "https://api.odds-api.io/v3"
 
 
-@st.cache_data(ttl=3600, show_spinner=False)
+@st.cache_data(ttl=60, show_spinner=False)
 def odds_io_get(path: str, params_json: str = "{}", api_key: str = "", cache_buster: int = 0) -> Any:
     if not api_key:
         raise APIError("SISAL_ODDS_API_KEY non configurata nei Secrets.")
