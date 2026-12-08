@@ -416,6 +416,53 @@ st.markdown(
             .qr-banner {padding:15px!important;}
             .wp-home-nav [data-testid="stButton"] button {font-size:.78rem!important;padding:7px 3px!important;}
             .wp-event-card {padding:11px!important;}
+
+        /* Fix definitivo menu BaseWeb/Streamlit: contrasto su testo, placeholder e opzioni */
+        [data-testid="stSelectbox"] [data-baseweb="select"],
+        [data-testid="stSelectbox"] [data-baseweb="select"] > div,
+        [data-testid="stSelectbox"] [data-baseweb="select"] [class*="control"] {
+            background:#ffffff!important;border-color:#7890a8!important;
+        }
+        [data-testid="stSelectbox"] [data-baseweb="select"] span,
+        [data-testid="stSelectbox"] [data-baseweb="select"] input,
+        [data-testid="stSelectbox"] [data-baseweb="select"] div,
+        [data-testid="stSelectbox"] [data-baseweb="select"] svg {
+            color:#10243a!important;-webkit-text-fill-color:#10243a!important;opacity:1!important;
+        }
+        [data-testid="stSelectbox"] input::placeholder {
+            color:#52677d!important;-webkit-text-fill-color:#52677d!important;opacity:1!important;
+        }
+        body [data-baseweb="popover"],
+        body [data-baseweb="popover"] > div,
+        body [data-baseweb="popover"] [data-baseweb="menu"],
+        body [data-baseweb="popover"] ul,
+        body [role="listbox"] {
+            background:#ffffff!important;color:#10243a!important;opacity:1!important;
+        }
+        body [data-baseweb="popover"] [role="option"],
+        body [data-baseweb="popover"] [role="option"] *,
+        body [role="listbox"] [role="option"],
+        body [role="listbox"] [role="option"] *,
+        body [data-baseweb="menu"] li,
+        body [data-baseweb="menu"] li * {
+            background-color:#ffffff!important;color:#10243a!important;
+            -webkit-text-fill-color:#10243a!important;opacity:1!important;
+            text-shadow:none!important;
+        }
+        body [data-baseweb="popover"] [role="option"]:hover,
+        body [data-baseweb="popover"] [role="option"][aria-selected="true"],
+        body [role="listbox"] [role="option"]:hover,
+        body [role="listbox"] [role="option"][aria-selected="true"] {
+            background-color:#dff5ee!important;color:#075b50!important;
+            -webkit-text-fill-color:#075b50!important;
+        }
+        .wp-home-nav [data-testid="stButton"] button {
+            display:flex!important;align-items:center!important;justify-content:center!important;
+            min-height:50px!important;background:#102b50!important;color:#ffffff!important;
+            border:1px solid #244e78!important;border-radius:12px!important;font-weight:900!important;
+        }
+        .wp-home-nav [data-testid="stButton"] button p {color:#ffffff!important;}
+        .wp-home-nav [data-testid="stButton"] button:hover {background:#087e69!important;}
         }
     </style>
     """,
@@ -2885,21 +2932,6 @@ with st.sidebar:
 
 render_banner(cur_lbl_init)
 
-st.markdown('<div class="wp-home-nav">', unsafe_allow_html=True)
-nav_cols = st.columns(4)
-nav_targets = [
-    ("🏠 HOME", "Classifica Aggiornata"),
-    ("⚽ PARTITE", "Prossime Partite"),
-    ("📊 STATISTICHE", "Statistiche Squadre Casa/Trasferta"),
-    ("🧾 SCHEDINA", "Generatore Scommessa"),
-]
-for nav_col, (nav_label, nav_target) in zip(nav_cols, nav_targets):
-    with nav_col:
-        if st.button(nav_label, key="wp_nav_" + nav_target, use_container_width=True):
-            st.session_state["sb_stat_section"] = nav_target
-            st.rerun()
-st.markdown('</div>', unsafe_allow_html=True)
-
 st.markdown(
     """
     <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;"
@@ -3093,6 +3125,24 @@ if not chosen_key:
 if not selected_menu_item:
     st.info("Partita selezionata. Ora scegli un mercato dal menu «Mercato da analizzare» per visualizzare quote e statistiche.")
     st.stop()
+
+st.markdown("### 🏟️ WINPULSE · Centro sportivo")
+st.caption("Scegli dove andare: i pulsanti cambiano davvero il modulo visualizzato qui sotto.")
+st.markdown('<div class="wp-home-nav">', unsafe_allow_html=True)
+nav_cols = st.columns(4)
+nav_targets = [
+    ("🏠 HOME", "Classifica Aggiornata"),
+    ("⚽ PARTITE", "Prossime Partite"),
+    ("📊 STATISTICHE", "Statistiche Squadre Casa/Trasferta"),
+    ("🧾 SCHEDINA", "Generatore Scommessa"),
+]
+for nav_col, (nav_label, nav_target) in zip(nav_cols, nav_targets):
+    with nav_col:
+        if st.button(nav_label, key="wp_nav_" + nav_target, use_container_width=True):
+            st.session_state["sb_stat_section"] = nav_target
+            st.rerun()
+st.markdown('</div>', unsafe_allow_html=True)
+
 
 hn, hid, an, aid, m_date = m_map[chosen_key]
 selected_match_data = next(
