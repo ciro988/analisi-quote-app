@@ -253,7 +253,7 @@ def _pick_num(dicts, keys):
 
 
 def _extract_cards_from_events_and_stats(base, hdr, player_name, match_dicts):
-    """Recupera ammonizioni ed espulsioni da /players/stats, /fixtures/{id}/events e /fixtures/{id}/stats."""
+    """Recupera ammonizioni ed espulsioni da /fixtures/{id}/events."""
     yel_total = 0
     red_total = 0
     has_yel = False
@@ -892,25 +892,15 @@ def ask_ai(prompt):
 def build_2_3_picks_prompt(league_lbl, match_lbl, picks_txt="", corners_info=""):
     return (
         "Sei un analista sportivo. Per questa partita fornisci ESATTAMENTE 2 o 3 opzioni di pronostico tra cui l'utente possa scegliere "
-        "(es. una opzione sull'esito 1X2/DC, una su Over/Under Gol e una su Over/Under Calci d'Angolo).
-"
-        "Per CIASCUN pronostico indica:
-"
-        "- Pronostico (es. 1 Vittoria Casa, Over 1.5/2.5 Gol, Over 8.5/9.5 Angoli)
-"
-        "- % di esattezza stimata (es. 68%)
-"
-        "- Breve motivazione (1 riga)
-"
-        "Alla fine aggiungi una riga 'Somma e consiglio finale' con una sintesi pratica.
-
-"
-        f"Competizione: {league_lbl}
-"
-        f"Partita: {match_lbl}
-"
-        f"{corners_info}
-"
+        "(es. una opzione sull'esito 1X2/DC, una su Over/Under Gol e una su Over/Under Calci d'Angolo).\n"
+        "Per CIASCUN pronostico indica:\n"
+        "- Pronostico (es. 1 Vittoria Casa, Over 1.5/2.5 Gol, Over 8.5/9.5 Angoli)\n"
+        "- % di esattezza stimata (es. 68%)\n"
+        "- Breve motivazione (1 riga)\n"
+        "Alla fine aggiungi una riga 'Somma e consiglio finale' con una sintesi pratica.\n\n"
+        f"Competizione: {league_lbl}\n"
+        f"Partita: {match_lbl}\n"
+        f"{corners_info}\n"
         f"{picks_txt}"
     )
 
@@ -980,8 +970,7 @@ def render_col(title, team_id, badge, players, has_real_stats, err, dbg, match_s
             if st.button("Analizza giocatore con IA", key=f"aip_{tag}_{i}_{p['player']}"):
                 with st.spinner("Analisi IA in corso..."):
                     st.markdown(ask_ai(
-                        f"Analizza in 3 punti brevi in italiano questo giocatore (senza calcolare medie):
-"
+                        f"Analizza in 3 punti brevi in italiano questo giocatore (senza calcolare medie):\n"
                         f"{league_s} | {match_s} | {p['player']} ({p['team']}, {p['role']}) | "
                         f"Partite giocate: {p['games_used']} | Minuti giocati: {p['mins_played'] if p.get('has_mins') else 'N/D'} | "
                         f"Tiri totali: {p['shots_total'] if p.get('has_shots_tot') else 'N/D'} | "
@@ -1052,11 +1041,9 @@ def run():
                     chosen = st.multiselect("Scegli gli esiti da visualizzare", options=list(lmap.keys()), default=list(lmap.keys())[:2], key=f"sel_{i}_{ev['id']}")
                     if st.button("🎯 Genera 2-3 pronostici con % esattezza", key=f"best_{i}_{ev['id']}"):
                         with st.spinner("Elaborazione 2-3 pronostici..."):
-                            lines = "
-".join(f"- {p['pick']} | Quota: {p['odd']:.2f} | Prob. implicita: {p['prob']}% | {p['bookmaker']}" for p in ev["picks"][:10])
+                            lines = "\n".join(f"- {p['pick']} | Quota: {p['odd']:.2f} | Prob. implicita: {p['prob']}% | {p['bookmaker']}" for p in ev["picks"][:10])
                             st.session_state[f"btxt_{i}_{ev['id']}"] = ask_ai(
-                                build_2_3_picks_prompt(st.session_state.get("m_league", ""), ev["match"], f"Quote disponibili:
-{lines}")
+                                build_2_3_picks_prompt(st.session_state.get("m_league", ""), ev["match"], f"Quote disponibili:\n{lines}")
                             )
                     if st.session_state.get(f"btxt_{i}_{ev['id']}"):
                         st.info(st.session_state[f"btxt_{i}_{ev['id']}"])
