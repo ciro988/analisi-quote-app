@@ -1177,7 +1177,7 @@ def load_matches_merged(
                 if not home or not away or not match_date or not is_in_current_season(match_date, season_start_iso):
                     continue
                 hg, ag = row.get("home_goals"), row.get("away_goals")
-                played = hg is not None and ag is not None and str(hg).strip() != "" and str(ag).strip() != ""
+                played = pd.notna(hg) and pd.notna(ag) and str(hg).strip() != "" and str(ag).strip() != ""
                 fixture = {
                     "id": f"fc_{resource}_{match_date}_{norm_text(home)}_{norm_text(away)}",
                     "start_time": str(row.get("kickoff_utc") or row.get("match_date") or match_date),
