@@ -1250,7 +1250,7 @@ def generate_bet_combination(candidates: List[Dict[str, Any]], stake: float, des
                 })
     if not options:
         return None
-    options.sort(key=lambda item: (item["_eccesso"], -item["Probabilità indicativa %"], len(item["Selezioni"])))
+    options.sort(key=lambda item: (-item["Probabilità indicativa %"], item["_eccesso"], len(item["Selezioni"])))
     best = options[0]
     best.pop("_eccesso", None)
     return best
