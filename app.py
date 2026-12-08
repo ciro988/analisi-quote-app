@@ -159,6 +159,69 @@ st.markdown(
         .stButton > button:hover {
             background-color: #06665f !important;
         }
+
+        /* QuotaRadar 2026: interfaccia analytics responsive */
+        :root { color-scheme: light; }
+        .stApp { background: #f3f6fb !important; color: #172338 !important; }
+        [data-testid="stHeader"] { background: rgba(243,246,251,.92) !important; }
+        .block-container { max-width: 1540px !important; padding-top: 1.15rem !important; }
+        .qr-banner {
+            background: radial-gradient(circle at 88% 12%, rgba(32,201,151,.22), transparent 28%),
+                        linear-gradient(118deg,#081426 0%,#102d49 58%,#075c5a 100%) !important;
+            border: 1px solid rgba(115,230,202,.28) !important;
+            border-radius: 22px !important; padding: 24px 26px !important;
+            box-shadow: 0 18px 42px rgba(9,26,48,.18) !important;
+        }
+        .qr-title { letter-spacing: -.045em !important; font-size: clamp(1.8rem,4vw,2.55rem) !important; }
+        .qr-sub { max-width: 760px; line-height: 1.55 !important; color: #d7e5f2 !important; }
+        .qr-box, div[data-testid="stVerticalBlockBorderWrapper"] {
+            border-radius: 18px !important; border: 1px solid #dce5ef !important;
+            box-shadow: 0 8px 24px rgba(24,43,69,.055) !important;
+        }
+        .qr-box { background: #fff !important; padding: 18px 20px !important; }
+        .qr-box-title { color: #10243d !important; letter-spacing: -.02em; }
+        div[data-testid="stMetric"] {
+            background: linear-gradient(180deg,#fff 0%,#f8fbff 100%) !important;
+            border: 1px solid #dce5ef !important; border-radius: 15px !important;
+            padding: 13px 15px !important; box-shadow: 0 5px 16px rgba(24,43,69,.045);
+        }
+        div[data-testid="stMetric"] label { color: #60738b !important; font-weight: 700 !important; }
+        div[data-testid="stMetric"] [data-testid="stMetricValue"] { color: #10243d !important; font-weight: 800 !important; }
+        div[data-testid="stSelectbox"] label, div[data-testid="stTextInput"] label,
+        div[data-testid="stNumberInput"] label { color: #334963 !important; font-weight: 750 !important; }
+        div[data-testid="stSelectbox"] > div > div, div[data-testid="stTextInput"] input,
+        div[data-testid="stNumberInput"] input {
+            border: 1px solid #cbd7e5 !important; border-radius: 11px !important;
+            background: #fff !important; min-height: 42px !important;
+        }
+        div[data-testid="stRadio"] > div { gap: .45rem !important; }
+        div[data-testid="stRadio"] label {
+            background: #e8eef6; border: 1px solid #d7e1ed; border-radius: 11px;
+            padding: .48rem .78rem; font-weight: 750; color: #334963 !important;
+        }
+        div[data-testid="stRadio"] label:has(input:checked) {
+            background: #0c746d !important; border-color: #0c746d !important; color: white !important;
+        }
+        div[data-testid="stRadio"] label:has(input:checked) p { color: white !important; }
+        .stButton > button {
+            background: linear-gradient(115deg,#087e72,#0b9585) !important;
+            border: 0 !important; border-radius: 11px !important; min-height: 43px !important;
+            font-weight: 800 !important; box-shadow: 0 5px 13px rgba(8,126,114,.16);
+        }
+        .stButton > button:hover { background: #075f5a !important; transform: translateY(-1px); }
+        [data-testid="stDataFrame"], [data-testid="stTable"] {
+            border: 1px solid #e0e8f1; border-radius: 13px; overflow: hidden;
+        }
+        [data-testid="stExpander"] { background: #fff; border: 1px solid #dce5ef; border-radius: 14px !important; }
+        [data-testid="stCaptionContainer"] { color: #657891 !important; }
+        @media (max-width: 700px) {
+            .block-container { padding-left: .8rem !important; padding-right: .8rem !important; }
+            .qr-banner { padding: 18px !important; border-radius: 16px !important; }
+            .qr-box { padding: 13px !important; }
+            div[data-testid="stRadio"] > div { flex-wrap: wrap !important; }
+            div[data-testid="stRadio"] label { padding: .38rem .55rem; font-size: .82rem; }
+        }
+
     </style>
     """,
     unsafe_allow_html=True,
@@ -2839,15 +2902,17 @@ st.markdown("</div>", unsafe_allow_html=True)
 # ==============================================================================
 # MENÙ A TENDINA PER SCEGLIERE UNA SEZIONE STATISTICA SEPARATA ALLA VOLTA
 # ==============================================================================
-st.markdown('<div class="qr-box"><div class="qr-box-title">📂 Sezione Statistica Separata (Menù a Tendina)</div>', unsafe_allow_html=True)
-selected_section = st.selectbox(
-    "📊 Area di analisi — scegli cosa vuoi consultare",
+st.markdown('<div class="qr-box"><div class="qr-box-title">📊 Centro Analisi · Navigazione rapida</div><div style="color:#64748b;font-size:.88rem;margin-bottom:.6rem">Scegli un modulo per esplorare i dati della competizione selezionata.</div>', unsafe_allow_html=True)
+selected_section = st.radio(
+    "Modulo di analisi",
     options=STAT_SECTIONS,
     index=3,
     key="sb_stat_section",
+    horizontal=True,
+    label_visibility="collapsed",
 )
 st.markdown(
-    f'<div class="qr-status-pill">🕒 Ultimo aggiornamento: {st.session_state["qr_last_update_ts"]} · Cicli eseguiti: #{st.session_state["qr_update_step_count"]} · Fonte: {standings_source}</div>',
+    f'<div class="qr-status-pill">● DATI · Ultimo aggiornamento: {st.session_state["qr_last_update_ts"]} · Sync #{st.session_state["qr_update_step_count"]} · Fonte classifica: {standings_source}</div>',
     unsafe_allow_html=True,
 )
 st.caption(
@@ -3030,32 +3095,63 @@ elif selected_section == "Statistiche Squadre Casa/Trasferta":
             st.info("Nessun match precedente registrato nella stagione corrente per la squadra ospite.")
 
 elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri":
-    st.subheader("👥 Centro Giocatori — rendimento stagionale")
-    st.caption("Dati individuali ufficiali API-Football. Se il provider non pubblica una statistica o la competizione non è coperta dal piano, il dato resta vuoto: nessun numero viene inventato.")
-    pmet1, pmet2, pmet3, pmet4 = st.columns(4)
-    pmet1.metric("Giocatori casa", len(h_squad))
-    pmet2.metric("Giocatori ospite", len(a_squad))
-    pmet3.metric("Presenze casa", sum(int(to_num(x.get("PG"))) for x in h_squad))
-    pmet4.metric("Presenze ospite", sum(int(to_num(x.get("PG"))) for x in a_squad))
-    p_cols = ["Giocatore", "Ruolo", "PG", "Minuti", "Gol", "Assist", "Tiri Tot.", "Tiri Porta", "Gialli", "Rossi", "Gol Subiti GK", "Parate"]
-    g_left, g_right = st.columns(2)
-    with g_left:
-        st.markdown(f"#### 🏠 {hn}")
-        if h_squad:
-            df_hs = pd.DataFrame(h_squad)
-            present_h = [c for c in p_cols if c in df_hs.columns]
-            st.dataframe(df_hs[present_h], width="stretch", hide_index=True)
-        else:
-            st.warning("Nessuna statistica giocatori restituita per la squadra di casa. Controlla la sezione Diagnostica API & Dati in fondo alla pagina.")
-    with g_right:
-        st.markdown(f"#### ✈️ {an}")
-        if a_squad:
-            df_as = pd.DataFrame(a_squad)
-            present_a = [c for c in p_cols if c in df_as.columns]
-            st.dataframe(df_as[present_a], width="stretch", hide_index=True)
-        else:
-            st.warning("Nessuna statistica giocatori restituita per la squadra ospite. Controlla la sezione Diagnostica API & Dati in fondo alla pagina.")
+    st.subheader("👥 Player Intelligence · Rendimento stagionale")
+    st.caption("Statistiche individuali ufficiali restituite dal provider. Le celle non disponibili restano N/D: nessun dato viene stimato o inventato.")
+    all_player_rows = []
+    for side_label, players in (("Casa", h_squad), ("Ospite", a_squad)):
+        for player in players:
+            row = dict(player)
+            row["Squadra"] = side_label
+            minutes = int(to_num(row.get("Minuti")))
+            appearances = int(to_num(row.get("PG")))
+            row["Gol/90"] = round(int(to_num(row.get("Gol"))) * 90 / minutes, 2) if minutes > 0 else None
+            row["Tiri/90"] = round(int(to_num(row.get("Tiri Tot."))) * 90 / minutes, 2) if minutes > 0 else None
+            row["Tiri porta/90"] = round(int(to_num(row.get("Tiri Porta"))) * 90 / minutes, 2) if minutes > 0 else None
+            row["Gialli/90"] = round(int(to_num(row.get("Gialli"))) * 90 / minutes, 2) if minutes > 0 else None
+            all_player_rows.append(row)
 
+    total_players = len(all_player_rows)
+    total_appearances = sum(int(to_num(row.get("PG"))) for row in all_player_rows)
+    total_goals = sum(int(to_num(row.get("Gol"))) for row in all_player_rows)
+    total_shots = sum(int(to_num(row.get("Tiri Tot."))) for row in all_player_rows)
+    k1, k2, k3, k4 = st.columns(4)
+    k1.metric("Giocatori rilevati", total_players)
+    k2.metric("Presenze sommate", total_appearances)
+    k3.metric("Gol", total_goals)
+    k4.metric("Tiri totali", total_shots)
+
+    if not all_player_rows:
+        st.warning("Nessun dato individuale restituito per le due squadre. Verifica ID squadra, stagione e copertura API nella Diagnostica.")
+        st.info("Le statistiche stagionali dei giocatori sono diverse dalle statistiche della singola partita: per gli incontri futuri il provider potrebbe non aver ancora pubblicato formazioni e dati individuali.")
+    else:
+        player_search = st.text_input("🔎 Cerca giocatore", placeholder="Scrivi il nome del giocatore…", key="qr_player_search")
+        team_filter = st.selectbox("Squadra", options=["Tutte", "Casa", "Ospite"], key="qr_player_team_filter")
+        filtered_players = [
+            row for row in all_player_rows
+            if (not player_search or player_search.casefold() in str(row.get("Giocatore") or "").casefold())
+            and (team_filter == "Tutte" or row.get("Squadra") == team_filter)
+        ]
+        p_cols = ["Giocatore", "Squadra", "Ruolo", "PG", "Minuti", "Gol", "Assist", "Gol/90",
+                  "Tiri Tot.", "Tiri Porta", "Tiri/90", "Tiri porta/90", "Gialli", "Gialli/90",
+                  "Rossi", "Falli Fatti", "Falli Subiti", "Contrasti", "Passaggi", "Gol Subiti GK", "Parate"]
+        visible_cols = [col for col in p_cols if any(col in row for row in filtered_players)]
+        st.caption(f"Visualizzati {len(filtered_players)} di {total_players} giocatori · {hn} / {an}")
+        if filtered_players:
+            st.dataframe(pd.DataFrame(filtered_players)[visible_cols], width="stretch", hide_index=True)
+            st.markdown("**📈 Leader statistici · indicatori per 90 minuti**")
+            leaders = []
+            for label, field in (("Gol/90", "Gol/90"), ("Tiri/90", "Tiri/90"), ("Tiri in porta/90", "Tiri porta/90"), ("Ammonizioni/90", "Gialli/90")):
+                candidates = [row for row in filtered_players if row.get(field) is not None]
+                candidates.sort(key=lambda row: row.get(field) or 0, reverse=True)
+                for rank, row in enumerate(candidates[:3], start=1):
+                    leaders.append({"Indicatore": label, "Pos.": rank, "Giocatore": row.get("Giocatore"), "Squadra": row.get("Squadra"), "Valore/90": row.get(field)})
+            if leaders:
+                st.dataframe(pd.DataFrame(leaders), width="stretch", hide_index=True)
+        else:
+            st.info("Nessun giocatore corrisponde ai filtri selezionati.")
+
+    with st.expander("📚 Come leggere i dati giocatore", expanded=False):
+        st.markdown("- **PG / Minuti:** presenze e minuti effettivi registrati dal provider.\n- **Tiri/90 e Gol/90:** frequenze normalizzate sui minuti giocati, non probabilità di segnare o tirare.\n- **Falli e cartellini:** dipendono dalla copertura statistica della competizione.\n- **N/D o colonne assenti:** dato non fornito dal provider per quella competizione/stagione.")
 
 elif selected_section == "Generatore Scommessa":
     st.subheader("🧮 Generatore Scommessa — puntata e vincita desiderata")
