@@ -281,7 +281,7 @@ def render_banner(season_label: str = "") -> None:
         <div class="qr-banner">
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
                 <div>
-                    <div class="qr-badge">⚡ WINPULSE · FOOTBALL INTELLIGENCE · STAGIONE {s_lbl}</div>
+                    <div class="qr-badge">⚡ WINPULSE · INTELLIGENZA CALCISTICA · STAGIONE {s_lbl}</div>
                     <h1 class="qr-title">⚽ WINPULSE</h1>
                     <p class="qr-sub">Analisi calcistica: forma, dati delle squadre e dei giocatori, tiri in porta e statistiche verificabili dei principali campionati europei.</p>
                 </div>
@@ -402,6 +402,33 @@ ALL_MENU_ITEMS: List[str] = [
     "Vincente Classifica Assist Antepost",
     "Giocatore Migliore in Campo / MVP",
 ]
+
+def market_menu_label(value: str) -> str:
+    """Mostra in italiano i mercati mantenendo invariati i valori interni del motore."""
+    replacements = [
+        ("Both Teams Score", "Entrambe le squadre segnano"),
+        ("Draw No Bet", "Pareggio senza scommessa (DNB)"),
+        ("Player Shots on Target", "Tiri in porta del giocatore"),
+        ("Player Total Shots", "Tiri totali del giocatore"),
+        ("Under/Over", "Più/Meno"),
+        ("Goal/No Goal", "Entrambe segnano: sì/no"),
+        ("Multigoal", "Fascia gol"),
+        ("Combo", "Combinata"),
+        ("Winner", "Vincente"),
+        ("Handicap", "Handicap"),
+        ("Player", "Giocatore"),
+        ("Shots", "Tiri"),
+        ("Cards", "Cartellini"),
+        ("Total", "Totali"),
+        ("1st Half", "1° tempo"),
+        ("2nd Half", "2° tempo"),
+        ("Draw", "Pareggio"),
+    ]
+    label = str(value)
+    for source, target in replacements:
+        label = label.replace(source, target)
+    return label
+
 
 STAT_SECTIONS: List[str] = [
     "Classifica Aggiornata",
@@ -2828,7 +2855,7 @@ with c2:
     chosen_key = st.selectbox("Partita in programma", options=list(m_map.keys()), key="sb_match")
 
 with c3:
-    selected_menu_item = st.selectbox("Menù Eventi & Mercati (voce per voce)", options=ALL_MENU_ITEMS, index=0, key="sb_menu_item")
+    selected_menu_item = st.selectbox("Menù Eventi & Mercati (voce per voce)", options=ALL_MENU_ITEMS, index=0, format_func=market_menu_label, key="sb_menu_item")
 
 st.markdown("</div>", unsafe_allow_html=True)
 
@@ -3020,13 +3047,13 @@ if selected_section == "Classifica Aggiornata":
 
             rc1, rc2, rc3, rc4 = st.columns([2.0, 1.0, 1.0, 2.0])
             with rc1:
-                step_home = st.selectbox("Squadra Casa", options=team_choices, index=idx_h, key=f"step_h_{sel_comp}")
+                step_home = st.selectbox("Squadra di casa", options=team_choices, index=idx_h, key=f"step_h_{sel_comp}")
             with rc2:
                 step_hg = st.number_input("Gol Casa", min_value=0, max_value=20, value=1, step=1, key=f"step_hg_{sel_comp}")
             with rc3:
                 step_ag = st.number_input("Gol Ospite", min_value=0, max_value=20, value=0, step=1, key=f"step_ag_{sel_comp}")
             with rc4:
-                step_away = st.selectbox("Squadra Ospite", options=team_choices, index=idx_a, key=f"step_a_{sel_comp}")
+                step_away = st.selectbox("Squadra ospite", options=team_choices, index=idx_a, key=f"step_a_{sel_comp}")
 
             if st.button("➕ Applica Risultato Volta per Volta", key=f"btn_step_res_{sel_comp}"):
                 updated_rows = apply_match_result_to_standings(safe_standings, step_home, step_away, int(step_hg), int(step_ag))
@@ -3150,7 +3177,7 @@ elif selected_section == "Statistiche Squadre Casa/Trasferta":
     ]
     st.dataframe(pd.DataFrame(venue_table), width="stretch", hide_index=True)
 
-    st.markdown("**📜 Ultimi Match Precedenti delle Due Squadre (Statistiche Estrapolate)**")
+    st.markdown("**📜 Ultimi incontri delle due squadre (statistiche raccolte)**")
     col_p1, col_p2 = st.columns(2)
     with col_p1:
         st.markdown(f"#### 🏠 {hn}")
@@ -3193,7 +3220,7 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
 
     if not all_player_rows:
         st.warning("Nessun dato individuale restituito per le due squadre. Verifica ID squadra, stagione e copertura API nella Diagnostica.")
-        st.info("Le statistiche stagionali dei giocatori sono diverse dalle statistiche della singola partita: per gli incontri futuri il provider potrebbe non aver ancora pubblicato formazioni e dati individuali.")
+        st.info("Le statistiche stagionali dei giocatori sono diverse da quelle della singola partita. In questo momento il provider collegato non restituisce rose o statistiche individuali per queste squadre e questa stagione. Senza copertura aggiornata non possiamo mostrare dati affidabili: non useremo statistiche di stagioni passate facendole apparire attuali.")
     else:
         player_search = st.text_input("🔎 Cerca giocatore", placeholder="Scrivi il nome del giocatore…", key="qr_player_search")
         team_filter = st.selectbox("Squadra", options=["Tutte", "Casa", "Ospite"], key="qr_player_team_filter")
