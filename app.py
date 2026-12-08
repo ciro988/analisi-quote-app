@@ -2653,6 +2653,26 @@ with st.sidebar:
 
 render_banner(cur_lbl_init)
 
+st.markdown(
+    """
+    <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;"
+         class="qr-box">
+        <div>
+            <div style="font-weight:850;color:#10243d;font-size:1rem;">🟢 Accesso gratuito a WINPULSE</div>
+            <div style="color:#52657d;font-size:.9rem;margin-top:4px;">
+                Puoi consultare le funzionalità disponibili senza registrarti a siti esterni.
+                Eventuali servizi Premium futuri saranno facoltativi e chiaramente indicati.
+            </div>
+        </div>
+        <div style="font-size:.76rem;font-weight:800;color:#365314;background:#ecfccb;
+                    border:1px solid #bef264;padding:6px 11px;border-radius:999px;">
+            NESSUN OBBLIGO DI REGISTRAZIONE
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
 st.markdown('<div class="qr-box"><div class="qr-box-title">🎛️ Campionato, Partita & Menù Evento Voce per Voce</div>', unsafe_allow_html=True)
 c1, c2, c3 = st.columns([1.2, 2.0, 2.4])
 with c1:
