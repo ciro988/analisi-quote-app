@@ -4,7 +4,6 @@ import os
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional, Tuple
 import pandas as pd
-import plotly.express as px
 import requests
 import streamlit as st
 
@@ -960,17 +959,8 @@ with tab_picks:
     if picks:
         df_picks = pd.DataFrame(picks)
         st.dataframe(df_picks, use_container_width=True, hide_index=True)
-        fig = px.bar(
-            df_picks,
-            x="Selezione",
-            y="Probabilità Stimata",
-            color="Mercato",
-            text="Probabilità Stimata",
-            title=f"Probabilità stimate (>= {min_prob_pct}%)",
-            range_y=[0, 100],
-        )
-        fig.update_traces(texttemplate="%{text}%", textposition="outside")
-        st.plotly_chart(fig, use_container_width=True)
+        chart_picks = df_picks.set_index("Selezione")[["Probabilità Stimata"]]
+        st.bar_chart(chart_picks, height=320)
     else:
         st.warning(f"Nessun pronostico sopra il {min_prob_pct}%. Abbassa la soglia o cambia match.")
 
@@ -1011,10 +1001,11 @@ with tab_stats:
 
     if rows_stats:
         df_s = pd.DataFrame(rows_stats)
-        st.dataframe(df_s.pivot(index="Metrica", columns="Squadra", values="Valore").fillna(0), use_container_width=True)
-        df_chart = df_s[~df_s["Metrica"].str.lower().str.contains("possession")]
-        if not df_chart.empty:
-            st.plotly_chart(px.bar(df_chart, x="Metrica", y="Valore", color="Squadra", barmode="group"), use_container_width=True)
+        piv = df_s.pivot(index="Metrica", columns="Squadra", values="Valore").fillna(0)
+        st.dataframe(piv, use_container_width=True)
+        piv_chart = piv[~piv.index.str.lower().str.contains("possession")]
+        if not piv_chart.empty:
+            st.bar_chart(piv_chart, height=320)
 
     c_ev1, c_ev2 = st.columns(2)
     with c_ev1:
