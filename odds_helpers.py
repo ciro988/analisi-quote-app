@@ -229,3 +229,11 @@ def calculate_manual_accumulator(legs: List[Dict[str, Any]], stake: float) -> Di
         "Profitto netto potenziale": round(float(stake) * (total_odd - 1.0), 2),
         "Probabilità indicativa %": round(probability * 100.0, 2),
     }
+
+# Public API: keep these names importable by all WINPULSE entrypoints.
+__all__ = [
+    "odds_api_double_chance_candidates",
+    "build_double_chance_accumulator",
+    "odds_api_match_outcome_candidates",
+    "calculate_manual_accumulator",
+]
