@@ -15,7 +15,7 @@ import requests
 import streamlit as st
 from groq import Groq
 from prediction_engine import market_recommendation, shortlist_matches
-from odds_helpers import odds_api_double_chance_candidates, build_double_chance_accumulator
+from odds_helpers import odds_api_double_chance_candidates, build_double_chance_accumulator, odds_api_match_outcome_candidates, calculate_manual_accumulator
 
 # ==============================================================================
 # 1. CONFIGURAZIONE PAGINA & STILE QUOTARADAR
