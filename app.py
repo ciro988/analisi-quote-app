@@ -559,11 +559,17 @@ def api_football_resolve_league(country: str, league_name: str, season: int, api
 
 
 @st.cache_data(ttl=86400, show_spinner=False)
-def api_football_resolve_team(team_name: str, api_key: str = "") -> int:
+def api_football_resolve_team(team_name: str, api_key: str = "", league_id: int = 0, season: int = 0) -> int:
+    """Resolve the team inside the requested competition/season to avoid same-name collisions."""
     if not api_key or not team_name:
         return 0
     try:
-        payload = api_football_get("teams", json.dumps({"search": team_name}), api_key)
+        params: Dict[str, Any] = {"search": team_name}
+        if league_id:
+            params["league"] = int(league_id)
+        if season:
+            params["season"] = int(season)
+        payload = api_football_get("teams", json.dumps(params), api_key)
         rows = payload.get("response") or []
         want = norm_text(team_name)
         candidates = []
@@ -574,7 +580,8 @@ def api_football_resolve_team(team_name: str, api_key: str = "") -> int:
             if score:
                 candidates.append((score, int(team.get("id") or 0)))
         return max(candidates)[1] if candidates else 0
-    except Exception:
+    except Exception as exc:
+        _record_diag(f"API-Football risoluzione squadra {team_name}: {exc}")
         return 0
 
 
@@ -611,13 +618,27 @@ def _api_football_standings_rows(country: str, league_name: str, season: int, ap
 
 def _api_football_player_rows(team_name: str, league_name: str, country: str, season: int, api_key: str) -> List[Dict[str, Any]]:
     league_id = api_football_resolve_league(country, league_name, season, api_key)
-    team_id = api_football_resolve_team(team_name, api_key)
+    team_id = api_football_resolve_team(team_name, api_key, league_id, season)
     if not league_id or not team_id:
         return []
-    payload = api_football_get("players", json.dumps({"team": team_id, "league": league_id, "season": int(season), "page": 1}), api_key)
     out: List[Dict[str, Any]] = []
-    for item in payload.get("response") or []:
+    # API-Football paginates player statistics; retrieve all pages (bounded for safety).
+    first_payload = api_football_get("players", json.dumps({"team": team_id, "league": league_id, "season": int(season), "page": 1}), api_key)
+    total_pages = min(10, max(1, int(to_num((first_payload.get("paging") or {}).get("total")))))
+    player_items = list(first_payload.get("response") or [])
+    for page_no in range(2, total_pages + 1):
+        page_payload = api_football_get("players", json.dumps({"team": team_id, "league": league_id, "season": int(season), "page": page_no}), api_key)
+        page_items = page_payload.get("response") or []
+        if not page_items:
+            break
+        player_items.extend(page_items)
+    seen_players = set()
+    for item in player_items:
         player = item.get("player") or {}
+        player_id = str(player.get("id") or player.get("name") or "")
+        if player_id in seen_players:
+            continue
+        seen_players.add(player_id)
         stats_list = item.get("statistics") or []
         stats = stats_list[0] if stats_list else {}
         games = stats.get("games") or {}
