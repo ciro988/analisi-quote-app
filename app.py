@@ -1788,6 +1788,10 @@ if "qr_last_update_ts" not in st.session_state:
 if "qr_update_step_count" not in st.session_state:
     st.session_state["qr_update_step_count"] = 0
 
+standings_rows: List[Dict[str, Any]] = []
+standings_season: int = datetime.now(ROME_TZ).year
+standings_source: str = "Non disponibile"
+
 with st.sidebar:
     st.title("⚙️ Stato Servizi")
     st.caption("Le chiavi API sono lette solo dai Secrets.")
@@ -1812,6 +1816,7 @@ lg_info = resolve_league(t_country, t_league, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY,
 lg_id = lg_info.get("id")
 lg_season = lg_info.get("season") or datetime.now(ROME_TZ).year
 lg_seasons = lg_info.get("seasons") or [lg_season]
+standings_season = int(lg_season)
 odds_events = load_odds_api(odds_key, ODDS_API_KEY, sync_tick_val)
 all_matches = load_matches_merged(lg_id, lg_season, odds_events, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY, sync_tick_val)
 
@@ -1826,10 +1831,6 @@ for m in all_matches:
         teams_pairs_all.append([hn_m, hid_m])
     if an_m:
         teams_pairs_all.append([an_m, aid_m])
-
-standings_rows: List[Dict[str, Any]] = []
-standings_season: int = int(lg_season)
-standings_source: str = "Non disponibile"
 
 try:
     loaded_rows, loaded_season, loaded_source = load_standings_hl(
@@ -1857,6 +1858,9 @@ try:
         standings_source = "Classifica Aggiornata Volta per Volta"
 except Exception:
     pass
+
+if not isinstance(standings_rows, list):
+    standings_rows = []
 
 today_iso = datetime.now(ROME_TZ).date().isoformat()
 upcoming = sorted(
