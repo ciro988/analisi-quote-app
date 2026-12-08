@@ -203,6 +203,17 @@ class OddsHelperTests(unittest.TestCase):
         self.assertIsNone(generate_targeted_accumulator(rows, 10.0, 1000.0, max_legs=2))
 
 
+
+    def test_ai_accumulator_can_target_gross_return(self):
+        from odds_helpers_v2 import generate_targeted_accumulator
+        rows = [
+            {"Bookmaker": "Book A", "Partita": "A-B", "Quota": 2.0, "Probabilità implicita stimata %": 48.0},
+            {"Bookmaker": "Book A", "Partita": "C-D", "Quota": 2.5, "Probabilità implicita stimata %": 38.0},
+        ]
+        result = generate_targeted_accumulator(rows, 10.0, 25.0, target_type="Vincita lorda", max_legs=2)
+        self.assertIsNotNone(result)
+        self.assertGreaterEqual(result["Vincita lorda potenziale"], 25.0)
+
 if __name__ == "__main__":
     unittest.main()
 
