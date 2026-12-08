@@ -28,8 +28,8 @@ def estimate_match(home: Dict[str, Any], away: Dict[str, Any]) -> Dict[str, Any]
     """Estimate full-time 1X2, totals and BTTS from actual season aggregates."""
     h_pg, a_pg = _num(home.get("PG")), _num(away.get("PG"))
     required = ("GF", "GS")
-    if h_pg < 5 or a_pg < 5 or any(_num(home.get(k)) <= 0 for k in required) or any(
-        _num(away.get(k)) <= 0 for k in required
+    if h_pg < 5 or a_pg < 5 or any(home.get(k) is None for k in required) or any(
+        away.get(k) is None for k in required
     ):
         return {
             "available": False,
@@ -77,6 +77,10 @@ def estimate_match(home: Dict[str, Any], away: Dict[str, Any]) -> Dict[str, Any]
         "over_2_5": round(over25 * 100, 1),
         "over_3_5": round(over35 * 100, 1),
         "under_2_5": round((1 - over25) * 100, 1),
+        "under_3_5": round((1 - over35) * 100, 1),
+        "dc_1x": round((p1 + px) * 100, 1),
+        "dc_12": round((p1 + p2) * 100, 1),
+        "dc_x2": round((px + p2) * 100, 1),
         "btts_yes": round(btts * 100, 1),
         "btts_no": round((1 - btts) * 100, 1),
         "sample_matches": int(sample),
@@ -141,11 +145,12 @@ def shortlist_matches(matches: List[Dict[str, Any]], min_probability: float = 65
             continue
         markets = [
             ("Over/Under", "over_1_5", "Over 1.5 gol"),
+            ("Over/Under", "under_3_5", "Under 3.5 gol"),
             ("Over/Under", "under_2_5", "Under 2.5 gol"),
+            ("Doppia Chance", "dc_1x", "1X"),
+            ("Doppia Chance", "dc_x2", "X2"),
             ("Goal/No Goal", "btts_no", "No Goal (NG)"),
             ("Goal/No Goal", "btts_yes", "Goal (GG)"),
-            ("Doppia Chance", "1", f"1 ({hn})"),
-            ("Doppia Chance", "2", f"2 ({an})"),
         ]
         for market, field, pick in markets:
             probability = model[field]
