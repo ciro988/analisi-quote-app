@@ -3184,7 +3184,7 @@ elif selected_section == "Statistiche Squadre Casa/Trasferta":
         if h_prev:
             st.dataframe(pd.DataFrame(h_prev), width="stretch", hide_index=True)
         else:
-            st.info("Nessun match precedente registrato nella stagione corrente per la squadra di casa.")
+            st.info("Nessun incontro precedente registrato nella stagione corrente per la squadra di casa.")
     with col_p2:
         st.markdown(f"#### ✈️ {an}")
         if a_prev:
