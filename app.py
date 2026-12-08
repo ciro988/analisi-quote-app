@@ -186,7 +186,6 @@ HIGHLIGHTLY_API_KEY = get_secret("HIGHLIGHTLY_API_KEY")
 RAPIDAPI_KEY = get_secret("RAPIDAPI_KEY")
 API_FOOTBALL_KEY = get_secret("API_FOOTBALL_KEY")
 FOOTBALL_CHARTS_API_KEY = get_secret("FOOTBALL_CHARTS_API_KEY")
-SISAL_ODDS_API_KEY = get_secret("SISAL_ODDS_API_KEY")
 
 
 def get_current_season_bounds(now_dt: Optional[datetime] = None) -> Tuple[int, str, str]:
@@ -1066,121 +1065,43 @@ def get_m_status(match: dict) -> str:
     return "Programmata"
 
 
-ODDS_IO_BASE = "https://api.odds-api.io/v3"
-
-
-@st.cache_data(ttl=60, show_spinner=False)
-def odds_io_get(path: str, params_json: str = "{}", api_key: str = "", cache_buster: int = 0) -> Any:
-    if not api_key:
-        raise APIError("SISAL_ODDS_API_KEY non configurata nei Secrets.")
-    params = json.loads(params_json) if params_json else {}
-    params["apiKey"] = api_key
+@st.cache_data(ttl=180, show_spinner=False)
+def api_football_fixture_odds(fixture_id: int, api_key: str = "", cache_buster: int = 0) -> List[Dict[str, Any]]:
+    """Quote pre-match/live restituite dal piano API-Football disponibile."""
+    if not fixture_id or not api_key:
+        return []
     try:
-        response = requests.get(f"{ODDS_IO_BASE}/{path.lstrip('/')}", params=params, timeout=18)
+        response = requests.get(
+            f"{API_FOOTBALL_BASE}/odds",
+            params={"fixture": int(fixture_id)},
+            headers={"x-apisports-key": api_key, "Accept": "application/json"},
+            timeout=15,
+        )
         if response.status_code != 200:
-            _record_diag(f"Odds-API.io HTTP {response.status_code} su /{path}: {(response.text or '')[:120]}")
-            raise APIError(f"Odds-API.io HTTP {response.status_code} su /{path}")
-        return response.json()
-    except requests.RequestException as exc:
-        _record_diag(f"Errore rete Odds-API.io su /{path}: {exc}")
-        raise APIError(f"Errore rete Odds-API.io su /{path}") from exc
-
-
-@st.cache_data(ttl=3600, show_spinner=False)
-def odds_io_league_slug(country: str, league_name: str, api_key: str = "", cache_buster: int = 0) -> str:
-    known = {
-        ("italy", "serie a"): "italy-serie-a",
-        ("england", "premier league"): "england-premier-league",
-        ("spain", "la liga"): "spain-la-liga",
-        ("germany", "bundesliga"): "germany-bundesliga",
-        ("france", "ligue 1"): "france-ligue-1",
-        ("europe", "uefa champions league"): "uefa-champions-league",
-        ("europe", "champions league"): "uefa-champions-league",
-        ("europe", "uefa europa league"): "uefa-europa-league",
-        ("europe", "uefa europa conference league"): "uefa-europa-conference-league",
-    }
-    direct = known.get((norm_text(country), norm_text(league_name)))
-    if direct:
-        return direct
-    try:
-        payload = odds_io_get("leagues", json.dumps({"sport": "football"}), api_key, cache_buster)
-        rows = payload if isinstance(payload, list) else (payload.get("data") or payload.get("leagues") or [])
-        want = norm_text(league_name)
-        candidates = []
-        for item in rows:
-            if not isinstance(item, dict):
-                continue
-            name = norm_text(item.get("name") or "")
-            slug = str(item.get("slug") or "")
-            score = 100 if name == want else 60 if want and (want in name or name in want) else 0
-            if slug and score:
-                candidates.append((score, slug))
-        return max(candidates)[1] if candidates else ""
-    except Exception as exc:
-        _record_diag(f"Odds-API.io risoluzione competizione {league_name}: {exc}")
-        return ""
-
-
-@st.cache_data(ttl=90, show_spinner=False)
-def load_sisal_odds(home_name: str, away_name: str, match_date: str, country: str,
-                    league_name: str, api_key: str = "", sync_tick: int = 0) -> List[Dict[str, Any]]:
-    """Recupera quote del bookmaker Sisal IT via aggregatore terzo, non API ufficiale Sisal."""
-    if not api_key or not home_name or not away_name:
-        return []
-    league_slug = odds_io_league_slug(country, league_name, api_key, sync_tick)
-    if not league_slug:
-        _record_diag(f"Odds Sisal: competizione non trovata nel catalogo Odds-API.io ({league_name}).")
-        return []
-    try:
-        payload = odds_io_get(
-            "events",
-            json.dumps({"sport": "football", "league": league_slug, "status": "pending,live", "limit": 100}),
-            api_key,
-            sync_tick,
-        )
-        events = payload if isinstance(payload, list) else (payload.get("data") or payload.get("events") or [])
-        target_home, target_away = norm_text(home_name), norm_text(away_name)
-        target_date = str(match_date or "")[:10]
-        matched = []
-        for event in events:
-            if not isinstance(event, dict):
-                continue
-            eh, ea = norm_text(event.get("home") or ""), norm_text(event.get("away") or "")
-            event_date = str(event.get("date") or "")[:10]
-            same_teams = (eh == target_home and ea == target_away) or (eh == target_away and ea == target_home)
-            if same_teams and (not target_date or not event_date or event_date == target_date):
-                matched.append(event)
-        if not matched:
+            _record_diag(f"API-Football quote HTTP {response.status_code}: {(response.text or '')[:120]}")
             return []
-        event = matched[0]
-        odds_payload = odds_io_get(
-            "odds",
-            json.dumps({"eventId": event.get("id"), "bookmakers": "Sisal IT"}),
-            api_key,
-            sync_tick,
-        )
-        bookmakers = odds_payload.get("bookmakers") if isinstance(odds_payload, dict) else {}
-        markets = (bookmakers or {}).get("Sisal IT") or (bookmakers or {}).get("Sisal") or []
-        out: List[Dict[str, Any]] = []
-        for market in markets:
-            if not isinstance(market, dict):
-                continue
-            for outcome in market.get("odds") or []:
-                if not isinstance(outcome, dict):
-                    continue
-                row: Dict[str, Any] = {
-                    "Mercato": market.get("label") or market.get("name") or "Mercato",
-                    "Linea": outcome.get("hdp", ""),
-                    "Aggiornata": market.get("updatedAt") or "",
-                }
-                for key in ("home", "draw", "away", "over", "under", "yes", "no", "odd", "even"):
-                    if outcome.get(key) is not None:
-                        row[key.upper()] = outcome.get(key)
-                if len(row) > 3:
-                    out.append(row)
-        return out
+        payload = response.json()
+        rows: List[Dict[str, Any]] = []
+        for event in payload.get("response") or []:
+            for bookmaker in event.get("bookmakers") or []:
+                bookmaker_name = str(bookmaker.get("name") or "Bookmaker")
+                for bet in bookmaker.get("bets") or []:
+                    market_name = str(bet.get("name") or "Mercato")
+                    for value in bet.get("values") or []:
+                        if not isinstance(value, dict):
+                            continue
+                        odd = value.get("odd")
+                        if odd in (None, ""):
+                            continue
+                        rows.append({
+                            "Bookmaker": bookmaker_name,
+                            "Mercato": market_name,
+                            "Esito": value.get("value") or "",
+                            "Quota": odd,
+                        })
+        return rows
     except Exception as exc:
-        _record_diag(f"Quote Sisal non disponibili per {home_name} - {away_name}: {exc}")
+        _record_diag(f"API-Football quote fixture {fixture_id}: {exc}")
         return []
 
 
@@ -2479,7 +2400,7 @@ with st.sidebar:
     st.write("API-Football:", "✅ Chiave configurata" if API_FOOTBALL_KEY else "⚠️ Mancante")
     st.write("Football Charts:", "✅ Chiave configurata" if FOOTBALL_CHARTS_API_KEY else "⚠️ Senza chiave (limite ridotto)")
     st.write("The Odds API:", "✅ Attiva" if ODDS_API_KEY else "⚠️ Mancante")
-    st.write("Quote Sisal (feed terzo):", "✅ Chiave configurata" if SISAL_ODDS_API_KEY else "⚠️ Aggiungere SISAL_ODDS_API_KEY")
+    st.write("Quote (API-Football):", "✅ Disponibili se incluse nella copertura della partita" if API_FOOTBALL_KEY else "⚠️ Chiave API-Football mancante")
     st.write("Groq IA:", "✅ Attiva" if GROQ_API_KEY else "⚠️ Mancante")
     st.divider()
     st.subheader("🔁 Aggiornamento Volta per Volta")
@@ -2632,17 +2553,22 @@ a_prev, a_logs, a_squad, a_venue = get_team_full_sportapi_data(
     api_football_key=API_FOOTBALL_KEY, api_country=t_country,
 )
 
-# Quote Sisal IT: fornite da un aggregatore terzo, non da un'API ufficiale Sisal.
-if SISAL_ODDS_API_KEY:
-    sisal_odds_rows = load_sisal_odds(hn, an, m_date, t_country, t_league, SISAL_ODDS_API_KEY, sync_tick_val)
-    if sisal_odds_rows:
-        st.markdown("**💶 Quote Sisal IT — feed esterno**")
-        st.dataframe(pd.DataFrame(sisal_odds_rows), width="stretch", hide_index=True)
-        st.caption("Fonte: Odds-API.io · bookmaker Sisal IT · controlla sempre l'ora di aggiornamento e la quota direttamente su Sisal prima di giocare.")
+# Quote: usiamo l'endpoint gratuito API-Football già configurato.
+if selected_fixture_id and API_FOOTBALL_KEY:
+    api_odds_rows = api_football_fixture_odds(selected_fixture_id, API_FOOTBALL_KEY, sync_tick_val)
+    if api_odds_rows:
+        sisal_rows = [row for row in api_odds_rows if "sisal" in norm_text(row.get("Bookmaker", ""))]
+        if sisal_rows:
+            st.markdown("**💶 Quote Sisal — fonte API-Football**")
+            st.dataframe(pd.DataFrame(sisal_rows), width="stretch", hide_index=True)
+        else:
+            st.markdown("**💶 Quote disponibili dai bookmaker restituiti da API-Football**")
+            st.dataframe(pd.DataFrame(api_odds_rows), width="stretch", hide_index=True)
+            st.caption("Sisal non compare tra i bookmaker restituiti per questa partita. Nessuna quota Sisal viene simulata.")
     else:
-        st.caption("Nessuna quota Sisal disponibile per questa partita/mercato in questo momento.")
+        st.caption("Quote non restituite da API-Football per questa partita: copertura e disponibilità dipendono dal campionato e dall'evento.")
 else:
-    st.caption("Per visualizzare le quote Sisal, aggiungi il secret SISAL_ODDS_API_KEY (provider esterno Odds-API.io).")
+    st.caption("Quote non disponibili: serve l'ID ufficiale della partita e la chiave API-Football già configurata.")
 
 # Statistiche match reali: vengono richieste solo quando il fixture ID ufficiale è disponibile.
 if selected_fixture_id and API_FOOTBALL_KEY:
