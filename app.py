@@ -3125,13 +3125,41 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+# Navigazione sempre disponibile: i moduli restano visibili anche se l'utente
+# non ha ancora scelto partita o mercato. In quel caso si usa un contesto
+# provvisorio interno, senza preselezionare i menu visibili.
+st.markdown("### 🏟️ WINPULSE · Centro sportivo")
+st.caption("Scegli una sezione: i pulsanti restano sempre disponibili e aprono il relativo modulo.")
+if "sb_stat_section" not in st.session_state:
+    st.session_state["sb_stat_section"] = "Classifica Aggiornata"
+
+def _wp_set_section(section_name: str) -> None:
+    st.session_state["sb_stat_section"] = section_name
+
+st.markdown('<div class="wp-home-nav">', unsafe_allow_html=True)
+nav_cols = st.columns(4)
+nav_targets = [
+    ("🏠 HOME", "Classifica Aggiornata"),
+    ("⚽ PARTITE", "Prossime Partite"),
+    ("📊 STATISTICHE", "Statistiche Squadre Casa/Trasferta"),
+    ("🧾 SCHEDINA", "Generatore Scommessa"),
+]
+for nav_col, (nav_label, nav_target) in zip(nav_cols, nav_targets):
+    with nav_col:
+        st.button(
+            nav_label, key="wp_nav_" + nav_target, use_container_width=True,
+            on_click=_wp_set_section, args=(nav_target,),
+        )
+st.markdown('</div>', unsafe_allow_html=True)
+
 st.markdown('<div class="qr-box"><div class="qr-box-title">🎛️ Campionato, Partita & Menù Evento Voce per Voce</div>', unsafe_allow_html=True)
 c1, c2, c3 = st.columns([1.2, 2.0, 2.4])
 with c1:
     sel_comp = st.selectbox("Campionato / Coppa Europea", options=[x[0] for x in COMPETITIONS], index=None, placeholder="Seleziona un campionato…", key="sb_comp")
 
 if not sel_comp:
-    st.info("Seleziona un campionato per caricare partite, quote e statistiche.")
+    st.info("Seleziona un campionato per caricare partite, quote e statistiche. I tasti Home, Partite, Statistiche e Schedina restano disponibili qui sopra.")
+    st.caption(f"Sezione selezionata: {st.session_state.get('sb_stat_section', 'Classifica Aggiornata')}. Dopo aver scelto il campionato si aprirà il relativo modulo.")
     st.stop()
 
 sync_tick_val = int(st.session_state.get("qr_sync_tick", 0))
@@ -3256,32 +3284,7 @@ with c3:
 st.markdown("</div>", unsafe_allow_html=True)
 
 
-# Navigazione sempre disponibile: i moduli restano visibili anche se l'utente
-# non ha ancora scelto partita o mercato. In quel caso si usa un contesto
-# provvisorio interno, senza preselezionare i menu visibili.
-st.markdown("### 🏟️ WINPULSE · Centro sportivo")
-st.caption("Scegli una sezione: i pulsanti restano sempre disponibili e aprono il relativo modulo.")
-if "sb_stat_section" not in st.session_state:
-    st.session_state["sb_stat_section"] = "Classifica Aggiornata"
 
-def _wp_set_section(section_name: str) -> None:
-    st.session_state["sb_stat_section"] = section_name
-
-st.markdown('<div class="wp-home-nav">', unsafe_allow_html=True)
-nav_cols = st.columns(4)
-nav_targets = [
-    ("🏠 HOME", "Classifica Aggiornata"),
-    ("⚽ PARTITE", "Prossime Partite"),
-    ("📊 STATISTICHE", "Statistiche Squadre Casa/Trasferta"),
-    ("🧾 SCHEDINA", "Generatore Scommessa"),
-]
-for nav_col, (nav_label, nav_target) in zip(nav_cols, nav_targets):
-    with nav_col:
-        st.button(
-            nav_label, key="wp_nav_" + nav_target, use_container_width=True,
-            on_click=_wp_set_section, args=(nav_target,),
-        )
-st.markdown('</div>', unsafe_allow_html=True)
 
 if not chosen_key:
     st.info("Non hai ancora scelto una partita. I moduli sono comunque disponibili: per le analisi legate a un evento viene usata temporaneamente la prima partita disponibile. Il menu resta vuoto finché non fai la tua scelta.")
