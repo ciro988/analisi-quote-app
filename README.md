@@ -28,3 +28,16 @@ streamlit run app.py
 python -m unittest discover -s tests -v
 python -m py_compile app.py prediction_engine.py scripts/sync_sofascore.py
 ```
+
+
+## Alternative data provider: Football Charts
+
+Set `FOOTBALL_CHARTS_API_KEY` in Streamlit Secrets to enable the fallback provider for supported competitions. The app currently maps Serie A, Serie B, Premier League, Championship, La Liga, Bundesliga, 2. Bundesliga, Ligue 1, Eredivisie and Primeira Liga.
+
+The provider supplies CSV endpoints for current-season tables, fixtures and results. The app caches responses for 15 minutes and normalizes season labels (for example `2026/27` to `2026-2027`). A free key is intended for private/personal projects and requires attribution; check the provider's current terms before making this app public or sharing access. Without a key, requests use the provider's lower anonymous daily limit.
+
+Add the secret in Streamlit as:
+
+```toml
+FOOTBALL_CHARTS_API_KEY = "your_key_here"
+```
