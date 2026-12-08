@@ -3152,7 +3152,8 @@ st.markdown("</div>", unsafe_allow_html=True)
 
 
 # Navigazione principale: ogni pulsante apre il modulo originale corrispondente.
-st.markdown("### 🏟️ WINPULSE · Scegli una sezione")
+st.markdown("### 🏟️ WINPULSE · Tutte le funzioni")
+st.markdown('<div class="wp-section-nav">', unsafe_allow_html=True)
 nav_items = [
     ("🏆 CLASSIFICHE", "Classifica Aggiornata"),
     ("⚽ PARTITE", "Prossime Partite"),
@@ -3162,9 +3163,9 @@ nav_items = [
     ("🤖 PRONOSTICI IA", "Generatore Pronostici IA"),
     ("🧾 GENERATORE SCHEDINA", "Generatore Scommessa"),
 ]
-nav_cols = st.columns(3)
+nav_cols = st.columns(2)
 for idx, (nav_label, nav_target) in enumerate(nav_items):
-    with nav_cols[idx % 3]:
+    with nav_cols[idx % 2]:
         is_active = st.session_state.get("sb_stat_section") == nav_target
         if st.button(
             ("✓ " if is_active else "") + nav_label,
@@ -3174,11 +3175,12 @@ for idx, (nav_label, nav_target) in enumerate(nav_items):
         ):
             st.session_state["sb_stat_section"] = nav_target
             st.rerun()
+st.markdown('</div>', unsafe_allow_html=True)
 selected_section = st.session_state.get("sb_stat_section")
 if selected_section:
-    st.caption("Sezione aperta: " + selected_section)
+    st.caption("Modulo attivo: " + selected_section)
 else:
-    st.info("Seleziona una delle sezioni qui sopra. Tutti i moduli originali sono disponibili.")
+    st.info("Scegli una funzione. Classifiche, pronostici, analisi e generatori restano tutti disponibili.")
 
 if not chosen_key:
     st.markdown("### ⚽ Partite in programma")
