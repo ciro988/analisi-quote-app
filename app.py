@@ -5,7 +5,7 @@ from groq import Groq
 
 st.set_page_config(page_title="QuotaRadar", page_icon="⚽", layout="centered")
 st.title("⚽ QuotaRadar")
-st.caption("Scanner quote, selezione esiti, esito più probabile IA, Over giocatori, medie tiri e falli.")
+st.caption("Scanner quote, selezione esiti, esito più probabile IA, Over giocatori, storico e medie per sezione.")
 
 try:
     GROQ_KEY = st.secrets["GROQ_API_KEY"]
@@ -53,11 +53,20 @@ ROLES = {
     "gk": "Portiere",
 }
 
+FOCUS_MODES = {
+    "shots": "Tiri (in porta e totali)",
+    "fouls": "Falli (fatti e subiti)",
+    "cards": "Ammonizioni ed Espulsioni",
+    "all": "Tutto insieme",
+}
+
 SORT_OPTS = {
-    "avg": ("Media Tiri in Porta (partite passate)", lambda x: (x["has_stats"], x["avg"], x["shots_on"], x["games"])),
-    "shots_total": ("Media Tiri Totali (partite passate)", lambda x: (x["has_stats"], x["avg_shots_total"], x["shots_total"], x["games"])),
-    "fouls_committed": ("Media Falli Fatti (partite passate)", lambda x: (x["has_stats"], x["avg_fouls_committed"], x["fouls_committed"], x["games"])),
-    "fouls_drawn": ("Media Falli Subiti (partite passate)", lambda x: (x["has_stats"], x["avg_fouls_drawn"], x["fouls_drawn"], x["games"])),
+    "shots_on": ("Media Tiri in Porta", lambda x: (x["avg_on"], x["shots_on"], x["games_shots"])),
+    "shots_total": ("Media Tiri Totali", lambda x: (x["avg_tot"], x["shots_total"], x["games_shots"])),
+    "fouls_committed": ("Media Falli Fatti", lambda x: (x["avg_fc"], x["fouls_committed"], x["games_fouls"])),
+    "fouls_drawn": ("Media Falli Subiti", lambda x: (x["avg_fd"], x["fouls_drawn"], x["games_fouls"])),
+    "yellow": ("Media Ammonizioni", lambda x: (x["avg_yel"], x["yellow"], x["games_cards"])),
+    "red": ("Media Espulsioni", lambda x: (x["avg_red"], x["red"], x["games_cards"])),
 }
 
 
@@ -276,7 +285,6 @@ def parse_pl(rec, team, yr):
         yel += _pick_int([cao, s, rec], ("yellow", "yellow_cards", "yellowCards"))
         red += _pick_int([cao, s, rec], ("red", "red_cards", "redCards"))
     has_stats = any(x > 0 for x in (g, so, stot, fc, fd, gl, ast, yel, red))
-    avg_d = lambda val: round(val / g, 2) if g > 0 else 0.0
     slug = po.get("slug") or rec.get("slug")
     return {
         "id": po.get("id") or rec.get("id"),
@@ -286,6 +294,9 @@ def parse_pl(rec, team, yr):
         "team": team,
         "season": yr,
         "games": g,
+        "games_shots": g,
+        "games_fouls": g,
+        "games_cards": g,
         "shots_on": so,
         "shots_total": stot,
         "fouls_committed": fc,
@@ -295,10 +306,12 @@ def parse_pl(rec, team, yr):
         "yellow": yel,
         "red": red,
         "has_stats": has_stats,
-        "avg": avg_d(so),
-        "avg_shots_total": avg_d(stot),
-        "avg_fouls_committed": avg_d(fc),
-        "avg_fouls_drawn": avg_d(fd),
+        "avg_on": round(so / g, 2) if g > 0 else 0.0,
+        "avg_tot": round(stot / g, 2) if g > 0 else 0.0,
+        "avg_fc": round(fc / g, 2) if g > 0 else 0.0,
+        "avg_fd": round(fd / g, 2) if g > 0 else 0.0,
+        "avg_yel": round(yel / g, 2) if g > 0 else 0.0,
+        "avg_red": round(red / g, 2) if g > 0 else 0.0,
     }
 
 
@@ -404,21 +417,21 @@ def get_shooters_sportapi(team_name, league_id=None, mdate="", opponent_name="")
                 log.append(f"{path}->{ex}")
 
     dates = []
-    for d in (-8, -6, -4, -3, -2, -1, 0, 1):
+    for d in (-21, -14, -10, -7, -5, -3, -2, -1, 0, 1):
         ds = (today + datetime.timedelta(days=d)).isoformat()
         if ds not in dates:
             dates.append(ds)
     if mdate and len(str(mdate)) >= 10:
         try:
             d0 = datetime.date.fromisoformat(str(mdate)[:10])
-            for d in (-5, -3, -1, 0, 1):
+            for d in (-14, -7, -3, -1, 0, 1):
                 ds = (d0 + datetime.timedelta(days=d)).isoformat()
                 if ds not in dates:
                     dates.append(ds)
         except Exception:
             pass
 
-    for ds in dates[:8]:
+    for ds in dates[:12]:
         try:
             r = requests.get(f"{base}/fixtures/date/{ds}", headers=hdr, timeout=15)
             if r.status_code in (401, 403):
@@ -488,7 +501,7 @@ def get_shooters_sportapi(team_name, league_id=None, mdate="", opponent_name="")
             log.append(f"/fixtures/{matched_fixture_id}/stats->{ex}")
 
     agg_players = {}
-    past_ids = recent_ft_ids[:5]
+    past_ids = recent_ft_ids[:10]
     for fx_id in past_ids:
         try:
             rln = requests.get(f"{base}/fixtures/{fx_id}/lineups", headers=hdr, timeout=15)
@@ -502,10 +515,19 @@ def get_shooters_sportapi(team_name, league_id=None, mdate="", opponent_name="")
                 key_p = norm(pr["player"])
                 if key_p not in agg_players:
                     agg_players[key_p] = dict(pr)
-                    agg_players[key_p]["games"] = 1 if (pr["has_stats"] or pr["games"] > 0) else 0
+                    agg_players[key_p]["games"] = 1
+                    agg_players[key_p]["games_shots"] = 1 if (pr["shots_on"] > 0 or pr["shots_total"] > 0) else 0
+                    agg_players[key_p]["games_fouls"] = 1 if (pr["fouls_committed"] > 0 or pr["fouls_drawn"] > 0) else 0
+                    agg_players[key_p]["games_cards"] = 1 if (pr["yellow"] > 0 or pr["red"] > 0) else 0
                 else:
                     dst = agg_players[key_p]
-                    dst["games"] += 1 if (pr["has_stats"] or pr["games"] > 0) else 0
+                    dst["games"] += 1
+                    if pr["shots_on"] > 0 or pr["shots_total"] > 0:
+                        dst["games_shots"] += 1
+                    if pr["fouls_committed"] > 0 or pr["fouls_drawn"] > 0:
+                        dst["games_fouls"] += 1
+                    if pr["yellow"] > 0 or pr["red"] > 0:
+                        dst["games_cards"] += 1
                     for fk in ("shots_on", "shots_total", "fouls_committed", "fouls_drawn", "goals", "assists", "yellow", "red"):
                         dst[fk] += pr[fk]
                     dst["has_stats"] = dst["has_stats"] or pr["has_stats"]
@@ -514,11 +536,16 @@ def get_shooters_sportapi(team_name, league_id=None, mdate="", opponent_name="")
 
     if agg_players:
         for pr in agg_players.values():
-            g = pr["games"]
-            pr["avg"] = round(pr["shots_on"] / g, 2) if g > 0 else 0.0
-            pr["avg_shots_total"] = round(pr["shots_total"] / g, 2) if g > 0 else 0.0
-            pr["avg_fouls_committed"] = round(pr["fouls_committed"] / g, 2) if g > 0 else 0.0
-            pr["avg_fouls_drawn"] = round(pr["fouls_drawn"] / g, 2) if g > 0 else 0.0
+            g = max(pr["games"], 1)
+            gs = pr["games_shots"] if pr["games_shots"] > 0 else g
+            gf = pr["games_fouls"] if pr["games_fouls"] > 0 else g
+            gc = pr["games_cards"] if pr["games_cards"] > 0 else g
+            pr["avg_on"] = round(pr["shots_on"] / gs, 2) if (pr["shots_on"] > 0 or pr["games_shots"] > 0) else 0.0
+            pr["avg_tot"] = round(pr["shots_total"] / gs, 2) if (pr["shots_total"] > 0 or pr["games_shots"] > 0) else 0.0
+            pr["avg_fc"] = round(pr["fouls_committed"] / gf, 2) if (pr["fouls_committed"] > 0 or pr["games_fouls"] > 0) else 0.0
+            pr["avg_fd"] = round(pr["fouls_drawn"] / gf, 2) if (pr["fouls_drawn"] > 0 or pr["games_fouls"] > 0) else 0.0
+            pr["avg_yel"] = round(pr["yellow"] / gc, 2) if (pr["yellow"] > 0 or pr["games_cards"] > 0) else 0.0
+            pr["avg_red"] = round(pr["red"] / gc, 2) if (pr["red"] > 0 or pr["games_cards"] > 0) else 0.0
         rows = list(agg_players.values())
 
     if not rows:
@@ -547,8 +574,8 @@ def get_shooters_sportapi(team_name, league_id=None, mdate="", opponent_name="")
         return [], match_summary, False, f"Nessun giocatore trovato su SportAPI per {res_name}.", " | ".join(log[:8]) or "rosa vuota"
 
     any_real_stats = any(r.get("has_stats") for r in rows)
-    rows.sort(key=SORT_OPTS["avg"][1], reverse=True)
-    info_tag = f"Partite passate trovate: {len(past_ids)}" + (f" | {' | '.join(log[:5])}" if log else "")
+    rows.sort(key=SORT_OPTS["shots_on"][1], reverse=True)
+    info_tag = f"Partite passate analizzate: {len(past_ids)}" + (f" | {' | '.join(log[:5])}" if log else "")
     return rows, match_summary, any_real_stats, None, info_tag
 
 
@@ -561,7 +588,35 @@ def ask_ai(prompt):
     ).choices[0].message.content
 
 
-def render_col(title, players, has_real_stats, err, dbg, match_s, league_s, tag, only_over):
+def fmt_metric_lines(p, focus_mode):
+    g = max(p.get("games", 0), 1)
+    gs = p["games_shots"] if p.get("games_shots", 0) > 0 else g
+    gf = p["games_fouls"] if p.get("games_fouls", 0) > 0 else g
+    gc = p["games_cards"] if p.get("games_cards", 0) > 0 else g
+
+    shots_line = (
+        f"🎯 **Tiri:** **{p['shots_on']}** in porta su **{gs}** gare (**{p['avg_on']}/g**) · "
+        f"**{p['shots_total']}** totali (**{p['avg_tot']}/g**)"
+    )
+    fouls_line = (
+        f"🟨 **Falli:** **{p['fouls_committed']}** fatti su **{gf}** gare (**{p['avg_fc']}/g**) · "
+        f"**{p['fouls_drawn']}** subiti (**{p['avg_fd']}/g**)"
+    )
+    cards_line = (
+        f"🟥 **Ammonizioni / Espulsioni:** **{p['yellow']}** gialli su **{gc}** gare (**{p['avg_yel']}/g**) · "
+        f"**{p['red']}** rossi (**{p['avg_red']}/g**)"
+    )
+
+    if focus_mode == "shots":
+        return shots_line, None
+    if focus_mode == "fouls":
+        return fouls_line, None
+    if focus_mode == "cards":
+        return cards_line, None
+    return shots_line, f"{fouls_line}  |  {cards_line}"
+
+
+def render_col(title, players, has_real_stats, err, dbg, match_s, league_s, tag, only_over, focus_mode):
     st.subheader(title)
     if err:
         st.warning(err)
@@ -573,54 +628,42 @@ def render_col(title, players, has_real_stats, err, dbg, match_s, league_s, tag,
         st.info("Nessun giocatore disponibile con i filtri attivi.")
         return
     if not has_real_stats:
-        st.caption("ℹ️ SportAPI non ha restituito statistiche tiri/falli/cartellini per questa squadra o match: i valori numerici non sono disponibili.")
+        st.caption("ℹ️ SportAPI non ha restituito statistiche storiche dettagliate per queste partite: vengono mostrati i giocatori trovati e l'eventuale quota Over.")
 
     top = filtered[0]
     qt = f"Quota: **{top['odd']:.2f}** ({top['line']} - {top['bookmaker']})" if top.get("odd") else "Quota: N/D"
-    if top.get("has_stats"):
-        st.success(
-            f"Top Media ({top['role']}): **{top['player']}** | "
-            f"Media tir. in porta: **{top['avg']}**/g ({top['shots_on']} in {top['games']} gare) | "
-            f"Media tir. tot: **{top['avg_shots_total']}**/g | "
-            f"Falli F/S: **{top['fouls_committed']}/{top['fouls_drawn']}** | {qt}"
-        )
+    if focus_mode == "fouls":
+        st.success(f"Top Falli ({top['role']}): **{top['player']}** | Fatti: **{top['avg_fc']}**/g ({top['fouls_committed']}) · Subiti: **{top['avg_fd']}**/g ({top['fouls_drawn']}) | {qt}")
+    elif focus_mode == "cards":
+        st.success(f"Top Cartellini ({top['role']}): **{top['player']}** | Gialli: **{top['avg_yel']}**/g ({top['yellow']}) · Rossi: **{top['avg_red']}**/g ({top['red']}) | {qt}")
     else:
-        st.info(f"In rosa ({top['role']}): **{top['player']}** | Statistiche gara non fornite da SportAPI | {qt}")
+        st.success(f"Top Tiri ({top['role']}): **{top['player']}** | In porta: **{top['avg_on']}**/g ({top['shots_on']}) · Totali: **{top['avg_tot']}**/g ({top['shots_total']}) | {qt}")
 
     for i, p in enumerate(filtered):
         with st.container(border=True):
             qs = f"**Quota: {p['odd']:.2f}** ({p['line']} - {p['bookmaker']})" if p.get("odd") else "Quota: N/D"
-            if p.get("has_stats"):
-                st.write(
-                    f"**{i+1}. {p['player']}** — *{p['role']}* | "
-                    f"Media tir. in porta: **{p['avg']}**/g ({p['shots_on']}/{p['games']} gare) | "
-                    f"Media tir. tot: **{p['avg_shots_total']}**/g ({p['shots_total']}) | {qs}"
-                )
-                st.caption(
-                    f"Media falli fatti: **{p['avg_fouls_committed']}**/g ({p['fouls_committed']}) · "
-                    f"Media falli subiti: **{p['avg_fouls_drawn']}**/g ({p['fouls_drawn']}) · "
-                    f"Gol/Ass: {p['goals']}/{p['assists']} · Amm/Esp: {p['yellow']}/{p['red']}"
-                )
-            else:
-                st.write(f"**{i+1}. {p['player']}** — *{p['role']}* | Statistiche tiri/falli/cartellini: **N/D su SportAPI** | {qs}")
+            st.write(f"**{i+1}. {p['player']}** — *{p['role']}* ({p['games']} gare nello storico) | {qs}")
+            main_l, extra_l = fmt_metric_lines(p, focus_mode)
+            st.markdown(main_l)
+            if extra_l:
+                st.caption(extra_l)
             if st.button("Analizza rischio giocatore con IA", key=f"aip_{tag}_{i}_{p['player']}"):
                 with st.spinner("Analisi IA in corso..."):
                     st.markdown(ask_ai(
-                        f"Analizza in 3 punti brevi in italiano questo giocatore ({p['role']}): "
-                        f"{league_s} | {match_s} | {p['player']} ({p['team']}) | "
-                        f"Statistiche SportAPI disponibili: {'Sì' if p.get('has_stats') else 'No (N/D)'} | "
-                        f"Media tiri in porta: {p['avg']}/g ({p['shots_on']} in {p['games']} gare passate), "
-                        f"Media tiri totali: {p['avg_shots_total']}/g ({p['shots_total']}), "
-                        f"Media falli fatti/subiti: {p['avg_fouls_committed']}/g ({p['fouls_committed']}) e {p['avg_fouls_drawn']}/g ({p['fouls_drawn']}), "
-                        f"Amm/Esp: {p['yellow']}/{p['red']} | Quota: {p['odd'] or 'N/D'} ({p.get('line') or 'N/D'}). "
-                        "Indica: 1) Probabilità statistica di superare linee Over (es. 0.5 / 1.5) in base alla media, 2) Coerenza con quota/Over, 3) Sintesi prudente."
+                        f"Analizza in 3 punti brevi in italiano questo giocatore ({p['role']}) focalizzandoti su '{FOCUS_MODES.get(focus_mode, 'Tutto')}': "
+                        f"{league_s} | {match_s} | {p['player']} ({p['team']}) | Gare storico: {p['games']} | "
+                        f"Tiri in porta: {p['shots_on']} ({p['avg_on']}/g), Tiri totali: {p['shots_total']} ({p['avg_tot']}/g) | "
+                        f"Falli fatti: {p['fouls_committed']} ({p['avg_fc']}/g), Falli subiti: {p['fouls_drawn']} ({p['avg_fd']}/g) | "
+                        f"Gialli/Rossi: {p['yellow']} ({p['avg_yel']}/g) / {p['red']} ({p['avg_red']}/g) | "
+                        f"Quota Over: {p['odd'] or 'N/D'} ({p.get('line') or 'N/D'}). "
+                        "Indica: 1) Media storica e soglie Over raggiungibili, 2) Coerenza con la quota, 3) Sintesi prudente."
                     ))
 
 
 def run():
     league_name = st.selectbox("Campionato / Coppa", list(LEAGUES.keys()))
     sk, league_id = LEAGUES[league_name]
-    t1, t2 = st.tabs(["Scanner Quote & Esito", "Giocatori (Over, Medie Tiri & Falli)"])
+    t1, t2 = st.tabs(["Scanner Quote & Esito", "Giocatori (Sezioni, Storico & Medie)"])
 
     with t1:
         sel_mkts = st.multiselect("Mercati da cercare", list(MARKETS.keys()), default=["h2h", "totals"], format_func=lambda x: MARKETS.get(x, x))
@@ -682,12 +725,15 @@ def run():
                                 ))
 
     with t2:
-        st.write("Giocatori divisi tra Casa e Trasferta con medie sulle partite passate (tiri in porta, tiri totali, falli fatti/subiti) e quota Over.")
-        c1, c2 = st.columns(2)
+        st.write("Scegli la sezione da analizzare (**Tiri**, **Falli**, **Ammonizioni ed Espulsioni** oppure **Tutto insieme**) con storico e medie per partita.")
+        c1, c2, c3 = st.columns(3)
         with c1:
-            bfp = st.text_input("Filtro Bookmaker Giocatori", value="Tutti", key="bfp")
+            focus_mode = st.selectbox("Sezione statistica", list(FOCUS_MODES.keys()), format_func=lambda k: FOCUS_MODES[k])
         with c2:
             skey = st.selectbox("Ordina per", list(SORT_OPTS.keys()), format_func=lambda k: SORT_OPTS[k][0])
+        with c3:
+            bfp = st.text_input("Filtro Bookmaker", value="Tutti", key="bfp")
+
         only_over = st.checkbox("Mostra solo giocatori con quota Over disponibile", value=False)
 
         if st.button("Carica partite della competizione", use_container_width=True):
@@ -700,29 +746,16 @@ def run():
         elif st.session_state.get("ev_list"):
             emap = {f"{e.get('home_team')} vs {e.get('away_team')} ({str(e.get('commence_time', ''))[:10]})": e for e in st.session_state["ev_list"]}
             ch = emap[st.selectbox("Seleziona la partita", list(emap.keys()))]
-            if st.button("Analizza Giocatori (Over, Medie Tiri & Falli)", type="primary", use_container_width=True):
+            if st.button("Analizza Giocatori (Storico, Medie & Over)", type="primary", use_container_width=True):
                 ht, at, eid, mdate = ch.get("home_team", ""), ch.get("away_team", ""), ch.get("id", ""), str(ch.get("commence_time", ""))[:10]
-                with st.spinner("Analisi partite passate casa/trasferta, medie tiri/falli e Over in corso..."):
+                with st.spinner("Analisi storico partite passate, medie e quote Over in corso..."):
                     hl, sh, rh, eh, dh = get_shooters_sportapi(ht, league_id, mdate, at)
                     al, sa, ra, ea, da = get_shooters_sportapi(at, league_id, mdate, ht)
                     omap, eodd = get_player_odds(sk, eid, bfp)
 
-                def attach(lst):
-                    out = []
-                    for s in lst:
-                        it, mo = dict(s), find_odd(s["player"], omap)
-                        it.update({
-                            "odd": mo["odd"] if mo else None,
-                            "line": mo["line"] if mo else None,
-                            "bookmaker": mo["bookmaker"] if mo else None,
-                            "ov": bool(mo and mo.get("ov")),
-                        })
-                        out.append(it)
-                    return sorted(out, key=SORT_OPTS[skey][1], reverse=True)
-
                 st.session_state.update({
-                    "p_home": attach(hl),
-                    "p_away": attach(al),
+                    "p_raw_home": hl,
+                    "p_raw_away": al,
                     "p_rh": rh,
                     "p_ra": ra,
                     "p_sum": sh or sa,
@@ -735,18 +768,37 @@ def run():
                     "p_eodd": eodd,
                     "p_match": f"{ht} vs {at}",
                     "p_league": league_name,
+                    "p_omap": omap,
                 })
 
-        if "p_home" in st.session_state or "p_away" in st.session_state:
+        if "p_raw_home" in st.session_state or "p_raw_away" in st.session_state:
+            omap_cur = st.session_state.get("p_omap") or {}
+
+            def prep(lst):
+                out = []
+                for s in (lst or []):
+                    it, mo = dict(s), find_odd(s["player"], omap_cur)
+                    it.update({
+                        "odd": mo["odd"] if mo else None,
+                        "line": mo["line"] if mo else None,
+                        "bookmaker": mo["bookmaker"] if mo else None,
+                        "ov": bool(mo and mo.get("ov")),
+                    })
+                    out.append(it)
+                return sorted(out, key=SORT_OPTS[skey][1], reverse=True)
+
+            home_ready = prep(st.session_state.get("p_raw_home"))
+            away_ready = prep(st.session_state.get("p_raw_away"))
+
             if st.session_state.get("p_sum"):
                 st.info(f"Statistiche match SportAPI: {st.session_state['p_sum']}")
             if st.session_state.get("p_eodd"):
                 st.info(st.session_state["p_eodd"])
             c1, c2 = st.columns(2)
             with c1:
-                render_col(f"🏠 Casa: {st.session_state.get('p_ht', 'Squadra Casa')}", st.session_state.get("p_home") or [], st.session_state.get("p_rh", False), st.session_state.get("p_eh"), st.session_state.get("p_dh"), st.session_state.get("p_match", ""), st.session_state.get("p_league", ""), "home", only_over)
+                render_col(f"🏠 Casa: {st.session_state.get('p_ht', 'Squadra Casa')}", home_ready, st.session_state.get("p_rh", False), st.session_state.get("p_eh"), st.session_state.get("p_dh"), st.session_state.get("p_match", ""), st.session_state.get("p_league", ""), "home", only_over, focus_mode)
             with c2:
-                render_col(f"✈️ Trasferta: {st.session_state.get('p_at', 'Squadra Trasferta')}", st.session_state.get("p_away") or [], st.session_state.get("p_ra", False), st.session_state.get("p_ea"), st.session_state.get("p_da"), st.session_state.get("p_match", ""), st.session_state.get("p_league", ""), "away", only_over)
+                render_col(f"✈️ Trasferta: {st.session_state.get('p_at', 'Squadra Trasferta')}", away_ready, st.session_state.get("p_ra", False), st.session_state.get("p_ea"), st.session_state.get("p_da"), st.session_state.get("p_match", ""), st.session_state.get("p_league", ""), "away", only_over, focus_mode)
 
 
 try:
