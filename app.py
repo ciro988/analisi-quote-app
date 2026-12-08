@@ -416,193 +416,6 @@ st.markdown(
             .qr-banner {padding:15px!important;}
             .wp-home-nav [data-testid="stButton"] button {font-size:.78rem!important;padding:7px 3px!important;}
             .wp-event-card {padding:11px!important;}
-
-        /* Fix definitivo menu BaseWeb/Streamlit: contrasto su testo, placeholder e opzioni */
-        [data-testid="stSelectbox"] [data-baseweb="select"],
-        [data-testid="stSelectbox"] [data-baseweb="select"] > div,
-        [data-testid="stSelectbox"] [data-baseweb="select"] [class*="control"] {
-            background:#ffffff!important;border-color:#7890a8!important;
-        }
-        [data-testid="stSelectbox"] [data-baseweb="select"] span,
-        [data-testid="stSelectbox"] [data-baseweb="select"] input,
-        [data-testid="stSelectbox"] [data-baseweb="select"] div,
-        [data-testid="stSelectbox"] [data-baseweb="select"] svg {
-            color:#10243a!important;-webkit-text-fill-color:#10243a!important;opacity:1!important;
-        }
-        [data-testid="stSelectbox"] input::placeholder {
-            color:#52677d!important;-webkit-text-fill-color:#52677d!important;opacity:1!important;
-        }
-        body [data-baseweb="popover"],
-        body [data-baseweb="popover"] > div,
-        body [data-baseweb="popover"] [data-baseweb="menu"],
-        body [data-baseweb="popover"] ul,
-        body [role="listbox"] {
-            background:#ffffff!important;color:#10243a!important;opacity:1!important;
-        }
-        body [data-baseweb="popover"] [role="option"],
-        body [data-baseweb="popover"] [role="option"] *,
-        body [role="listbox"] [role="option"],
-        body [role="listbox"] [role="option"] *,
-        body [data-baseweb="menu"] li,
-        body [data-baseweb="menu"] li * {
-            background-color:#ffffff!important;color:#10243a!important;
-            -webkit-text-fill-color:#10243a!important;opacity:1!important;
-            text-shadow:none!important;
-        }
-        body [data-baseweb="popover"] [role="option"]:hover,
-        body [data-baseweb="popover"] [role="option"][aria-selected="true"],
-        body [role="listbox"] [role="option"]:hover,
-        body [role="listbox"] [role="option"][aria-selected="true"] {
-            background-color:#dff5ee!important;color:#075b50!important;
-            -webkit-text-fill-color:#075b50!important;
-        }
-        .wp-home-nav [data-testid="stButton"] button {
-            display:flex!important;align-items:center!important;justify-content:center!important;
-            min-height:50px!important;background:#102b50!important;color:#ffffff!important;
-            border:1px solid #244e78!important;border-radius:12px!important;font-weight:900!important;
-        }
-        .wp-home-nav [data-testid="stButton"] button p {color:#ffffff!important;}
-        .wp-home-nav [data-testid="stButton"] button:hover {background:#087e69!important;}
-        }
-
-        /* WINPULSE: override unico e coerente per selectbox Streamlit/BaseWeb */
-        :root { color-scheme: light; }
-        [data-testid="stSelectbox"] [data-baseweb="select"] > div,
-        [data-testid="stSelectbox"] [data-baseweb="select"] [class*="control"] {
-            background:#ffffff!important;border:2px solid #7189a2!important;border-radius:12px!important;min-height:50px!important;
-        }
-        [data-testid="stSelectbox"] [data-baseweb="select"],
-        [data-testid="stSelectbox"] [data-baseweb="select"] *,
-        [data-testid="stSelectbox"] [data-baseweb="select"] span,
-        [data-testid="stSelectbox"] [data-baseweb="select"] input {
-            color:#10243a!important;-webkit-text-fill-color:#10243a!important;opacity:1!important;
-        }
-        [data-testid="stSelectbox"] [data-baseweb="select"] input::placeholder {
-            color:#536b83!important;-webkit-text-fill-color:#536b83!important;opacity:1!important;
-        }
-        [data-baseweb="popover"],[data-baseweb="popover"] > div,
-        [data-baseweb="popover"] [data-baseweb="menu"],[data-baseweb="popover"] ul,
-        [role="listbox"] {
-            background:#ffffff!important;color:#10243a!important;opacity:1!important;
-        }
-        [data-baseweb="popover"] [role="option"],
-        [data-baseweb="popover"] [role="option"] *,
-        [role="listbox"] [role="option"],[role="listbox"] [role="option"] *,
-        [data-baseweb="menu"] li,[data-baseweb="menu"] li * {
-            background:#ffffff!important;color:#10243a!important;
-            -webkit-text-fill-color:#10243a!important;opacity:1!important;text-shadow:none!important;
-        }
-        [data-baseweb="popover"] [role="option"]:hover,
-        [data-baseweb="popover"] [role="option"][aria-selected="true"],
-        [role="listbox"] [role="option"]:hover,
-        [role="listbox"] [role="option"][aria-selected="true"] {
-            background:#dff5ee!important;color:#075b50!important;-webkit-text-fill-color:#075b50!important;
-        }
-        [data-testid="stSelectbox"] label,[data-testid="stWidgetLabel"] p {
-            color:#18314d!important;font-weight:800!important;
-        }
-        .wp-section-nav [data-testid="stButton"] button {
-            min-height:54px!important;border-radius:13px!important;font-weight:900!important;
-        }
-
-        /* Stili globali Streamlit: i widget non ereditano sempre il wrapper HTML */
-        [data-testid="stButton"] > button {
-            background:linear-gradient(135deg,#102b50,#174a78)!important;
-            color:#ffffff!important;border:1px solid #2d5b83!important;
-            border-radius:13px!important;min-height:52px!important;
-            font-weight:900!important;box-shadow:0 4px 12px rgba(16,43,80,.12)!important;
-        }
-        [data-testid="stButton"] > button p,
-        [data-testid="stButton"] > button span {color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;}
-        [data-testid="stButton"] > button:hover {
-            background:linear-gradient(135deg,#087e69,#0a9b7c)!important;border-color:#087e69!important;
-        }
-        [data-testid="stButton"] > button:focus:not(:active) {border:2px solid #0a9b7c!important;}
-        [data-baseweb="select"] {background:#ffffff!important;color:#10243a!important;}
-        [data-baseweb="select"] > div {background:#ffffff!important;border:2px solid #7189a2!important;}
-        [data-baseweb="select"] [class*="singleValue"],
-        [data-baseweb="select"] [class*="placeholder"],
-        [data-baseweb="select"] [class*="valueContainer"] *,
-        [data-baseweb="select"] input {
-            color:#10243a!important;-webkit-text-fill-color:#10243a!important;opacity:1!important;
-        }
-        [data-baseweb="popover"] [role="option"] *,
-        [role="listbox"] [role="option"] * {
-            color:#10243a!important;-webkit-text-fill-color:#10243a!important;
-        }
-        @media(max-width:700px) {
-            [data-testid="stSelectbox"] [data-baseweb="select"] > div {min-height:54px!important;}
-            [data-baseweb="popover"] [role="option"] {min-height:46px!important;padding-top:11px!important;padding-bottom:11px!important;}
-            .wp-section-nav [data-testid="stButton"] button {min-height:56px!important;font-size:.78rem!important;}
-        }
-        /* Override finale, fuori da ogni media query: selectbox sempre chiare */
-        :root { color-scheme: light !important; }
-        [data-testid="stSelectbox"] [data-baseweb="select"],
-        [data-testid="stSelectbox"] [data-baseweb="select"] > div,
-        [data-testid="stSelectbox"] [data-baseweb="select"] div[class],
-        [data-testid="stSelectbox"] [data-baseweb="select"] input {
-            background:#ffffff!important;
-            color:#10243a!important;
-            -webkit-text-fill-color:#10243a!important;
-            opacity:1!important;
-        }
-        [data-testid="stSelectbox"] [data-baseweb="select"] > div {
-            border:2px solid #8da2b8!important;
-            border-radius:12px!important;
-            min-height:52px!important;
-        }
-        [data-testid="stSelectbox"] [data-baseweb="select"] span,
-        [data-testid="stSelectbox"] [data-baseweb="select"] [class*="singleValue"],
-        [data-testid="stSelectbox"] [data-baseweb="select"] [class*="placeholder"] {
-            color:#10243a!important;
-            -webkit-text-fill-color:#10243a!important;
-            opacity:1!important;
-            font-weight:650!important;
-        }
-        [data-baseweb="popover"],[data-baseweb="popover"] > div,
-        [data-baseweb="popover"] [data-baseweb="menu"],
-        [data-baseweb="popover"] ul,[role="listbox"] {
-            background:#ffffff!important;
-            color:#10243a!important;
-            border:1px solid #aebed0!important;
-            opacity:1!important;
-        }
-        [data-baseweb="popover"] [role="option"],
-        [data-baseweb="popover"] [role="option"] *,
-        [role="listbox"] [role="option"],
-        [role="listbox"] [role="option"] *,
-        [data-baseweb="menu"] li,[data-baseweb="menu"] li * {
-            background:#ffffff!important;
-            color:#10243a!important;
-            -webkit-text-fill-color:#10243a!important;
-            opacity:1!important;
-            text-shadow:none!important;
-            font-weight:650!important;
-        }
-        [data-baseweb="popover"] [role="option"]:hover,
-        [data-baseweb="popover"] [role="option"][aria-selected="true"],
-        [role="listbox"] [role="option"]:hover,
-        [role="listbox"] [role="option"][aria-selected="true"] {
-            background:#e2f5ef!important;
-            color:#075b50!important;
-            -webkit-text-fill-color:#075b50!important;
-        }
-        [data-testid="stButton"] > button {
-            background:linear-gradient(135deg,#102b50,#174a78)!important;
-            color:#ffffff!important;
-            border:1px solid #2d5b83!important;
-            border-radius:13px!important;
-            min-height:52px!important;
-            font-weight:900!important;
-        }
-        [data-testid="stButton"] > button p,
-        [data-testid="stButton"] > button span {
-            color:#ffffff!important;
-            -webkit-text-fill-color:#ffffff!important;
-        }
-        [data-testid="stButton"] > button:hover {
-            background:linear-gradient(135deg,#087e69,#0a9b7c)!important;
-            border-color:#087e69!important;
         }
     </style>
     """,
@@ -3072,38 +2885,20 @@ with st.sidebar:
 
 render_banner(cur_lbl_init)
 
-# Navigazione principale: ogni pulsante apre il modulo originale corrispondente.
-st.markdown("### 🏟️ WINPULSE · Tutte le funzioni")
-st.markdown('<div class="wp-section-nav">', unsafe_allow_html=True)
-nav_items = [
-    ("🏆 CLASSIFICHE", "Classifica Aggiornata"),
+st.markdown('<div class="wp-home-nav">', unsafe_allow_html=True)
+nav_cols = st.columns(4)
+nav_targets = [
+    ("🏠 HOME", "Classifica Aggiornata"),
     ("⚽ PARTITE", "Prossime Partite"),
     ("📊 STATISTICHE", "Statistiche Squadre Casa/Trasferta"),
-    ("👥 GIOCATORI", "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri"),
-    ("🎯 ANALISI GIOCATORI", "Analisi Giocatori della Partita: Tiri & Cartellini"),
-    ("🤖 PRONOSTICI IA", "Generatore Pronostici IA"),
-    ("🧾 GENERATORE SCHEDINA", "Generatore Scommessa"),
+    ("🧾 SCHEDINA", "Generatore Scommessa"),
 ]
-nav_cols = st.columns(2)
-for idx, (nav_label, nav_target) in enumerate(nav_items):
-    with nav_cols[idx % 2]:
-        is_active = st.session_state.get("sb_stat_section") == nav_target
-        if st.button(
-            ("✓ " if is_active else "") + nav_label,
-            key="wp_section_" + str(idx),
-            type="primary" if is_active else "secondary",
-            use_container_width=True,
-        ):
+for nav_col, (nav_label, nav_target) in zip(nav_cols, nav_targets):
+    with nav_col:
+        if st.button(nav_label, key="wp_nav_" + nav_target, use_container_width=True):
             st.session_state["sb_stat_section"] = nav_target
             st.rerun()
 st.markdown('</div>', unsafe_allow_html=True)
-selected_section = st.session_state.get("sb_stat_section")
-if selected_section:
-    st.caption("Modulo attivo: " + selected_section)
-else:
-    st.info("Scegli una funzione. Classifiche, pronostici, analisi e generatori restano tutti disponibili.")
-
-
 
 st.markdown(
     """
@@ -3279,31 +3074,7 @@ with c3:
 st.markdown("</div>", unsafe_allow_html=True)
 
 
-# I moduli generali non devono dipendere dalla selezione di una singola partita.
-selected_section = st.session_state.get("sb_stat_section")
-standalone_sections = {
-    "Classifica Aggiornata",
-    "Prossime Partite",
-    "Generatore Pronostici IA",
-    "Generatore Scommessa",
-}
-match_sections = {
-    "Statistiche Squadre Casa/Trasferta",
-    "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri",
-    "Analisi Giocatori della Partita: Tiri & Cartellini",
-}
-if selected_section in standalone_sections:
-    if not chosen_key and m_map:
-        chosen_key = next(iter(m_map))
-    if not selected_menu_item and ALL_MENU_ITEMS:
-        selected_menu_item = ALL_MENU_ITEMS[0]
-elif selected_section in match_sections:
-    if not chosen_key:
-        st.info("Per questo modulo scegli prima la partita dal menu «Partita in programma». Non è necessario scegliere un mercato.")
-        st.stop()
-    if not selected_menu_item and ALL_MENU_ITEMS:
-        selected_menu_item = ALL_MENU_ITEMS[0]
-elif not chosen_key:
+if not chosen_key:
     st.markdown("### ⚽ Partite in programma")
     st.caption("Seleziona una partita dal menu qui sopra per aprire quote, mercati e analisi. Le partite mostrate provengono dai dati disponibili.")
     event_cols = st.columns(2)
@@ -3318,10 +3089,10 @@ elif not chosen_key:
             )
     st.info("Scegli una partita dal menu «Partita in programma» per continuare.")
     st.stop()
-elif not selected_menu_item:
+
+if not selected_menu_item:
     st.info("Partita selezionata. Ora scegli un mercato dal menu «Mercato da analizzare» per visualizzare quote e statistiche.")
     st.stop()
-
 
 hn, hid, an, aid, m_date = m_map[chosen_key]
 selected_match_data = next(
@@ -3481,7 +3252,14 @@ st.markdown("</div>", unsafe_allow_html=True)
 # MENÙ A TENDINA PER SCEGLIERE UNA SEZIONE STATISTICA SEPARATA ALLA VOLTA
 # ==============================================================================
 st.markdown('<div class="qr-box"><div class="qr-box-title">📊 Centro Analisi · Navigazione rapida</div><div style="color:#64748b;font-size:.88rem;margin-bottom:.6rem">Scegli un modulo per esplorare i dati della competizione selezionata.</div>', unsafe_allow_html=True)
-selected_section = st.session_state.get("sb_stat_section")
+selected_section = st.radio(
+    "Modulo di analisi",
+    options=STAT_SECTIONS,
+    index=None,
+    key="sb_stat_section",
+    horizontal=True,
+    label_visibility="collapsed",
+)
 st.markdown(
     f'<div class="qr-status-pill">● DATI · Ultimo aggiornamento: {st.session_state["qr_last_update_ts"]} · Sync #{st.session_state["qr_update_step_count"]} · Fonte classifica: {standings_source}</div>',
     unsafe_allow_html=True,
