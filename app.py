@@ -1066,7 +1066,6 @@ def get_m_status(match: dict) -> str:
     return "Programmata"
 
 
-@st.cache_data(ttl=60, show_spinner=False)
 ODDS_IO_BASE = "https://api.odds-api.io/v3"
 
 
@@ -1185,6 +1184,7 @@ def load_sisal_odds(home_name: str, away_name: str, match_date: str, country: st
         return []
 
 
+@st.cache_data(ttl=90, show_spinner=False)
 def load_odds_api(sport_key: str, odds_key: str, sync_tick: int = 0) -> list[dict]:
     if not odds_key or not sport_key:
         return []
