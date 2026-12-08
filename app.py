@@ -83,7 +83,10 @@ def grab_list(p):
     if isinstance(p, list):
         return p
     if isinstance(p, dict):
-        for k in ("data", "response", "leagues", "fixtures", "matches", "recent_matches", "standings", "table", "squad", "players", "lineups", "statistics", "stats", "items", "results"):
+        for k in (
+            "data", "response", "leagues", "fixtures", "matches", "recent_matches",
+            "standings", "table", "squad", "players", "lineups", "statistics", "stats", "items", "results",
+        ):
             if isinstance(p.get(k), list):
                 return p[k]
     return []
@@ -95,16 +98,16 @@ def walk_teams(obj, out):
             walk_teams(it, out)
     elif isinstance(obj, dict):
         t = obj.get("team") if isinstance(obj.get("team"), dict) else None
-        if t and (t.get("id") or t.get("team_id")) and (t.get("name") or t.get("team_name")):
-            out.append((t.get("id") or t.get("team_id"), str(t.get("name") or t.get("team_name"))))
+        if t and (t.get("id") or t.get("team_id")) and (t.get("name") or t.get("team_name") or t.get("full_name")):
+            out.append((t.get("id") or t.get("team_id"), str(t.get("name") or t.get("team_name") or t.get("full_name"))))
         for hk in ("home_team", "home", "away_team", "away"):
             ht = obj.get(hk)
-            if isinstance(ht, dict) and (ht.get("id") or ht.get("team_id")) and (ht.get("name") or ht.get("team_name")):
-                out.append((ht.get("id") or ht.get("team_id"), str(ht.get("name") or ht.get("team_name"))))
-        if not t and (obj.get("id") or obj.get("team_id")) and (obj.get("name") or obj.get("team_name")) and any(
-            k in obj for k in ("logo", "crest", "country", "code", "short_name", "rank", "position", "points")
+            if isinstance(ht, dict) and (ht.get("id") or ht.get("team_id")) and (ht.get("name") or ht.get("team_name") or ht.get("full_name")):
+                out.append((ht.get("id") or ht.get("team_id"), str(ht.get("name") or ht.get("team_name") or ht.get("full_name"))))
+        if not t and (obj.get("id") or obj.get("team_id")) and (obj.get("name") or obj.get("team_name") or obj.get("full_name")) and any(
+            k in obj for k in ("logo", "logo_file", "crest", "country", "code", "short_name", "rank", "position", "points", "league_id")
         ):
-            out.append((obj.get("id") or obj.get("team_id"), str(obj.get("name") or obj.get("team_name"))))
+            out.append((obj.get("id") or obj.get("team_id"), str(obj.get("name") or obj.get("team_name") or obj.get("full_name"))))
         for v in obj.values():
             if isinstance(v, (list, dict)):
                 walk_teams(v, out)
@@ -154,9 +157,17 @@ def fmt_pick(mkt, name, pt, desc, h, a):
 
 
 def fetch_odds(sk, mkts):
-    r = requests.get(f"https://api.the-odds-api.com/v4/sports/{sk}/odds", params={"apiKey": ODDS_KEY, "regions": "eu,uk", "markets": ",".join(mkts), "oddsFormat": "decimal"}, timeout=25)
+    r = requests.get(
+        f"https://api.the-odds-api.com/v4/sports/{sk}/odds",
+        params={"apiKey": ODDS_KEY, "regions": "eu,uk", "markets": ",".join(mkts), "oddsFormat": "decimal"},
+        timeout=25,
+    )
     if r.status_code == 422:
-        r = requests.get(f"https://api.the-odds-api.com/v4/sports/{sk}/odds", params={"apiKey": ODDS_KEY, "regions": "eu,uk", "markets": ",".join([m for m in mkts if m in ("h2h", "totals")] or ["h2h"]), "oddsFormat": "decimal"}, timeout=25)
+        r = requests.get(
+            f"https://api.the-odds-api.com/v4/sports/{sk}/odds",
+            params={"apiKey": ODDS_KEY, "regions": "eu,uk", "markets": ",".join([m for m in mkts if m in ("h2h", "totals")] or ["h2h"]), "oddsFormat": "decimal"},
+            timeout=25,
+        )
     if r.status_code != 200:
         return None, [], f"Errore API Quote ({r.status_code}): {r.text}"
     ev = r.json()
@@ -195,7 +206,11 @@ def get_events(sk):
 
 
 def get_player_odds(sk, eid, bookie="Tutti"):
-    r = requests.get(f"https://api.the-odds-api.com/v4/sports/{sk}/events/{eid}/odds", params={"apiKey": ODDS_KEY, "regions": "eu,uk,us", "markets": "player_shots_on_target", "oddsFormat": "decimal"}, timeout=20)
+    r = requests.get(
+        f"https://api.the-odds-api.com/v4/sports/{sk}/events/{eid}/odds",
+        params={"apiKey": ODDS_KEY, "regions": "eu,uk,us", "markets": "player_shots_on_target", "oddsFormat": "decimal"},
+        timeout=20,
+    )
     if r.status_code != 200:
         return {}, f"Quote tiri in porta non disponibili ({r.status_code})."
     bn = norm(bookie) if bookie and bookie != "Tutti" else ""
@@ -265,7 +280,7 @@ def parse_pl(rec, team, yr):
     return {
         "id": po.get("id") or rec.get("id"),
         "slug": str(slug) if slug else "",
-        "player": str(po.get("name") or rec.get("player_name") or rec.get("name") or "Giocatore"),
+        "player": str(po.get("full_name") or po.get("name") or rec.get("player_name") or rec.get("name") or "Giocatore"),
         "role": role_it(pos),
         "team": team,
         "season": yr,
@@ -318,7 +333,7 @@ def extract_fixture_player_stats(lineups_payload, events_payload, team_name, tid
             continue
         ev_type = norm(ev.get("type") or ev.get("event_type") or ev.get("detail") or "")
         p_obj = ev.get("player") if isinstance(ev.get("player"), dict) else ev
-        pname = str(p_obj.get("name") or ev.get("player_name") or "")
+        pname = str(p_obj.get("full_name") or p_obj.get("name") or ev.get("player_name") or "")
         if not pname:
             continue
         row = by_name.get(norm(pname))
@@ -372,19 +387,21 @@ def enrich_from_player_slug(base, hdr, player_row):
         if r.status_code != 200:
             return player_row
         payload = r.json()
-        data = payload.get("data") if isinstance(payload, dict) and isinstance(payload.get("data"), dict) else (payload if isinstance(payload, dict) else {})
-        st_block = data.get("statistics") or data.get("stats") or data.get("season_stats") or data
-        parsed = parse_pl({"player": data, "statistics": st_block}, player_row["team"], player_row["season"])
-        for k in ("games", "shots_on", "shots_total", "fouls_committed", "fouls_drawn", "goals", "assists", "yellow", "red"):
-            if parsed.get(k):
-                player_row[k] = parsed[k]
-        if parsed.get("role") and parsed["role"] != "Ruolo N/D":
-            player_row["role"] = parsed["role"]
-        g = player_row["games"]
-        player_row["avg"] = round(player_row["shots_on"] / g, 2) if g > 0 else 0.0
-        player_row["avg_shots_total"] = round(player_row["shots_total"] / g, 2) if g > 0 else 0.0
-        player_row["avg_fouls_committed"] = round(player_row["fouls_committed"] / g, 2) if g > 0 else 0.0
-        player_row["avg_fouls_drawn"] = round(player_row["fouls_drawn"] / g, 2) if g > 0 else 0.0
+        data = payload if isinstance(payload, dict) else {}
+        p_info = data.get("player") if isinstance(data.get("player"), dict) else (data.get("data") if isinstance(data.get("data"), dict) else data)
+        if isinstance(p_info, dict) and p_info.get("position") and player_row["role"] == "Ruolo N/D":
+            player_row["role"] = role_it(p_info.get("position"))
+        st_block = data.get("season") or data.get("career") or data.get("statistics") or data.get("stats")
+        if st_block:
+            parsed = parse_pl({"player": p_info, "statistics": st_block}, player_row["team"], player_row["season"])
+            for k in ("games", "shots_on", "shots_total", "fouls_committed", "fouls_drawn", "goals", "assists", "yellow", "red"):
+                if parsed.get(k):
+                    player_row[k] = parsed[k]
+            g = player_row["games"]
+            player_row["avg"] = round(player_row["shots_on"] / g, 2) if g > 0 else 0.0
+            player_row["avg_shots_total"] = round(player_row["shots_total"] / g, 2) if g > 0 else 0.0
+            player_row["avg_fouls_committed"] = round(player_row["fouls_committed"] / g, 2) if g > 0 else 0.0
+            player_row["avg_fouls_drawn"] = round(player_row["fouls_drawn"] / g, 2) if g > 0 else 0.0
     except Exception:
         pass
     return player_row
@@ -398,21 +415,24 @@ def get_shooters_sportapi(team_name, league_id=None, mdate="", opponent_name="")
     today = datetime.date.today()
 
     if league_id:
-        try:
-            rs = requests.get(f"{base}/standings/{league_id}", headers=hdr, timeout=15)
-            if rs.status_code in (401, 403):
-                return [], None, f"Chiave SportAPI non valida ({rs.status_code}).", r.text[:200] if "r" in locals() else rs.text[:200]
-            if rs.status_code == 200:
-                cands = []
-                walk_teams(rs.json(), cands)
-                for cid, cname in cands:
-                    if match_team(team_name, cname):
-                        tid, res_name = cid, cname
-                        break
-            else:
-                log.append(f"/standings/{league_id}->{rs.status_code}")
-        except Exception as ex:
-            log.append(f"/standings/{league_id}->{ex}")
+        for path in (f"/standings/{league_id}", f"/leagues/{league_id}"):
+            try:
+                rs = requests.get(f"{base}{path}", headers=hdr, timeout=15)
+                if rs.status_code in (401, 403):
+                    return [], None, f"Chiave SportAPI non valida ({rs.status_code}).", rs.text[:200]
+                if rs.status_code == 200:
+                    cands = []
+                    walk_teams(rs.json(), cands)
+                    for cid, cname in cands:
+                        if match_team(team_name, cname):
+                            tid, res_name = cid, cname
+                            break
+                else:
+                    log.append(f"{path}->{rs.status_code}")
+                if tid:
+                    break
+            except Exception as ex:
+                log.append(f"{path}->{ex}")
 
     dates = []
     if mdate and len(str(mdate)) >= 10:
@@ -459,6 +479,29 @@ def get_shooters_sportapi(team_name, league_id=None, mdate="", opponent_name="")
 
     match_summary = None
     rows = []
+    team_payload = None
+
+    try:
+        rt = requests.get(f"{base}/teams/{tid}", headers=hdr, timeout=15)
+        if rt.status_code == 200 and isinstance(rt.json(), dict):
+            team_payload = rt.json()
+            t_obj = team_payload.get("team") if isinstance(team_payload.get("team"), dict) else team_payload
+            if isinstance(t_obj, dict) and (t_obj.get("name") or t_obj.get("full_name")):
+                res_name = str(t_obj.get("name") or t_obj.get("full_name"))
+            if not matched_fixture_id:
+                for m_item in grab_list(team_payload):
+                    if not isinstance(m_item, dict):
+                        continue
+                    mid = m_item.get("id") or m_item.get("fixture_id")
+                    m_cands = []
+                    walk_teams(m_item, m_cands)
+                    if mid and opponent_name and any(match_team(opponent_name, cname) for _, cname in m_cands):
+                        matched_fixture_id = mid
+                        break
+        elif rt.status_code != 200:
+            log.append(f"/teams/{tid}->{rt.status_code}")
+    except Exception as ex:
+        log.append(f"/teams/{tid}->{ex}")
 
     if matched_fixture_id:
         try:
@@ -479,28 +522,31 @@ def get_shooters_sportapi(team_name, league_id=None, mdate="", opponent_name="")
             log.append(f"/fixtures/{matched_fixture_id}->{ex}")
 
     if not rows:
-        for path in (f"/teams/{tid}/squad", f"/teams/{tid}"):
+        squad_sources = []
+        if isinstance(team_payload, dict) and isinstance(team_payload.get("squad"), list):
+            squad_sources.append(team_payload["squad"])
+        for path in (f"/teams/{tid}/squad",):
             try:
                 r = requests.get(f"{base}{path}", headers=hdr, timeout=15)
-                if r.status_code != 200:
+                if r.status_code == 200:
+                    lst = grab_list(r.json())
+                    if lst:
+                        squad_sources.append(lst)
+                else:
                     log.append(f"{path}->{r.status_code}")
-                    continue
-                lst = grab_list(r.json())
-                if not lst and isinstance(r.json(), dict):
-                    obj = r.json().get("data") or r.json().get("response") or r.json()
-                    if isinstance(obj, dict) and isinstance(obj.get("squad"), list):
-                        lst = obj["squad"]
-                parsed = [parse_pl(x, res_name, today.year) for x in lst if isinstance(x, dict)]
-                if parsed:
-                    rows = parsed
-                    break
             except Exception as ex:
                 log.append(f"{path}->{ex}")
+
+        for lst in squad_sources:
+            parsed = [parse_pl(x, res_name, today.year) for x in lst if isinstance(x, dict)]
+            if parsed:
+                rows = parsed
+                break
 
     if not rows:
         return [], match_summary, f"Nessun giocatore trovato su SportAPI per {res_name}.", " | ".join(log[:8]) or "rosa vuota"
 
-    for idx_p in range(min(len(rows), 8)):
+    for idx_p in range(min(len(rows), 6)):
         if rows[idx_p].get("slug") and rows[idx_p]["shots_on"] == 0 and rows[idx_p]["fouls_committed"] == 0:
             rows[idx_p] = enrich_from_player_slug(base, hdr, rows[idx_p])
 
