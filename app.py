@@ -12,7 +12,7 @@ import pandas as pd
 import requests
 import streamlit as st
 from groq import Groq
-from prediction_engine import market_recommendation
+from prediction_engine import market_recommendation, shortlist_matches
 
 # ==============================================================================
 # 1. CONFIGURAZIONE PAGINA & STILE QUOTARADAR
@@ -2193,12 +2193,32 @@ safe_standings: List[Dict[str, Any]] = standings_rows if isinstance(standings_ro
 h_stand = next((r for r in safe_standings if isinstance(r, dict) and team_matches_filter(r.get("Squadra") or "", str(r.get("team_id") or ""), hn, hid)), {})
 a_stand = next((r for r in safe_standings if isinstance(r, dict) and team_matches_filter(r.get("Squadra") or "", str(r.get("team_id") or ""), an, aid)), {})
 
+# Shortlist automatica: massimo quattro selezioni, solo se i dati stagionali sono sufficienti.
+shortlist_inputs: List[Dict[str, Any]] = []
+for fixture in upcoming[:60]:
+    fhn, fhid = get_side_info(fixture, "home")
+    fan, faid = get_side_info(fixture, "away")
+    fhs = next((r for r in safe_standings if isinstance(r, dict) and team_matches_filter(r.get("Squadra") or "", str(r.get("team_id") or ""), fhn, fhid)), {})
+    fas = next((r for r in safe_standings if isinstance(r, dict) and team_matches_filter(r.get("Squadra") or "", str(r.get("team_id") or ""), fan, faid)), {})
+    if fhs and fas:
+        shortlist_inputs.append({"home_name": fhn, "away_name": fan, "home_stats": fhs, "away_stats": fas})
+top_recommendations = shortlist_matches(shortlist_inputs, min_probability=65.0, limit=4)
+
+
 # ==============================================================================
 # RISULTATO PRONOSTICO IA PER L'EVENTO SELEZIONATO NEL MENÙ A TENDINA
 # ==============================================================================
 pick_info = compute_season_market_pick(
     selected_menu_item, hn, an, h_prev, a_prev, h_logs, a_logs, h_squad, a_squad, h_stand, a_stand
 )
+
+st.markdown('<div class="qr-box"><div class="qr-box-title">🏅 Le migliori selezioni statistiche disponibili</div>', unsafe_allow_html=True)
+st.caption("Massimo 4 partite distinte. Soglia minima 65% stimata dal modello Poisson; se i dati non bastano, la lista resta vuota. Non è una garanzia di esito.")
+if top_recommendations:
+    st.dataframe(pd.DataFrame(top_recommendations), width="stretch", hide_index=True)
+else:
+    st.info("Nessuna selezione supera la soglia con dati sufficienti. Meglio non forzare pronostici.")
+st.markdown("</div>", unsafe_allow_html=True)
 
 st.markdown('<div class="qr-box"><div class="qr-box-title">🎯 Pronostico IA per Evento Selezionato (Riferimento Classifica & Campionato)</div>', unsafe_allow_html=True)
 pm1, pm2, pm3 = st.columns([2.2, 1.0, 1.0])
@@ -2243,7 +2263,7 @@ if deep_ai_clicked:
     prompt = (
         f"Campionato: {lg_info.get('name')} (Stagione corrente {standings_season}, filtro dal {lg_season_start_iso}). Partita: {hn} vs {an} ({m_date}).\n"
         f"Evento selezionato: {selected_menu_item}\n"
-        f"Pronostico calcolato: {pick_info['Pronostico IA']} | Probabilità: {pick_info['Probabilità IA %']}% | Quota indicativa: {pick_info['Quota Indicativa']:.2f}\n"
+        f"Pronostico calcolato: {pick_info['Pronostico IA']} | Probabilità: {prob_display} | Quota equa teorica: {odds_display}\n"
         f"Classifica/Rendimento {hn}: {h_stand if h_stand else 'N/D'} | Ultimi match stagione: {h_prev[:5]}\n"
         f"Classifica/Rendimento {an}: {a_stand if a_stand else 'N/D'} | Ultimi match stagione: {a_prev[:5]}\n"
         f"Giocatori {hn}: {h_squad[:12]}\n"
