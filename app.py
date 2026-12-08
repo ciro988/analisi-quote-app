@@ -773,6 +773,38 @@ def _api_football_player_rows(team_name: str, league_name: str, country: str, se
     out.sort(key=lambda x: (x["Minuti"], x["PG"], x["Gol"], x["Assist"]), reverse=True)
     return out
 
+@st.cache_data(ttl=1800, show_spinner=False)
+def api_football_fixture_stats(fixture_id: int, api_key: str = "", cache_buster: int = 0) -> List[Dict[str, Any]]:
+    """Statistiche ufficiali della singola partita, inclusi tiri in porta."""
+    if not fixture_id or not api_key:
+        return []
+    payload = api_football_get("fixtures/statistics", json.dumps({"fixture": int(fixture_id)}), api_key, cache_buster)
+    out: List[Dict[str, Any]] = []
+    aliases = {
+        "Shots on Goal": "Tiri in porta",
+        "Total Shots": "Tiri totali",
+        "Shots off Goal": "Tiri fuori",
+        "Blocked Shots": "Tiri bloccati",
+        "Ball Possession": "Possesso %",
+        "Corner Kicks": "Calci d'angolo",
+        "Fouls": "Falli",
+        "Yellow Cards": "Ammonizioni",
+        "Red Cards": "Espulsioni",
+        "Offsides": "Fuorigioco",
+        "Goalkeeper Saves": "Parate",
+    }
+    for team_block in payload.get("response") or []:
+        team = (team_block.get("team") or {}).get("name") or "Squadra"
+        row: Dict[str, Any] = {"Squadra": team}
+        for stat in team_block.get("statistics") or []:
+            label = str(stat.get("type") or "")
+            if label in aliases:
+                value = stat.get("value")
+                row[aliases[label]] = value if value is not None else "N/D"
+        out.append(row)
+    return out
+
+
 def extract_rows(payload: Any) -> list:
     if isinstance(payload, list):
         return payload
@@ -2463,6 +2495,11 @@ with c3:
 st.markdown("</div>", unsafe_allow_html=True)
 
 hn, hid, an, aid, m_date = m_map[chosen_key]
+selected_match_data = next(
+    (m for m in pool if f"{get_m_date(m) or 'N/D'} · {get_side_info(m, 'home')[0]} vs {get_side_info(m, 'away')[0]}" == chosen_key),
+    {},
+)
+selected_fixture_id = int(to_num(selected_match_data.get("_api_football_fixture_id") or selected_match_data.get("id"))) if selected_match_data else 0
 
 h_prev, h_logs, h_squad, h_venue = get_team_full_sportapi_data(
     hid, hn, lg_id, lg_info.get("name") or t_league, lg_season, lg_season_start_iso,
@@ -2474,6 +2511,21 @@ a_prev, a_logs, a_squad, a_venue = get_team_full_sportapi_data(
     SPORTAPI_KEY, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY, fallback_matches_json=played_fb_json, sync_tick=sync_tick_val, skip_sportapi=skip_sa,
     api_football_key=API_FOOTBALL_KEY, api_country=t_country,
 )
+
+# Statistiche match reali: vengono richieste solo quando il fixture ID ufficiale è disponibile.
+if selected_fixture_id and API_FOOTBALL_KEY:
+    try:
+        selected_fixture_stats = api_football_fixture_stats(selected_fixture_id, API_FOOTBALL_KEY, sync_tick_val)
+    except Exception as exc:
+        selected_fixture_stats = []
+        _record_diag(f"API-Football statistiche partita {selected_fixture_id}: {exc}")
+    if selected_fixture_stats:
+        st.markdown("**📊 Statistiche ufficiali della partita selezionata**")
+        st.dataframe(pd.DataFrame(selected_fixture_stats), width="stretch", hide_index=True)
+    else:
+        st.caption("Statistiche della partita non disponibili per questo evento o non incluse nella copertura API.")
+else:
+    st.caption("Tiri in porta e statistiche della singola partita: disponibili quando la fonte fornisce un ID fixture ufficiale e la copertura API li include.")
 
 safe_standings: List[Dict[str, Any]] = standings_rows if isinstance(standings_rows, list) else []
 h_stand = next((r for r in safe_standings if isinstance(r, dict) and team_matches_filter(r.get("Squadra") or "", str(r.get("team_id") or ""), hn, hid)), {})
