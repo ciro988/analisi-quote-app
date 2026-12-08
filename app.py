@@ -3727,7 +3727,7 @@ elif selected_section == "Generatore Pronostici IA":
         ai_risk_mode = st.selectbox("Profilo di ricerca", ["Prudente", "Bilanciata", "Ambiziosa"], index=1, key="qr_ai_risk_mode")
     ai_max_legs = st.select_slider("Numero massimo di eventi", options=[2, 3, 4], value=4, key="qr_ai_max_legs")
     st.caption("Prudente privilegia probabilità più alte; Bilanciata cerca un compromesso; Ambiziosa accetta quote più elevate. Nessuna modalità rende sicura una schedina.")
-    st.info("La ricerca copre le competizioni per cui è configurato un codice quote The Odds API. Al momento i mercati richiesti sono 1X2 e Totali Over/Under; altri mercati saranno inclusi solo quando il provider li fornirà realmente.")
+    st.info("La ricerca copre le competizioni per cui è configurato un codice quote The Odds API. La ricerca usa 1X2, Totali Over/Under e handicap quando disponibili; i mercati aggiuntivi vengono richiesti solo per la partita selezionata.")
     if st.button("🔎 Analizza campionati e genera proposta", key="qr_ai_generate", use_container_width=True):
         all_ai_candidates = []
         checked_competitions = []
@@ -3826,7 +3826,7 @@ elif selected_section == "Generatore Scommessa":
         after_time=datetime.now(ROME_TZ).isoformat(),
     )
     if not manual_candidates:
-        st.warning("Non sono disponibili quote 1X2 complete per le prossime partite. Non vengono create quote o selezioni inventate.")
+        st.warning("Non sono disponibili quote dei mercati principali per le prossime partite. Non vengono create quote o selezioni inventate.")
     else:
         books = sorted({str(row["Bookmaker"]) for row in manual_candidates})
         chosen_book = st.selectbox("Scegli il bookmaker", books, key="qr_manual_book")
