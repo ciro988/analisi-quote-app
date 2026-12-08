@@ -2847,7 +2847,7 @@ h_prev, h_logs, h_squad, h_venue = get_team_full_sportapi_data(
 )
 a_prev, a_logs, a_squad, a_venue = get_team_full_sportapi_data(
     aid, an, lg_id, lg_info.get("name") or t_league, lg_season, lg_season_start_iso,
-    SPORTAPI_KEY, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY, fallback_matches_json=played_fb_json, sync_tick=sync_tick_val, skip_sportapi=skip_sa,
+    SPORTAPI_KEY, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY, fallback_matches_json=played_fb_json, sync_tick=0, skip_sportapi=skip_sa,
     api_football_key=API_FOOTBALL_KEY, api_country=t_country,
     api_football_team_id=int(to_num(next((r.get("team_id") for r in standings_rows if isinstance(r, dict) and team_matches_filter(r.get("Squadra") or "", str(r.get("team_id") or ""), an, aid) and str(r.get("team_id") or "").isdigit()), 0))),
 )
@@ -2872,7 +2872,7 @@ else:
 # Statistiche match reali: vengono richieste solo quando il fixture ID ufficiale è disponibile.
 if selected_fixture_id and API_FOOTBALL_KEY:
     try:
-        selected_fixture_stats = api_football_fixture_stats(selected_fixture_id, API_FOOTBALL_KEY, sync_tick_val)
+        selected_fixture_stats = api_football_fixture_stats(selected_fixture_id, API_FOOTBALL_KEY, 0)
     except Exception as exc:
         selected_fixture_stats = []
         _record_diag(f"API-Football statistiche partita {selected_fixture_id}: {exc}")
@@ -3363,7 +3363,7 @@ elif selected_section == "Analisi Giocatori della Partita: Tiri & Cartellini":
         st.caption("Nessuna espulsione registrata nei dati stagionali disponibili per i giocatori delle due squadre.")
     if selected_fixture_id and API_FOOTBALL_KEY:
         try:
-            match_player_rows = api_football_fixture_players(selected_fixture_id, API_FOOTBALL_KEY, sync_tick_val)
+            match_player_rows = api_football_fixture_players(selected_fixture_id, API_FOOTBALL_KEY, 0)
         except Exception as exc:
             match_player_rows = []
             _record_diag(f"API-Football giocatori partita {selected_fixture_id}: {exc}")
