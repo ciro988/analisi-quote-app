@@ -3230,6 +3230,7 @@ elif selected_section == "Generatore Scommessa":
         dc_candidates = odds_api_double_chance_candidates(
             odds_events,
             start_date=datetime.now(ROME_TZ).date().isoformat(),
+            after_time=datetime.now(ROME_TZ).isoformat(),
         )
         dc_result = build_double_chance_accumulator(dc_candidates, float(bet_stake), max_legs=4)
         if not dc_result:
