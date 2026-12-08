@@ -464,6 +464,51 @@ st.markdown(
         .wp-home-nav [data-testid="stButton"] button p {color:#ffffff!important;}
         .wp-home-nav [data-testid="stButton"] button:hover {background:#087e69!important;}
         }
+
+        /* WINPULSE: override unico e coerente per selectbox Streamlit/BaseWeb */
+        :root { color-scheme: light; }
+        [data-testid="stSelectbox"] [data-baseweb="select"] > div,
+        [data-testid="stSelectbox"] [data-baseweb="select"] [class*="control"] {
+            background:#ffffff!important;border:2px solid #7189a2!important;border-radius:12px!important;min-height:50px!important;
+        }
+        [data-testid="stSelectbox"] [data-baseweb="select"],
+        [data-testid="stSelectbox"] [data-baseweb="select"] *,
+        [data-testid="stSelectbox"] [data-baseweb="select"] span,
+        [data-testid="stSelectbox"] [data-baseweb="select"] input {
+            color:#10243a!important;-webkit-text-fill-color:#10243a!important;opacity:1!important;
+        }
+        [data-testid="stSelectbox"] [data-baseweb="select"] input::placeholder {
+            color:#536b83!important;-webkit-text-fill-color:#536b83!important;opacity:1!important;
+        }
+        [data-baseweb="popover"],[data-baseweb="popover"] > div,
+        [data-baseweb="popover"] [data-baseweb="menu"],[data-baseweb="popover"] ul,
+        [role="listbox"] {
+            background:#ffffff!important;color:#10243a!important;opacity:1!important;
+        }
+        [data-baseweb="popover"] [role="option"],
+        [data-baseweb="popover"] [role="option"] *,
+        [role="listbox"] [role="option"],[role="listbox"] [role="option"] *,
+        [data-baseweb="menu"] li,[data-baseweb="menu"] li * {
+            background:#ffffff!important;color:#10243a!important;
+            -webkit-text-fill-color:#10243a!important;opacity:1!important;text-shadow:none!important;
+        }
+        [data-baseweb="popover"] [role="option"]:hover,
+        [data-baseweb="popover"] [role="option"][aria-selected="true"],
+        [role="listbox"] [role="option"]:hover,
+        [role="listbox"] [role="option"][aria-selected="true"] {
+            background:#dff5ee!important;color:#075b50!important;-webkit-text-fill-color:#075b50!important;
+        }
+        [data-testid="stSelectbox"] label,[data-testid="stWidgetLabel"] p {
+            color:#18314d!important;font-weight:800!important;
+        }
+        .wp-section-nav [data-testid="stButton"] button {
+            min-height:54px!important;border-radius:13px!important;font-weight:900!important;
+        }
+        @media(max-width:700px) {
+            [data-testid="stSelectbox"] [data-baseweb="select"] > div {min-height:54px!important;}
+            [data-baseweb="popover"] [role="option"] {min-height:46px!important;padding-top:11px!important;padding-bottom:11px!important;}
+            .wp-section-nav [data-testid="stButton"] button {min-height:56px!important;font-size:.78rem!important;}
+        }
     </style>
     """,
     unsafe_allow_html=True,
@@ -3106,6 +3151,35 @@ with c3:
 st.markdown("</div>", unsafe_allow_html=True)
 
 
+# Navigazione principale: ogni pulsante apre il modulo originale corrispondente.
+st.markdown("### 🏟️ WINPULSE · Scegli una sezione")
+nav_items = [
+    ("🏆 CLASSIFICHE", "Classifica Aggiornata"),
+    ("⚽ PARTITE", "Prossime Partite"),
+    ("📊 STATISTICHE", "Statistiche Squadre Casa/Trasferta"),
+    ("👥 GIOCATORI", "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri"),
+    ("🎯 ANALISI GIOCATORI", "Analisi Giocatori della Partita: Tiri & Cartellini"),
+    ("🤖 PRONOSTICI IA", "Generatore Pronostici IA"),
+    ("🧾 GENERATORE SCHEDINA", "Generatore Scommessa"),
+]
+nav_cols = st.columns(3)
+for idx, (nav_label, nav_target) in enumerate(nav_items):
+    with nav_cols[idx % 3]:
+        is_active = st.session_state.get("sb_stat_section") == nav_target
+        if st.button(
+            ("✓ " if is_active else "") + nav_label,
+            key="wp_section_" + str(idx),
+            type="primary" if is_active else "secondary",
+            use_container_width=True,
+        ):
+            st.session_state["sb_stat_section"] = nav_target
+            st.rerun()
+selected_section = st.session_state.get("sb_stat_section")
+if selected_section:
+    st.caption("Sezione aperta: " + selected_section)
+else:
+    st.info("Seleziona una delle sezioni qui sopra. Tutti i moduli originali sono disponibili.")
+
 if not chosen_key:
     st.markdown("### ⚽ Partite in programma")
     st.caption("Seleziona una partita dal menu qui sopra per aprire quote, mercati e analisi. Le partite mostrate provengono dai dati disponibili.")
@@ -3125,23 +3199,6 @@ if not chosen_key:
 if not selected_menu_item:
     st.info("Partita selezionata. Ora scegli un mercato dal menu «Mercato da analizzare» per visualizzare quote e statistiche.")
     st.stop()
-
-st.markdown("### 🏟️ WINPULSE · Centro sportivo")
-st.caption("Scegli dove andare: i pulsanti cambiano davvero il modulo visualizzato qui sotto.")
-st.markdown('<div class="wp-home-nav">', unsafe_allow_html=True)
-nav_cols = st.columns(4)
-nav_targets = [
-    ("🏠 HOME", "Classifica Aggiornata"),
-    ("⚽ PARTITE", "Prossime Partite"),
-    ("📊 STATISTICHE", "Statistiche Squadre Casa/Trasferta"),
-    ("🧾 SCHEDINA", "Generatore Scommessa"),
-]
-for nav_col, (nav_label, nav_target) in zip(nav_cols, nav_targets):
-    with nav_col:
-        if st.button(nav_label, key="wp_nav_" + nav_target, use_container_width=True):
-            st.session_state["sb_stat_section"] = nav_target
-            st.rerun()
-st.markdown('</div>', unsafe_allow_html=True)
 
 
 hn, hid, an, aid, m_date = m_map[chosen_key]
@@ -3302,14 +3359,7 @@ st.markdown("</div>", unsafe_allow_html=True)
 # MENÙ A TENDINA PER SCEGLIERE UNA SEZIONE STATISTICA SEPARATA ALLA VOLTA
 # ==============================================================================
 st.markdown('<div class="qr-box"><div class="qr-box-title">📊 Centro Analisi · Navigazione rapida</div><div style="color:#64748b;font-size:.88rem;margin-bottom:.6rem">Scegli un modulo per esplorare i dati della competizione selezionata.</div>', unsafe_allow_html=True)
-selected_section = st.radio(
-    "Modulo di analisi",
-    options=STAT_SECTIONS,
-    index=None,
-    key="sb_stat_section",
-    horizontal=True,
-    label_visibility="collapsed",
-)
+selected_section = st.session_state.get("sb_stat_section")
 st.markdown(
     f'<div class="qr-status-pill">● DATI · Ultimo aggiornamento: {st.session_state["qr_last_update_ts"]} · Sync #{st.session_state["qr_update_step_count"]} · Fonte classifica: {standings_source}</div>',
     unsafe_allow_html=True,
