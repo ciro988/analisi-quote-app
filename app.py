@@ -552,7 +552,45 @@ st.markdown(
             .wp-home-nav [data-testid="stButton"] button {min-height:48px!important;font-size:.82rem!important;}
             div[data-testid="stRadio"] label {background:#e8eef5!important;}
         }
-    </style>
+    
+/* WINPULSE definitive light sportsbook palette */
+.stApp,[data-testid="stAppViewContainer"]{background:#edf2f8!important;color:#172b45!important}
+[data-testid="stHeader"]{background:rgba(237,242,248,.96)!important}
+.block-container{max-width:1480px!important;width:100%!important;padding-left:clamp(.65rem,2vw,1.5rem)!important;padding-right:clamp(.65rem,2vw,1.5rem)!important;overflow-x:hidden!important}
+h1,h2,h3,h4{color:#102b50!important}
+[data-testid="stAppViewContainer"] .stMarkdown,[data-testid="stAppViewContainer"] .stMarkdown p,[data-testid="stAppViewContainer"] .stMarkdown li,[data-testid="stAppViewContainer"] label,[data-testid="stCaptionContainer"],[data-testid="stWidgetLabel"] p{color:#334963!important}
+.qr-banner{background:linear-gradient(115deg,#102b50 0%,#174a78 65%,#087e69 100%)!important;border:1px solid #2e6684!important;border-radius:18px!important}
+.qr-banner .qr-title,.qr-banner .qr-sub,.qr-banner .qr-badge,.qr-banner #qr-live-clock{color:#fff!important}
+.qr-box,div[data-testid="stVerticalBlockBorderWrapper"]{background:#fff!important;color:#172b45!important;border:1px solid #d5dfeb!important;border-radius:16px!important;box-shadow:0 6px 18px rgba(16,43,80,.07)!important}
+.qr-box-title{color:#102b50!important}
+[data-testid="stSelectbox"] label,[data-testid="stTextInput"] label,[data-testid="stNumberInput"] label,[data-testid="stSlider"] label{color:#183653!important;font-weight:800!important}
+[data-testid="stSelectbox"] [data-baseweb="select"],[data-testid="stSelectbox"] [data-baseweb="select"]>div,[data-testid="stSelectbox"] [role="combobox"]{background:#fff!important;border:1.5px solid #9aacc0!important;border-radius:11px!important;min-height:48px!important}
+[data-testid="stSelectbox"] [data-baseweb="select"] *,[data-testid="stSelectbox"] input,[data-testid="stSelectbox"] svg{color:#102b50!important;-webkit-text-fill-color:#102b50!important;opacity:1!important}
+[data-baseweb="popover"],[data-baseweb="popover"]>div,[data-baseweb="popover"] [data-baseweb="menu"],[data-baseweb="popover"] [role="listbox"],[role="listbox"]{background:#fff!important;color:#102b50!important;border:1px solid #aebed0!important;box-shadow:0 12px 30px rgba(16,43,80,.18)!important}
+[data-baseweb="popover"] [role="option"],[data-baseweb="popover"] [role="option"] *,[data-baseweb="menu"] li,[data-baseweb="menu"] li *{background:#fff!important;color:#102b50!important;-webkit-text-fill-color:#102b50!important;opacity:1!important;font-weight:650!important}
+[data-baseweb="popover"] [role="option"]:hover,[data-baseweb="popover"] [role="option"][aria-selected="true"],[data-baseweb="menu"] li:hover{background:#dff5ee!important;color:#075b50!important;-webkit-text-fill-color:#075b50!important}
+[data-testid="stTextInput"] input,[data-testid="stNumberInput"] input,[data-testid="stDateInput"] input,[data-testid="stTextArea"] textarea{background:#fff!important;color:#102b50!important;-webkit-text-fill-color:#102b50!important;border:1.5px solid #9aacc0!important;border-radius:10px!important}
+.stButton>button,.wp-home-nav [data-testid="stButton"] button{background:linear-gradient(115deg,#12365d,#1c527c)!important;color:#fff!important;border:1px solid #52789b!important;border-radius:12px!important;font-weight:850!important;min-height:48px!important;box-shadow:0 4px 12px rgba(16,43,80,.13)!important}
+.stButton>button p,.wp-home-nav [data-testid="stButton"] button p{color:#fff!important}
+.stButton>button:hover,.wp-home-nav [data-testid="stButton"] button:hover{background:#087e69!important;border-color:#087e69!important;color:#fff!important}
+.wp-home-nav [data-testid="stButton"] button{min-height:54px!important;font-size:.88rem!important}
+[data-testid="stRadio"] label{background:#e8eef5!important;border:1px solid #c6d3e1!important;border-radius:11px!important}
+[data-testid="stRadio"] label p{color:#183653!important}
+[data-testid="stRadio"] label:has(input:checked){background:#087e69!important;border-color:#087e69!important}
+[data-testid="stRadio"] label:has(input:checked) p{color:#fff!important}
+[data-testid="stMetric"]{background:#fff!important;border:1px solid #d5dfeb!important;border-radius:14px!important}
+[data-testid="stMetric"] label{color:#60758c!important}
+[data-testid="stMetric"] [data-testid="stMetricValue"]{color:#102b50!important}
+[data-testid="stDataFrame"],[data-testid="stTable"]{background:#fff!important;border:1px solid #cbd7e4!important;border-radius:12px!important;max-width:100%!important}
+.wp-match-hero{background:linear-gradient(130deg,#12365d,#0b2747)!important}
+.wp-match-hero *{color:#fff!important}
+.wp-match-kicker,.wp-match-versus{color:#65e6bd!important}
+.wp-team-side{color:#d5e4f2!important}
+.wp-match-meta{color:#e0eaf4!important;border-color:#41617f!important}
+.qr-status-pill{background:#e1f7ef!important;color:#075b50!important;border-color:#8ed8c2!important}
+@media(max-width:700px){.block-container{padding-left:.55rem!important;padding-right:.55rem!important;padding-top:.45rem!important}.qr-banner{padding:15px!important;min-height:120px!important}.qr-box{padding:12px!important}.wp-home-nav [data-testid="stButton"] button{min-height:48px!important;font-size:.78rem!important;padding:6px 3px!important}[data-testid="stMetric"]{padding:9px!important}[data-testid="stDataFrame"]{overflow-x:auto!important}}
+
+</style>
     """,
     unsafe_allow_html=True,
 )
@@ -1717,7 +1755,7 @@ def load_odds_api(sport_key: str, odds_key: str, sync_tick: int = 0) -> list[dic
     try:
         r = requests.get(
             f"https://api.the-odds-api.com/v4/sports/{sport_key}/odds",
-            params={"apiKey": odds_key, "regions": "eu", "markets": "h2h,totals", "oddsFormat": "decimal"},
+            params={"apiKey": odds_key, "regions": "eu", "markets": "h2h,totals,spreads", "oddsFormat": "decimal"},
             timeout=14,
         )
         if r.status_code == 200 and isinstance(r.json(), list):
@@ -1726,6 +1764,30 @@ def load_odds_api(sport_key: str, odds_key: str, sync_tick: int = 0) -> list[dic
     except Exception as exc:
         _record_diag(f"Errore The Odds API su {sport_key}: {exc}")
     return []
+
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def load_odds_api_event_markets(sport_key: str, event_id: str, odds_key: str, sync_tick: int = 0) -> dict:
+    """Carica mercati aggiuntivi solo per la partita scelta, limitando consumo quota."""
+    if not odds_key or not sport_key or not event_id:
+        return {}
+    try:
+        r = requests.get(
+            f"https://api.the-odds-api.com/v4/sports/{sport_key}/events/{event_id}/odds",
+            params={
+                "apiKey": odds_key, "regions": "eu",
+                "markets": "btts,draw_no_bet,double_chance,alternate_totals,team_totals,alternate_team_totals",
+                "oddsFormat": "decimal",
+            },
+            timeout=14,
+        )
+        if r.status_code == 200 and isinstance(r.json(), dict):
+            return r.json()
+        _record_diag(f"The Odds API mercati aggiuntivi HTTP {r.status_code} su evento {event_id}")
+    except Exception as exc:
+        _record_diag(f"Errore mercati aggiuntivi The Odds API su evento {event_id}: {exc}")
+    return {}
 
 
 def _seed_fallback_matches(league_name: str, today_dt: Any, season_start_iso: str) -> list[dict]:
@@ -3199,6 +3261,12 @@ st.markdown("</div>", unsafe_allow_html=True)
 # provvisorio interno, senza preselezionare i menu visibili.
 st.markdown("### 🏟️ WINPULSE · Centro sportivo")
 st.caption("Scegli una sezione: i pulsanti restano sempre disponibili e aprono il relativo modulo.")
+if "sb_stat_section" not in st.session_state:
+    st.session_state["sb_stat_section"] = "Classifica Aggiornata"
+
+def _wp_set_section(section_name: str) -> None:
+    st.session_state["sb_stat_section"] = section_name
+
 st.markdown('<div class="wp-home-nav">', unsafe_allow_html=True)
 nav_cols = st.columns(4)
 nav_targets = [
@@ -3209,9 +3277,10 @@ nav_targets = [
 ]
 for nav_col, (nav_label, nav_target) in zip(nav_cols, nav_targets):
     with nav_col:
-        if st.button(nav_label, key="wp_nav_" + nav_target, use_container_width=True):
-            st.session_state["sb_stat_section"] = nav_target
-            st.rerun()
+        st.button(
+            nav_label, key="wp_nav_" + nav_target, use_container_width=True,
+            on_click=_wp_set_section, args=(nav_target,),
+        )
 st.markdown('</div>', unsafe_allow_html=True)
 
 if not chosen_key:
@@ -3382,15 +3451,28 @@ st.markdown("</div>", unsafe_allow_html=True)
 # ==============================================================================
 # MENÙ A TENDINA PER SCEGLIERE UNA SEZIONE STATISTICA SEPARATA ALLA VOLTA
 # ==============================================================================
-st.markdown('<div class="qr-box"><div class="qr-box-title">📊 Centro Analisi · Navigazione rapida</div><div style="color:#64748b;font-size:.88rem;margin-bottom:.6rem">Scegli un modulo per esplorare i dati della competizione selezionata.</div>', unsafe_allow_html=True)
-selected_section = st.radio(
-    "Modulo di analisi",
-    options=STAT_SECTIONS,
-    index=None,
-    key="sb_stat_section",
-    horizontal=True,
-    label_visibility="collapsed",
-)
+st.markdown('<div class="qr-box"><div class="qr-box-title">📊 Centro Analisi · Navigazione rapida</div><div style="color:#52677f;font-size:.88rem;margin-bottom:.6rem">Tocca un modulo per aprirlo. La navigazione resta disponibile anche dopo aver scelto il campionato.</div>', unsafe_allow_html=True)
+module_cols = st.columns(4)
+module_labels = {
+    "Classifica Aggiornata": "🏆 Classifica",
+    "Prossime Partite": "⚽ Prossime partite",
+    "Statistiche Squadre Casa/Trasferta": "📊 Statistiche squadre",
+    "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri": "👥 Giocatori",
+    "Analisi Giocatori della Partita: Tiri & Cartellini": "🎯 Analisi giocatori",
+    "Generatore Pronostici IA": "🤖 Pronostici IA",
+    "Generatore Scommessa": "🧾 Schedina",
+}
+for module_index, module_name in enumerate(STAT_SECTIONS):
+    with module_cols[module_index % 4]:
+        st.button(
+            module_labels.get(module_name, module_name),
+            key=f"wp_module_{module_index}",
+            use_container_width=True,
+            type="primary" if st.session_state.get("sb_stat_section") == module_name else "secondary",
+            on_click=_wp_set_section,
+            args=(module_name,),
+        )
+selected_section = st.session_state.get("sb_stat_section", "Classifica Aggiornata")
 st.markdown(
     f'<div class="qr-status-pill">● DATI · Ultimo aggiornamento: {st.session_state["qr_last_update_ts"]} · Sync #{st.session_state["qr_update_step_count"]} · Fonte classifica: {standings_source}</div>',
     unsafe_allow_html=True,
@@ -3645,7 +3727,7 @@ elif selected_section == "Generatore Pronostici IA":
         ai_risk_mode = st.selectbox("Profilo di ricerca", ["Prudente", "Bilanciata", "Ambiziosa"], index=1, key="qr_ai_risk_mode")
     ai_max_legs = st.select_slider("Numero massimo di eventi", options=[2, 3, 4], value=4, key="qr_ai_max_legs")
     st.caption("Prudente privilegia probabilità più alte; Bilanciata cerca un compromesso; Ambiziosa accetta quote più elevate. Nessuna modalità rende sicura una schedina.")
-    st.info("La ricerca copre le competizioni per cui è configurato un codice quote The Odds API. Al momento i mercati richiesti sono 1X2 e Totali Over/Under; altri mercati saranno inclusi solo quando il provider li fornirà realmente.")
+    st.info("La ricerca copre le competizioni per cui è configurato un codice quote The Odds API. La ricerca usa 1X2, Totali Over/Under e handicap quando disponibili; i mercati aggiuntivi vengono richiesti solo per la partita selezionata.")
     if st.button("🔎 Analizza campionati e genera proposta", key="qr_ai_generate", use_container_width=True):
         all_ai_candidates = []
         checked_competitions = []
@@ -3744,7 +3826,7 @@ elif selected_section == "Generatore Scommessa":
         after_time=datetime.now(ROME_TZ).isoformat(),
     )
     if not manual_candidates:
-        st.warning("Non sono disponibili quote 1X2 complete per le prossime partite. Non vengono create quote o selezioni inventate.")
+        st.warning("Non sono disponibili quote dei mercati principali per le prossime partite. Non vengono create quote o selezioni inventate.")
     else:
         books = sorted({str(row["Bookmaker"]) for row in manual_candidates})
         chosen_book = st.selectbox("Scegli il bookmaker", books, key="qr_manual_book")
@@ -3756,25 +3838,52 @@ elif selected_section == "Generatore Scommessa":
             format_func=lambda value: f"{next((r['Data'] for r in book_rows if r['ID partita'] == value), '')} · {match_map[value]}",
             key="qr_manual_match",
         )
-        match_options = [row for row in book_rows if row["ID partita"] == chosen_match_id]
-        selected_label = st.selectbox(
-            "Scegli l'esito",
-            [row["Selezione"] for row in match_options],
-            format_func=lambda value: f"{value} — quota {next((r['Quota'] for r in match_options if r['Selezione'] == value), 0):.2f}",
-            key="qr_manual_outcome",
-        )
-        selected_candidate = next(row for row in match_options if row["Selezione"] == selected_label)
-        st.caption(f"Probabilità implicita indicativa: {selected_candidate['Probabilità implicita stimata %']:.2f}% · Quota: {selected_candidate['Quota']:.2f}")
-        if st.button("➕ Aggiungi alla schedina", key="qr_manual_add", use_container_width=True):
-            current_legs = list(st.session_state.get("qr_manual_legs", []))
-            if any(row.get("ID partita") == chosen_match_id for row in current_legs):
-                st.warning("Hai già inserito una selezione per questa partita. Rimuovila prima di cambiarla.")
-            elif current_legs and any(row.get("Bookmaker") != chosen_book for row in current_legs):
-                st.warning("Tutte le quote della schedina devono provenire dallo stesso bookmaker.")
-            else:
-                current_legs.append(dict(selected_candidate))
-                st.session_state["qr_manual_legs"] = current_legs
-                st.rerun()
+        base_match_rows = [row for row in book_rows if row["ID partita"] == chosen_match_id]
+        event_id = str(next((row.get("ID evento") for row in base_match_rows if row.get("ID evento")), ""))
+        extra_event = st.session_state.get("qr_manual_extra_event")
+        if event_id and st.session_state.get("qr_manual_extra_event_id") != event_id:
+            extra_event = None
+        extra_col, extra_note = st.columns([1.25, 2.0])
+        with extra_col:
+            if event_id and st.button("➕ Carica altri mercati", key="qr_manual_load_extra", use_container_width=True):
+                with st.spinner("Ricerca mercati aggiuntivi per questa partita..."):
+                    fetched_extra = load_odds_api_event_markets(odds_key, event_id, ODDS_API_KEY, 0)
+                if fetched_extra:
+                    st.session_state["qr_manual_extra_event"] = fetched_extra
+                    st.session_state["qr_manual_extra_event_id"] = event_id
+                    st.rerun()
+                else:
+                    st.warning("Il provider non restituisce altri mercati per questa partita.")
+        with extra_note:
+            st.caption("Prova a caricare Gol/No Gol, Doppia Chance e Totali squadra quando il bookmaker li pubblica.")
+        match_options = list(base_match_rows)
+        if extra_event and st.session_state.get("qr_manual_extra_event_id") == event_id:
+            extra_rows = odds_api_match_outcome_candidates([extra_event], after_time=datetime.now(ROME_TZ).isoformat())
+            match_options.extend(row for row in extra_rows if row.get("Bookmaker") == chosen_book)
+        unique_options = {}
+        for row in match_options:
+            unique_options[(row.get("Mercato"), row.get("Selezione"), row.get("Quota"))] = row
+        match_options = list(unique_options.values())
+        selected_labels = [
+            f"{row['Mercato']} · {row['Selezione']} · quota {float(row['Quota']):.2f}"
+            for row in match_options
+        ]
+        if not match_options:
+            st.warning("Nessun mercato disponibile per il bookmaker e la partita selezionati.")
+        else:
+            selected_label = st.selectbox("Scegli mercato ed esito", selected_labels, key="qr_manual_outcome")
+            selected_candidate = match_options[selected_labels.index(selected_label)]
+            st.caption(f"Probabilità implicita indicativa: {selected_candidate['Probabilità implicita stimata %']:.2f}% · Quota: {selected_candidate['Quota']:.2f}")
+            if st.button("➕ Aggiungi alla schedina", key="qr_manual_add", use_container_width=True):
+                current_legs = list(st.session_state.get("qr_manual_legs", []))
+                if any(row.get("ID partita") == chosen_match_id for row in current_legs):
+                    st.warning("Hai già inserito una selezione per questa partita. Rimuovila prima di cambiarla.")
+                elif current_legs and any(row.get("Bookmaker") != chosen_book for row in current_legs):
+                    st.warning("Tutte le quote della schedina devono provenire dallo stesso bookmaker.")
+                else:
+                    current_legs.append(dict(selected_candidate))
+                    st.session_state["qr_manual_legs"] = current_legs
+                    st.rerun()
 
         current_legs = list(st.session_state.get("qr_manual_legs", []))
         if current_legs and any(row.get("Bookmaker") != chosen_book for row in current_legs):
