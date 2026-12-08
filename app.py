@@ -535,6 +535,75 @@ st.markdown(
             [data-baseweb="popover"] [role="option"] {min-height:46px!important;padding-top:11px!important;padding-bottom:11px!important;}
             .wp-section-nav [data-testid="stButton"] button {min-height:56px!important;font-size:.78rem!important;}
         }
+        /* Override finale, fuori da ogni media query: selectbox sempre chiare */
+        :root { color-scheme: light !important; }
+        [data-testid="stSelectbox"] [data-baseweb="select"],
+        [data-testid="stSelectbox"] [data-baseweb="select"] > div,
+        [data-testid="stSelectbox"] [data-baseweb="select"] div[class],
+        [data-testid="stSelectbox"] [data-baseweb="select"] input {
+            background:#ffffff!important;
+            color:#10243a!important;
+            -webkit-text-fill-color:#10243a!important;
+            opacity:1!important;
+        }
+        [data-testid="stSelectbox"] [data-baseweb="select"] > div {
+            border:2px solid #8da2b8!important;
+            border-radius:12px!important;
+            min-height:52px!important;
+        }
+        [data-testid="stSelectbox"] [data-baseweb="select"] span,
+        [data-testid="stSelectbox"] [data-baseweb="select"] [class*="singleValue"],
+        [data-testid="stSelectbox"] [data-baseweb="select"] [class*="placeholder"] {
+            color:#10243a!important;
+            -webkit-text-fill-color:#10243a!important;
+            opacity:1!important;
+            font-weight:650!important;
+        }
+        [data-baseweb="popover"],[data-baseweb="popover"] > div,
+        [data-baseweb="popover"] [data-baseweb="menu"],
+        [data-baseweb="popover"] ul,[role="listbox"] {
+            background:#ffffff!important;
+            color:#10243a!important;
+            border:1px solid #aebed0!important;
+            opacity:1!important;
+        }
+        [data-baseweb="popover"] [role="option"],
+        [data-baseweb="popover"] [role="option"] *,
+        [role="listbox"] [role="option"],
+        [role="listbox"] [role="option"] *,
+        [data-baseweb="menu"] li,[data-baseweb="menu"] li * {
+            background:#ffffff!important;
+            color:#10243a!important;
+            -webkit-text-fill-color:#10243a!important;
+            opacity:1!important;
+            text-shadow:none!important;
+            font-weight:650!important;
+        }
+        [data-baseweb="popover"] [role="option"]:hover,
+        [data-baseweb="popover"] [role="option"][aria-selected="true"],
+        [role="listbox"] [role="option"]:hover,
+        [role="listbox"] [role="option"][aria-selected="true"] {
+            background:#e2f5ef!important;
+            color:#075b50!important;
+            -webkit-text-fill-color:#075b50!important;
+        }
+        [data-testid="stButton"] > button {
+            background:linear-gradient(135deg,#102b50,#174a78)!important;
+            color:#ffffff!important;
+            border:1px solid #2d5b83!important;
+            border-radius:13px!important;
+            min-height:52px!important;
+            font-weight:900!important;
+        }
+        [data-testid="stButton"] > button p,
+        [data-testid="stButton"] > button span {
+            color:#ffffff!important;
+            -webkit-text-fill-color:#ffffff!important;
+        }
+        [data-testid="stButton"] > button:hover {
+            background:linear-gradient(135deg,#087e69,#0a9b7c)!important;
+            border-color:#087e69!important;
+        }
     </style>
     """,
     unsafe_allow_html=True,
@@ -3210,7 +3279,31 @@ with c3:
 st.markdown("</div>", unsafe_allow_html=True)
 
 
-if not chosen_key:
+# I moduli generali non devono dipendere dalla selezione di una singola partita.
+selected_section = st.session_state.get("sb_stat_section")
+standalone_sections = {
+    "Classifica Aggiornata",
+    "Prossime Partite",
+    "Generatore Pronostici IA",
+    "Generatore Scommessa",
+}
+match_sections = {
+    "Statistiche Squadre Casa/Trasferta",
+    "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri",
+    "Analisi Giocatori della Partita: Tiri & Cartellini",
+}
+if selected_section in standalone_sections:
+    if not chosen_key and m_map:
+        chosen_key = next(iter(m_map))
+    if not selected_menu_item and ALL_MENU_ITEMS:
+        selected_menu_item = ALL_MENU_ITEMS[0]
+elif selected_section in match_sections:
+    if not chosen_key:
+        st.info("Per questo modulo scegli prima la partita dal menu «Partita in programma». Non è necessario scegliere un mercato.")
+        st.stop()
+    if not selected_menu_item and ALL_MENU_ITEMS:
+        selected_menu_item = ALL_MENU_ITEMS[0]
+elif not chosen_key:
     st.markdown("### ⚽ Partite in programma")
     st.caption("Seleziona una partita dal menu qui sopra per aprire quote, mercati e analisi. Le partite mostrate provengono dai dati disponibili.")
     event_cols = st.columns(2)
@@ -3225,8 +3318,7 @@ if not chosen_key:
             )
     st.info("Scegli una partita dal menu «Partita in programma» per continuare.")
     st.stop()
-
-if not selected_menu_item:
+elif not selected_menu_item:
     st.info("Partita selezionata. Ora scegli un mercato dal menu «Mercato da analizzare» per visualizzare quote e statistiche.")
     st.stop()
 
