@@ -3254,7 +3254,8 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
 elif selected_section == "Generatore Scommessa":
     st.subheader("🧮 Generatore schedina multipla")
     st.caption("Scegli personalmente ogni partita e il relativo esito. Le quote sono quelle restituite da The Odds API per il bookmaker selezionato.")
-    bet_stake = st.number_input("Importo della puntata (€)", min_value=1.0, max_value=1000.0, value=10.0, step=1.0, key="qr_manual_stake")
+    bet_stake = st.number_input("Importo da simulare (€)", min_value=1.0, max_value=1000.0, value=10.0, step=1.0, key="qr_manual_stake", help="Modifica liberamente l’importo: la vincita lorda e il profitto netto potenziali si aggiornano automaticamente.")
+    st.caption("Simulazione modificabile da 1 € a 1.000 €: cambia l’importo in qualsiasi momento senza perdere gli eventi già inseriti nella schedina.")
     manual_candidates = odds_api_match_outcome_candidates(
         odds_events,
         start_date=datetime.now(ROME_TZ).date().isoformat(),
