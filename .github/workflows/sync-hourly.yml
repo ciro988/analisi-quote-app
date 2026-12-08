@@ -27,6 +27,7 @@ jobs:
 
       - name: Run sync script
         env:
+          HIGHLIGHTLY_API_KEY: ${{ secrets.HIGHLIGHTLY_API_KEY }}
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
         run: python scripts/sync_sofascore.py
 
