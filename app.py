@@ -410,13 +410,15 @@ def extract_rows(payload: Any) -> list:
 
 @st.cache_data(ttl=300, show_spinner=False)
 def resolve_league(country: str, league_name: str, api_key: str, rapid_key: str = "", sync_tick: int = 0) -> dict:
-    now_yr = datetime.now(ROME_TZ).year
+    now_dt = datetime.now(ROME_TZ)
+    now_yr = now_dt.year
+    active_yr = now_yr if now_dt.month >= 7 else (now_yr - 1)
     fallback = {
         "id": None,
         "name": league_name or "Serie A",
         "country": country or "Italy",
-        "season": now_yr,
-        "seasons": [now_yr, now_yr - 1, now_yr - 2],
+        "season": active_yr,
+        "seasons": [active_yr, now_yr, now_yr - 1, now_yr - 2],
     }
     if not api_key and not rapid_key:
         return fallback
@@ -454,7 +456,7 @@ def resolve_league(country: str, league_name: str, api_key: str, rapid_key: str 
                 yrs.append(int(str(raw_s)[:4]))
             except Exception:
                 pass
-        yrs = sorted(set(yrs + [now_yr, now_yr - 1, now_yr - 2]), reverse=True)
+        yrs = list(dict.fromkeys([active_yr] + sorted(set(yrs + [now_yr, now_yr - 1, now_yr - 2]), reverse=True)))
         return {
             "id": lid,
             "name": item.get("name") or league_name or "Serie A",
@@ -560,7 +562,7 @@ def load_matches_merged(league_id: int | None, season: int, odds_events: list[di
             except Exception:
                 pass
 
-        for off in (0, 100, 200):
+        for off in (0, 100, 200, 300):
             try:
                 res = hl_get("/matches", json.dumps({"leagueId": league_id, "season": season, "limit": 100, "offset": off}), api_key, rapid_key, sync_tick)
                 rows = extract_rows(res)
@@ -595,64 +597,219 @@ def load_matches_merged(league_id: int | None, season: int, odds_events: list[di
     return list(collected.values())
 
 
-def build_standings_from_matches(matches: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _empty_team_standing_row(tname: str, tid: str = "") -> Dict[str, Any]:
+    return {
+        "Pos": 0,
+        "team_id": tid,
+        "Squadra": tname,
+        "PG": 0,
+        "V": 0,
+        "P": 0,
+        "S": 0,
+        "GF": 0,
+        "GS": 0,
+        "DR": 0,
+        "Pt": 0,
+        "PPG": 0.0,
+        "Media GF": 0.0,
+        "Media GS": 0.0,
+        "Casa (V-P-S)": "0-0-0",
+        "GF/GS Casa": "0/0",
+        "Pt Casa": 0,
+        "Trasf (V-P-S)": "0-0-0",
+        "GF/GS Trasf": "0/0",
+        "Pt Trasf": 0,
+        "Clean Sheet": 0,
+        "Over 2.5": 0,
+        "Goal (GG)": 0,
+        "Forma": "-",
+        "_h_v": 0,
+        "_h_p": 0,
+        "_h_s": 0,
+        "_h_gf": 0,
+        "_h_gs": 0,
+        "_a_v": 0,
+        "_a_p": 0,
+        "_a_s": 0,
+        "_a_gf": 0,
+        "_a_gs": 0,
+        "_forma_list": [],
+    }
+
+
+def compute_match_derived_team_stats(matches: List[Dict[str, Any]]) -> Dict[str, Dict[str, Any]]:
+    """Calcola dalle partite giocate tutte le statistiche avanzate: Casa, Trasferta, Clean Sheet, Over 2.5, GG, Forma."""
     acc: Dict[str, Dict[str, Any]] = {}
-    for m in matches or []:
+    sorted_m = sorted(matches or [], key=lambda x: get_m_date(x) or "0000-00-00")
+
+    for m in sorted_m:
         tup = parse_score_tuple(get_m_score(m))
         if not tup:
             continue
         hg, ag = tup
         hn, hid = get_side_info(m, "home")
         an, aid = get_side_info(m, "away")
-        for tname, tid, gf, gs in ((hn, hid, hg, ag), (an, aid, ag, hg)):
-            key = tid if (tid and tid.isdigit()) else norm_text(tname)
-            if not key or not tname:
+        if not hn or not an:
+            continue
+
+        for is_home, tname, tid, gf, gs in ((True, hn, hid, hg, ag), (False, an, aid, ag, hg)):
+            key = norm_text(tname)
+            if not key:
                 continue
             if key not in acc:
-                acc[key] = {"Squadra": tname, "PG": 0, "V": 0, "P": 0, "S": 0, "GF": 0, "GS": 0, "DR": 0, "Pt": 0}
+                acc[key] = _empty_team_standing_row(tname, tid)
             row = acc[key]
             row["PG"] += 1
             row["GF"] += gf
             row["GS"] += gs
             row["DR"] = row["GF"] - row["GS"]
+
+            if gs == 0:
+                row["Clean Sheet"] += 1
+            if (hg + ag) >= 3:
+                row["Over 2.5"] += 1
+            if hg > 0 and ag > 0:
+                row["Goal (GG)"] += 1
+
             if gf > gs:
                 row["V"] += 1
                 row["Pt"] += 3
+                res_char = "V"
+                if is_home:
+                    row["_h_v"] += 1
+                else:
+                    row["_a_v"] += 1
             elif gf == gs:
                 row["P"] += 1
                 row["Pt"] += 1
+                res_char = "P"
+                if is_home:
+                    row["_h_p"] += 1
+                else:
+                    row["_a_p"] += 1
             else:
                 row["S"] += 1
+                res_char = "S"
+                if is_home:
+                    row["_h_s"] += 1
+                else:
+                    row["_a_s"] += 1
 
-    out = list(acc.values())
-    out.sort(key=lambda x: (-x["Pt"], -x["DR"], -x["GF"]))
+            if is_home:
+                row["_h_gf"] += gf
+                row["_h_gs"] += gs
+            else:
+                row["_a_gf"] += gf
+                row["_a_gs"] += gs
+
+            row["_forma_list"].append(res_char)
+
+    for row in acc.values():
+        pg = max(1, row["PG"])
+        row["PPG"] = round(row["Pt"] / pg, 2) if row["PG"] > 0 else 0.0
+        row["Media GF"] = round(row["GF"] / pg, 2) if row["PG"] > 0 else 0.0
+        row["Media GS"] = round(row["GS"] / pg, 2) if row["PG"] > 0 else 0.0
+        row["Casa (V-P-S)"] = f"{row['_h_v']}-{row['_h_p']}-{row['_h_s']}"
+        row["GF/GS Casa"] = f"{row['_h_gf']}/{row['_h_gs']}"
+        row["Pt Casa"] = row["_h_v"] * 3 + row["_h_p"]
+        row["Trasf (V-P-S)"] = f"{row['_a_v']}-{row['_a_p']}-{row['_a_s']}"
+        row["GF/GS Trasf"] = f"{row['_a_gf']}/{row['_a_gs']}"
+        row["Pt Trasf"] = row["_a_v"] * 3 + row["_a_p"]
+        row["Forma"] = "-".join(row["_forma_list"][-5:]) if row["_forma_list"] else "-"
+
+    return acc
+
+
+def build_standings_from_matches(matches: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    derived = compute_match_derived_team_stats(matches)
+    out = list(derived.values())
+    out.sort(key=lambda x: (-x["Pt"], -x["DR"], -x["GF"], x["Squadra"]))
     for i, r in enumerate(out, start=1):
         r["Pos"] = i
+        for k in list(r.keys()):
+            if k.startswith("_"):
+                r.pop(k, None)
     return out
 
 
 def build_standings_from_teams_and_matches(teams_in_matches: List[Tuple[str, str]], matches: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     base = build_standings_from_matches(matches)
     seen = {norm_text(r["Squadra"]) for r in base}
-    for tname, _tid in teams_in_matches:
+    for tname, tid in teams_in_matches:
         nn = norm_text(tname)
         if nn and nn not in seen:
             seen.add(nn)
-            base.append(
-                {
-                    "Pos": len(base) + 1,
-                    "Squadra": tname,
-                    "PG": 0,
-                    "V": 0,
-                    "P": 0,
-                    "S": 0,
-                    "GF": 0,
-                    "GS": 0,
-                    "DR": 0,
-                    "Pt": 0,
-                }
-            )
+            new_r = _empty_team_standing_row(tname, tid)
+            new_r["Pos"] = len(base) + 1
+            for k in list(new_r.keys()):
+                if k.startswith("_"):
+                    new_r.pop(k, None)
+            base.append(new_r)
     return base
+
+
+def _enrich_standings_row_metrics(r: Dict[str, Any], derived_map: Optional[Dict[str, Dict[str, Any]]] = None) -> Dict[str, Any]:
+    """Completa e sincronizza tutti gli indicatori statistici di una riga classifica."""
+    sq = str(r.get("Squadra") or "-").strip()
+    pg = max(0, int(to_num(r.get("PG"))))
+    v = max(0, int(to_num(r.get("V"))))
+    p = max(0, int(to_num(r.get("P"))))
+    s = max(0, int(to_num(r.get("S"))))
+    gf = max(0, int(to_num(r.get("GF"))))
+    gs = max(0, int(to_num(r.get("GS"))))
+    dr = gf - gs
+    pt_raw = r.get("Pt")
+    pt = int(to_num(pt_raw)) if (pt_raw is not None and str(pt_raw).strip() != "") else (v * 3 + p)
+
+    d_match = None
+    if derived_map:
+        d_match = derived_map.get(norm_text(sq))
+        if not d_match:
+            for k_d, v_d in derived_map.items():
+                if team_matches_filter(sq, str(r.get("team_id") or ""), v_d.get("Squadra") or k_d, str(v_d.get("team_id") or "")):
+                    d_match = v_d
+                    break
+
+    casa_vps = str(r.get("Casa (V-P-S)") or (d_match.get("Casa (V-P-S)") if d_match else "-"))
+    gf_gs_casa = str(r.get("GF/GS Casa") or (d_match.get("GF/GS Casa") if d_match else "-"))
+    pt_casa = int(to_num(r.get("Pt Casa"))) if r.get("Pt Casa") not in (None, "", "-") else (int(to_num(d_match.get("Pt Casa"))) if d_match else 0)
+
+    trasf_vps = str(r.get("Trasf (V-P-S)") or (d_match.get("Trasf (V-P-S)") if d_match else "-"))
+    gf_gs_trasf = str(r.get("GF/GS Trasf") or (d_match.get("GF/GS Trasf") if d_match else "-"))
+    pt_trasf = int(to_num(r.get("Pt Trasf"))) if r.get("Pt Trasf") not in (None, "", "-") else (int(to_num(d_match.get("Pt Trasf"))) if d_match else 0)
+
+    cs = int(to_num(r.get("Clean Sheet"))) if r.get("Clean Sheet") not in (None, "") else (int(to_num(d_match.get("Clean Sheet"))) if d_match else 0)
+    o25 = int(to_num(r.get("Over 2.5"))) if r.get("Over 2.5") not in (None, "") else (int(to_num(d_match.get("Over 2.5"))) if d_match else 0)
+    gg = int(to_num(r.get("Goal (GG)"))) if r.get("Goal (GG)") not in (None, "") else (int(to_num(d_match.get("Goal (GG)"))) if d_match else 0)
+    forma = str(r.get("Forma") or (d_match.get("Forma") if d_match else "-") or "-")
+
+    out = {
+        "Pos": int(to_num(r.get("Pos"))) or 0,
+        "team_id": str(r.get("team_id") or (d_match.get("team_id") if d_match else "")),
+        "Squadra": sq,
+        "PG": pg,
+        "V": v,
+        "P": p,
+        "S": s,
+        "GF": gf,
+        "GS": gs,
+        "DR": dr,
+        "Pt": pt,
+        "PPG": round(pt / pg, 2) if pg > 0 else 0.0,
+        "Media GF": round(gf / pg, 2) if pg > 0 else 0.0,
+        "Media GS": round(gs / pg, 2) if pg > 0 else 0.0,
+        "Casa (V-P-S)": casa_vps,
+        "GF/GS Casa": gf_gs_casa,
+        "Pt Casa": pt_casa,
+        "Trasf (V-P-S)": trasf_vps,
+        "GF/GS Trasf": gf_gs_trasf,
+        "Pt Trasf": pt_trasf,
+        "Clean Sheet": cs,
+        "Over 2.5": o25,
+        "Goal (GG)": gg,
+        "Forma": forma,
+    }
+    return out
 
 
 def normalize_standings_df_rows(df: pd.DataFrame) -> List[Dict[str, Any]]:
@@ -663,29 +820,7 @@ def normalize_standings_df_rows(df: pd.DataFrame) -> List[Dict[str, Any]]:
         sq = str(r.get("Squadra") or "").strip()
         if not sq:
             continue
-        pg = max(0, int(to_num(r.get("PG"))))
-        v = max(0, int(to_num(r.get("V"))))
-        p = max(0, int(to_num(r.get("P"))))
-        s = max(0, int(to_num(r.get("S"))))
-        gf = max(0, int(to_num(r.get("GF"))))
-        gs = max(0, int(to_num(r.get("GS"))))
-        dr = gf - gs
-        pt_raw = r.get("Pt")
-        pt = int(to_num(pt_raw)) if (pt_raw is not None and str(pt_raw).strip() != "") else (v * 3 + p)
-        rows.append(
-            {
-                "Pos": 0,
-                "Squadra": sq,
-                "PG": pg,
-                "V": v,
-                "P": p,
-                "S": s,
-                "GF": gf,
-                "GS": gs,
-                "DR": dr,
-                "Pt": pt,
-            }
-        )
+        rows.append(_enrich_standings_row_metrics(r.to_dict()))
     rows.sort(key=lambda x: (-x["Pt"], -x["DR"], -x["GF"], x["Squadra"]))
     for idx, item in enumerate(rows, start=1):
         item["Pos"] = idx
@@ -705,20 +840,17 @@ def apply_match_result_to_standings(
         for r in working:
             if team_matches_filter(r.get("Squadra") or "", "", t_name, ""):
                 return r
-        new_r = {
-            "Pos": len(working) + 1,
-            "Squadra": t_name.strip(),
-            "PG": 0,
-            "V": 0,
-            "P": 0,
-            "S": 0,
-            "GF": 0,
-            "GS": 0,
-            "DR": 0,
-            "Pt": 0,
-        }
+        new_r = _enrich_standings_row_metrics({"Squadra": t_name.strip()})
         working.append(new_r)
         return new_r
+
+    def _parse_vps(s: str) -> List[int]:
+        nums = [int(x) for x in re.findall(r"\d+", str(s or ""))]
+        return nums[:3] if len(nums) >= 3 else [0, 0, 0]
+
+    def _parse_gf_gs(s: str) -> List[int]:
+        nums = [int(x) for x in re.findall(r"\d+", str(s or ""))]
+        return nums[:2] if len(nums) >= 2 else [0, 0]
 
     hr = _ensure_team(home_team)
     ar = _ensure_team(away_team)
@@ -731,22 +863,68 @@ def apply_match_result_to_standings(
     ar["GF"] = int(to_num(ar.get("GF"))) + int(away_goals)
     ar["GS"] = int(to_num(ar.get("GS"))) + int(home_goals)
 
+    if away_goals == 0:
+        hr["Clean Sheet"] = int(to_num(hr.get("Clean Sheet"))) + 1
+    if home_goals == 0:
+        ar["Clean Sheet"] = int(to_num(ar.get("Clean Sheet"))) + 1
+    if (home_goals + away_goals) >= 3:
+        hr["Over 2.5"] = int(to_num(hr.get("Over 2.5"))) + 1
+        ar["Over 2.5"] = int(to_num(ar.get("Over 2.5"))) + 1
+    if home_goals > 0 and away_goals > 0:
+        hr["Goal (GG)"] = int(to_num(hr.get("Goal (GG)"))) + 1
+        ar["Goal (GG)"] = int(to_num(ar.get("Goal (GG)"))) + 1
+
+    hv, hp, hs = _parse_vps(hr.get("Casa (V-P-S)"))
+    hgf_c, hgs_c = _parse_gf_gs(hr.get("GF/GS Casa"))
+    hgf_c += int(home_goals)
+    hgs_c += int(away_goals)
+
+    av, ap, a_s = _parse_vps(ar.get("Trasf (V-P-S)"))
+    agf_t, ags_t = _parse_gf_gs(ar.get("GF/GS Trasf"))
+    agf_t += int(away_goals)
+    ags_t += int(home_goals)
+
+    f_h = [x for x in str(hr.get("Forma") or "").split("-") if x in {"V", "P", "S"}]
+    f_a = [x for x in str(ar.get("Forma") or "").split("-") if x in {"V", "P", "S"}]
+
     if home_goals > away_goals:
         hr["V"] = int(to_num(hr.get("V"))) + 1
         hr["Pt"] = int(to_num(hr.get("Pt"))) + 3
         ar["S"] = int(to_num(ar.get("S"))) + 1
+        hv += 1
+        a_s += 1
+        f_h.append("V")
+        f_a.append("S")
     elif home_goals < away_goals:
         ar["V"] = int(to_num(ar.get("V"))) + 1
         ar["Pt"] = int(to_num(ar.get("Pt"))) + 3
         hr["S"] = int(to_num(hr.get("S"))) + 1
+        hs += 1
+        av += 1
+        f_h.append("S")
+        f_a.append("V")
     else:
         hr["P"] = int(to_num(hr.get("P"))) + 1
         ar["P"] = int(to_num(ar.get("P"))) + 1
         hr["Pt"] = int(to_num(hr.get("Pt"))) + 1
         ar["Pt"] = int(to_num(ar.get("Pt"))) + 1
+        hp += 1
+        ap += 1
+        f_h.append("P")
+        f_a.append("P")
 
-    for r in working:
-        r["DR"] = int(to_num(r.get("GF"))) - int(to_num(r.get("GS")))
+    hr["Casa (V-P-S)"] = f"{hv}-{hp}-{hs}"
+    hr["GF/GS Casa"] = f"{hgf_c}/{hgs_c}"
+    hr["Pt Casa"] = hv * 3 + hp
+    hr["Forma"] = "-".join(f_h[-5:]) if f_h else "-"
+
+    ar["Trasf (V-P-S)"] = f"{av}-{ap}-{a_s}"
+    ar["GF/GS Trasf"] = f"{agf_t}/{ags_t}"
+    ar["Pt Trasf"] = av * 3 + ap
+    ar["Forma"] = "-".join(f_a[-5:]) if f_a else "-"
+
+    for idx_w, r in enumerate(working):
+        working[idx_w] = _enrich_standings_row_metrics(r)
 
     working.sort(key=lambda x: (-int(to_num(x.get("Pt"))), -int(to_num(x.get("DR"))), -int(to_num(x.get("GF"))), str(x.get("Squadra") or "")))
     for idx, item in enumerate(working, start=1):
@@ -760,6 +938,8 @@ def format_standings_display_df(rows: List[Dict[str, Any]], home_team: str = "",
         sq = str(r.get("Squadra") or "-")
         pg = max(0, int(to_num(r.get("PG"))))
         gf = max(0, int(to_num(r.get("GF"))))
+        gs = max(0, int(to_num(r.get("GS"))))
+        pt = int(to_num(r.get("Pt")))
         tag = ""
         if home_team and team_matches_filter(sq, "", home_team, ""):
             tag = " 🏠"
@@ -774,13 +954,36 @@ def format_standings_display_df(rows: List[Dict[str, Any]], home_team: str = "",
                 "P": max(0, int(to_num(r.get("P")))),
                 "S": max(0, int(to_num(r.get("S")))),
                 "GF": gf,
-                "GS": max(0, int(to_num(r.get("GS")))),
+                "GS": gs,
                 "DR": int(to_num(r.get("DR"))),
-                "Pt": int(to_num(r.get("Pt"))),
-                "Media Gol": round(gf / pg, 2) if pg > 0 else 0.0,
+                "Pt": pt,
+                "PPG": round(pt / pg, 2) if pg > 0 else 0.0,
+                "Media GF": round(gf / pg, 2) if pg > 0 else 0.0,
+                "Media GS": round(gs / pg, 2) if pg > 0 else 0.0,
+                "Casa (V-P-S)": str(r.get("Casa (V-P-S)") or "-"),
+                "GF/GS Casa": str(r.get("GF/GS Casa") or "-"),
+                "Pt Casa": int(to_num(r.get("Pt Casa"))),
+                "Trasf (V-P-S)": str(r.get("Trasf (V-P-S)") or "-"),
+                "GF/GS Trasf": str(r.get("GF/GS Trasf") or "-"),
+                "Pt Trasf": int(to_num(r.get("Pt Trasf"))),
+                "Clean Sheet": int(to_num(r.get("Clean Sheet"))),
+                "Over 2.5": int(to_num(r.get("Over 2.5"))),
+                "Goal (GG)": int(to_num(r.get("Goal (GG)"))),
+                "Forma": str(r.get("Forma") or "-"),
             }
         )
     return pd.DataFrame(display_rows)
+
+
+def _extract_split_block(obj: Any) -> Tuple[int, int, int, int, int]:
+    if not isinstance(obj, dict):
+        return 0, 0, 0, 0, 0
+    v = int(to_num(obj.get("wins") if obj.get("wins") is not None else obj.get("win")))
+    p = int(to_num(obj.get("draws") if obj.get("draws") is not None else obj.get("draw")))
+    s = int(to_num(obj.get("loses") if obj.get("loses") is not None else (obj.get("losses") if obj.get("losses") is not None else obj.get("loss"))))
+    gf = int(to_num(obj.get("scoredGoals") if obj.get("scoredGoals") is not None else (obj.get("goalsFor") if obj.get("goalsFor") is not None else obj.get("gf"))))
+    gs = int(to_num(obj.get("receivedGoals") if obj.get("receivedGoals") is not None else (obj.get("goalsAgainst") if obj.get("goalsAgainst") is not None else obj.get("ga"))))
+    return v, p, s, gf, gs
 
 
 @st.cache_data(ttl=60, show_spinner=False)
@@ -793,11 +996,19 @@ def load_standings_hl(
     fallback_teams_json: str = "[]",
     sync_tick: int = 0,
 ) -> Tuple[List[Dict[str, Any]], int, str]:
-    now_yr = datetime.now(ROME_TZ).year
-    candidate_seasons = list(dict.fromkeys([s for s in (seasons or []) if s] + [now_yr, now_yr - 1, now_yr - 2]))
+    now_dt = datetime.now(ROME_TZ)
+    now_yr = now_dt.year
+    active_season = now_yr if now_dt.month >= 7 else (now_yr - 1)
+    candidate_seasons = list(dict.fromkeys([active_season] + [s for s in (seasons or []) if s] + [now_yr, now_yr - 1, now_yr - 2]))
+
+    try:
+        fb_matches = json.loads(fallback_matches_json) if fallback_matches_json else []
+    except Exception:
+        fb_matches = []
+    derived_from_matches = compute_match_derived_team_stats(fb_matches)
 
     best_api_rows: List[Dict[str, Any]] = []
-    best_api_season = candidate_seasons[0] if candidate_seasons else now_yr
+    best_api_season = candidate_seasons[0] if candidate_seasons else active_season
     best_pg_total = -1
 
     if (api_key or rapid_key) and league_id:
@@ -818,7 +1029,7 @@ def load_standings_hl(
                     g_name = norm_text(str(g.get("name") or g.get("groupName") or ""))
                     if any(tok in g_name for tok in ("home only", "away only", "solo casa", "solo trasferta")):
                         continue
-                    g_list = g.get("standings") or g.get("rows") or g.get("items") or []
+                    g_list = g.get("standings") or g.get("rows") or g.get("records") or g.get("table") or g.get("items") or []
                     if not isinstance(g_list, list) or not g_list:
                         continue
                     tot_pg_sum = 0
@@ -850,21 +1061,42 @@ def load_standings_hl(
                     dr = gf - gs
                     pg_sum_curr += pg
 
-                    parsed_rows.append(
-                        {
-                            "Pos": 0,
-                            "Squadra": str(t_obj.get("name") or r.get("teamName") or "-"),
-                            "PG": pg,
-                            "V": v,
-                            "P": p,
-                            "S": s,
-                            "GF": gf,
-                            "GS": gs,
-                            "DR": dr,
-                            "Pt": pts,
-                            "_api_pos": int(to_num(r.get("position") or r.get("rank"))) or 999,
-                        }
-                    )
+                    row_seed: Dict[str, Any] = {
+                        "Pos": 0,
+                        "team_id": str(t_obj.get("id") or r.get("teamId") or ""),
+                        "Squadra": str(t_obj.get("name") or r.get("teamName") or "-"),
+                        "PG": pg,
+                        "V": v,
+                        "P": p,
+                        "S": s,
+                        "GF": gf,
+                        "GS": gs,
+                        "DR": dr,
+                        "Pt": pts,
+                        "_api_pos": int(to_num(r.get("position") or r.get("rank"))) or 999,
+                    }
+
+                    if isinstance(r.get("home"), dict):
+                        hv, hp, hs, hgf, hgs = _extract_split_block(r["home"])
+                        row_seed["Casa (V-P-S)"] = f"{hv}-{hp}-{hs}"
+                        row_seed["GF/GS Casa"] = f"{hgf}/{hgs}"
+                        row_seed["Pt Casa"] = hv * 3 + hp
+
+                    if isinstance(r.get("away"), dict):
+                        av, ap, a_s, agf, ags = _extract_split_block(r["away"])
+                        row_seed["Trasf (V-P-S)"] = f"{av}-{ap}-{a_s}"
+                        row_seed["GF/GS Trasf"] = f"{agf}/{ags}"
+                        row_seed["Pt Trasf"] = av * 3 + ap
+
+                    if r.get("form"):
+                        raw_f = str(r.get("form")).upper().replace("W", "V").replace("D", "P").replace("L", "S")
+                        chars = [c for c in raw_f if c in {"V", "P", "S"}]
+                        if chars:
+                            row_seed["Forma"] = "-".join(chars[-5:])
+
+                    enriched = _enrich_standings_row_metrics(row_seed, derived_from_matches)
+                    enriched["_api_pos"] = row_seed["_api_pos"]
+                    parsed_rows.append(enriched)
 
                 if parsed_rows and pg_sum_curr > best_pg_total:
                     parsed_rows.sort(key=lambda x: (-x["Pt"], -x["DR"], -x["GF"], x["_api_pos"]))
@@ -874,7 +1106,7 @@ def load_standings_hl(
                     best_api_rows = parsed_rows
                     best_api_season = s_try
                     best_pg_total = pg_sum_curr
-                    if s_try == now_yr and pg_sum_curr > 0:
+                    if s_try == active_season and pg_sum_curr > 0:
                         return best_api_rows, best_api_season, "Highlightly /standings"
             except Exception:
                 pass
@@ -882,13 +1114,9 @@ def load_standings_hl(
     if best_api_rows and best_pg_total > 0:
         return best_api_rows, best_api_season, "Highlightly /standings"
 
-    try:
-        fb_matches = json.loads(fallback_matches_json) if fallback_matches_json else []
-    except Exception:
-        fb_matches = []
     computed = build_standings_from_matches(fb_matches)
     if computed:
-        return computed, now_yr, "Calcolata da partite giocate"
+        return computed, active_season, "Calcolata da partite giocate"
 
     try:
         fb_teams = json.loads(fallback_teams_json) if fallback_teams_json else []
@@ -896,9 +1124,9 @@ def load_standings_hl(
         fb_teams = []
     teams_pairs = [(str(x[0]), str(x[1])) for x in fb_teams if isinstance(x, (list, tuple)) and len(x) >= 2]
     if teams_pairs:
-        return build_standings_from_teams_and_matches(teams_pairs, fb_matches), now_yr, "Squadre in programma (pronta per aggiornamento)"
+        return build_standings_from_teams_and_matches(teams_pairs, fb_matches), active_season, "Squadre in programma (pronta per aggiornamento)"
 
-    return [], now_yr, "Non disponibile"
+    return [], active_season, "Non disponibile"
 
 
 @st.cache_data(ttl=900, show_spinner=False)
@@ -1588,7 +1816,7 @@ odds_events = load_odds_api(odds_key, ODDS_API_KEY, sync_tick_val)
 all_matches = load_matches_merged(lg_id, lg_season, odds_events, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY, sync_tick_val)
 
 played_matches_all = [m for m in all_matches if parse_score_tuple(get_m_score(m)) is not None]
-played_fb_json = json.dumps(played_matches_all[:150], default=str)
+played_fb_json = json.dumps(played_matches_all[:250], default=str)
 
 teams_pairs_all: List[List[str]] = []
 for m in all_matches:
@@ -1610,7 +1838,7 @@ try:
         HIGHLIGHTLY_API_KEY,
         RAPIDAPI_KEY,
         fallback_matches_json=played_fb_json,
-        fallback_teams_json=json.dumps(teams_pairs_all[:80], default=str),
+        fallback_teams_json=json.dumps(teams_pairs_all[:100], default=str),
         sync_tick=sync_tick_val,
     )
     if isinstance(loaded_rows, list):
@@ -1726,10 +1954,10 @@ if deep_ai_clicked:
 st.markdown("</div>", unsafe_allow_html=True)
 
 # ==============================================================================
-# VISUALIZZAZIONE CLASSIFICA AGGIORNATA + AGGIORNAMENTO VOLTA PER VOLTA
+# VISUALIZZAZIONE CLASSIFICA AGGIORNATA + STATISTICHE COMPLETE SQUADRE
 # ==============================================================================
 st.markdown(
-    f'<div class="qr-box"><div class="qr-box-title">🏆 Classifica Aggiornata — {lg_info.get("name")} (Stagione {standings_season} · Fonte: {standings_source})</div>',
+    f'<div class="qr-box"><div class="qr-box-title">🏆 Classifica Aggiornata & Statistiche Complete Squadre — {lg_info.get("name")} (Stagione {standings_season} · Fonte: {standings_source})</div>',
     unsafe_allow_html=True,
 )
 st.markdown(
@@ -1744,8 +1972,28 @@ if safe_standings:
     df_display = format_standings_display_df(safe_standings, hn, an)
     st.dataframe(df_display, use_container_width=True, hide_index=True)
 
+    # Riepilogo confronto diretto statistico delle 2 squadre selezionate
+    if h_stand or a_stand:
+        st.markdown(f"**📊 Confronto Statistiche Complete in Classifica: {hn} (🏠) vs {an} (✈️)**")
+        comp_metrics = [
+            ("Posizione", f"#{h_stand.get('Pos', '-')}", f"#{a_stand.get('Pos', '-')}"),
+            ("Punti (PPG)", f"{h_stand.get('Pt', 0)} ({h_stand.get('PPG', 0.0)})", f"{a_stand.get('Pt', 0)} ({a_stand.get('PPG', 0.0)})"),
+            ("Partite (V-P-S)", f"{h_stand.get('PG', 0)} ({h_stand.get('V', 0)}-{h_stand.get('P', 0)}-{h_stand.get('S', 0)})", f"{a_stand.get('PG', 0)} ({a_stand.get('V', 0)}-{a_stand.get('P', 0)}-{a_stand.get('S', 0)})"),
+            ("Gol Fatti / Subiti (DR)", f"{h_stand.get('GF', 0)} / {h_stand.get('GS', 0)} ({h_stand.get('DR', 0):+d})", f"{a_stand.get('GF', 0)} / {a_stand.get('GS', 0)} ({a_stand.get('DR', 0):+d})"),
+            ("Media Gol Fatti / Subiti", f"{h_stand.get('Media GF', 0.0)} / {h_stand.get('Media GS', 0.0)}", f"{a_stand.get('Media GF', 0.0)} / {a_stand.get('Media GS', 0.0)}"),
+            ("Rendimento Casa (V-P-S · Gol · Pt)", f"{h_stand.get('Casa (V-P-S)', '-')} · {h_stand.get('GF/GS Casa', '-')} · {h_stand.get('Pt Casa', 0)} pt", f"{a_stand.get('Casa (V-P-S)', '-')} · {a_stand.get('GF/GS Casa', '-')} · {a_stand.get('Pt Casa', 0)} pt"),
+            ("Rendimento Trasferta (V-P-S · Gol · Pt)", f"{h_stand.get('Trasf (V-P-S)', '-')} · {h_stand.get('GF/GS Trasf', '-')} · {h_stand.get('Pt Trasf', 0)} pt", f"{a_stand.get('Trasf (V-P-S)', '-')} · {a_stand.get('GF/GS Trasf', '-')} · {a_stand.get('Pt Trasf', 0)} pt"),
+            ("Clean Sheet / Over 2.5 / Goal (GG)", f"{h_stand.get('Clean Sheet', 0)} / {h_stand.get('Over 2.5', 0)} / {h_stand.get('Goal (GG)', 0)}", f"{a_stand.get('Clean Sheet', 0)} / {a_stand.get('Over 2.5', 0)} / {a_stand.get('Goal (GG)', 0)}"),
+            ("Forma (ultime 5)", str(h_stand.get("Forma", "-")), str(a_stand.get("Forma", "-"))),
+        ]
+        st.dataframe(
+            pd.DataFrame(comp_metrics, columns=["Statistica", f"🏠 {hn}", f"✈️ {an}"]),
+            use_container_width=True,
+            hide_index=True,
+        )
+
     with st.expander("✏️ Modifica Classifica o Registra Risultato Volta per Volta", expanded=False):
-        st.markdown("**1. Registra un risultato volta per volta (aggiorna subito Pt, PG, V/P/S, GF/GS, DR e posizioni):**")
+        st.markdown("**1. Registra un risultato volta per volta (aggiorna subito Pt, PG, V/P/S, GF/GS, DR, Casa/Trasferta, Clean Sheet, Over 2.5, GG, Forma e posizioni):**")
         team_choices = sorted(list({str(r.get("Squadra") or "") for r in safe_standings if str(r.get("Squadra") or "").strip()} | {hn, an}))
         idx_h = team_choices.index(hn) if hn in team_choices else 0
         idx_a = team_choices.index(an) if an in team_choices else (1 if len(team_choices) > 1 else 0)
@@ -1769,7 +2017,8 @@ if safe_standings:
 
         st.divider()
         st.markdown("**2. Modifica diretta delle celle della classifica:**")
-        df_st_raw = pd.DataFrame(safe_standings)
+        cols_to_edit = [c for c in ["Pos", "Squadra", "PG", "V", "P", "S", "GF", "GS", "DR", "Pt", "Casa (V-P-S)", "GF/GS Casa", "Pt Casa", "Trasf (V-P-S)", "GF/GS Trasf", "Pt Trasf", "Clean Sheet", "Over 2.5", "Goal (GG)", "Forma"] if c in pd.DataFrame(safe_standings).columns]
+        df_st_raw = pd.DataFrame(safe_standings)[cols_to_edit]
         edited_df = st.data_editor(
             df_st_raw,
             use_container_width=True,
