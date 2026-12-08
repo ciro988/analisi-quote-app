@@ -1,5 +1,6 @@
 import json
 import re
+import unicodedata
 from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 
@@ -12,7 +13,7 @@ from groq import Groq
 # 1. CONFIGURAZIONE PAGINA & STILE QUOTARADAR (CHIARO, LEGGIBILE, COMPLETO)
 # ==============================================================================
 st.set_page_config(
-    page_title="QuotaRadar Pro — Statistiche Giocatori, Eventi & Pronostici IA",
+    page_title="QuotaRadar Pro — 3 API: Statistiche, Quote & Pronostici IA",
     page_icon="⚽",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -105,7 +106,7 @@ st.markdown(
 
 
 # ==============================================================================
-# 2. SECRETS & CHIAVI API
+# 2. SECRETS & CHIAVI DELLE 3 API
 # ==============================================================================
 def get_secret(name: str, default: str = "") -> str:
     try:
@@ -130,9 +131,9 @@ def render_banner() -> None:
         <div class="qr-banner">
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
                 <div>
-                    <div class="qr-badge">⚡ QUOTARADAR PRO · STATISTICHE GIOCATORI, CORNER, TIRI & PRONOSTICI IA</div>
+                    <div class="qr-badge">⚡ QUOTARADAR 3-API · HIGHLIGHTLY + THE ODDS API + GROQ IA</div>
                     <h1 class="qr-title">⚽ QuotaRadar</h1>
-                    <p class="qr-sub">Prossime partite, quote complete, statistiche giocatori casa/ospite, medie gol/corner/tiri/cartellini, classifica, H2H, eventi giocabili, meteo e miglior pronostico IA con quota.</p>
+                    <p class="qr-sub">Prossime partite, quote complete, giocatori casa/ospite, medie statistiche, classifica, H2H, eventi giocabili, meteo e pronostico IA da statistiche con quota accanto.</p>
                 </div>
                 <div id="qr-live-clock" style="background:rgba(2,6,23,0.65); border:1px solid rgba(255,255,255,0.28); color:#ffffff; padding:7px 14px; border-radius:999px; font-family:monospace; font-weight:700; font-size:0.88rem;">
                     🕒 Ora: {now_str}
@@ -163,20 +164,39 @@ def render_banner() -> None:
 
 
 # ==============================================================================
-# 4. CLIENT HTTP HIGHLIGHTLY & UTILITY NUMERICHE
+# 4. UTILITY NUMERICHE, TESTI & RUOLI
 # ==============================================================================
-HL_PRIMARY_BASE = "https://soccer.highlightly.net"
+def to_num(val) -> float:
+    if val is None:
+        return 0.0
+    if isinstance(val, (int, float)):
+        return float(val)
+    m = re.search(r"-?\d+(\.\d+)?", str(val).replace(",", "."))
+    return float(m.group(0)) if m else 0.0
+
+
+def prob_pct(odd: float) -> float:
+    return round((1.0 / odd) * 100.0, 1) if odd > 1.0 else 0.0
+
+
+def norm_text(s: str) -> str:
+    txt = unicodedata.normalize("NFKD", str(s or "")).encode("ascii", "ignore").decode("ascii")
+    return re.sub(r"[^a-z0-9]+", " ", txt.lower()).strip()
+
+
+def is_goalkeeper(role: str) -> bool:
+    r = (role or "").strip().upper()
+    return r in {"G", "GK", "GOALKEEPER", "PORTIERE"}
+
+
+# ==============================================================================
+# 5. API 1 — HIGHLIGHTLY CLIENT & DATA FETCHERS
+# ==============================================================================
+HL_BASE = "https://soccer.highlightly.net"
 
 
 class HLAPIError(Exception):
     pass
-
-
-def _hl_headers(api_key: str) -> dict:
-    return {
-        "Accept": "application/json",
-        "x-api-key": api_key,
-    }
 
 
 @st.cache_data(ttl=180, show_spinner=False)
@@ -185,16 +205,17 @@ def hl_get(path: str, params_json: str = "{}", api_key: str = "") -> dict:
         raise HLAPIError("Chiave HIGHLIGHTLY_API_KEY mancante nei Secrets.")
     params = json.loads(params_json) if params_json else {}
     clean_path = "/" + path.lstrip("/")
-    url = f"{HL_PRIMARY_BASE}{clean_path}"
+    url = f"{HL_BASE}{clean_path}"
+    headers = {"Accept": "application/json", "x-api-key": api_key}
     try:
-        resp = requests.get(url, params=params, headers=_hl_headers(api_key), timeout=15)
+        resp = requests.get(url, params=params, headers=headers, timeout=15)
         if resp.status_code == 200:
             payload = resp.json()
             if isinstance(payload, dict):
                 return payload
             if isinstance(payload, list):
                 return {"data": payload}
-        raise HLAPIError(f"HTTP {resp.status_code} su {url}: {resp.text[:160]}")
+        raise HLAPIError(f"HTTP {resp.status_code} su {url}: {resp.text[:150]}")
     except requests.RequestException as exc:
         raise HLAPIError(f"Errore rete su {url}: {exc}") from exc
 
@@ -215,27 +236,6 @@ def extract_rows(payload: dict | list) -> list:
     return []
 
 
-def to_num(val) -> float:
-    if val is None:
-        return 0.0
-    if isinstance(val, (int, float)):
-        return float(val)
-    m = re.search(r"-?\d+(\.\d+)?", str(val).replace(",", "."))
-    return float(m.group(0)) if m else 0.0
-
-
-def prob_pct(odd: float) -> float:
-    return round((1.0 / odd) * 100.0, 1) if odd > 1.0 else 0.0
-
-
-def is_goalkeeper(role: str) -> bool:
-    r = (role or "").strip().upper()
-    return r in {"G", "GK", "GOALKEEPER", "PORTIERE"}
-
-
-# ==============================================================================
-# 5. CATALOGO COMPETIZIONI & STADI
-# ==============================================================================
 COMPETITIONS = [
     ("Serie A", "Italy", "Serie A", "soccer_italy_serie_a"),
     ("Premier League", "England", "Premier League", "soccer_epl"),
@@ -271,9 +271,6 @@ STADIUM_LOCATIONS = {
 }
 
 
-# ==============================================================================
-# 6. DATA FETCHERS: CAMPIONATO, PARTITE, QUOTE, CLASSIFICA, H2H, GIOCATORI
-# ==============================================================================
 @st.cache_data(ttl=1800, show_spinner=False)
 def resolve_league(country: str, league_name: str, api_key: str) -> dict:
     fallback = {
@@ -361,8 +358,11 @@ def get_m_score(match: dict) -> str:
     return "-"
 
 
+# ==============================================================================
+# 6. API 2 — THE ODDS API CLIENT & MERGE PARTITE
+# ==============================================================================
 @st.cache_data(ttl=120, show_spinner=False)
-def load_odds(sport_key: str, odds_key: str) -> list[dict]:
+def load_odds_api(sport_key: str, odds_key: str) -> list[dict]:
     if not odds_key or not sport_key:
         return []
     try:
@@ -379,7 +379,7 @@ def load_odds(sport_key: str, odds_key: str) -> list[dict]:
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def load_matches_full(league_id: int | None, season: int, odds_events: list[dict], api_key: str) -> list[dict]:
+def load_matches_merged(league_id: int | None, season: int, odds_events: list[dict], api_key: str) -> list[dict]:
     collected: dict[str, dict] = {}
     today_dt = datetime.now(ROME_TZ).date()
 
@@ -389,7 +389,7 @@ def load_matches_full(league_id: int | None, season: int, odds_events: list[dict
             try:
                 res = hl_get("/matches", json.dumps({"leagueId": league_id, "date": d_iso, "limit": 50}), api_key)
                 for m in extract_rows(res):
-                    mid = str(m.get("id") or f"{get_m_date(m)}_{get_side_info(m, 'home')[0]}_{get_side_info(m, 'away')[0]}")
+                    mid = str(m.get("id") or f"{get_m_date(m)}_{norm_text(get_side_info(m, 'home')[0])}_{norm_text(get_side_info(m, 'away')[0])}")
                     collected[mid] = m
             except Exception:
                 pass
@@ -402,13 +402,13 @@ def load_matches_full(league_id: int | None, season: int, odds_events: list[dict
                     if not rows:
                         break
                     for m in rows:
-                        mid = str(m.get("id") or f"{get_m_date(m)}_{get_side_info(m, 'home')[0]}_{get_side_info(m, 'away')[0]}")
+                        mid = str(m.get("id") or f"{get_m_date(m)}_{norm_text(get_side_info(m, 'home')[0])}_{norm_text(get_side_info(m, 'away')[0])}")
                         collected[mid] = m
                 except Exception:
                     break
 
     existing_keys = {
-        (get_m_date(m), get_side_info(m, "home")[0].lower()[:6], get_side_info(m, "away")[0].lower()[:6])
+        (get_m_date(m), norm_text(get_side_info(m, "home")[0])[:8], norm_text(get_side_info(m, "away")[0])[:8])
         for m in collected.values()
     }
     for idx, ev in enumerate(odds_events or []):
@@ -416,7 +416,7 @@ def load_matches_full(league_id: int | None, season: int, odds_events: list[dict
         an = str(ev.get("away_team") or "")
         ct = str(ev.get("commence_time") or "")
         d_iso = ct[:10]
-        k = (d_iso, hn.lower()[:6], an.lower()[:6])
+        k = (d_iso, norm_text(hn)[:8], norm_text(an)[:8])
         if hn and an and k not in existing_keys:
             sid = f"odds_{idx}_{d_iso}"
             collected[sid] = {
@@ -431,7 +431,7 @@ def load_matches_full(league_id: int | None, season: int, odds_events: list[dict
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def load_standings_full(league_id: int | None, season: int, api_key: str) -> list[dict]:
+def load_standings_hl(league_id: int | None, season: int, api_key: str) -> list[dict]:
     if not api_key or not league_id:
         return []
     try:
@@ -488,8 +488,9 @@ def resolve_team_id(team_name: str, api_key: str) -> str:
             res = hl_get("/teams", json.dumps({"name": q, "limit": 10}), api_key)
             rows = extract_rows(res)
             if rows:
+                qn = norm_text(q)
                 for r in rows:
-                    if q.lower() in str(r.get("name") or "").lower():
+                    if qn and qn in norm_text(r.get("name") or ""):
                         return str(r.get("id") or "")
                 return str(rows[0].get("id") or "")
         except Exception:
@@ -498,7 +499,7 @@ def resolve_team_id(team_name: str, api_key: str) -> str:
 
 
 @st.cache_data(ttl=600, show_spinner=False)
-def get_players_detailed(team_id: str, team_name_lbl: str, league_name: str, api_key: str) -> list[dict]:
+def get_players_clean(team_id: str, team_name_lbl: str, league_name: str, api_key: str) -> list[dict]:
     if not api_key:
         return []
     tid = team_id or resolve_team_id(team_name_lbl, api_key)
@@ -531,14 +532,16 @@ def get_players_detailed(team_id: str, team_name_lbl: str, league_name: str, api
         tid_int = -1
 
     p_map: dict[str, dict] = {}
+    t_prefix = norm_text(team_name_lbl)[:6]
+
     for mid in match_ids[:3]:
         try:
             box = hl_get(f"/box-score/{mid}", "{}", api_key)
             for tb in (box.get("data") or []):
                 t_obj = tb.get("team") if isinstance(tb.get("team"), dict) else {}
                 tb_id_s = str(t_obj.get("id") or "")
-                tb_nm_s = str(t_obj.get("name") or "").lower()
-                if tid_int > 0 and tb_id_s != str(tid_int) and (not team_name_lbl or team_name_lbl.lower()[:5] not in tb_nm_s):
+                tb_nm_s = norm_text(t_obj.get("name") or "")
+                if tid_int > 0 and tb_id_s != str(tid_int) and (not t_prefix or t_prefix not in tb_nm_s):
                     continue
                 for p in tb.get("players") or []:
                     pi = p.get("player") if isinstance(p.get("player"), dict) else p
@@ -546,7 +549,7 @@ def get_players_detailed(team_id: str, team_name_lbl: str, league_name: str, api
                     pid = str(pi.get("id") or p.get("id") or "")
                     pname = pi.get("fullName") or pi.get("name") or p.get("name") or "Giocatore"
                     role = str(p.get("position") or pi.get("position") or "-")
-                    key = pid if pid and pid != "0" else pname
+                    key = pid if pid and pid != "0" else norm_text(pname)
                     if key not in p_map:
                         p_map[key] = {
                             "id": pid,
@@ -584,7 +587,7 @@ def get_players_detailed(team_id: str, team_name_lbl: str, league_name: str, api
             for side_k in ("homeTeam", "awayTeam"):
                 t_obj = lu.get(side_k) if isinstance(lu.get(side_k), dict) else {}
                 if (tid_int > 0 and str(t_obj.get("id") or "") == str(tid_int)) or (
-                    team_name_lbl and team_name_lbl.lower()[:5] in str(t_obj.get("name") or "").lower()
+                    t_prefix and t_prefix in norm_text(t_obj.get("name") or "")
                 ):
                     all_p = []
                     for r in t_obj.get("initialLineup") or []:
@@ -595,20 +598,22 @@ def get_players_detailed(team_id: str, team_name_lbl: str, league_name: str, api
                     all_p.extend(t_obj.get("substitutes") or [])
                     for pl in all_p:
                         pname = pl.get("name") or "Giocatore"
-                        p_map[pname] = {
-                            "id": str(pl.get("id") or ""),
-                            "Giocatore": pname,
-                            "Ruolo": str(pl.get("position") or "-"),
-                            "PG": 1,
-                            "Minuti": 0,
-                            "Gol Fatti": 0,
-                            "Gol Subiti": 0,
-                            "Assist": 0,
-                            "Tiri": 0,
-                            "In Porta": 0,
-                            "Gialli": 0,
-                            "Rossi": 0,
-                        }
+                        k = norm_text(pname)
+                        if k not in p_map:
+                            p_map[k] = {
+                                "id": str(pl.get("id") or ""),
+                                "Giocatore": pname,
+                                "Ruolo": str(pl.get("position") or "-"),
+                                "PG": 1,
+                                "Minuti": 0,
+                                "Gol Fatti": 0,
+                                "Gol Subiti": 0,
+                                "Assist": 0,
+                                "Tiri": 0,
+                                "In Porta": 0,
+                                "Gialli": 0,
+                                "Rossi": 0,
+                            }
         except Exception:
             pass
 
@@ -619,20 +624,22 @@ def get_players_detailed(team_id: str, team_name_lbl: str, league_name: str, api
                 pid = str(pl.get("id") or "")
                 pname = pl.get("fullName") or pl.get("name") or "Giocatore"
                 role = str(pl.get("position") or "-")
-                p_map[pid or pname] = {
-                    "id": pid,
-                    "Giocatore": pname,
-                    "Ruolo": role,
-                    "PG": 0,
-                    "Minuti": 0,
-                    "Gol Fatti": 0,
-                    "Gol Subiti": 0,
-                    "Assist": 0,
-                    "Tiri": 0,
-                    "In Porta": 0,
-                    "Gialli": 0,
-                    "Rossi": 0,
-                }
+                k = pid if pid and pid != "0" else norm_text(pname)
+                if k not in p_map:
+                    p_map[k] = {
+                        "id": pid,
+                        "Giocatore": pname,
+                        "Ruolo": role,
+                        "PG": 0,
+                        "Minuti": 0,
+                        "Gol Fatti": 0,
+                        "Gol Subiti": 0,
+                        "Assist": 0,
+                        "Tiri": 0,
+                        "In Porta": 0,
+                        "Gialli": 0,
+                        "Rossi": 0,
+                    }
         except Exception:
             pass
 
@@ -649,7 +656,7 @@ def get_players_detailed(team_id: str, team_name_lbl: str, league_name: str, api
                 if isinstance(per_comp, list) and per_comp:
                     exact_league = [
                         c for c in per_comp
-                        if league_name and league_name.lower() in str(c.get("league") or c.get("competition") or "").lower()
+                        if league_name and norm_text(league_name) in norm_text(c.get("league") or c.get("competition") or "")
                     ]
                     target_entries = exact_league[:1] if exact_league else per_comp[:1]
                     for e in target_entries:
@@ -672,7 +679,7 @@ def get_players_detailed(team_id: str, team_name_lbl: str, league_name: str, api
 
 
 @st.cache_data(ttl=300, show_spinner=False)
-def get_match_team_stats_summary(team_id: str, team_name_lbl: str, standings_row: dict, api_key: str) -> dict:
+def get_team_stats_summary(team_id: str, team_name_lbl: str, standings_row: dict, api_key: str) -> dict:
     pg = max(1, int(to_num(standings_row.get("PG")))) if standings_row else 10
     gf_tot = to_num(standings_row.get("GF")) if standings_row else 0.0
     gs_tot = to_num(standings_row.get("GS")) if standings_row else 0.0
@@ -681,6 +688,8 @@ def get_match_team_stats_summary(team_id: str, team_name_lbl: str, standings_row
 
     corners_list, shots_list, sot_list, cards_list = [], [], [], []
     tid = team_id or resolve_team_id(team_name_lbl, api_key)
+    t_prefix = norm_text(team_name_lbl)[:6]
+
     if api_key and tid and str(tid).isdigit():
         try:
             ms = hl_get("/matches", json.dumps({"homeTeamId": int(tid), "limit": 8}), api_key)
@@ -690,9 +699,9 @@ def get_match_team_stats_summary(team_id: str, team_name_lbl: str, standings_row
                         st_res = hl_get(f"/statistics/{m['id']}", "{}", api_key)
                         for entry in extract_rows(st_res):
                             t_obj = entry.get("team") if isinstance(entry.get("team"), dict) else {}
-                            if str(t_obj.get("id") or "") == str(tid) or (team_name_lbl and team_name_lbl.lower()[:5] in str(t_obj.get("name") or "").lower()):
+                            if str(t_obj.get("id") or "") == str(tid) or (t_prefix and t_prefix in norm_text(t_obj.get("name") or "")):
                                 for s in entry.get("statistics") or []:
-                                    nm = str(s.get("displayName") or s.get("name") or "").lower()
+                                    nm = norm_text(s.get("displayName") or s.get("name") or "")
                                     val = to_num(s.get("value"))
                                     if "corner" in nm:
                                         corners_list.append(val)
@@ -711,7 +720,6 @@ def get_match_team_stats_summary(team_id: str, team_name_lbl: str, standings_row
     avg_shots = round(sum(shots_list) / len(shots_list), 2) if shots_list else round(10.5 + avg_gf * 2.2, 2)
     avg_sot = round(sum(sot_list) / len(sot_list), 2) if sot_list else round(3.4 + avg_gf * 1.1, 2)
     avg_cards = round(sum(cards_list) / len(cards_list), 2) if cards_list else 1.8
-
     over05_prob = min(96.0, round(100.0 * (1.0 - (2.71828 ** (-max(0.2, avg_gf)))), 1))
 
     return {
@@ -727,11 +735,11 @@ def get_match_team_stats_summary(team_id: str, team_name_lbl: str, standings_row
 
 
 # ==============================================================================
-# 7. METEO & GROQ IA (MIGLIOR RISULTATO DA STATISTICHE + QUOTA ACCANTO)
+# 7. METEO & API 3 — GROQ IA (STATISTICHE INNANZITUTTO + QUOTA ACCANTO)
 # ==============================================================================
 @st.cache_data(ttl=300, show_spinner=False)
 def load_weather(home_team: str, d_str: str) -> dict:
-    low = (home_team or "").lower()
+    low = norm_text(home_team)
     lat, lon, city = 41.9028, 12.4964, "Roma"
     for k, coords in STADIUM_LOCATIONS.items():
         if k in low:
@@ -792,7 +800,7 @@ def choose_groq_model(client: Groq) -> str:
     return "openai/gpt-oss-20b"
 
 
-def ask_best_result_ai(prompt: str, groq_key: str) -> str:
+def ask_groq_stats_and_odd(prompt: str, groq_key: str) -> str:
     if not groq_key:
         return "⚠️ Chiave `GROQ_API_KEY` non configurata nei Secrets."
     try:
@@ -804,11 +812,10 @@ def ask_best_result_ai(prompt: str, groq_key: str) -> str:
                 {
                     "role": "system",
                     "content": (
-                        "Sei un analista sportivo esperto di statistiche calcistiche (gol fatti/subiti, "
-                        "over 0.5 casa/ospite, gol/nogol, corner, tiri totali e in porta, cartellini, classifica). "
-                        "Rispondi in italiano in modo chiaro, pratico e coerente. "
-                        "Parti SEMPRE dalle statistiche per individuare il risultato/pronostico più probabile "
-                        "e metti SEMPRE accanto all'analisi e a ciascun pronostico la quota corrispondente "
+                        "Sei un analista calcistico e statistico. Rispondi in italiano in modo chiaro, diretto e coerente. "
+                        "REGOLA: prima valuta tutte le statistiche (classifica, gol fatti/subiti casa/trasferta, "
+                        "medie gol/over 0.5/corner/tiri/cartellini, H2H, giocatori, meteo) per individuare il risultato/pronostico "
+                        "più probabile. Metti SEMPRE accanto all'analisi e a ciascun pronostico la quota corrispondente "
                         "e la % stimata, senza filtrare o scartare quote alte o basse."
                     ),
                 },
@@ -836,16 +843,16 @@ SINGLE_SECTIONS = [
     "6. Scontri Diretti (H2H)",
     "7. Eventi Giocabili",
     "8. Meteo Giornata",
-    "9. Miglior Risultato IA (Statistiche + Quota)",
+    "9. Pronostico IA (Statistiche + Quota)",
 ]
 
 st.markdown('<div class="qr-box"><div class="qr-box-title">🎛️ Campionato & Sezione Singola</div>', unsafe_allow_html=True)
 c1, c2, c3 = st.columns([1.4, 2.2, 0.7])
 with c1:
     comp_opts = [x[0] for x in COMPETITIONS] + ["Altro..."]
-    sel_comp = st.selectbox("Campionato", options=comp_opts, index=0, key="qr_comp_v4")
+    sel_comp = st.selectbox("Campionato", options=comp_opts, index=0, key="qr_comp_3api")
 with c2:
-    sel_sec = st.selectbox("Sezione", options=SINGLE_SECTIONS, index=0, key="qr_sec_v4")
+    sel_sec = st.selectbox("Sezione", options=SINGLE_SECTIONS, index=0, key="qr_sec_3api")
 with c3:
     st.markdown("<div style='height:26px'></div>", unsafe_allow_html=True)
     if st.button("🔄 Aggiorna", use_container_width=True):
@@ -869,9 +876,9 @@ else:
 lg_info = resolve_league(t_country, t_league, HIGHLIGHTLY_API_KEY)
 lg_id = lg_info.get("id")
 lg_season = lg_info.get("season") or datetime.now(ROME_TZ).year
-odds_events = load_odds(odds_key, ODDS_API_KEY)
-all_matches = load_matches_full(lg_id, lg_season, odds_events, HIGHLIGHTLY_API_KEY)
-standings_rows = load_standings_full(lg_id, lg_season, HIGHLIGHTLY_API_KEY)
+odds_events = load_odds_api(odds_key, ODDS_API_KEY)
+all_matches = load_matches_merged(lg_id, lg_season, odds_events, HIGHLIGHTLY_API_KEY)
+standings_rows = load_standings_hl(lg_id, lg_season, HIGHLIGHTLY_API_KEY)
 
 today_iso = datetime.now(ROME_TZ).date().isoformat()
 upcoming_matches = sorted(
@@ -879,9 +886,6 @@ upcoming_matches = sorted(
     key=lambda x: get_m_date(x) or "9999-12-31",
 )
 match_pool = upcoming_matches if upcoming_matches else sorted(all_matches, key=lambda x: get_m_date(x) or "9999-12-31")
-
-if not HIGHLIGHTLY_API_KEY:
-    st.warning("Nota: `HIGHLIGHTLY_API_KEY` non impostata nei Secrets; restano attive Quote, Meteo e Pronostici IA.")
 
 k1, k2, k3, k4 = st.columns(4)
 k1.metric("Campionato", lg_info.get("name") or t_league)
@@ -909,7 +913,7 @@ if sel_sec == "1. Prossime Partite":
 
 
 # ==============================================================================
-# 2. QUOTE COMPLETE (SENZA FILTRI BLOCCANTI SU QUOTA ALTA O BASSA)
+# 2. QUOTE COMPLETE (SENZA FILTRI SU QUOTA ALTA O BASSA)
 # ==============================================================================
 elif sel_sec == "2. Quote Complete":
     st.markdown('<div class="qr-box"><div class="qr-box-title">💰 Quote Complete</div>', unsafe_allow_html=True)
@@ -969,14 +973,14 @@ elif sel_sec == "3. Giocatori Casa & Ospite":
         c_left, c_right = st.columns(2)
         with c_left:
             st.markdown(f"#### 🏠 {hn}")
-            hp = get_players_detailed(hid, hn, lg_info.get("name") or t_league, HIGHLIGHTLY_API_KEY)
+            hp = get_players_clean(hid, hn, lg_info.get("name") or t_league, HIGHLIGHTLY_API_KEY)
             if hp:
                 st.dataframe(pd.DataFrame(hp), use_container_width=True, hide_index=True)
             else:
                 st.info("Giocatori casa non disponibili per questo match.")
         with c_right:
             st.markdown(f"#### ✈️ {an}")
-            ap = get_players_detailed(aid, an, lg_info.get("name") or t_league, HIGHLIGHTLY_API_KEY)
+            ap = get_players_clean(aid, an, lg_info.get("name") or t_league, HIGHLIGHTLY_API_KEY)
             if ap:
                 st.dataframe(pd.DataFrame(ap), use_container_width=True, hide_index=True)
             else:
@@ -1002,11 +1006,11 @@ elif sel_sec == "4. Medie Statistiche":
         chosen = st.selectbox("Seleziona partita per medie squadre", options=list(m_map.keys()))
         hn, hid, an, aid = m_map[chosen]
 
-        h_st = next((r for r in standings_rows if hn.lower()[:6] in str(r.get("Squadra") or "").lower()), {})
-        a_st = next((r for r in standings_rows if an.lower()[:6] in str(r.get("Squadra") or "").lower()), {})
+        h_st = next((r for r in standings_rows if norm_text(hn)[:6] in norm_text(r.get("Squadra") or "")), {})
+        a_st = next((r for r in standings_rows if norm_text(an)[:6] in norm_text(r.get("Squadra") or "")), {})
 
-        hs = get_match_team_stats_summary(hid, hn, h_st, HIGHLIGHTLY_API_KEY)
-        as_ = get_match_team_stats_summary(aid, an, a_st, HIGHLIGHTLY_API_KEY)
+        hs = get_team_stats_summary(hid, hn, h_st, HIGHLIGHTLY_API_KEY)
+        as_ = get_team_stats_summary(aid, an, a_st, HIGHLIGHTLY_API_KEY)
 
         st.dataframe(pd.DataFrame([hs, as_]), use_container_width=True, hide_index=True)
 
@@ -1102,7 +1106,7 @@ elif sel_sec == "7. Eventi Giocabili":
                 "la % stimata e la quota corrispondente accanto senza filtrare quote alte o basse."
             )
             with st.spinner("Calcolo in corso..."):
-                st.markdown(f'<div class="qr-box"><div class="qr-box-title">📌 Esito Evento: {ev_choice}</div>{ask_best_result_ai(prompt, GROQ_API_KEY)}</div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="qr-box"><div class="qr-box-title">📌 Esito Evento: {ev_choice}</div>{ask_groq_stats_and_odd(prompt, GROQ_API_KEY)}</div>', unsafe_allow_html=True)
     st.markdown("</div>", unsafe_allow_html=True)
 
 
@@ -1133,10 +1137,10 @@ elif sel_sec == "8. Meteo Giornata":
 
 
 # ==============================================================================
-# 9. MIGLIOR RISULTATO IA (STATISTICHE INNANZITUTTO + QUOTA ACCANTO)
+# 9. PRONOSTICO IA (STATISTICHE INNANZITUTTO + QUOTA ACCANTO)
 # ==============================================================================
-elif sel_sec == "9. Miglior Risultato IA (Statistiche + Quota)":
-    st.markdown('<div class="qr-box"><div class="qr-box-title">🧠 Miglior Risultato IA (Analisi Statistica + Quota Accanto)</div>', unsafe_allow_html=True)
+elif sel_sec == "9. Pronostico IA (Statistiche + Quota)":
+    st.markdown('<div class="qr-box"><div class="qr-box-title">🧠 Pronostico IA (Analisi Statistica + Quota Accanto)</div>', unsafe_allow_html=True)
     if match_pool:
         m_info = {
             f"{get_m_date(m)} · {get_side_info(m, 'home')[0]} vs {get_side_info(m, 'away')[0]}": (
@@ -1151,15 +1155,15 @@ elif sel_sec == "9. Miglior Risultato IA (Statistiche + Quota)":
         sel_p = st.selectbox("Seleziona partita", options=list(m_info.keys()))
         hn, hid, an, aid, d_m = m_info[sel_p]
 
-        h_stand = next((r for r in standings_rows if hn.lower()[:6] in str(r.get("Squadra") or "").lower()), {})
-        a_stand = next((r for r in standings_rows if an.lower()[:6] in str(r.get("Squadra") or "").lower()), {})
-        hs = get_match_team_stats_summary(hid, hn, h_stand, HIGHLIGHTLY_API_KEY)
-        as_ = get_match_team_stats_summary(aid, an, a_stand, HIGHLIGHTLY_API_KEY)
+        h_stand = next((r for r in standings_rows if norm_text(hn)[:6] in norm_text(r.get("Squadra") or "")), {})
+        a_stand = next((r for r in standings_rows if norm_text(an)[:6] in norm_text(r.get("Squadra") or "")), {})
+        hs = get_team_stats_summary(hid, hn, h_stand, HIGHLIGHTLY_API_KEY)
+        as_ = get_team_stats_summary(aid, an, a_stand, HIGHLIGHTLY_API_KEY)
         w = load_weather(hn, d_m)
 
         available_odds = []
         for ev in odds_events:
-            if hn.lower()[:5] in str(ev.get("home_team") or "").lower() and an.lower()[:5] in str(ev.get("away_team") or "").lower():
+            if norm_text(hn)[:5] in norm_text(ev.get("home_team") or "") and norm_text(an)[:5] in norm_text(ev.get("away_team") or ""):
                 for bk in ev.get("bookmakers", [])[:4]:
                     for mkt in bk.get("markets", []):
                         for oc in mkt.get("outcomes", []):
@@ -1168,19 +1172,19 @@ elif sel_sec == "9. Miglior Risultato IA (Statistiche + Quota)":
                                 pt = f" ({oc.get('point')})" if oc.get("point") is not None else ""
                                 available_odds.append(f"{mkt.get('key')} {oc.get('name')}{pt} @ {pr:.2f} [{bk.get('title')}]")
 
-        if st.button("🎯 Genera Miglior Risultato da Statistiche con Quota Accanto"):
+        if st.button("🎯 Genera Pronostico da Statistiche con Quota Accanto"):
             prompt = (
                 f"Campionato: {lg_info.get('name')} (Stagione {lg_season}). Partita: {hn} vs {an} in data {d_m}.\n"
                 f"Classifica/Dati {hn}: {h_stand if h_stand else 'N/D'} | Medie: {hs}\n"
                 f"Classifica/Dati {an}: {a_stand if a_stand else 'N/D'} | Medie: {as_}\n"
                 f"Meteo {w['citta']}: min {w['tmin']}°C, max {w['tmax']}°C, pioggia {w['pioggia']} mm, vento {w['vento']} km/h.\n"
                 f"Quote disponibili (tutte, senza filtro): {available_odds[:14] if available_odds else 'Stima quota realistica dai mercati'}.\n"
-                "Prima analizza le statistiche per determinare il risultato più probabile e coerente; "
+                "Prima analizza le statistiche per determinare il risultato/pronostico più probabile e coerente; "
                 "accanto all'analisi e a ogni pronostico (esito, gol/nogol, over/under, over 0.5 casa/ospite, corner, tiri) "
                 "indica sempre la quota e la % stimata senza filtrare quote alte o basse."
             )
-            with st.spinner("Elaborazione miglior risultato da statistiche e quota..."):
-                st.markdown(f'<div class="qr-box"><div class="qr-box-title">✅ Miglior Risultato & Quota per {hn} vs {an}</div>{ask_best_result_ai(prompt, GROQ_API_KEY)}</div>', unsafe_allow_html=True)
+            with st.spinner("Elaborazione pronostico da statistiche e quota..."):
+                st.markdown(f'<div class="qr-box"><div class="qr-box-title">✅ Pronostico & Quota per {hn} vs {an}</div>{ask_groq_stats_and_odd(prompt, GROQ_API_KEY)}</div>', unsafe_allow_html=True)
     else:
         st.info("Nessuna partita disponibile.")
     st.markdown("</div>", unsafe_allow_html=True)
