@@ -142,3 +142,90 @@ def build_double_chance_accumulator(
         return None
     options.sort(key=lambda item: (item["Numero partite"], item["Probabilità indicativa %"]), reverse=True)
     return options[0]
+
+
+def odds_api_match_outcome_candidates(events: List[Dict[str, Any]], start_date: str = "", after_time: str = "") -> List[Dict[str, Any]]:
+    """Restituisce esiti 1X2 con quote reali del bookmaker, senza inventare prezzi."""
+    from datetime import datetime
+    rows: List[Dict[str, Any]] = []
+    for event in events or []:
+        if not isinstance(event, dict):
+            continue
+        home = str(event.get("home_team") or "").strip()
+        away = str(event.get("away_team") or "").strip()
+        commence = str(event.get("commence_time") or "")
+        event_date = commence[:10]
+        if not home or not away or not event_date or (start_date and event_date < start_date):
+            continue
+        if after_time:
+            try:
+                kickoff = datetime.fromisoformat(commence.replace("Z", "+00:00"))
+                cutoff = datetime.fromisoformat(after_time.replace("Z", "+00:00"))
+                if kickoff <= cutoff:
+                    continue
+            except ValueError:
+                continue
+        home_key, away_key = _norm(home), _norm(away)
+        for bookmaker in event.get("bookmakers") or []:
+            book = str(bookmaker.get("title") or bookmaker.get("key") or "").strip()
+            for market in bookmaker.get("markets") or []:
+                if str(market.get("key") or "").lower() != "h2h":
+                    continue
+                found: Dict[str, float] = {}
+                for outcome in market.get("outcomes") or []:
+                    name = str(outcome.get("name") or "").strip()
+                    try:
+                        price = float(outcome.get("price"))
+                    except (TypeError, ValueError):
+                        continue
+                    if price <= 1.0:
+                        continue
+                    key = _norm(name)
+                    if key == home_key:
+                        found["1"] = price
+                    elif key == away_key:
+                        found["2"] = price
+                    elif key in {"draw", "tie", "pareggio"}:
+                        found["X"] = price
+                if set(found) != {"1", "X", "2"}:
+                    continue
+                implied = {key: 1.0 / value for key, value in found.items()}
+                total = sum(implied.values())
+                match = f"{home} vs {away}"
+                for key, label in (("1", f"1 — {home}"), ("X", "X — Pareggio"), ("2", f"2 — {away}")):
+                    rows.append({
+                        "ID partita": f"{event_date}|{home}|{away}", "Data": event_date,
+                        "Partita": match, "Bookmaker": book, "Mercato": "Esito finale 1X2",
+                        "Selezione": label, "Quota": round(found[key], 2),
+                        "Probabilità implicita stimata %": round(implied[key] / total * 100.0, 2),
+                    })
+    return rows
+
+
+def calculate_manual_accumulator(legs: List[Dict[str, Any]], stake: float) -> Dict[str, Any] | None:
+    """Calcola la multipla scelta dall'utente, con una selezione per partita e bookmaker unico."""
+    if not legs or stake <= 0:
+        return None
+    ids = [str(row.get("ID partita") or "") for row in legs]
+    books = {str(row.get("Bookmaker") or "") for row in legs}
+    if any(not value for value in ids) or len(set(ids)) != len(ids) or len(books) != 1:
+        return None
+    total_odd = 1.0
+    probability = 1.0
+    for leg in legs:
+        try:
+            odd = float(leg.get("Quota"))
+            prob = float(leg.get("Probabilità implicita stimata %")) / 100.0
+        except (TypeError, ValueError):
+            return None
+        if odd <= 1.0 or not (0 < prob <= 1):
+            return None
+        total_odd *= odd
+        probability *= prob
+    return {
+        "Bookmaker": next(iter(books)), "Numero eventi": len(legs),
+        "Quota complessiva": round(total_odd, 2), "Puntata": round(float(stake), 2),
+        "Vincita lorda potenziale": round(float(stake) * total_odd, 2),
+        "Profitto netto potenziale": round(float(stake) * (total_odd - 1.0), 2),
+        "Probabilità indicativa %": round(probability * 100.0, 2),
+    }
