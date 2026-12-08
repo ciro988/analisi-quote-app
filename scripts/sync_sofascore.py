@@ -13,8 +13,8 @@ import requests
 
 ROME_TZ = ZoneInfo("Europe/Rome")
 OUT_FILE = Path(__file__).resolve().parent.parent / "data" / "sofascore_cache.json"
-HIGHLIGHTLY_API_KEY = os.environ.get("HIGHLIGHTLY_API_KEY", "").strip()
-BASE_URL = "https://soccer.highlightly.net"
+GOAL_API_KEY = os.environ.get("GOAL_API_KEY", "").strip()
+BASE_URL = "https://api.goal-api.com/v1"
 
 COMPETITIONS_CFG = [
     {"key": "Serie A", "name": "Serie A", "country": "Italy", "search_names": ["Serie A"]},
@@ -40,51 +40,52 @@ def norm_text(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", txt.lower()).strip()
 
 
-def hl_get(path: str, params: Optional[Dict[str, Any]] = None) -> Optional[Any]:
-    if not HIGHLIGHTLY_API_KEY:
+def goal_get(path: str, params: Optional[Dict[str, Any]] = None) -> Optional[Any]:
+    if not GOAL_API_KEY:
         return None
     try:
         r = requests.get(
             f"{BASE_URL}{path}",
             params=params or {},
-            headers={"x-rapidapi-key": HIGHLIGHTLY_API_KEY, "Accept": "application/json"},
+            headers={
+                "Authorization": f"Bearer {GOAL_API_KEY}",
+                "Accept": "application/json",
+            },
             timeout=20,
         )
         if r.status_code != 200:
+            print(f"GOAL API {path} status={r.status_code}")
             return None
         return r.json()
-    except Exception:
+    except Exception as exc:
+        print(f"Errore GOAL API {path}: {exc}")
         return None
 
 
-def extract_season_year(s_item: Any) -> Tuple[int, str]:
-    if isinstance(s_item, dict):
-        raw = str(
-            s_item.get("season")
-            or s_item.get("year")
-            or s_item.get("name")
-            or s_item.get("id")
-            or ""
-        ).strip()
-    else:
-        raw = str(s_item or "").strip()
-    years = [int(y) for y in re.findall(r"\b(20\d{2})\b", raw)]
-    best_year = max(years) if years else int(to_num(raw))
-    return best_year, raw
+def extract_items(payload: Any, extra_keys: Tuple[str, ...] = ()) -> List[Dict[str, Any]]:
+    if isinstance(payload, list):
+        return [x for x in payload if isinstance(x, dict)]
+    if isinstance(payload, dict):
+        for k in ("data", "items", "results", "standings", "teams", "players", "scorers", *extra_keys):
+            v = payload.get(k)
+            if isinstance(v, list):
+                return [x for x in v if isinstance(x, dict)]
+            if isinstance(v, dict):
+                for sub_k in ("data", "items", "standings", "rows", "table"):
+                    sub_v = v.get(sub_k)
+                    if isinstance(sub_v, list):
+                        return [x for x in sub_v if isinstance(x, dict)]
+    return []
 
 
-def resolve_league_and_season(
-    leagues_items: List[Dict[str, Any]], search_names: List[str], country: str
-) -> Tuple[Optional[int], Any]:
+def resolve_league_id(leagues_items: List[Dict[str, Any]], search_names: List[str], country: str) -> Optional[int]:
     target_norms = {norm_text(n) for n in search_names}
     country_norm = norm_text(country)
 
     for item in leagues_items:
-        if not isinstance(item, dict):
-            continue
-        lname = norm_text(item.get("name") or "")
+        lname = norm_text(item.get("name") or item.get("leagueName") or item.get("title") or "")
         c_obj = item.get("country") if isinstance(item.get("country"), dict) else {}
-        cname = norm_text(c_obj.get("name") or item.get("countryName") or "")
+        cname = norm_text(c_obj.get("name") or item.get("countryName") or item.get("country") or "")
 
         country_ok = (
             not country_norm
@@ -93,167 +94,172 @@ def resolve_league_and_season(
             or cname in country_norm
         )
         if lname in target_norms and country_ok:
-            lid_raw = item.get("id")
-            lid = int(to_num(lid_raw)) if lid_raw is not None else None
+            lid_raw = item.get("id") or item.get("leagueId")
+            if lid_raw is not None:
+                return int(to_num(lid_raw))
 
-            seasons = item.get("seasons") or []
-            best_season: Any = 2026
-            best_score = -1
+    for item in leagues_items:
+        lname = norm_text(item.get("name") or item.get("leagueName") or "")
+        if any(t in lname for t in target_norms):
+            lid_raw = item.get("id") or item.get("leagueId")
+            if lid_raw is not None:
+                return int(to_num(lid_raw))
 
-            if isinstance(seasons, list) and seasons:
-                for s_item in seasons:
-                    yr, raw_str = extract_season_year(s_item)
-                    is_current = bool(isinstance(s_item, dict) and s_item.get("current") is True)
-                    score = yr * 10 + (5 if is_current else 0)
-                    if score > best_score:
-                        best_score = score
-                        if isinstance(s_item, dict):
-                            best_season = s_item.get("season") or s_item.get("year") or s_item.get("id") or raw_str
-                        else:
-                            best_season = s_item
-
-            return lid, best_season
-
-    return None, 2026
+    return None
 
 
-def fetch_real_standings(league_id: int, season: Any) -> List[Dict[str, Any]]:
-    for s_candidate in [season, 2026, 2025]:
-        data = hl_get("/standings", params={"leagueId": league_id, "season": s_candidate})
+def fetch_standings_from_goal(league_id: int) -> List[Dict[str, Any]]:
+    candidates = [
+        goal_get(f"/standings/{league_id}"),
+        goal_get("/standings", params={"leagueId": league_id}),
+        goal_get(f"/leagues/{league_id}/standings"),
+    ]
+    raw_rows: List[Dict[str, Any]] = []
+    for data in candidates:
         if not data:
             continue
+        if isinstance(data, dict) and isinstance(data.get("groups"), list):
+            for grp in data["groups"]:
+                if isinstance(grp, dict) and isinstance(grp.get("standings"), list) and grp["standings"]:
+                    raw_rows.extend([x for x in grp["standings"] if isinstance(x, dict)])
+                    break
+        if not raw_rows:
+            raw_rows = extract_items(data, ("rows", "table"))
+        if raw_rows:
+            break
 
-        groups: List[Any] = []
-        if isinstance(data, dict):
-            groups = data.get("groups") or data.get("data") or []
-        elif isinstance(data, list):
-            groups = data
+    rows: List[Dict[str, Any]] = []
+    for idx, item in enumerate(raw_rows):
+        t_obj = item.get("team") if isinstance(item.get("team"), dict) else {}
+        tot = item.get("total") if isinstance(item.get("total"), dict) else (
+            item.get("overall") if isinstance(item.get("overall"), dict) else item
+        )
 
-        standings_raw: List[Dict[str, Any]] = []
-        for grp in groups:
-            if isinstance(grp, dict) and isinstance(grp.get("standings"), list) and grp["standings"]:
-                standings_raw.extend(grp["standings"])
-                break
-            if isinstance(grp, dict) and ("team" in grp or "teamName" in grp):
-                standings_raw.append(grp)
-
-        if not standings_raw:
+        tname = str(
+            t_obj.get("name")
+            or t_obj.get("shortName")
+            or item.get("teamName")
+            or item.get("name")
+            or ""
+        ).strip()
+        if not tname:
             continue
 
-        rows: List[Dict[str, Any]] = []
-        for idx, item in enumerate(standings_raw):
-            if not isinstance(item, dict):
-                continue
-            team_obj = item.get("team") if isinstance(item.get("team"), dict) else {}
-            tot = item.get("total") if isinstance(item.get("total"), dict) else item
+        pg = int(to_num(tot.get("played") or tot.get("games") or tot.get("matches") or item.get("played")))
+        v = int(to_num(tot.get("win") or tot.get("wins") or item.get("win")))
+        p = int(to_num(tot.get("draw") or tot.get("draws") or item.get("draw")))
+        s = int(to_num(tot.get("lose") or tot.get("loses") or tot.get("losses") or item.get("lose")))
+        gf = int(to_num(tot.get("goalsFor") or tot.get("scoredGoals") or tot.get("gf") or item.get("goalsFor")))
+        gs = int(to_num(tot.get("goalsAgainst") or tot.get("receivedGoals") or tot.get("gs") or item.get("goalsAgainst")))
+        dr = int(to_num(item.get("goalDifference") if item.get("goalDifference") is not None else (gf - gs)))
+        pt = int(to_num(item.get("points") if item.get("points") is not None else (v * 3 + p)))
 
-            tname = str(team_obj.get("name") or item.get("teamName") or "").strip()
-            if not tname:
-                continue
+        form_raw = item.get("form")
+        if isinstance(form_raw, list):
+            form_str = "-".join(str(x) for x in form_raw if x)
+        else:
+            form_str = str(form_raw or "-")
 
-            pg = int(to_num(tot.get("games") or item.get("played") or item.get("matches")))
-            v = int(to_num(tot.get("wins") or item.get("win")))
-            p = int(to_num(tot.get("draws") or item.get("draw")))
-            s = int(to_num(tot.get("loses") or tot.get("losses") or item.get("lose")))
-            gf = int(to_num(tot.get("scoredGoals") or item.get("goalsFor")))
-            gs = int(to_num(tot.get("receivedGoals") or item.get("goalsAgainst")))
-            dr = gf - gs
-            pt = int(to_num(item.get("points") if item.get("points") is not None else (v * 3 + p)))
+        rows.append(
+            {
+                "Pos": int(to_num(item.get("position") or item.get("rank"))) or (idx + 1),
+                "team_id": str(t_obj.get("id") or item.get("teamId") or idx + 1),
+                "Squadra": tname,
+                "PG": pg,
+                "V": v,
+                "P": p,
+                "S": s,
+                "GF": gf,
+                "GS": gs,
+                "DR": dr,
+                "Pt": pt,
+                "PPG": round(pt / pg, 2) if pg > 0 else 0.0,
+                "Media GF": round(gf / pg, 2) if pg > 0 else 0.0,
+                "Media GS": round(gs / pg, 2) if pg > 0 else 0.0,
+                "Forma": form_str or "-",
+            }
+        )
 
-            rows.append(
-                {
-                    "Pos": int(to_num(item.get("position"))) or (idx + 1),
-                    "team_id": str(team_obj.get("id") or idx + 1),
-                    "Squadra": tname,
-                    "PG": pg,
-                    "V": v,
-                    "P": p,
-                    "S": s,
-                    "GF": gf,
-                    "GS": gs,
-                    "DR": dr,
-                    "Pt": pt,
-                    "PPG": round(pt / pg, 2) if pg > 0 else 0.0,
-                    "Media GF": round(gf / pg, 2) if pg > 0 else 0.0,
-                    "Media GS": round(gs / pg, 2) if pg > 0 else 0.0,
-                    "Forma": str(item.get("form") or "-"),
-                }
-            )
-
-        if rows:
-            rows.sort(key=lambda r: r["Pos"])
-            return rows
-
-    return []
+    rows.sort(key=lambda r: r["Pos"])
+    return rows
 
 
-def fetch_real_players_for_team(team_id: str, league_id: Optional[int], season: Any) -> List[Dict[str, Any]]:
-    if not team_id or not str(team_id).isdigit():
-        return []
+def normalize_role(pos_val: Any) -> str:
+    s = str(pos_val or "").strip().upper()
+    if not s or s == "-":
+        return "-"
+    if "GOAL" in s or s in ("G", "GK"):
+        return "G"
+    if "DEF" in s or s in ("D", "CB", "LB", "RB", "LWB", "RWB"):
+        return "D"
+    if "MID" in s or s in ("M", "CM", "CDM", "CAM", "LM", "RM"):
+        return "M"
+    if "ATT" in s or "FORW" in s or "STRIK" in s or "WING" in s or s in ("F", "FW", "ST", "CF", "LW", "RW"):
+        return "F"
+    return s[:1]
 
-    candidates_paths = [
-        (f"/teams/{team_id}/players", {"season": season}),
-        ("/players", {"teamId": int(team_id), "season": season, "limit": 50}),
-        ("/players/statistics", {"teamId": int(team_id), "leagueId": league_id, "season": season, "limit": 50}),
-    ]
 
-    for path, params in candidates_paths:
-        clean_params = {k: v for k, v in params.items() if v is not None}
-        data = hl_get(path, params=clean_params)
-        raw_list: List[Any] = []
-        if isinstance(data, list):
-            raw_list = data
-        elif isinstance(data, dict):
-            raw_list = data.get("data") or data.get("players") or []
+def parse_player_row(entry: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+    pl = entry.get("player") if isinstance(entry.get("player"), dict) else entry
+    st = entry.get("statistics") if isinstance(entry.get("statistics"), dict) else (
+        entry.get("stats") if isinstance(entry.get("stats"), dict) else entry
+    )
+    pname = str(pl.get("name") or pl.get("fullName") or pl.get("shortName") or entry.get("playerName") or "").strip()
+    if not pname:
+        return None
 
-        if not raw_list:
+    return {
+        "Giocatore": pname,
+        "Ruolo": normalize_role(pl.get("position") or entry.get("position") or st.get("position")),
+        "PG": int(to_num(st.get("appearances") or st.get("games") or st.get("matches") or st.get("played"))),
+        "Minuti": int(to_num(st.get("minutesPlayed") or st.get("minutes") or st.get("mins"))),
+        "Gol": int(to_num(st.get("goals") or st.get("scoredGoals") or entry.get("goals"))),
+        "Assist": int(to_num(st.get("assists") or entry.get("assists"))),
+        "Tiri Tot.": int(to_num(st.get("totalShots") or st.get("shots"))),
+        "Tiri Porta": int(to_num(st.get("shotsOnTarget"))),
+        "Gialli": int(to_num(st.get("yellowCards") or st.get("yellow"))),
+        "Rossi": int(to_num(st.get("redCards") or st.get("red"))),
+        "Gol Subiti GK": int(to_num(st.get("goalsConceded") or st.get("receivedGoals"))),
+        "Parate": int(to_num(st.get("saves"))),
+    }
+
+
+def fetch_squads_from_goal(league_id: int, standings: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
+    squads_by_team_id: Dict[str, List[Dict[str, Any]]] = {}
+
+    for row in standings:
+        tid = str(row.get("team_id") or "").strip()
+        if not tid.isdigit():
             continue
+        team_payload = goal_get(f"/teams/{tid}")
+        raw_players = extract_items(team_payload, ("squad", "roster"))
+        parsed_list: List[Dict[str, Any]] = []
+        for p_item in raw_players:
+            p_row = parse_player_row(p_item)
+            if p_row:
+                parsed_list.append(p_row)
+        if parsed_list:
+            parsed_list.sort(key=lambda r: (r["Gol"], r["Assist"], r["Minuti"], r["PG"]), reverse=True)
+            squads_by_team_id[tid] = parsed_list
 
-        parsed: List[Dict[str, Any]] = []
-        for entry in raw_list:
-            if not isinstance(entry, dict):
-                continue
-            pl = entry.get("player") if isinstance(entry.get("player"), dict) else entry
-            st = entry.get("statistics") if isinstance(entry.get("statistics"), dict) else entry
+    scorers_payload = goal_get(f"/leagues/{league_id}/top-scorers")
+    for s_item in extract_items(scorers_payload, ("topScorers",)):
+        t_obj = s_item.get("team") if isinstance(s_item.get("team"), dict) else {}
+        tid = str(t_obj.get("id") or s_item.get("teamId") or "").strip()
+        s_row = parse_player_row(s_item)
+        if tid and s_row and tid in squads_by_team_id:
+            existing_names = {norm_text(x["Giocatore"]) for x in squads_by_team_id[tid]}
+            if norm_text(s_row["Giocatore"]) not in existing_names:
+                squads_by_team_id[tid].append(s_row)
+                squads_by_team_id[tid].sort(key=lambda r: (r["Gol"], r["Assist"], r["Minuti"], r["PG"]), reverse=True)
 
-            pname = str(pl.get("name") or pl.get("fullName") or pl.get("shortName") or "").strip()
-            if not pname:
-                continue
-
-            pos_raw = str(pl.get("position") or entry.get("position") or "-").upper()
-            if "GOAL" in pos_raw or pos_raw in ("G", "GK"):
-                role = "G"
-            elif "DEF" in pos_raw or pos_raw in ("D", "CB", "LB", "RB"):
-                role = "D"
-            elif "MID" in pos_raw or pos_raw in ("M", "CM", "CDM", "CAM"):
-                role = "M"
-            elif "ATT" in pos_raw or "FORW" in pos_raw or pos_raw in ("F", "FW", "ST", "LW", "RW"):
-                role = "F"
-            else:
-                role = pos_raw[:1] if pos_raw and pos_raw != "-" else "-"
-
-            parsed.append(
-                {
-                    "Giocatore": pname,
-                    "Ruolo": role,
-                    "PG": int(to_num(st.get("appearances") or st.get("games") or st.get("matches"))),
-                    "Minuti": int(to_num(st.get("minutesPlayed") or st.get("minutes"))),
-                    "Gol": int(to_num(st.get("goals") or st.get("scoredGoals"))),
-                    "Assist": int(to_num(st.get("assists"))),
-                    "Tiri Tot.": int(to_num(st.get("totalShots") or st.get("shots"))),
-                    "Tiri Porta": int(to_num(st.get("shotsOnTarget"))),
-                    "Gialli": int(to_num(st.get("yellowCards"))),
-                    "Rossi": int(to_num(st.get("redCards"))),
-                    "Gol Subiti GK": int(to_num(st.get("goalsConceded") or st.get("receivedGoals"))),
-                    "Parate": int(to_num(st.get("saves"))),
-                }
-            )
-
-        if parsed:
-            parsed.sort(key=lambda r: (r["Gol"], r["Assist"], r["Minuti"], r["PG"]), reverse=True)
-            return parsed
-
-    return []
+    result: Dict[str, List[Dict[str, Any]]] = {}
+    for row in standings:
+        tname = str(row.get("Squadra") or "").strip()
+        tid = str(row.get("team_id") or "").strip()
+        if tname and tid in squads_by_team_id:
+            result[norm_text(tname)] = squads_by_team_id[tid]
+    return result
 
 
 def main() -> None:
@@ -267,45 +273,36 @@ def main() -> None:
 
     competitions_out: Dict[str, Any] = dict(existing.get("competitions") or {})
 
-    leagues_data = hl_get("/leagues", params={"limit": 100, "offset": 0})
-    leagues_items: List[Dict[str, Any]] = []
-    if isinstance(leagues_data, list):
-        leagues_items = leagues_data
-    elif isinstance(leagues_data, dict):
-        leagues_items = leagues_data.get("data") or leagues_data.get("leagues") or []
+    leagues_payload = goal_get("/leagues", params={"limit": 100, "offset": 0}) or goal_get("/leagues")
+    leagues_items = extract_items(leagues_payload)
 
     for comp in COMPETITIONS_CFG:
         comp_key = comp["key"]
         prev_comp = competitions_out.get(comp_key) if isinstance(competitions_out.get(comp_key), dict) else {}
-        lid, season = resolve_league_and_season(leagues_items, comp["search_names"], comp["country"])
+        lid = resolve_league_id(leagues_items, comp["search_names"], comp["country"])
 
         standings: List[Dict[str, Any]] = []
         if lid is not None:
-            standings = fetch_real_standings(lid, season)
+            standings = fetch_standings_from_goal(lid)
 
         if not standings and prev_comp.get("standings"):
             standings = prev_comp["standings"]
 
         squads: Dict[str, List[Dict[str, Any]]] = {}
-        for row in standings:
-            tname = str(row.get("Squadra") or "").strip()
-            tid = str(row.get("team_id") or "").strip()
-            if not tname:
-                continue
-            real_pl = fetch_real_players_for_team(tid, lid, season)
-            if real_pl:
-                squads[norm_text(tname)] = real_pl
+        if lid is not None and standings:
+            squads = fetch_squads_from_goal(lid, standings)
+        if not squads and isinstance(prev_comp.get("squads"), dict):
+            squads = prev_comp["squads"]
 
         competitions_out[comp_key] = {
             "name": comp["name"],
             "country": comp["country"],
             "league_id": lid,
-            "season": season,
             "updated_at": now_rome,
             "standings": standings,
             "squads": squads,
         }
-        print(f"[{comp_key}] league_id={lid} season={season} -> squadre={len(standings)} | rose_reali={len(squads)}")
+        print(f"[{comp_key}] league_id={lid} -> squadre={len(standings)} | rose={len(squads)}")
 
     OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUT_FILE.write_text(
