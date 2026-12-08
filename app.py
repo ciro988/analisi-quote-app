@@ -498,7 +498,7 @@ class APIError(Exception):
     pass
 
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=600, show_spinner=False)
 def sportapi_get(path: str, params_json: str = "{}", api_key: str = "", sync_tick: int = 0) -> dict:
     if not api_key:
         raise APIError("Chiave SPORTAPI_KEY non configurata nei Secrets.")
@@ -549,8 +549,11 @@ def sportapi_get(path: str, params_json: str = "{}", api_key: str = "", sync_tic
     raise APIError(last_err)
 
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=1800, show_spinner=False)
 def hl_get(path: str, params_json: str = "{}", api_key: str = "", rapid_key: str = "", sync_tick: int = 0) -> dict:
+    today_key = datetime.now(ROME_TZ).date().isoformat()
+    if st.session_state.get("qr_hl_429_date") == today_key:
+        raise APIError("Highlightly ha raggiunto il limite giornaliero: chiamate sospese fino al reset della quota.")
     if not api_key and not rapid_key:
         raise APIError("Chiave Highlightly non configurata nei Secrets.")
     params = json.loads(params_json) if params_json else {}
@@ -571,6 +574,8 @@ def hl_get(path: str, params_json: str = "{}", api_key: str = "", rapid_key: str
             if isinstance(payload, list):
                 return {"data": payload}
         snippet = re.sub(r"\s+", " ", (resp.text or "")[:100]).strip()
+        if resp.status_code == 429:
+            st.session_state["qr_hl_429_date"] = today_key
         err_msg = f"Highlightly HTTP {resp.status_code} su {clean_path}: {snippet}"
         _record_diag(err_msg)
         raise APIError(err_msg)
@@ -598,7 +603,7 @@ def football_charts_league_code(country: str, league_name: str) -> str:
     return mapping.get((c, l), "")
 
 
-@st.cache_data(ttl=900, show_spinner=False)
+@st.cache_data(ttl=1800, show_spinner=False)
 def football_charts_csv(league_code: str, resource: str, season_label: str = "", api_key: str = "", sync_tick: int = 0) -> List[Dict[str, Any]]:
     """Read Football Charts JSON (preferred) or CSV, normalizing both to row dictionaries."""
     if not league_code or resource not in ("table", "fixtures", "results"):
@@ -978,7 +983,7 @@ def _season_candidates(season_year: int, season_label: str) -> List[Any]:
     return [season_year, season_label, dash_lbl, full_dash, season_year - 1]
 
 
-@st.cache_data(ttl=300, show_spinner=False)
+@st.cache_data(ttl=3600, show_spinner=False)
 def resolve_league(
     country: str,
     league_name: str,
@@ -1207,7 +1212,7 @@ def get_m_status(match: dict) -> str:
     return "Programmata"
 
 
-@st.cache_data(ttl=180, show_spinner=False)
+@st.cache_data(ttl=300, show_spinner=False)
 def api_football_fixture_odds(fixture_id: int, api_key: str = "", cache_buster: int = 0) -> List[Dict[str, Any]]:
     """Quote pre-match/live restituite dal piano API-Football disponibile."""
     if not fixture_id or not api_key:
@@ -1349,7 +1354,7 @@ def generate_bet_combination(candidates: List[Dict[str, Any]], stake: float, des
     return best
 
 
-@st.cache_data(ttl=90, show_spinner=False)
+@st.cache_data(ttl=120, show_spinner=False)
 def load_odds_api(sport_key: str, odds_key: str, sync_tick: int = 0) -> list[dict]:
     if not odds_key or not sport_key:
         return []
@@ -1432,7 +1437,7 @@ def _seed_fallback_matches(league_name: str, today_dt: Any, season_start_iso: st
     return out
 
 
-@st.cache_data(ttl=90, show_spinner=False)
+@st.cache_data(ttl=180, show_spinner=False)
 def load_matches_merged(
     league_id: Any,
     league_name: str,
@@ -2060,7 +2065,7 @@ def _season_matches_expected(api_season_val: Any, expected_year: int, expected_l
     return expected_label in s or str(expected_year) in s or str(expected_year - 1) in s
 
 
-@st.cache_data(ttl=60, show_spinner=False)
+@st.cache_data(ttl=600, show_spinner=False)
 def load_standings_sportapi(
     league_id: Any,
     league_slug: str,
@@ -2335,7 +2340,7 @@ def _ensure_player_entry(
     return acc
 
 
-@st.cache_data(ttl=90, show_spinner=False)
+@st.cache_data(ttl=600, show_spinner=False)
 def get_team_full_sportapi_data(
     team_id: str,
     team_name_lbl: str,
@@ -2641,7 +2646,11 @@ with st.sidebar:
         st.write("SportAPI:", "⛔ 401 Bloccata (fallback attivo)")
     else:
         st.write("SportAPI:", "✅ Attiva" if SPORTAPI_KEY else "⚠️ Mancante")
-    st.write("Highlightly:", "✅ Attiva" if (HIGHLIGHTLY_API_KEY or RAPIDAPI_KEY) else "⚠️ Mancante")
+    hl_limited_today = st.session_state.get("qr_hl_429_date") == datetime.now(ROME_TZ).date().isoformat()
+    if hl_limited_today:
+        st.write("Highlightly:", "⛔ Limite giornaliero raggiunto (richieste sospese)")
+    else:
+        st.write("Highlightly:", "✅ Chiave configurata" if (HIGHLIGHTLY_API_KEY or RAPIDAPI_KEY) else "⚠️ Mancante")
     st.write("API-Football:", "✅ Chiave configurata" if API_FOOTBALL_KEY else "⚠️ Mancante")
     st.write("Football Charts:", "✅ Chiave configurata" if FOOTBALL_CHARTS_API_KEY else "⚠️ Senza chiave (limite ridotto)")
     st.write("The Odds API:", "✅ Attiva" if ODDS_API_KEY else "⚠️ Mancante")
@@ -2705,7 +2714,7 @@ with c1:
 sync_tick_val = int(st.session_state.get("qr_sync_tick", 0))
 _, t_country, t_league, default_slug, odds_key = next(x for x in COMPETITIONS if x[0] == sel_comp)
 lg_info = resolve_league(
-    t_country, t_league, default_slug, SPORTAPI_KEY, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY, sync_tick_val, skip_sportapi=skip_sa
+    t_country, t_league, default_slug, SPORTAPI_KEY, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY, 0, skip_sportapi=skip_sa
 )
 skip_sa = _is_sportapi_unauthorized_blocked()
 lg_id = lg_info.get("id")
@@ -2714,7 +2723,7 @@ lg_season = int(lg_info.get("season") or cur_yr_init)
 lg_season_label = str(lg_info.get("season_label") or cur_lbl_init)
 lg_season_start_iso = str(lg_info.get("season_start_iso") or cur_start_init)
 
-odds_events = load_odds_api(odds_key, ODDS_API_KEY, sync_tick_val)
+odds_events = load_odds_api(odds_key, ODDS_API_KEY, 0)
 all_matches = load_matches_merged(
     lg_id,
     lg_info.get("name") or t_league,
@@ -2726,7 +2735,7 @@ all_matches = load_matches_merged(
     SPORTAPI_KEY,
     HIGHLIGHTLY_API_KEY,
     RAPIDAPI_KEY,
-    sync_tick_val,
+    0,
     skip_sportapi=skip_sa,
     football_charts_key=FOOTBALL_CHARTS_API_KEY,
     football_charts_code=football_charts_league_code(t_country, t_league),
@@ -2762,7 +2771,7 @@ try:
         rapid_key=RAPIDAPI_KEY,
         fallback_matches_json=played_fb_json,
         fallback_teams_json=json.dumps(teams_pairs_all[:100], default=str),
-        sync_tick=sync_tick_val,
+        sync_tick=0,
         skip_sportapi=skip_sa,
         api_football_key=API_FOOTBALL_KEY,
         api_country=t_country,
@@ -2832,7 +2841,7 @@ selected_fixture_id = int(to_num(selected_match_data.get("_api_football_fixture_
 
 h_prev, h_logs, h_squad, h_venue = get_team_full_sportapi_data(
     hid, hn, lg_id, lg_info.get("name") or t_league, lg_season, lg_season_start_iso,
-    SPORTAPI_KEY, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY, fallback_matches_json=played_fb_json, sync_tick=sync_tick_val, skip_sportapi=skip_sa,
+    SPORTAPI_KEY, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY, fallback_matches_json=played_fb_json, sync_tick=0, skip_sportapi=skip_sa,
     api_football_key=API_FOOTBALL_KEY, api_country=t_country,
     api_football_team_id=int(to_num(next((r.get("team_id") for r in standings_rows if isinstance(r, dict) and team_matches_filter(r.get("Squadra") or "", str(r.get("team_id") or ""), hn, hid) and str(r.get("team_id") or "").isdigit()), 0))),
 )
@@ -2845,7 +2854,7 @@ a_prev, a_logs, a_squad, a_venue = get_team_full_sportapi_data(
 
 # Quote: usiamo l'endpoint gratuito API-Football già configurato.
 if selected_fixture_id and API_FOOTBALL_KEY:
-    api_odds_rows = api_football_fixture_odds(selected_fixture_id, API_FOOTBALL_KEY, sync_tick_val)
+    api_odds_rows = api_football_fixture_odds(selected_fixture_id, API_FOOTBALL_KEY, 0)
     if api_odds_rows:
         sisal_rows = [row for row in api_odds_rows if "sisal" in norm_text(row.get("Bookmaker", ""))]
         if sisal_rows:
@@ -3280,7 +3289,7 @@ elif selected_section == "Generatore Scommessa":
                     continue
                 checked_matches += 1
                 try:
-                    fixture_odds = api_football_fixture_odds(fixture_id, API_FOOTBALL_KEY, sync_tick_val)
+                    fixture_odds = api_football_fixture_odds(fixture_id, API_FOOTBALL_KEY, 0)
                 except Exception as exc:
                     fixture_odds = []
                     _record_diag(f"Generatore quote fixture {fixture_id}: {exc}")
