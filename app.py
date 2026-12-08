@@ -296,6 +296,56 @@ st.markdown(
             color: #f7fbff !important;
             -webkit-text-fill-color: #f7fbff !important;
         }
+
+
+        /* WINPULSE mobile sportsbook home: layout sportivo e leggibile */
+        .qr-banner {
+            min-height:150px!important;display:flex!important;align-items:center!important;
+            padding:18px 20px!important;
+            background:radial-gradient(circle at 85% 15%,rgba(0,214,164,.22),transparent 30%),
+                       linear-gradient(112deg,#061321 0%,#0b2940 62%,#075449 100%)!important;
+            border:1px solid #1c5961!important;border-radius:18px!important;
+        }
+        .qr-badge {background:#063b39!important;color:#79f2ce!important;border-color:#167b69!important;}
+        .qr-sub {color:#c6d8e8!important;}
+        .wp-match-hero {
+            margin:12px 0 18px;padding:17px 18px 14px;border-radius:17px;
+            border:1px solid #29465f;background:linear-gradient(135deg,#10263b,#0a1929 72%);
+            box-shadow:0 12px 28px rgba(0,0,0,.24);color:#f5f9ff;
+        }
+        .wp-match-kicker {color:#67e8bd;font-size:.72rem;font-weight:900;letter-spacing:.09em;text-transform:uppercase;margin-bottom:14px;}
+        .wp-match-teams {display:grid;grid-template-columns:1fr 44px 1fr;align-items:center;gap:8px;}
+        .wp-match-team {min-width:0;display:flex;flex-direction:column;gap:5px;}
+        .wp-match-team strong {color:#fff;font-size:clamp(1rem,3vw,1.35rem);font-weight:900;overflow-wrap:anywhere;}
+        .wp-match-away {text-align:right;align-items:flex-end;}
+        .wp-team-side {color:#8da8c0;font-size:.66rem;font-weight:800;letter-spacing:.1em;}
+        .wp-match-versus {color:#62e8bd;font-weight:950;text-align:center;font-size:.85rem;}
+        .wp-match-meta {border-top:1px solid #294158;margin-top:14px;padding-top:11px;color:#b8cadd;font-size:.8rem;font-weight:700;}
+        .wp-match-meta span {color:#4e718c;padding:0 5px;}
+        .qr-box {padding:16px!important;}
+        div[data-testid="stRadio"] > div {display:flex!important;flex-wrap:wrap!important;gap:8px!important;}
+        div[data-testid="stRadio"] label {
+            flex:1 1 auto!important;justify-content:center!important;min-height:42px!important;
+            text-align:center!important;background:#11283d!important;border:1px solid #34516b!important;
+            border-radius:11px!important;padding:9px 12px!important;
+        }
+        div[data-testid="stRadio"] label p {color:#dce9f5!important;font-weight:800!important;}
+        div[data-testid="stRadio"] label:has(input:checked) {background:linear-gradient(120deg,#00a887,#35d6a5)!important;border-color:#35d6a5!important;}
+        div[data-testid="stRadio"] label:has(input:checked) p {color:#041b18!important;}
+        @media(max-width:700px) {
+            .block-container {padding-top:.35rem!important;padding-left:.55rem!important;padding-right:.55rem!important;}
+            .qr-banner {min-height:125px!important;padding:15px!important;border-radius:14px!important;}
+            .qr-title {font-size:1.75rem!important;}
+            .qr-sub {font-size:.8rem!important;line-height:1.4!important;}
+            .qr-box {padding:12px!important;border-radius:14px!important;}
+            .qr-box-title {font-size:.92rem!important;}
+            div[data-testid="stRadio"] > div {gap:6px!important;}
+            div[data-testid="stRadio"] label {flex:1 1 calc(50% - 6px)!important;min-height:44px!important;padding:8px 6px!important;}
+            .wp-match-hero {padding:14px!important;margin:9px 0 14px!important;}
+            .wp-match-meta {font-size:.73rem!important;}
+            div[data-testid="stSelectbox"] label {font-size:.72rem!important;}
+            .stButton>button {min-height:46px!important;}
+        }
     </style>
     """,
     unsafe_allow_html=True,
