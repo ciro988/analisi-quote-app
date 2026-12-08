@@ -12,6 +12,7 @@ import pandas as pd
 import requests
 import streamlit as st
 from groq import Groq
+from prediction_engine import market_recommendation, shortlist_matches
 
 # ==============================================================================
 # 1. CONFIGURAZIONE PAGINA & STILE QUOTARADAR
@@ -558,11 +559,17 @@ def api_football_resolve_league(country: str, league_name: str, season: int, api
 
 
 @st.cache_data(ttl=86400, show_spinner=False)
-def api_football_resolve_team(team_name: str, api_key: str = "") -> int:
+def api_football_resolve_team(team_name: str, api_key: str = "", league_id: int = 0, season: int = 0) -> int:
+    """Resolve the team inside the requested competition/season to avoid same-name collisions."""
     if not api_key or not team_name:
         return 0
     try:
-        payload = api_football_get("teams", json.dumps({"search": team_name}), api_key)
+        params: Dict[str, Any] = {"search": team_name}
+        if league_id:
+            params["league"] = int(league_id)
+        if season:
+            params["season"] = int(season)
+        payload = api_football_get("teams", json.dumps(params), api_key)
         rows = payload.get("response") or []
         want = norm_text(team_name)
         candidates = []
@@ -573,7 +580,8 @@ def api_football_resolve_team(team_name: str, api_key: str = "") -> int:
             if score:
                 candidates.append((score, int(team.get("id") or 0)))
         return max(candidates)[1] if candidates else 0
-    except Exception:
+    except Exception as exc:
+        _record_diag(f"API-Football risoluzione squadra {team_name}: {exc}")
         return 0
 
 
@@ -610,13 +618,27 @@ def _api_football_standings_rows(country: str, league_name: str, season: int, ap
 
 def _api_football_player_rows(team_name: str, league_name: str, country: str, season: int, api_key: str) -> List[Dict[str, Any]]:
     league_id = api_football_resolve_league(country, league_name, season, api_key)
-    team_id = api_football_resolve_team(team_name, api_key)
+    team_id = api_football_resolve_team(team_name, api_key, league_id, season)
     if not league_id or not team_id:
         return []
-    payload = api_football_get("players", json.dumps({"team": team_id, "league": league_id, "season": int(season), "page": 1}), api_key)
     out: List[Dict[str, Any]] = []
-    for item in payload.get("response") or []:
+    # API-Football paginates player statistics; retrieve all pages (bounded for safety).
+    first_payload = api_football_get("players", json.dumps({"team": team_id, "league": league_id, "season": int(season), "page": 1}), api_key)
+    total_pages = min(10, max(1, int(to_num((first_payload.get("paging") or {}).get("total")))))
+    player_items = list(first_payload.get("response") or [])
+    for page_no in range(2, total_pages + 1):
+        page_payload = api_football_get("players", json.dumps({"team": team_id, "league": league_id, "season": int(season), "page": page_no}), api_key)
+        page_items = page_payload.get("response") or []
+        if not page_items:
+            break
+        player_items.extend(page_items)
+    seen_players = set()
+    for item in player_items:
         player = item.get("player") or {}
+        player_id = str(player.get("id") or player.get("name") or "")
+        if player_id in seen_players:
+            continue
+        seen_players.add(player_id)
         stats_list = item.get("statistics") or []
         stats = stats_list[0] if stats_list else {}
         games = stats.get("games") or {}
@@ -1899,13 +1921,13 @@ def get_team_full_sportapi_data(
                 "Dove": "Casa" if is_home else "Trasferta",
                 "Risultato": sc_str,
                 "Esito": esito_str,
-                "Tiri Tot.": 0,
-                "Tiri Porta": 0,
-                "Gialli": 0,
-                "Rossi": 0,
-                "Falli": 0,
-                "Contrasti": 0,
-                "Parate": 0,
+                "Tiri Tot.": None,
+                "Tiri Porta": None,
+                "Gialli": None,
+                "Rossi": None,
+                "Falli": None,
+                "Contrasti": None,
+                "Parate": None,
             }
         )
 
@@ -1937,307 +1959,33 @@ def compute_season_market_pick(
     h_stand: Dict[str, Any],
     a_stand: Dict[str, Any],
 ) -> Dict[str, Any]:
-    pg_h = max(1.0, to_num(h_stand.get("PG")) or float(len(h_prev) or 5))
-    pg_a = max(1.0, to_num(a_stand.get("PG")) or float(len(a_prev) or 5))
-
-    gf_h_season = to_num(h_stand.get("GF"))
-    gs_h_season = to_num(h_stand.get("GS"))
-    gf_a_season = to_num(a_stand.get("GF"))
-    gs_a_season = to_num(a_stand.get("GS"))
-    pt_h_season = to_num(h_stand.get("Pt"))
-    pt_a_season = to_num(a_stand.get("Pt"))
-    pos_h = int(to_num(h_stand.get("Pos"))) or 0
-    pos_a = int(to_num(a_stand.get("Pos"))) or 0
-
-    if gf_h_season == 0 and h_prev:
-        for m in h_prev:
-            tup = parse_score_tuple(m.get("Risultato", ""))
-            if tup:
-                is_h_row = str(m.get("Dove", "")) == "Casa"
-                gf_h_season += tup[0] if is_h_row else tup[1]
-                gs_h_season += tup[1] if is_h_row else tup[0]
-
-    if gf_a_season == 0 and a_prev:
-        for m in a_prev:
-            tup = parse_score_tuple(m.get("Risultato", ""))
-            if tup:
-                is_h_row = str(m.get("Dove", "")) == "Casa"
-                gf_a_season += tup[0] if is_h_row else tup[1]
-                gs_a_season += tup[1] if is_h_row else tup[0]
-
-    avg_gf_h = gf_h_season / pg_h
-    avg_gs_h = gs_h_season / pg_h
-    avg_gf_a = gf_a_season / pg_a
-    avg_gs_a = gs_a_season / pg_a
-    ppg_h = pt_h_season / pg_h if pt_h_season > 0 else (avg_gf_h * 0.9)
-    ppg_a = pt_a_season / pg_a if pt_a_season > 0 else (avg_gf_a * 0.9)
-    exp_goals = avg_gf_h + avg_gf_a
-
-    n_ph = max(1.0, float(len(h_prev)))
-    n_pa = max(1.0, float(len(a_prev)))
-    avg_shots_h = sum(to_num(x.get("Tiri Tot.")) for x in h_prev) / n_ph if h_prev else 12.0
-    avg_shots_a = sum(to_num(x.get("Tiri Tot.")) for x in a_prev) / n_pa if a_prev else 11.0
-    avg_sot_h = sum(to_num(x.get("Tiri Porta")) for x in h_prev) / n_ph if h_prev else 4.0
-    avg_sot_a = sum(to_num(x.get("Tiri Porta")) for x in a_prev) / n_pa if a_prev else 3.5
-    avg_cards_a = sum(to_num(x.get("Gialli")) + to_num(x.get("Rossi")) for x in a_prev) / n_pa if a_prev else 1.8
-
-    pow_h = max(0.35, (avg_gf_h + avg_gs_a) * 0.65 + ppg_h * 0.55 + 0.25)
-    pow_a = max(0.35, (avg_gf_a + avg_gs_h) * 0.65 + ppg_a * 0.55)
-    pow_x = max(0.45, 1.35 - abs(pow_h - pow_a) * 0.35)
-    tot_pow = pow_h + pow_x + pow_a
-
-    p1 = round((pow_h / tot_pow) * 100.0, 1)
-    px = round((pow_x / tot_pow) * 100.0, 1)
-    p2 = round(max(5.0, 100.0 - p1 - px), 1)
-
-    top_h = h_squad[0] if h_squad else {"Giocatore": "Dati giocatori non disponibili", "PG": 0, "Gol": 0, "Assist": 0, "Tiri Tot.": 0, "Tiri Porta": 0, "Gialli": 0, "Rossi": 0, "Falli Fatti": 0, "Falli Subiti": 0, "Contrasti": 0, "Minuti": 0}
-    top_a = a_squad[0] if a_squad else {"Giocatore": "Dati giocatori non disponibili", "PG": 0, "Gol": 0, "Assist": 0, "Tiri Tot.": 0, "Tiri Porta": 0, "Gialli": 0, "Rossi": 0, "Falli Fatti": 0, "Falli Subiti": 0, "Contrasti": 0, "Minuti": 0}
-    t_pg_h = max(1.0, to_num(top_h.get("PG")))
-    t_pg_a = max(1.0, to_num(top_a.get("PG")))
-
-    pos_h_lbl = f"#{pos_h}" if pos_h > 0 else "N/D"
-    pos_a_lbl = f"#{pos_a}" if pos_a > 0 else "N/D"
-    ref_stagione = (
-        f"Classifica & campionato: {hn} ({pos_h_lbl}, {int(pt_h_season)} pt, {int(pg_h)} PG, {int(gf_h_season)} GF / {int(gs_h_season)} GS, media {avg_gf_h:.2f} gol/PG) "
-        f"vs {an} ({pos_a_lbl}, {int(pt_a_season)} pt, {int(pg_a)} PG, {int(gf_a_season)} GF / {int(gs_a_season)} GS, media {avg_gf_a:.2f} gol/PG)."
-    )
-
-    m = market_name
-
-    if m == "Esito Finale 1X2":
-        pick = f"1 ({hn})" if p1 >= p2 else f"2 ({an})"
-        prob = max(p1, p2)
-    elif m == "Esito 1° Tempo 1X2":
-        pick = "X 1° Tempo" if px >= max(p1 * 0.85, p2 * 0.85) else (f"1 1° Tempo ({hn})" if p1 >= p2 else f"2 1° Tempo ({an})")
-        prob = round(min(72.0, max(28.0, max(p1, p2) * 0.78)), 1)
-    elif m == "Esito 2° Tempo 1X2":
-        pick = f"1 2° Tempo ({hn})" if p1 >= p2 else f"2 2° Tempo ({an})"
-        prob = round(min(70.0, max(28.0, max(p1, p2) * 0.80)), 1)
-    elif m == "Doppia Chance (1X, 12, X2)":
-        pick = "1X" if p1 >= p2 else "X2"
-        prob = round(min(92.0, (p1 + px) if p1 >= p2 else (px + p2)), 1)
-    elif m == "Doppia Chance 1° Tempo":
-        pick = "1X 1°T" if p1 >= p2 else "X2 1°T"
-        prob = round(min(89.0, ((p1 + px) if p1 >= p2 else (px + p2)) * 0.94), 1)
-    elif m == "Doppia Chance 2° Tempo":
-        pick = "1X 2°T" if p1 >= p2 else "X2 2°T"
-        prob = round(min(89.0, ((p1 + px) if p1 >= p2 else (px + p2)) * 0.94), 1)
-    elif m == "Under/Over":
-        pick = "Over 1.5 Gol" if exp_goals < 2.65 else "Over 2.5 Gol"
-        prob = round(min(91.0, max(48.0, (52.0 + exp_goals * 11.0) if exp_goals < 2.65 else (28.0 + exp_goals * 11.5))), 1)
-    elif m == "Under/Over 1° Tempo":
-        pick = "Over 0.5 Gol 1°T" if exp_goals >= 1.8 else "Under 1.5 Gol 1°T"
-        prob = round(min(86.0, max(52.0, 48.0 + exp_goals * 9.5)), 1)
-    elif m == "Under/Over 2° Tempo":
-        pick = "Over 0.5 Gol 2°T"
-        prob = round(min(88.0, max(54.0, 50.0 + exp_goals * 10.0)), 1)
-    elif m == "Goal/No Goal":
-        p_gg = min(84.0, max(35.0, 32.0 + min(avg_gf_h, avg_gf_a) * 22.0))
-        pick = "Goal (GG)" if p_gg >= 50.0 else "No Goal (NG)"
-        prob = round(max(p_gg, 100.0 - p_gg), 1)
-    elif m == "Goal/No Goal 1° Tempo":
-        pick = "No Goal 1°T"
-        prob = round(min(84.0, max(56.0, 76.0 - min(avg_gf_h, avg_gf_a) * 9.0)), 1)
-    elif m == "Goal/No Goal 2° Tempo":
-        pick = "No Goal 2°T"
-        prob = round(min(82.0, max(54.0, 72.0 - min(avg_gf_h, avg_gf_a) * 8.0)), 1)
-    elif m == "Multigoal":
-        pick = "Multigoal 1-4" if exp_goals < 2.8 else "Multigoal 2-5"
-        prob = round(min(85.0, max(58.0, 56.0 + exp_goals * 8.5)), 1)
-    elif m == "Multigoal Casa":
-        pick = f"{hn} Multigoal 1-3"
-        prob = round(min(85.0, max(52.0, 52.0 + avg_gf_h * 15.0)), 1)
-    elif m == "Multigoal Ospite":
-        pick = f"{an} Multigoal 1-2"
-        prob = round(min(82.0, max(50.0, 50.0 + avg_gf_a * 14.0)), 1)
-    elif m == "Multigoal 1° Tempo":
-        pick = "1°T Multigoal 0-2"
-        prob = round(min(85.0, max(62.0, 78.0 - exp_goals * 4.0)), 1)
-    elif m == "Multigoal 2° Tempo":
-        pick = "2°T Multigoal 1-3"
-        prob = round(min(80.0, max(52.0, 50.0 + exp_goals * 9.0)), 1)
-    elif m == "Somma Goal":
-        pick = "Somma Goal 2 o 3"
-        prob = round(min(74.0, max(44.0, 46.0 + exp_goals * 7.5)), 1)
-    elif m == "Risultato Esatto":
-        pick = "1-1" if abs(p1 - p2) < 12 else ("2-1" if p1 >= p2 else "1-2")
-        prob = 18.5
-    elif m == "Risultato Esatto 1° Tempo":
-        pick = "0-0" if exp_goals < 2.3 else "1-0"
-        prob = 31.0
-    elif m == "Risultato Esatto 2° Tempo":
-        pick = "1-0" if p1 >= p2 else "0-1"
-        prob = 26.0
-    elif m.startswith("Parziale / Finale"):
-        pick = "1/1" if p1 >= p2 + 12 else "X/1"
-        prob = round(min(58.0, max(20.0, max(p1, p2) * 0.72)), 1)
-    elif m == "Handicap":
-        pick = f"{hn} (0)" if p1 >= p2 else f"{an} (0)"
-        prob = round(min(82.0, max(52.0, max(p1, p2) + 8.0)), 1)
-    elif m == "Handicap 1° Tempo":
-        pick = f"{hn} 1°T (0)" if p1 >= p2 else f"{an} 1°T (0)"
-        prob = round(min(74.0, max(48.0, max(p1, p2) + 4.0)), 1)
-    elif m == "Handicap 2° Tempo":
-        pick = f"{hn} 2°T (0)" if p1 >= p2 else f"{an} 2°T (0)"
-        prob = round(min(74.0, max(48.0, max(p1, p2) + 4.0)), 1)
-    elif m == "Draw No Bet":
-        pick = f"DNB 1 ({hn})" if p1 >= p2 else f"DNB 2 ({an})"
-        prob = round(min(85.0, max(55.0, (max(p1, p2) / max(1.0, 100.0 - px)) * 100.0)), 1)
-    elif m.startswith("Combo (Esito"):
-        pick = f"{'1X' if p1 >= p2 else 'X2'} + Over 1.5"
-        prob = round(min(78.0, max(42.0, max(p1, p2) * 1.05)), 1)
-    elif m == "Combo Primo Tempo + Finale":
-        pick = f"1°T {'1X' if p1 >= p2 else 'X2'} / Finale {'1X' if p1 >= p2 else 'X2'}"
-        prob = round(min(70.0, max(38.0, max(p1, p2) * 0.85)), 1)
-    elif m.startswith("Marcatore"):
-        pick = f"{top_h.get('Giocatore')} Marcatore Sì"
-        prob = round(min(58.0, max(16.0, 15.0 + (to_num(top_h.get("Gol")) / t_pg_h) * 65.0)), 1)
-    elif m == "Pari / Dispari":
-        pick = "Dispari" if round(exp_goals) % 2 == 1 else "Pari"
-        prob = 51.0
-    elif m == "Casa segna / Ospite segna":
-        pick = f"{hn} segna Sì"
-        prob = round(min(93.0, max(50.0, 52.0 + avg_gf_h * 18.0)), 1)
-    elif m == "Segna gol 1 / Segna gol 2":
-        pick = f"Segna gol 1: {hn}" if p1 >= p2 else f"Segna gol 2: {an}"
-        prob = round(min(78.0, max(50.0, max(p1, p2) + 5.0)), 1)
-    elif m == "Squadra in vantaggio / Squadra vincente":
-        pick = f"{hn} in vantaggio e vince" if p1 >= p2 else f"{an} in vantaggio e vince"
-        prob = round(min(68.0, max(36.0, max(p1, p2) * 0.88)), 1)
-    elif m == "Qualificazione / Vincente trofeo":
-        pick = f"{hn} Qualificato/Vincente" if p1 >= p2 else f"{an} Qualificato/Vincente"
-        prob = round(min(82.0, max(52.0, max(p1, p2) + 6.0)), 1)
-    elif m == "Vincente manifestazione / Antepost":
-        pick = f"Focus {hn}" if p1 >= p2 else f"Focus {an}"
-        prob = round(min(60.0, max(22.0, max(p1, p2) * 0.75)), 1)
-    elif m == "1X2 Tiri Totali Squadre":
-        pick = f"1 Tiri ({hn})" if avg_shots_h >= avg_shots_a else f"2 Tiri ({an})"
-        prob = round(min(76.0, max(45.0, 48.0 + abs(avg_shots_h - avg_shots_a) * 6.0)), 1)
-    elif m == "1X2 Tiri in Porta Squadre":
-        pick = f"1 In Porta ({hn})" if avg_sot_h >= avg_sot_a else f"2 In Porta ({an})"
-        prob = round(min(75.0, max(45.0, 48.0 + abs(avg_sot_h - avg_sot_a) * 9.0)), 1)
-    elif m == "Under/Over Tiri Totali Squadra":
-        pick = f"{hn} Over 11.5 Tiri"
-        prob = round(min(80.0, max(42.0, 35.0 + avg_shots_h * 3.2)), 1)
-    elif m == "Under/Over Tiri in Porta Squadra":
-        pick = f"{hn} Over 3.5 In Porta"
-        prob = round(min(78.0, max(42.0, 36.0 + avg_sot_h * 7.5)), 1)
-    elif m == "Under/Over Tiri Totali Match":
-        pick = "Over 21.5 Tiri Match"
-        prob = round(min(82.0, max(45.0, 34.0 + (avg_shots_h + avg_shots_a) * 1.6)), 1)
-    elif m == "Under/Over Tiri in Porta Match":
-        pick = "Over 7.5 In Porta Match"
-        prob = round(min(82.0, max(45.0, 35.0 + (avg_sot_h + avg_sot_a) * 3.8)), 1)
-    elif "Giocatore Tiri Totali" in m and "Tandem" not in m and "Sì/No" not in m:
-        pick = f"{top_h.get('Giocatore')} Over 2.5 Tiri"
-        prob = round(min(84.0, max(42.0, 36.0 + (to_num(top_h.get("Tiri Tot.")) / t_pg_h) * 16.0)), 1)
-    elif "Giocatore Tiri Totali Sì/No" in m:
-        pick = f"{top_h.get('Giocatore')} 2+ Tiri Sì"
-        prob = round(min(90.0, max(48.0, 45.0 + (to_num(top_h.get("Tiri Tot.")) / t_pg_h) * 15.0)), 1)
-    elif "Giocatore Tiri Totali Tandem" in m:
-        pick = f"Tandem {top_h.get('Giocatore')} Over 3.5 Tiri"
-        prob = round(min(85.0, max(45.0, 42.0 + (to_num(top_h.get("Tiri Tot.")) / t_pg_h) * 14.0)), 1)
-    elif "Giocatore Tiri in Porta Under/Over" in m:
-        pick = f"{top_h.get('Giocatore')} Over 0.5 In Porta"
-        prob = round(min(82.0, max(38.0, 36.0 + (to_num(top_h.get("Tiri Porta")) / t_pg_h) * 24.0)), 1)
-    elif "Giocatore Tiri in Porta Sì/No" in m:
-        pick = f"{top_h.get('Giocatore')} 1+ In Porta Sì"
-        prob = round(min(84.0, max(40.0, 38.0 + (to_num(top_h.get("Tiri Porta")) / t_pg_h) * 24.0)), 1)
-    elif "Giocatore Tiri in Porta Tandem" in m:
-        pick = f"Tandem {top_h.get('Giocatore')} Over 1.5 In Porta"
-        prob = round(min(74.0, max(28.0, 28.0 + (to_num(top_h.get("Tiri Porta")) / t_pg_h) * 22.0)), 1)
-    elif "Entrambi i Tempi" in m:
-        pick = f"{top_h.get('Giocatore')} In Porta Entrambi Tempi No"
-        prob = 74.0
-    elif "Multi Giocatori Tiri Totali" in m:
-        pick = f"{top_h.get('Giocatore')} + {top_a.get('Giocatore')} 1+ Tiro Ciascuno Sì"
-        prob = 76.0
-    elif "Multi Giocatori Tiri in Porta" in m:
-        pick = f"{top_h.get('Giocatore')} + {top_a.get('Giocatore')} 1+ In Porta Ciascuno"
-        prob = 54.0
-    elif "Assist" in m and "Antepost" not in m and "Gol o Assist" not in m and "Gol + Assist" not in m and "Tiro in Porta + Assist" not in m:
-        pick = f"{top_h.get('Giocatore')} Assist Sì"
-        prob = round(min(65.0, max(18.0, 16.0 + (to_num(top_h.get("Assist")) / t_pg_h) * 45.0)), 1)
-    elif "Gol o Assist" in m:
-        pick = f"{top_h.get('Giocatore')} Gol o Assist Sì"
-        prob = round(min(74.0, max(28.0, 28.0 + ((to_num(top_h.get("Gol")) + to_num(top_h.get("Assist"))) / t_pg_h) * 48.0)), 1)
-    elif "Cartellino Giallo" in m or "Ammonito" in m:
-        pick = f"{top_a.get('Giocatore')} Ammonito Sì"
-        prob = round(min(62.0, max(16.0, 18.0 + (to_num(top_a.get("Gialli")) / t_pg_a) * 40.0 + avg_cards_a * 4.0)), 1)
-    elif "Cartellino Rosso" in m or "Espulso" in m:
-        pick = f"{top_a.get('Giocatore')} Espulso No"
-        prob = 93.0
-    elif "Falli Commessi" in m:
-        pick = f"{top_a.get('Giocatore')} Over 1.5 Falli Fatti"
-        prob = round(min(78.0, max(40.0, 44.0 + (to_num(top_a.get("Falli Fatti")) / t_pg_a) * 18.0)), 1)
-    elif "Falli Subiti" in m:
-        pick = f"{top_h.get('Giocatore')} Over 1.5 Falli Subiti"
-        prob = round(min(77.0, max(38.0, 42.0 + (to_num(top_h.get("Falli Subiti")) / t_pg_h) * 18.0)), 1)
-    elif "Passaggi Tentati" in m:
-        pick = f"{top_h.get('Giocatore')} Over 44.5 Passaggi Tentati"
-        prob = 56.0
-    elif "Passaggi Completati" in m:
-        pick = f"{top_h.get('Giocatore')} Over 34.5 Passaggi Completati"
-        prob = 58.0
-    elif "Contrasti" in m:
-        pick = f"{top_a.get('Giocatore')} Over 1.5 Contrasti"
-        prob = round(min(76.0, max(36.0, 40.0 + (to_num(top_a.get("Contrasti")) / t_pg_a) * 20.0)), 1)
-    elif "Parate Portiere" in m:
-        pick = f"Portiere {hn} 2+ Parate Sì" if "Sì/No" in m else f"Portiere {hn} Over 2.5 Parate"
-        prob = round(min(84.0, max(42.0, 42.0 + avg_sot_a * 5.0)), 1)
-    elif "Gol di Testa" in m:
-        pick = f"{top_h.get('Giocatore')} Gol di Testa No"
-        prob = 84.0
-    elif "Punizione Diretta" in m:
-        pick = f"{top_h.get('Giocatore')} Gol su Punizione No"
-        prob = 91.0
-    elif "Fuori Area" in m:
-        pick = f"{top_h.get('Giocatore')} Gol da Fuori Area No"
-        prob = 85.0
-    elif "Gol + Assist" in m:
-        pick = f"{top_h.get('Giocatore')} Gol + Assist Sì"
-        prob = 24.0
-    elif "Gol + Tiro in Porta" in m:
-        pick = f"{top_h.get('Giocatore')} Gol + 1+ In Porta Sì"
-        prob = round(min(56.0, max(16.0, 15.0 + (to_num(top_h.get("Gol")) / t_pg_h) * 58.0)), 1)
-    elif "Gol + Cartellino" in m:
-        pick = f"{top_h.get('Giocatore')} Gol + Cartellino No"
-        prob = 88.0
-    elif "Tiro in Porta + Cartellino" in m:
-        pick = f"{top_a.get('Giocatore')} 1+ In Porta o Cartellino Sì"
-        prob = 64.0
-    elif "Tiro in Porta + Assist" in m:
-        pick = f"{top_h.get('Giocatore')} 1+ In Porta o Assist Sì"
-        prob = 68.0
-    elif "Fuorigioco" in m:
-        pick = f"{top_h.get('Giocatore')} Over 0.5 Fuorigioco"
-        prob = 44.0
-    elif "Palo o Traversa" in m:
-        pick = f"{top_h.get('Giocatore')} Palo/Traversa No"
-        prob = 86.0
-    elif "Sostituito" in m:
-        pick = f"{top_h.get('Giocatore')} Sostituito Sì"
-        prob = 54.0
-    elif "Minuti Giocati" in m:
-        pick = f"{top_h.get('Giocatore')} Over 69.5 Minuti"
-        prob = 66.0
-    elif "Classifica Marcatori Antepost" in m:
-        pick = f"{top_h.get('Giocatore')} (Focus Marcatori)"
-        prob = 25.0
-    elif "Classifica Assist Antepost" in m:
-        pick = f"{top_h.get('Giocatore')} (Focus Assist)"
-        prob = 22.0
+    """Use only model-supported markets; never invent probabilities for missing stats."""
+    result = market_recommendation(market_name, hn, an, h_stand or {}, a_stand or {})
+    model = result.get("model") or {}
+    if result.get("supported"):
+        probability = float(result["probability"])
+        odds = float(result["fair_odds"])
+        pick = str(result["pick"])
     else:
-        pick = f"{top_h.get('Giocatore')} MVP" if p1 >= p2 else f"{top_a.get('Giocatore')} MVP"
-        prob = round(min(55.0, max(24.0, max(p1, p2) * 0.65)), 1)
+        probability = None
+        odds = None
+        pick = "N/D — dati insufficienti o mercato non supportato"
 
+    ref_stagione = (
+        f"Modello Poisson: xG {model.get('lambda_home', 'N/D')} - {model.get('lambda_away', 'N/D')}; "
+        f"campione minimo {model.get('sample_matches', 'N/D')} partite; affidabilità {model.get('reliability', 'N/D')}."
+        if model.get("available") else str(result.get("reason") or "Dati stagionali insufficienti.")
+    )
     return {
-        "Evento": m,
+        "Evento": market_name,
         "Pronostico IA": pick,
-        "Probabilità IA %": prob,
-        "Quota Indicativa": prob_to_odd(prob),
+        "Probabilità IA %": probability,
+        "Quota Indicativa": odds,
         "Riferimento Stagionale": ref_stagione,
         "Log Giocatori": f"{len(h_logs)} / {len(a_logs)} record match",
+        "Supportato": bool(result.get("supported")),
+        "Motivazione": str(result.get("reason") or ""),
+        "Modello": model,
     }
 
 
@@ -2466,6 +2214,18 @@ safe_standings: List[Dict[str, Any]] = standings_rows if isinstance(standings_ro
 h_stand = next((r for r in safe_standings if isinstance(r, dict) and team_matches_filter(r.get("Squadra") or "", str(r.get("team_id") or ""), hn, hid)), {})
 a_stand = next((r for r in safe_standings if isinstance(r, dict) and team_matches_filter(r.get("Squadra") or "", str(r.get("team_id") or ""), an, aid)), {})
 
+# Shortlist automatica: massimo quattro selezioni, solo se i dati stagionali sono sufficienti.
+shortlist_inputs: List[Dict[str, Any]] = []
+for fixture in upcoming[:60]:
+    fhn, fhid = get_side_info(fixture, "home")
+    fan, faid = get_side_info(fixture, "away")
+    fhs = next((r for r in safe_standings if isinstance(r, dict) and team_matches_filter(r.get("Squadra") or "", str(r.get("team_id") or ""), fhn, fhid)), {})
+    fas = next((r for r in safe_standings if isinstance(r, dict) and team_matches_filter(r.get("Squadra") or "", str(r.get("team_id") or ""), fan, faid)), {})
+    if fhs and fas:
+        shortlist_inputs.append({"home_name": fhn, "away_name": fan, "home_stats": fhs, "away_stats": fas})
+top_recommendations = shortlist_matches(shortlist_inputs, min_probability=65.0, limit=4)
+
+
 # ==============================================================================
 # RISULTATO PRONOSTICO IA PER L'EVENTO SELEZIONATO NEL MENÙ A TENDINA
 # ==============================================================================
@@ -2473,18 +2233,33 @@ pick_info = compute_season_market_pick(
     selected_menu_item, hn, an, h_prev, a_prev, h_logs, a_logs, h_squad, a_squad, h_stand, a_stand
 )
 
+st.markdown('<div class="qr-box"><div class="qr-box-title">🏅 Le migliori selezioni statistiche disponibili</div>', unsafe_allow_html=True)
+st.caption("Massimo 4 partite distinte. Soglia minima 65% stimata dal modello Poisson; se i dati non bastano, la lista resta vuota. Non è una garanzia di esito.")
+if top_recommendations:
+    st.dataframe(pd.DataFrame(top_recommendations), width="stretch", hide_index=True)
+else:
+    st.info("Nessuna selezione supera la soglia con dati sufficienti. Meglio non forzare pronostici.")
+st.markdown("</div>", unsafe_allow_html=True)
+
 st.markdown('<div class="qr-box"><div class="qr-box-title">🎯 Pronostico IA per Evento Selezionato (Riferimento Classifica & Campionato)</div>', unsafe_allow_html=True)
 pm1, pm2, pm3 = st.columns([2.2, 1.0, 1.0])
-pm1.metric("Scelta IA — " + selected_menu_item, f"{pick_info['Pronostico IA']} ({pick_info['Probabilità IA %']}%)")
-pm2.metric("Probabilità Pronostico IA", f"{pick_info['Probabilità IA %']}%")
-pm3.metric("Quota Indicativa", f"{pick_info['Quota Indicativa']:.2f}")
+prob_display = f"{pick_info['Probabilità IA %']:.1f}%" if pick_info.get("Supportato") else "N/D"
+odds_display = f"{pick_info['Quota Indicativa']:.2f}" if pick_info.get("Supportato") else "N/D"
+pm1.metric("Scelta modello — " + selected_menu_item, pick_info["Pronostico IA"])
+pm2.metric("Probabilità stimata", prob_display)
+pm3.metric("Quota equa teorica", odds_display)
+
+if pick_info.get("Supportato"):
+    st.success(pick_info.get("Motivazione") or "Stima disponibile.")
+else:
+    st.warning(pick_info.get("Motivazione") or "Pronostico non disponibile: dati insufficienti.")
 
 st.markdown(
     f"""
     <div class="qr-pick-card">
-        <strong>Pronostico & Probabilità:</strong> {pick_info["Pronostico IA"]} — <strong>{pick_info["Probabilità IA %"]}%</strong> (Quota indicativa: <strong>{pick_info["Quota Indicativa"]:.2f}</strong>)<br>
-        <strong>Riferimento classifica & campionato ({standings_source}):</strong> {pick_info["Riferimento Stagionale"]}<br>
-        <strong>Dettaglio giocatori estratti:</strong> {hn} ({len(h_squad)} in rosa / {len(h_logs)} log match) · {an} ({len(a_squad)} in rosa / {len(a_logs)} log match)
+        <strong>Pronostico:</strong> {pick_info["Pronostico IA"]} — <strong>{prob_display}</strong> (Quota equa teorica: <strong>{odds_display}</strong>)<br>
+        <strong>Modello e dati ({standings_source}):</strong> {pick_info["Riferimento Stagionale"]}<br>
+        <strong>Giocatori disponibili:</strong> {hn} ({len(h_squad)} in rosa / {len(h_logs)} log match) · {an} ({len(a_squad)} in rosa / {len(a_logs)} log match)
     </div>
     """,
     unsafe_allow_html=True,
@@ -2509,7 +2284,7 @@ if deep_ai_clicked:
     prompt = (
         f"Campionato: {lg_info.get('name')} (Stagione corrente {standings_season}, filtro dal {lg_season_start_iso}). Partita: {hn} vs {an} ({m_date}).\n"
         f"Evento selezionato: {selected_menu_item}\n"
-        f"Pronostico calcolato: {pick_info['Pronostico IA']} | Probabilità: {pick_info['Probabilità IA %']}% | Quota indicativa: {pick_info['Quota Indicativa']:.2f}\n"
+        f"Pronostico calcolato: {pick_info['Pronostico IA']} | Probabilità: {prob_display} | Quota equa teorica: {odds_display}\n"
         f"Classifica/Rendimento {hn}: {h_stand if h_stand else 'N/D'} | Ultimi match stagione: {h_prev[:5]}\n"
         f"Classifica/Rendimento {an}: {a_stand if a_stand else 'N/D'} | Ultimi match stagione: {a_prev[:5]}\n"
         f"Giocatori {hn}: {h_squad[:12]}\n"
