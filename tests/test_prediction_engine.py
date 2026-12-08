@@ -159,6 +159,61 @@ class OddsHelperTests(unittest.TestCase):
         self.assertIsNone(calculate_manual_accumulator([base, other], 10.0))
 
 
+    def test_ai_candidates_extract_only_real_1x2_and_totals_quotes(self):
+        from odds_helpers_v2 import odds_api_ai_candidates
+        events = [{
+            "home_team": "Home FC", "away_team": "Away FC",
+            "commence_time": "2099-01-01T18:00:00Z",
+            "bookmakers": [{
+                "title": "Book A",
+                "markets": [
+                    {"key": "h2h", "outcomes": [
+                        {"name": "Home FC", "price": 2.0},
+                        {"name": "Draw", "price": 3.2},
+                        {"name": "Away FC", "price": 4.0},
+                    ]},
+                    {"key": "totals", "outcomes": [
+                        {"name": "Over", "point": 2.5, "price": 1.9},
+                        {"name": "Under", "point": 2.5, "price": 1.9},
+                    ]},
+                ],
+            }],
+        }]
+        rows = odds_api_ai_candidates(events, "Serie A")
+        self.assertEqual(len(rows), 5)
+        self.assertEqual({row["Campionato"] for row in rows}, {"Serie A"})
+        self.assertEqual({row["Bookmaker"] for row in rows}, {"Book A"})
+        self.assertTrue(all(row["Quota"] > 1 for row in rows))
+
+    def test_ai_accumulator_meets_net_profit_target_and_keeps_one_pick_per_match(self):
+        from odds_helpers_v2 import generate_targeted_accumulator
+        rows = [
+            {"Bookmaker": "Book A", "Partita": "A-B", "Quota": 2.0, "Probabilità implicita stimata %": 48.0},
+            {"Bookmaker": "Book A", "Partita": "C-D", "Quota": 2.5, "Probabilità implicita stimata %": 38.0},
+            {"Bookmaker": "Book A", "Partita": "E-F", "Quota": 3.0, "Probabilità implicita stimata %": 30.0},
+        ]
+        result = generate_targeted_accumulator(rows, 10.0, 40.0, target_type="Profitto netto", max_legs=3)
+        self.assertIsNotNone(result)
+        self.assertGreaterEqual(result["Profitto netto potenziale"], 40.0)
+        self.assertEqual(len({row["Partita"] for row in result["Selezioni"]}), result["Numero eventi"])
+
+    def test_ai_accumulator_returns_none_when_target_is_unreachable(self):
+        from odds_helpers_v2 import generate_targeted_accumulator
+        rows = [{"Bookmaker": "Book A", "Partita": "A-B", "Quota": 1.5, "Probabilità implicita stimata %": 65.0}]
+        self.assertIsNone(generate_targeted_accumulator(rows, 10.0, 1000.0, max_legs=2))
+
+
+
+    def test_ai_accumulator_can_target_gross_return(self):
+        from odds_helpers_v2 import generate_targeted_accumulator
+        rows = [
+            {"Bookmaker": "Book A", "Partita": "A-B", "Quota": 2.0, "Probabilità implicita stimata %": 48.0},
+            {"Bookmaker": "Book A", "Partita": "C-D", "Quota": 2.5, "Probabilità implicita stimata %": 38.0},
+        ]
+        result = generate_targeted_accumulator(rows, 10.0, 25.0, target_type="Vincita lorda", max_legs=2)
+        self.assertIsNotNone(result)
+        self.assertGreaterEqual(result["Vincita lorda potenziale"], 25.0)
+
 if __name__ == "__main__":
     unittest.main()
 

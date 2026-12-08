@@ -16,4 +16,4 @@ jobs:
       - name: Run unit tests
         run: python -m unittest discover -s tests -v
       - name: Compile application modules
-        run: python -m py_compile app.py prediction_engine.py scripts/sync_sofascore.py
+        run: python -m py_compile app.py prediction_engine.py odds_helpers.py odds_helpers_v2.py scripts/sync_sofascore.py
