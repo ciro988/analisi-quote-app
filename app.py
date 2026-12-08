@@ -3003,6 +3003,39 @@ with st.sidebar:
 
 render_banner(cur_lbl_init)
 
+# Navigazione principale: ogni pulsante apre il modulo originale corrispondente.
+st.markdown("### 🏟️ WINPULSE · Tutte le funzioni")
+st.markdown('<div class="wp-section-nav">', unsafe_allow_html=True)
+nav_items = [
+    ("🏆 CLASSIFICHE", "Classifica Aggiornata"),
+    ("⚽ PARTITE", "Prossime Partite"),
+    ("📊 STATISTICHE", "Statistiche Squadre Casa/Trasferta"),
+    ("👥 GIOCATORI", "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri"),
+    ("🎯 ANALISI GIOCATORI", "Analisi Giocatori della Partita: Tiri & Cartellini"),
+    ("🤖 PRONOSTICI IA", "Generatore Pronostici IA"),
+    ("🧾 GENERATORE SCHEDINA", "Generatore Scommessa"),
+]
+nav_cols = st.columns(2)
+for idx, (nav_label, nav_target) in enumerate(nav_items):
+    with nav_cols[idx % 2]:
+        is_active = st.session_state.get("sb_stat_section") == nav_target
+        if st.button(
+            ("✓ " if is_active else "") + nav_label,
+            key="wp_section_" + str(idx),
+            type="primary" if is_active else "secondary",
+            use_container_width=True,
+        ):
+            st.session_state["sb_stat_section"] = nav_target
+            st.rerun()
+st.markdown('</div>', unsafe_allow_html=True)
+selected_section = st.session_state.get("sb_stat_section")
+if selected_section:
+    st.caption("Modulo attivo: " + selected_section)
+else:
+    st.info("Scegli una funzione. Classifiche, pronostici, analisi e generatori restano tutti disponibili.")
+
+
+
 st.markdown(
     """
     <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;"
@@ -3176,37 +3209,6 @@ with c3:
 
 st.markdown("</div>", unsafe_allow_html=True)
 
-
-# Navigazione principale: ogni pulsante apre il modulo originale corrispondente.
-st.markdown("### 🏟️ WINPULSE · Tutte le funzioni")
-st.markdown('<div class="wp-section-nav">', unsafe_allow_html=True)
-nav_items = [
-    ("🏆 CLASSIFICHE", "Classifica Aggiornata"),
-    ("⚽ PARTITE", "Prossime Partite"),
-    ("📊 STATISTICHE", "Statistiche Squadre Casa/Trasferta"),
-    ("👥 GIOCATORI", "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri"),
-    ("🎯 ANALISI GIOCATORI", "Analisi Giocatori della Partita: Tiri & Cartellini"),
-    ("🤖 PRONOSTICI IA", "Generatore Pronostici IA"),
-    ("🧾 GENERATORE SCHEDINA", "Generatore Scommessa"),
-]
-nav_cols = st.columns(2)
-for idx, (nav_label, nav_target) in enumerate(nav_items):
-    with nav_cols[idx % 2]:
-        is_active = st.session_state.get("sb_stat_section") == nav_target
-        if st.button(
-            ("✓ " if is_active else "") + nav_label,
-            key="wp_section_" + str(idx),
-            type="primary" if is_active else "secondary",
-            use_container_width=True,
-        ):
-            st.session_state["sb_stat_section"] = nav_target
-            st.rerun()
-st.markdown('</div>', unsafe_allow_html=True)
-selected_section = st.session_state.get("sb_stat_section")
-if selected_section:
-    st.caption("Modulo attivo: " + selected_section)
-else:
-    st.info("Scegli una funzione. Classifiche, pronostici, analisi e generatori restano tutti disponibili.")
 
 if not chosen_key:
     st.markdown("### ⚽ Partite in programma")
