@@ -18,14 +18,14 @@ except Exception as e:
 client = Groq(api_key=GROQ_KEY)
 
 LEAGUES = {
-    "Serie A": ("soccer_italy_serie_a", ("serie a", "italy")),
-    "Premier League": ("soccer_epl", ("premier league", "england")),
-    "LaLiga": ("soccer_spain_la_liga", ("la liga", "laliga", "spain")),
-    "Bundesliga": ("soccer_germany_bundesliga", ("bundesliga", "germany")),
-    "Ligue 1": ("soccer_france_ligue_one", ("ligue 1", "france")),
-    "Champions League": ("soccer_uefa_champs_league", ("champions league", "uefa")),
-    "Europa League": ("soccer_uefa_europa_league", ("europa league", "uefa")),
-    "Conference League": ("soccer_uefa_europa_conference_league", ("conference league", "uefa")),
+    "Serie A": ("soccer_italy_serie_a", 3),
+    "Premier League": ("soccer_epl", 24),
+    "LaLiga": ("soccer_spain_la_liga", 1),
+    "Bundesliga": ("soccer_germany_bundesliga", 2),
+    "Ligue 1": ("soccer_france_ligue_one", 9),
+    "Champions League": ("soccer_uefa_champs_league", 18),
+    "Europa League": ("soccer_uefa_europa_league", 22),
+    "Conference League": ("soccer_uefa_europa_conference_league", 23),
 }
 
 MARKETS = {
@@ -75,17 +75,15 @@ def match_team(a, b):
         return False
     if na == nb or na in nb or nb in na:
         return True
-    skip = {"calcio", "club", "fc", "ac", "as", "ss", "us", "ssc"}
-    sa = {w for w in na.split() if len(w) > 2 and w not in skip}
-    sb = {w for w in nb.split() if len(w) > 2 and w not in skip}
-    return bool(sa and sb and (sa & sb))
+    skip = {"calcio", "club", "fc", "ac", "as", "ss", "us", "ssc", "cf", "rc", "ud", "cd"}
+    return bool({w for w in na.split() if len(w) > 2 and w not in skip} & {w for w in nb.split() if len(w) > 2 and w not in skip})
 
 
 def grab_list(p):
     if isinstance(p, list):
         return p
     if isinstance(p, dict):
-        for k in ("data", "response", "leagues", "fixtures", "matches", "standings", "table", "squad", "players", "lineups", "statistics", "stats", "items", "results"):
+        for k in ("data", "response", "leagues", "fixtures", "matches", "recent_matches", "standings", "table", "squad", "players", "lineups", "statistics", "stats", "items", "results"):
             if isinstance(p.get(k), list):
                 return p[k]
     return []
@@ -263,8 +261,10 @@ def parse_pl(rec, team, yr):
         yel += _pick_int([cao, s, rec], ("yellow", "yellow_cards", "yellowCards"))
         red += _pick_int([cao, s, rec], ("red", "red_cards", "redCards"))
     avg_d = lambda val: round(val / g, 2) if g > 0 else 0.0
+    slug = po.get("slug") or rec.get("slug")
     return {
         "id": po.get("id") or rec.get("id"),
+        "slug": str(slug) if slug else "",
         "player": str(po.get("name") or rec.get("player_name") or rec.get("name") or "Giocatore"),
         "role": role_it(pos),
         "team": team,
@@ -336,7 +336,7 @@ def extract_fixture_player_stats(lineups_payload, events_payload, team_name, tid
     return out
 
 
-def summarize_fixture_stats(stats_payload, home_name, away_name):
+def summarize_fixture_stats(stats_payload):
     raw = grab_list(stats_payload)
     if not raw:
         return None
@@ -363,43 +363,56 @@ def summarize_fixture_stats(stats_payload, home_name, away_name):
     return "  |  ".join(parts) if parts else None
 
 
+def enrich_from_player_slug(base, hdr, player_row):
+    slug = player_row.get("slug")
+    if not slug:
+        return player_row
+    try:
+        r = requests.get(f"{base}/players/{slug}", headers=hdr, timeout=12)
+        if r.status_code != 200:
+            return player_row
+        payload = r.json()
+        data = payload.get("data") if isinstance(payload, dict) and isinstance(payload.get("data"), dict) else (payload if isinstance(payload, dict) else {})
+        st_block = data.get("statistics") or data.get("stats") or data.get("season_stats") or data
+        parsed = parse_pl({"player": data, "statistics": st_block}, player_row["team"], player_row["season"])
+        for k in ("games", "shots_on", "shots_total", "fouls_committed", "fouls_drawn", "goals", "assists", "yellow", "red"):
+            if parsed.get(k):
+                player_row[k] = parsed[k]
+        if parsed.get("role") and parsed["role"] != "Ruolo N/D":
+            player_row["role"] = parsed["role"]
+        g = player_row["games"]
+        player_row["avg"] = round(player_row["shots_on"] / g, 2) if g > 0 else 0.0
+        player_row["avg_shots_total"] = round(player_row["shots_total"] / g, 2) if g > 0 else 0.0
+        player_row["avg_fouls_committed"] = round(player_row["fouls_committed"] / g, 2) if g > 0 else 0.0
+        player_row["avg_fouls_drawn"] = round(player_row["fouls_drawn"] / g, 2) if g > 0 else 0.0
+    except Exception:
+        pass
+    return player_row
+
+
 @st.cache_data(ttl=1800, show_spinner=False)
-def get_shooters_sportapi(team_name, hints=(), mdate="", opponent_name=""):
+def get_shooters_sportapi(team_name, league_id=None, mdate="", opponent_name=""):
     hdr = {"X-Api-Key": SPORTAPI_KEY.strip()}
     base = "https://sportapi.ai/api"
     log, tid, res_name, matched_fixture_id = [], None, team_name, None
     today = datetime.date.today()
 
-    if hints:
+    if league_id:
         try:
-            rl = requests.get(f"{base}/leagues", headers=hdr, timeout=15)
-            if rl.status_code == 200:
-                lids = []
-                for it in grab_list(rl.json()):
-                    if not isinstance(it, dict):
-                        continue
-                    lg = it.get("league") if isinstance(it.get("league"), dict) else it
-                    lid = lg.get("id") or lg.get("league_id") or it.get("id")
-                    lname = norm(f"{lg.get('name', '')} {lg.get('country', '')} {it.get('country', '')}")
-                    if lid and any(h in lname for h in hints) and lid not in lids:
-                        lids.append(lid)
-                for lid in lids[:3]:
-                    rs = requests.get(f"{base}/standings/{lid}", headers=hdr, timeout=15)
-                    if rs.status_code == 200:
-                        cands = []
-                        walk_teams(rs.json(), cands)
-                        for cid, cname in cands:
-                            if match_team(team_name, cname):
-                                tid, res_name = cid, cname
-                                break
-                    else:
-                        log.append(f"/standings/{lid}->{rs.status_code}")
-                    if tid:
+            rs = requests.get(f"{base}/standings/{league_id}", headers=hdr, timeout=15)
+            if rs.status_code in (401, 403):
+                return [], None, f"Chiave SportAPI non valida ({rs.status_code}).", r.text[:200] if "r" in locals() else rs.text[:200]
+            if rs.status_code == 200:
+                cands = []
+                walk_teams(rs.json(), cands)
+                for cid, cname in cands:
+                    if match_team(team_name, cname):
+                        tid, res_name = cid, cname
                         break
             else:
-                log.append(f"/leagues->{rl.status_code}")
+                log.append(f"/standings/{league_id}->{rs.status_code}")
         except Exception as ex:
-            log.append(f"/leagues->{ex}")
+            log.append(f"/standings/{league_id}->{ex}")
 
     dates = []
     if mdate and len(str(mdate)) >= 10:
@@ -451,7 +464,7 @@ def get_shooters_sportapi(team_name, hints=(), mdate="", opponent_name=""):
         try:
             rst = requests.get(f"{base}/fixtures/{matched_fixture_id}/stats", headers=hdr, timeout=15)
             if rst.status_code == 200:
-                match_summary = summarize_fixture_stats(rst.json(), team_name, opponent_name)
+                match_summary = summarize_fixture_stats(rst.json())
             else:
                 log.append(f"/fixtures/{matched_fixture_id}/stats->{rst.status_code}")
 
@@ -486,6 +499,10 @@ def get_shooters_sportapi(team_name, hints=(), mdate="", opponent_name=""):
 
     if not rows:
         return [], match_summary, f"Nessun giocatore trovato su SportAPI per {res_name}.", " | ".join(log[:8]) or "rosa vuota"
+
+    for idx_p in range(min(len(rows), 8)):
+        if rows[idx_p].get("slug") and rows[idx_p]["shots_on"] == 0 and rows[idx_p]["fouls_committed"] == 0:
+            rows[idx_p] = enrich_from_player_slug(base, hdr, rows[idx_p])
 
     rows.sort(key=lambda x: (x["avg"], x["shots_on"], x["games"]), reverse=True)
     return rows, match_summary, None, ""
@@ -546,7 +563,7 @@ def render_col(title, players, err, dbg, match_s, league_s, tag, only_over):
 
 def run():
     league_name = st.selectbox("Campionato / Coppa", list(LEAGUES.keys()))
-    sk, hints = LEAGUES[league_name]
+    sk, league_id = LEAGUES[league_name]
     t1, t2 = st.tabs(["Scanner Quote & Esito", "Giocatori (Over, Tiri & Falli)"])
 
     with t1:
@@ -630,8 +647,8 @@ def run():
             if st.button("Analizza Giocatori (Over, Tiri & Falli)", type="primary", use_container_width=True):
                 ht, at, eid, mdate = ch.get("home_team", ""), ch.get("away_team", ""), ch.get("id", ""), str(ch.get("commence_time", ""))[:10]
                 with st.spinner("Analisi rose casa/trasferta, statistiche match, Over, tiri e falli in corso..."):
-                    hl, sh, eh, dh = get_shooters_sportapi(ht, hints, mdate, at)
-                    al, sa, ea, da = get_shooters_sportapi(at, hints, mdate, ht)
+                    hl, sh, eh, dh = get_shooters_sportapi(ht, league_id, mdate, at)
+                    al, sa, ea, da = get_shooters_sportapi(at, league_id, mdate, ht)
                     omap, eodd = get_player_odds(sk, eid, bfp)
 
                 def attach(lst):
