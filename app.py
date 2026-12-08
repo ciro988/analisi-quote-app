@@ -32,439 +32,82 @@ ROME_TZ = ZoneInfo("Europe/Rome")
 st.markdown(
     """
     <style>
-        .stApp {
-            background: linear-gradient(180deg, #0b1728 0%, #111f33 230px, #eef3f8 230px, #eef3f8 100%);
-            color: #142238;
-        }
-        .block-container {
-            padding-top: 1rem;
-            padding-bottom: 3.5rem;
-            max-width: 1480px;
-        }
-        .qr-banner {
-            background: linear-gradient(125deg, #071629 0%, #123a58 52%, #087e72 100%);
-            color: #ffffff;
-            border-radius: 18px;
-            padding: 20px 24px;
-            margin-bottom: 16px;
-            box-shadow: 0 12px 26px rgba(15, 23, 42, 0.16);
-            border: 1px solid rgba(167, 243, 208, 0.25);
-        }
-        .qr-badge {
-            display: inline-block;
-            background: rgba(190, 242, 100, 0.18);
-            border: 1px solid rgba(190, 242, 100, 0.48);
-            color: #d9f99d;
-            font-size: 0.72rem;
-            font-weight: 800;
-            letter-spacing: 0.06em;
-            padding: 3px 10px;
-            border-radius: 999px;
-            margin-bottom: 8px;
-        }
-        .qr-title {
-            font-size: 1.88rem;
-            font-weight: 800;
-            margin: 0;
-            color: #ffffff;
-        }
-        .qr-sub {
-            margin: 6px 0 0 0;
-            color: #e2e8f0;
-            font-size: 0.93rem;
-        }
-        .qr-box {
-            background: #ffffff;
-            border: 1px solid #cbd5e1;
-            border-radius: 14px;
-            padding: 16px 18px;
-            margin-bottom: 14px;
-            box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
-        }
-        .qr-box-title {
-            font-size: 1.08rem;
-            font-weight: 800;
-            color: #0f172a;
-            margin-bottom: 10px;
-        }
-        .qr-pick-card {
-            background: #f8fafc;
-            border-left: 5px solid #0d9488;
-            border-top: 1px solid #e2e8f0;
-            border-right: 1px solid #e2e8f0;
-            border-bottom: 1px solid #e2e8f0;
-            border-radius: 12px;
-            padding: 14px 16px;
-            margin-top: 10px;
-        }
-        .qr-status-pill {
-            display: inline-block;
-            background: #ecfdf5;
-            color: #065f46;
-            border: 1px solid #a7f3d0;
-            border-radius: 999px;
-            padding: 4px 12px;
-            font-size: 0.82rem;
-            font-weight: 700;
-            margin-bottom: 10px;
-        }
-        div[data-testid="stSelectbox"] label {
-            font-size: 0.88rem !important;
-            font-weight: 800 !important;
-            color: #0f172a !important;
-        }
-        div[data-testid="stSelectbox"] > div > div {
-            min-height: 42px !important;
-            height: 42px !important;
-            padding: 2px 10px !important;
-            font-size: 0.92rem !important;
-            font-weight: 700 !important;
-            border-radius: 10px !important;
-            border: 1.5px solid #94a3b8 !important;
-            background-color: #ffffff !important;
-            cursor: pointer !important;
-        }
-        div[data-testid="stSelectbox"] > div > div > div {
-            color: #0f172a !important;
-            overflow: visible !important;
-            text-overflow: clip !important;
-            white-space: nowrap !important;
-        }
-        div[data-testid="stSelectbox"] input {
-            caret-color: transparent !important;
-            color: #0f172a !important;
-            pointer-events: none !important;
-            cursor: pointer !important;
-            user-select: none !important;
-            -webkit-user-select: none !important;
-        }
-        div[data-testid="stMetric"] {
-            background: #ffffff !important;
-            border: 1px solid #cbd5e1 !important;
-            border-radius: 12px !important;
-            padding: 10px 14px !important;
-        }
-        div[data-testid="stMetric"] label,
-        div[data-testid="stMetric"] [data-testid="stMetricValue"],
-        div[data-testid="stMetric"] [data-testid="stMetricDelta"] {
-            color: #0f172a !important;
-        }
-        .stButton > button {
-            background-color: #087e72 !important;
-            color: #ffffff !important;
-            border: none !important;
-            border-radius: 8px !important;
-            font-weight: 700 !important;
-            min-height: 42px !important;
-        }
-        .stButton > button:hover {
-            background-color: #06665f !important;
-        }
-
-        /* WINPULSE: interfaccia football intelligence responsive */
         :root { color-scheme: light; }
-        .stApp { background: #f3f6fb !important; color: #172338 !important; }
-        [data-testid="stHeader"] { background: rgba(243,246,251,.92) !important; }
-        .block-container { max-width: 1540px !important; padding-top: 1.15rem !important; }
-        .qr-banner {
-            background: radial-gradient(circle at 88% 12%, rgba(32,201,151,.22), transparent 28%),
-                        linear-gradient(105deg,rgba(5,12,25,.97) 0%,rgba(5,24,39,.88) 48%,rgba(5,35,42,.58) 100%), url("https://images.unsplash.com/photo-1772707763637-b33140951647?auto=format&fit=crop&fm=jpg&q=80&w=2200") center 48% / cover no-repeat !important;
-            border: 1px solid rgba(115,230,202,.28) !important;
-            border-radius: 22px !important; padding: 24px 26px !important;
-            box-shadow: 0 18px 42px rgba(9,26,48,.18) !important;
-        }
-        .qr-title { color:#f8fafc !important; text-shadow:0 2px 18px rgba(0,0,0,.28); letter-spacing: -.045em !important; font-size: clamp(1.8rem,4vw,2.55rem) !important; }
-        .qr-sub { max-width: 760px; line-height: 1.55 !important; color: #d7e5f2 !important; }
-        .qr-box, div[data-testid="stVerticalBlockBorderWrapper"] {
-            border-radius: 18px !important; border: 1px solid #dce5ef !important;
-            box-shadow: 0 8px 24px rgba(24,43,69,.055) !important;
-        }
-        .qr-box { background: #fff !important; padding: 18px 20px !important; }
-        .qr-box-title { color: #10243d !important; letter-spacing: -.02em; }
-        div[data-testid="stMetric"] {
-            background: linear-gradient(180deg,#fff 0%,#f8fbff 100%) !important;
-            border: 1px solid #dce5ef !important; border-radius: 15px !important;
-            padding: 13px 15px !important; box-shadow: 0 5px 16px rgba(24,43,69,.045);
-        }
-        div[data-testid="stMetric"] label { color: #60738b !important; font-weight: 700 !important; }
-        div[data-testid="stMetric"] [data-testid="stMetricValue"] { color: #10243d !important; font-weight: 800 !important; }
-        div[data-testid="stSelectbox"] label, div[data-testid="stTextInput"] label,
-        div[data-testid="stNumberInput"] label { color: #334963 !important; font-weight: 750 !important; }
-        div[data-testid="stSelectbox"] > div > div, div[data-testid="stTextInput"] input,
-        div[data-testid="stNumberInput"] input {
-            border: 1px solid #cbd7e5 !important; border-radius: 11px !important;
-            background: #fff !important; min-height: 42px !important;
-        }
-        div[data-testid="stRadio"] > div { gap: .45rem !important; }
-        div[data-testid="stRadio"] label {
-            background: #e8eef6; border: 1px solid #d7e1ed; border-radius: 11px;
-            padding: .48rem .78rem; font-weight: 750; color: #334963 !important;
-        }
-        div[data-testid="stRadio"] label:has(input:checked) {
-            background: #84cc16 !important; border-color: #84cc16 !important; color: #102014 !important;
-        }
-        div[data-testid="stRadio"] label:has(input:checked) p { color: white !important; }
-        .stButton > button {
-            background: linear-gradient(115deg,#84cc16,#bef264) !important; color:#102014 !important;
-            border: 0 !important; border-radius: 11px !important; min-height: 43px !important;
-            font-weight: 800 !important; box-shadow: 0 5px 13px rgba(8,126,114,.16);
-        }
-        .stButton > button:hover { background: #65a30d !important; color:#fff !important; transform: translateY(-1px); }
-        [data-testid="stDataFrame"], [data-testid="stTable"] {
-            border: 1px solid #e0e8f1; border-radius: 13px; overflow: hidden;
-        }
-        [data-testid="stExpander"] { background: #fff; border: 1px solid #dce5ef; border-radius: 14px !important; }
-        [data-testid="stCaptionContainer"] { color: #657891 !important; }
-        @media (max-width: 700px) {
-            .block-container { padding-left: .8rem !important; padding-right: .8rem !important; }
-            .qr-banner { padding: 18px !important; border-radius: 16px !important; }
-            .qr-box { padding: 13px !important; }
-            .wp-visuals { display:none !important; }
-            div[data-testid="stRadio"] > div { flex-wrap: wrap !important; }
-            div[data-testid="stRadio"] label { padding: .38rem .55rem; font-size: .82rem; }
-        }
-
-        /* WINPULSE sportsbook interface refresh */
-        :root { color-scheme: dark; }
-        .stApp { background:radial-gradient(ellipse at 50% -20%,#16304b 0%,#071321 48%,#050b14 100%) !important;color:#e7f0fa !important; }
-        [data-testid="stHeader"] { background:rgba(5,13,24,.94)!important; }
-        [data-testid="stSidebar"] { background:#091625!important;border-right:1px solid #20354b!important; }
-        [data-testid="stSidebar"] * { color:#dce8f5!important; }
-        .block-container { max-width:1600px!important;padding-top:.7rem!important;padding-bottom:3rem!important; }
-        .qr-banner { background:linear-gradient(110deg,rgba(3,12,24,.97),rgba(7,40,58,.92)),url("https://images.unsplash.com/photo-1522778119026-d647f0596c20?auto=format&fit=crop&w=1800&q=80") center/cover!important;border:1px solid #1d5260!important;border-radius:17px!important;box-shadow:0 16px 44px #0008!important;padding:24px!important; }
-        .qr-box,div[data-testid="stVerticalBlockBorderWrapper"] { background:linear-gradient(145deg,#101f31,#0b1726)!important;border:1px solid #263d54!important;border-radius:15px!important;box-shadow:0 10px 28px #0004!important;color:#e5edf7!important; }
-        .qr-box-title { color:#f3f8ff!important;font-size:1.04rem!important;letter-spacing:.02em!important;text-transform:uppercase; }
-        h1,h2,h3,h4 { color:#f5f9ff!important;letter-spacing:-.025em!important; }
-        div[data-testid="stSelectbox"] label,div[data-testid="stTextInput"] label,div[data-testid="stNumberInput"] label { color:#9fb5cb!important;font-size:.78rem!important;font-weight:800!important;text-transform:uppercase;letter-spacing:.055em; }
-        div[data-testid="stSelectbox"] > div > div,div[data-testid="stTextInput"] input,div[data-testid="stNumberInput"] input { background:#071321!important;color:#f1f7ff!important;border:1px solid #35516c!important;border-radius:10px!important;min-height:46px!important; }
-        div[data-testid="stRadio"] > div { gap:.45rem!important;flex-wrap:wrap!important; }
-        div[data-testid="stRadio"] label { background:#14283d!important;border:1px solid #304a63!important;border-radius:9px!important;padding:.55rem .85rem!important;color:#c7d7e7!important;font-weight:800!important; }
-        div[data-testid="stRadio"] label:has(input:checked) { background:linear-gradient(120deg,#00a887,#35d6a5)!important;border-color:#35d6a5!important;color:#031b18!important; }
-        .stButton>button { background:linear-gradient(110deg,#00a887,#24c99a)!important;color:#031b18!important;border:1px solid #35d6a5!important;border-radius:10px!important;min-height:45px!important;font-weight:900!important;box-shadow:0 5px 16px #00a88733!important; }
-        .stButton>button:hover { background:#49e0b1!important;transform:translateY(-1px); }
-        div[data-testid="stMetric"] { background:linear-gradient(145deg,#14283d,#0b1929)!important;border:1px solid #2a4961!important;border-radius:12px!important;padding:13px!important; }
-        div[data-testid="stMetric"] label { color:#8fa9c1!important;font-weight:800!important; }
-        div[data-testid="stMetric"] [data-testid="stMetricValue"] { color:#5ee6b8!important;font-weight:900!important; }
-        [data-testid="stDataFrame"],[data-testid="stTable"] { border:1px solid #2a435a!important;border-radius:12px!important;overflow:hidden; }
-        [data-testid="stExpander"] { background:#0d1b2b!important;border:1px solid #294158!important;border-radius:12px!important; }
-        .qr-status-pill { background:#092e2c!important;border:1px solid #167b69!important;color:#6ee7bd!important; }
-        @media(max-width:700px){.block-container{padding-left:.65rem!important;padding-right:.65rem!important}.qr-banner{padding:16px!important}.wp-visuals{display:none!important}div[data-testid="stRadio"] label{padding:.42rem .55rem!important;font-size:.78rem!important}}
-
-
-        /* Leggibilità menu a tendina: testo chiaro su superfici scure */
-        div[data-testid="stSelectbox"] [data-baseweb="select"] > div {
-            background-color: #071321 !important;
-            border: 1px solid #52718f !important;
-        }
-        div[data-testid="stSelectbox"] [data-baseweb="select"] *,
-        div[data-testid="stSelectbox"] [data-baseweb="select"] input {
-            color: #f7fbff !important;
-            -webkit-text-fill-color: #f7fbff !important;
-            opacity: 1 !important;
-        }
-        div[data-testid="stSelectbox"] [data-baseweb="select"] input::placeholder {
-            color: #b7c8da !important;
-            -webkit-text-fill-color: #b7c8da !important;
-            opacity: 1 !important;
-        }
-        /* Il menu delle opzioni viene renderizzato fuori dal contenitore dello selectbox */
-        [data-baseweb="popover"],
-        [data-baseweb="popover"] > div,
-        [data-baseweb="menu"],
-        [role="listbox"] {
-            background: #102238 !important;
-            color: #f7fbff !important;
-            border: 1px solid #42617e !important;
-        }
-        [role="option"],
-        [data-baseweb="menu"] li {
-            background: #102238 !important;
-            color: #f7fbff !important;
-            -webkit-text-fill-color: #f7fbff !important;
-            opacity: 1 !important;
-            font-weight: 600 !important;
-        }
-        [role="option"]:hover,
-        [role="option"][aria-selected="true"],
-        [data-baseweb="menu"] li:hover {
-            background: #174b55 !important;
-            color: #ffffff !important;
-            -webkit-text-fill-color: #ffffff !important;
-        }
-        [data-baseweb="popover"] [data-baseweb="menu"] *,
-        [role="listbox"] * {
-            color: #f7fbff !important;
-            -webkit-text-fill-color: #f7fbff !important;
-        }
-
-
-        /* WINPULSE mobile sportsbook home: layout sportivo e leggibile */
-        .qr-banner {
-            min-height:150px!important;display:flex!important;align-items:center!important;
-            padding:18px 20px!important;
-            background:radial-gradient(circle at 85% 15%,rgba(0,214,164,.22),transparent 30%),
-                       linear-gradient(112deg,#061321 0%,#0b2940 62%,#075449 100%)!important;
-            border:1px solid #1c5961!important;border-radius:18px!important;
-        }
-        .qr-badge {background:#063b39!important;color:#79f2ce!important;border-color:#167b69!important;}
-        .qr-sub {color:#c6d8e8!important;}
-        .wp-match-hero {
-            margin:12px 0 18px;padding:17px 18px 14px;border-radius:17px;
-            border:1px solid #29465f;background:linear-gradient(135deg,#10263b,#0a1929 72%);
-            box-shadow:0 12px 28px rgba(0,0,0,.24);color:#f5f9ff;
-        }
-        .wp-match-kicker {color:#67e8bd;font-size:.72rem;font-weight:900;letter-spacing:.09em;text-transform:uppercase;margin-bottom:14px;}
-        .wp-match-teams {display:grid;grid-template-columns:1fr 44px 1fr;align-items:center;gap:8px;}
-        .wp-match-team {min-width:0;display:flex;flex-direction:column;gap:5px;}
-        .wp-match-team strong {color:#fff;font-size:clamp(1rem,3vw,1.35rem);font-weight:900;overflow-wrap:anywhere;}
-        .wp-match-away {text-align:right;align-items:flex-end;}
-        .wp-team-side {color:#8da8c0;font-size:.66rem;font-weight:800;letter-spacing:.1em;}
-        .wp-match-versus {color:#62e8bd;font-weight:950;text-align:center;font-size:.85rem;}
-        .wp-match-meta {border-top:1px solid #294158;margin-top:14px;padding-top:11px;color:#b8cadd;font-size:.8rem;font-weight:700;}
-        .wp-match-meta span {color:#4e718c;padding:0 5px;}
-        .qr-box {padding:16px!important;}
-        div[data-testid="stRadio"] > div {display:flex!important;flex-wrap:wrap!important;gap:8px!important;}
-        div[data-testid="stRadio"] label {
-            flex:1 1 auto!important;justify-content:center!important;min-height:42px!important;
-            text-align:center!important;background:#11283d!important;border:1px solid #34516b!important;
-            border-radius:11px!important;padding:9px 12px!important;
-        }
-        div[data-testid="stRadio"] label p {color:#dce9f5!important;font-weight:800!important;}
-        div[data-testid="stRadio"] label:has(input:checked) {background:linear-gradient(120deg,#00a887,#35d6a5)!important;border-color:#35d6a5!important;}
-        div[data-testid="stRadio"] label:has(input:checked) p {color:#041b18!important;}
-        @media(max-width:700px) {
-            .block-container {padding-top:.35rem!important;padding-left:.55rem!important;padding-right:.55rem!important;}
-            .qr-banner {min-height:125px!important;padding:15px!important;border-radius:14px!important;}
-            .qr-title {font-size:1.75rem!important;}
-            .qr-sub {font-size:.8rem!important;line-height:1.4!important;}
-            .qr-box {padding:12px!important;border-radius:14px!important;}
-            .qr-box-title {font-size:.92rem!important;}
-            div[data-testid="stRadio"] > div {gap:6px!important;}
-            div[data-testid="stRadio"] label {flex:1 1 calc(50% - 6px)!important;min-height:44px!important;padding:8px 6px!important;}
-            .wp-match-hero {padding:14px!important;margin:9px 0 14px!important;}
-            .wp-match-meta {font-size:.73rem!important;}
-            div[data-testid="stSelectbox"] label {font-size:.72rem!important;}
-            .stButton>button {min-height:46px!important;}
-
-        }
-        
-        /* Contrasto definitivo: regole dopo i vecchi temi in conflitto */
-        .stApp,[data-testid="stAppViewContainer"] {background:#071321!important;color:#eaf2fb!important;}
-        [data-testid="stAppViewContainer"] .stMarkdown,
-        [data-testid="stAppViewContainer"] .stMarkdown p,
-        [data-testid="stAppViewContainer"] .stMarkdown li,
-        [data-testid="stAppViewContainer"] .stMarkdown strong,
-        [data-testid="stAppViewContainer"] .stText,
-        [data-testid="stAppViewContainer"] [data-testid="stCaptionContainer"] {color:#e4edf7!important;}
-        [data-testid="stAppViewContainer"] label,
-        [data-testid="stAppViewContainer"] [data-testid="stWidgetLabel"] p {color:#d5e2ef!important;}
-        [data-testid="stSelectbox"] [data-baseweb="select"] > div {background:#102238!important;border:1px solid #58738e!important;}
-        [data-testid="stSelectbox"] [data-baseweb="select"] *,
-        [data-testid="stSelectbox"] [data-baseweb="select"] input {color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;opacity:1!important;}
-        [data-baseweb="popover"],[data-baseweb="popover"] > div,[data-baseweb="menu"],[role="listbox"] {background:#102238!important;color:#ffffff!important;border:1px solid #52718d!important;}
-        [role="option"],[data-baseweb="menu"] li,[role="option"] *,[data-baseweb="menu"] li * {background:#102238!important;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;opacity:1!important;font-weight:650!important;}
-        [role="option"]:hover,[role="option"][aria-selected="true"],[data-baseweb="menu"] li:hover {background:#075b50!important;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;}
-        [data-testid="stTextInput"] input,[data-testid="stNumberInput"] input,[data-testid="stDateInput"] input,[data-testid="stTimeInput"] input,[data-testid="stTextArea"] textarea {background:#102238!important;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;border:1px solid #58738e!important;}
-        [data-testid="stExpander"] summary p {color:#f4f8ff!important;}
-        .qr-box,.qr-box p,.qr-box div {color:#e4edf7;}
-        .qr-box-title,.qr-banner .qr-title {color:#ffffff!important;}
-        .qr-banner .qr-sub {color:#e1edf7!important;}
-        @media(max-width:700px) {
-            .qr-banner {background:linear-gradient(120deg,#061321,#0b3545 70%,#075449)!important;}
-            [data-testid="stSelectbox"] [data-baseweb="select"] {min-height:48px!important;}
-            [role="option"] {min-height:44px!important;padding-top:10px!important;padding-bottom:10px!important;}
-        }
-
-        /* WINPULSE sportsbook skin: chiaro, alto contrasto, con header navy */
         .stApp,[data-testid="stAppViewContainer"] {background:#f1f4f8!important;color:#142238!important;}
         [data-testid="stHeader"] {background:#102b50!important;}
+        .block-container {max-width:1500px!important;padding-top:.7rem!important;padding-bottom:4rem!important;}
+        .qr-banner {background:linear-gradient(115deg,#102b50,#174a78 65%,#087e69)!important;border:0!important;border-radius:0 0 20px 20px!important;padding:20px!important;}
+        .qr-banner .qr-title,.qr-banner .qr-sub,.qr-banner .qr-badge,.qr-banner #qr-live-clock {color:#fff!important;}
+        .qr-box {background:#fff!important;border:1px solid #d8e0e9!important;border-radius:16px!important;box-shadow:0 5px 18px rgba(13,36,62,.07)!important;color:#142238!important;padding:16px!important;}
+        .qr-box-title {color:#102b50!important;font-weight:900!important;}
+        h1,h2,h3,h4 {color:#102b50!important;}
         [data-testid="stAppViewContainer"] .stMarkdown,
         [data-testid="stAppViewContainer"] .stMarkdown p,
         [data-testid="stAppViewContainer"] .stMarkdown li,
-        [data-testid="stAppViewContainer"] .stMarkdown strong,
-        [data-testid="stAppViewContainer"] .stText,
-        [data-testid="stAppViewContainer"] [data-testid="stCaptionContainer"],
         [data-testid="stAppViewContainer"] label,
-        [data-testid="stAppViewContainer"] [data-testid="stWidgetLabel"] p {color:#142238!important;}
-        .qr-banner {background:linear-gradient(115deg,#102b50,#174a78 65%,#087e69)!important;border:0!important;border-radius:0 0 20px 20px!important;}
-        .qr-banner .qr-title,.qr-banner .qr-sub,.qr-banner .qr-badge,.qr-banner #qr-live-clock {color:#fff!important;}
-        .qr-box {background:#fff!important;border:1px solid #d8e0e9!important;border-radius:16px!important;box-shadow:0 5px 18px rgba(13,36,62,.07)!important;color:#142238!important;}
-        .qr-box-title {color:#102b50!important;font-weight:900!important;}
-        [data-testid="stSelectbox"] label,[data-testid="stTextInput"] label,[data-testid="stNumberInput"] label {color:#18314d!important;font-weight:800!important;}
-        [data-testid="stSelectbox"] [data-baseweb="select"] > div {background:#fff!important;border:1.5px solid #aebed0!important;min-height:48px!important;}
+        [data-testid="stAppViewContainer"] [data-testid="stWidgetLabel"] p,
+        [data-testid="stAppViewContainer"] [data-testid="stCaptionContainer"] {color:#20364f!important;}
+        /* Selectbox chiaro: il valore e il placeholder sono entrambi leggibili */
+        [data-testid="stSelectbox"] [data-baseweb="select"] > div,
+        [data-testid="stSelectbox"] [data-baseweb="select"] [class*="control"] {
+            background:#ffffff!important;border:1.5px solid #8da2b8!important;border-radius:11px!important;min-height:48px!important;
+        }
+        [data-testid="stSelectbox"] [data-baseweb="select"],
         [data-testid="stSelectbox"] [data-baseweb="select"] *,
-        [data-testid="stSelectbox"] [data-baseweb="select"] input {color:#12243a!important;-webkit-text-fill-color:#12243a!important;opacity:1!important;}
-        [data-baseweb="popover"],[data-baseweb="popover"] > div,[data-baseweb="menu"],[role="listbox"] {background:#fff!important;color:#12243a!important;border:1px solid #aebed0!important;box-shadow:0 12px 30px #102b5026!important;}
-        [role="option"],[data-baseweb="menu"] li,[role="option"] *,[data-baseweb="menu"] li * {background:#fff!important;color:#12243a!important;-webkit-text-fill-color:#12243a!important;opacity:1!important;font-weight:650!important;}
-        [role="option"]:hover,[role="option"][aria-selected="true"],[data-baseweb="menu"] li:hover {background:#e2f5ef!important;color:#075b50!important;-webkit-text-fill-color:#075b50!important;}
-        [data-testid="stTextInput"] input,[data-testid="stNumberInput"] input,[data-testid="stDateInput"] input,[data-testid="stTextArea"] textarea {background:#fff!important;color:#12243a!important;-webkit-text-fill-color:#12243a!important;border:1px solid #aebed0!important;}
-        [data-testid="stRadio"] label {background:#fff!important;border:1px solid #cbd6e2!important;border-radius:12px!important;padding:9px 12px!important;}
+        [data-testid="stSelectbox"] [data-baseweb="select"] span,
+        [data-testid="stSelectbox"] [data-baseweb="select"] input {
+            color:#142238!important;-webkit-text-fill-color:#142238!important;opacity:1!important;
+        }
+        [data-testid="stSelectbox"] [data-baseweb="select"] input::placeholder {
+            color:#52677d!important;-webkit-text-fill-color:#52677d!important;opacity:1!important;
+        }
+        /* Menu a comparsa BaseWeb: bianco con testo blu scuro */
+        body [data-baseweb="popover"],body [data-baseweb="popover"] > div,
+        body [data-baseweb="popover"] [data-baseweb="menu"],
+        body [data-baseweb="popover"] ul,body [role="listbox"] {
+            background:#ffffff!important;color:#142238!important;opacity:1!important;
+        }
+        body [data-baseweb="popover"] [role="option"],
+        body [data-baseweb="popover"] [role="option"] *,
+        body [role="listbox"] [role="option"],
+        body [role="listbox"] [role="option"] *,
+        body [data-baseweb="menu"] li,body [data-baseweb="menu"] li * {
+            background:#ffffff!important;color:#142238!important;-webkit-text-fill-color:#142238!important;opacity:1!important;text-shadow:none!important;
+        }
+        body [data-baseweb="popover"] [role="option"]:hover,
+        body [data-baseweb="popover"] [role="option"][aria-selected="true"],
+        body [role="listbox"] [role="option"]:hover,
+        body [role="listbox"] [role="option"][aria-selected="true"] {
+            background:#dff5ee!important;color:#075b50!important;-webkit-text-fill-color:#075b50!important;
+        }
+        [data-testid="stTextInput"] input,[data-testid="stNumberInput"] input,
+        [data-testid="stDateInput"] input,[data-testid="stTextArea"] textarea {
+            background:#fff!important;color:#142238!important;-webkit-text-fill-color:#142238!important;border:1px solid #8da2b8!important;
+        }
+        [data-testid="stRadio"] label {background:#edf3f8!important;border:1px solid #cbd6e2!important;border-radius:11px!important;padding:9px 12px!important;}
         [data-testid="stRadio"] label p {color:#18314d!important;font-weight:800!important;}
-        [data-testid="stRadio"] label:has(input:checked) {background:#0b8d72!important;border-color:#0b8d72!important;}
+        [data-testid="stRadio"] label:has(input:checked) {background:#087e69!important;border-color:#087e69!important;}
         [data-testid="stRadio"] label:has(input:checked) p {color:#fff!important;}
-        .wp-home-nav [data-testid="stButton"] button {background:#102b50!important;color:#fff!important;border:1px solid #244e78!important;border-radius:12px!important;min-height:48px!important;font-weight:850!important;}
-        .wp-home-nav [data-testid="stButton"] button:hover {background:#087e69!important;border-color:#087e69!important;}
+        .stButton>button {background:#102b50!important;color:#fff!important;border:1px solid #244e78!important;border-radius:12px!important;min-height:48px!important;font-weight:850!important;}
+        .stButton>button p {color:#fff!important;}
+        .stButton>button:hover {background:#087e69!important;border-color:#087e69!important;}
+        .wp-home-nav [data-testid="stButton"] button {min-height:50px!important;}
         .wp-event-card {background:#fff;border:1px solid #d9e2ec;border-radius:14px;padding:13px 14px;margin:6px 0;box-shadow:0 4px 12px rgba(16,43,80,.06);color:#142238;}
         .wp-event-league {font-size:.68rem;color:#087e69;font-weight:900;letter-spacing:.07em;text-transform:uppercase;margin-bottom:8px;}
         .wp-event-teams {font-size:.96rem;font-weight:850;color:#102b50;line-height:1.5;}
         .wp-event-date {font-size:.75rem;color:#60758c;margin-top:6px;font-weight:650;}
         .wp-match-hero {background:linear-gradient(125deg,#102b50,#174a78)!important;border:0!important;}
         .wp-match-hero * {color:#fff!important;}
-        .stButton>button {border-radius:11px!important;font-weight:800!important;}
         @media(max-width:700px) {
-            .block-container {padding-left:.55rem!important;padding-right:.55rem!important;padding-top:.45rem!important;}
-            .qr-banner {padding:15px!important;}
-            .wp-home-nav [data-testid="stButton"] button {font-size:.78rem!important;padding:7px 3px!important;}
+            .block-container {padding-left:.6rem!important;padding-right:.6rem!important;padding-top:.4rem!important;}
+            .qr-banner {padding:14px!important;border-radius:0 0 16px 16px!important;}
+            .qr-box {padding:12px!important;}
+            [data-testid="stSelectbox"] [data-baseweb="select"] > div {min-height:50px!important;}
+            body [role="option"] {min-height:44px!important;padding-top:10px!important;padding-bottom:10px!important;}
+            .wp-home-nav [data-testid="stButton"] button {font-size:.75rem!important;padding:6px 2px!important;}
             .wp-event-card {padding:11px!important;}
+        }
 
-        /* Fix definitivo menu BaseWeb/Streamlit: contrasto su testo, placeholder e opzioni */
-        [data-testid="stSelectbox"] [data-baseweb="select"],
-        [data-testid="stSelectbox"] [data-baseweb="select"] > div,
-        [data-testid="stSelectbox"] [data-baseweb="select"] [class*="control"] {
-            background:#ffffff!important;border-color:#7890a8!important;
-        }
-        [data-testid="stSelectbox"] [data-baseweb="select"] span,
-        [data-testid="stSelectbox"] [data-baseweb="select"] input,
-        [data-testid="stSelectbox"] [data-baseweb="select"] div,
-        [data-testid="stSelectbox"] [data-baseweb="select"] svg {
-            color:#10243a!important;-webkit-text-fill-color:#10243a!important;opacity:1!important;
-        }
-        [data-testid="stSelectbox"] input::placeholder {
-            color:#52677d!important;-webkit-text-fill-color:#52677d!important;opacity:1!important;
-        }
-        body [data-baseweb="popover"],
-        body [data-baseweb="popover"] > div,
-        body [data-baseweb="popover"] [data-baseweb="menu"],
-        body [data-baseweb="popover"] ul,
-        body [role="listbox"] {
-            background:#ffffff!important;color:#10243a!important;opacity:1!important;
-        }
-        body [data-baseweb="popover"] [role="option"],
-        body [data-baseweb="popover"] [role="option"] *,
-        body [role="listbox"] [role="option"],
-        body [role="listbox"] [role="option"] *,
-        body [data-baseweb="menu"] li,
-        body [data-baseweb="menu"] li * {
-            background-color:#ffffff!important;color:#10243a!important;
-            -webkit-text-fill-color:#10243a!important;opacity:1!important;
-            text-shadow:none!important;
-        }
-        body [data-baseweb="popover"] [role="option"]:hover,
-        body [data-baseweb="popover"] [role="option"][aria-selected="true"],
-        body [role="listbox"] [role="option"]:hover,
-        body [role="listbox"] [role="option"][aria-selected="true"] {
-            background-color:#dff5ee!important;color:#075b50!important;
-            -webkit-text-fill-color:#075b50!important;
-        }
-        .wp-home-nav [data-testid="stButton"] button {
-            display:flex!important;align-items:center!important;justify-content:center!important;
-            min-height:50px!important;background:#102b50!important;color:#ffffff!important;
-            border:1px solid #244e78!important;border-radius:12px!important;font-weight:900!important;
-        }
-        .wp-home-nav [data-testid="stButton"] button p {color:#ffffff!important;}
-        .wp-home-nav [data-testid="stButton"] button:hover {background:#087e69!important;}
-        }
-    </style>
     """,
     unsafe_allow_html=True,
 )
@@ -2932,6 +2575,21 @@ with st.sidebar:
 
 render_banner(cur_lbl_init)
 
+st.markdown('<div class="wp-home-nav">', unsafe_allow_html=True)
+nav_cols = st.columns(4)
+nav_targets = [
+    ("🏠 HOME", "Classifica Aggiornata"),
+    ("⚽ PARTITE", "Prossime Partite"),
+    ("📊 STATISTICHE", "Statistiche Squadre Casa/Trasferta"),
+    ("🧾 SCHEDINA", "Generatore Scommessa"),
+]
+for nav_col, (nav_label, nav_target) in zip(nav_cols, nav_targets):
+    with nav_col:
+        if st.button(nav_label, key="wp_nav_" + nav_target, use_container_width=True):
+            st.session_state["sb_stat_section"] = nav_target
+            st.rerun()
+st.markdown('</div>', unsafe_allow_html=True)
+
 st.markdown(
     """
     <div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between;"
@@ -3125,23 +2783,6 @@ if not chosen_key:
 if not selected_menu_item:
     st.info("Partita selezionata. Ora scegli un mercato dal menu «Mercato da analizzare» per visualizzare quote e statistiche.")
     st.stop()
-
-st.markdown("### 🏟️ WINPULSE · Centro sportivo")
-st.caption("Scegli dove andare: i pulsanti cambiano davvero il modulo visualizzato qui sotto.")
-st.markdown('<div class="wp-home-nav">', unsafe_allow_html=True)
-nav_cols = st.columns(4)
-nav_targets = [
-    ("🏠 HOME", "Classifica Aggiornata"),
-    ("⚽ PARTITE", "Prossime Partite"),
-    ("📊 STATISTICHE", "Statistiche Squadre Casa/Trasferta"),
-    ("🧾 SCHEDINA", "Generatore Scommessa"),
-]
-for nav_col, (nav_label, nav_target) in zip(nav_cols, nav_targets):
-    with nav_col:
-        if st.button(nav_label, key="wp_nav_" + nav_target, use_container_width=True):
-            st.session_state["sb_stat_section"] = nav_target
-            st.rerun()
-st.markdown('</div>', unsafe_allow_html=True)
 
 
 hn, hid, an, aid, m_date = m_map[chosen_key]
