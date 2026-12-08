@@ -743,7 +743,9 @@ def _api_football_player_rows(team_name: str, league_name: str, country: str, se
     total_pages = min(10, max(1, int(to_num((first_payload.get("paging") or {}).get("total")))))
     player_items = list(first_payload.get("response") or [])
     for page_no in range(2, total_pages + 1):
-        page_payload = api_football_get("players", json.dumps({"team": team_id, "league": league_id, "season": int(season), "page": page_no}), api_key)
+        page_params = dict(player_params)
+        page_params["page"] = page_no
+        page_payload = api_football_get("players", json.dumps(page_params), api_key)
         page_items = page_payload.get("response") or []
         if not page_items:
             break
@@ -2841,7 +2843,7 @@ st.markdown('<div class="qr-box"><div class="qr-box-title">📂 Sezione Statisti
 selected_section = st.selectbox(
     "📊 Area di analisi — scegli cosa vuoi consultare",
     options=STAT_SECTIONS,
-    index=0,
+    index=3,
     key="sb_stat_section",
 )
 st.markdown(
@@ -3028,7 +3030,13 @@ elif selected_section == "Statistiche Squadre Casa/Trasferta":
             st.info("Nessun match precedente registrato nella stagione corrente per la squadra ospite.")
 
 elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri":
-    st.subheader("👥 Statistiche Giocatori & Portieri (Tiri Totali, Tiri in Porta, Gialli, Rossi, PG, Minuti, Gol, Assist, Gol Subiti GK)")
+    st.subheader("👥 Centro Giocatori — rendimento stagionale")
+    st.caption("Dati individuali ufficiali API-Football. Se il provider non pubblica una statistica o la competizione non è coperta dal piano, il dato resta vuoto: nessun numero viene inventato.")
+    pmet1, pmet2, pmet3, pmet4 = st.columns(4)
+    pmet1.metric("Giocatori casa", len(h_squad))
+    pmet2.metric("Giocatori ospite", len(a_squad))
+    pmet3.metric("Presenze casa", sum(int(to_num(x.get("PG"))) for x in h_squad))
+    pmet4.metric("Presenze ospite", sum(int(to_num(x.get("PG"))) for x in a_squad))
     p_cols = ["Giocatore", "Ruolo", "PG", "Minuti", "Gol", "Assist", "Tiri Tot.", "Tiri Porta", "Gialli", "Rossi", "Gol Subiti GK", "Parate"]
     g_left, g_right = st.columns(2)
     with g_left:
@@ -3038,7 +3046,7 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
             present_h = [c for c in p_cols if c in df_hs.columns]
             st.dataframe(df_hs[present_h], width="stretch", hide_index=True)
         else:
-            st.info("Statistiche giocatori non disponibili per la casa.")
+            st.warning("Nessuna statistica giocatori restituita per la squadra di casa. Controlla la sezione Diagnostica API & Dati in fondo alla pagina.")
     with g_right:
         st.markdown(f"#### ✈️ {an}")
         if a_squad:
@@ -3046,7 +3054,7 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
             present_a = [c for c in p_cols if c in df_as.columns]
             st.dataframe(df_as[present_a], width="stretch", hide_index=True)
         else:
-            st.info("Statistiche giocatori non disponibili per l'ospite.")
+            st.warning("Nessuna statistica giocatori restituita per la squadra ospite. Controlla la sezione Diagnostica API & Dati in fondo alla pagina.")
 
 
 elif selected_section == "Generatore Scommessa":
