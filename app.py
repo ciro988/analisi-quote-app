@@ -20,7 +20,7 @@ from prediction_engine import market_recommendation, shortlist_matches
 # 1. CONFIGURAZIONE PAGINA & STILE QUOTARADAR
 # ==============================================================================
 st.set_page_config(
-    page_title="QuotaRadar 4.5 — API-Football, Classifiche, Giocatori & IA",
+    page_title="QuotaRadar — Football Analytics Dashboard",
     page_icon="⚽",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -32,16 +32,16 @@ st.markdown(
     """
     <style>
         .stApp {
-            background: linear-gradient(180deg, #e2e8f0 0%, #f1f5f9 140px);
-            color: #0f172a;
+            background: linear-gradient(180deg, #0b1728 0%, #111f33 230px, #eef3f8 230px, #eef3f8 100%);
+            color: #142238;
         }
         .block-container {
             padding-top: 1rem;
             padding-bottom: 3.5rem;
-            max-width: 1380px;
+            max-width: 1480px;
         }
         .qr-banner {
-            background: linear-gradient(125deg, #022c22 0%, #065f46 52%, #0f172a 100%);
+            background: linear-gradient(125deg, #071629 0%, #123a58 52%, #087e72 100%);
             color: #ffffff;
             border-radius: 18px;
             padding: 20px 24px;
@@ -88,7 +88,7 @@ st.markdown(
         }
         .qr-pick-card {
             background: #f8fafc;
-            border-left: 5px solid #059669;
+            border-left: 5px solid #0d9488;
             border-top: 1px solid #e2e8f0;
             border-right: 1px solid #e2e8f0;
             border-bottom: 1px solid #e2e8f0;
@@ -149,7 +149,7 @@ st.markdown(
             color: #0f172a !important;
         }
         .stButton > button {
-            background-color: #991b1b !important;
+            background-color: #087e72 !important;
             color: #ffffff !important;
             border: none !important;
             border-radius: 8px !important;
@@ -157,7 +157,7 @@ st.markdown(
             min-height: 42px !important;
         }
         .stButton > button:hover {
-            background-color: #7f1d1d !important;
+            background-color: #06665f !important;
         }
     </style>
     """,
@@ -216,9 +216,9 @@ def render_banner(season_label: str = "") -> None:
         <div class="qr-banner">
             <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
                 <div>
-                    <div class="qr-badge">⚡ QUOTARADAR · STAGIONE {s_lbl} · SPORTAPI + HIGHLIGHTLY + THE ODDS API + GROQ IA</div>
+                    <div class="qr-badge">⚡ QUOTARADAR · FOOTBALL ANALYTICS · STAGIONE {s_lbl}</div>
                     <h1 class="qr-title">⚽ QuotaRadar</h1>
-                    <p class="qr-sub">Classifica aggiornata volta per volta, menù a tendina voce per voce su tutti gli eventi, percentuale pronostico IA su rendimento stagionale, statistiche complete giocatori e quota indicativa.</p>
+                    <p class="qr-sub">Dashboard calcistica: classifiche, forma, statistiche squadra e giocatori, mercati supportati e quote reali disponibili.</p>
                 </div>
                 <div id="qr-live-clock" style="background:rgba(2,6,23,0.72); border:1px solid rgba(110,231,183,0.45); color:#ecfdf5; padding:8px 16px; border-radius:999px; font-family:monospace; font-weight:800; font-size:0.94rem;">
                     🕒 Ora: {now_str}
@@ -723,18 +723,29 @@ def _api_football_standings_rows(country: str, league_name: str, season: int, ap
     return out
 
 
-def _api_football_player_rows(team_name: str, league_name: str, country: str, season: int, api_key: str) -> List[Dict[str, Any]]:
-    league_id = api_football_resolve_league(country, league_name, season, api_key)
-    team_id = api_football_resolve_team(team_name, api_key, league_id, season)
-    if not league_id or not team_id:
+def _api_football_player_rows(team_name: str, league_name: str, country: str, season: int, api_key: str, team_id_override: int = 0) -> List[Dict[str, Any]]:
+    # Preferisci l'ID ufficiale già presente nella classifica API-Football: evita
+    # ricerche testuali ambigue e una chiamata API aggiuntiva per ogni squadra.
+    team_id = int(team_id_override or 0)
+    league_id = 0
+    if not team_id:
+        league_id = api_football_resolve_league(country, league_name, season, api_key)
+        team_id = api_football_resolve_team(team_name, api_key, league_id, season)
+    if not team_id:
+        _record_diag(f"API-Football giocatori {team_name}: ID squadra non risolto.")
         return []
     out: List[Dict[str, Any]] = []
-    # API-Football paginates player statistics; retrieve all pages (bounded for safety).
-    first_payload = api_football_get("players", json.dumps({"team": team_id, "league": league_id, "season": int(season), "page": 1}), api_key)
+    # /players accetta team + season; la lega è facoltativa se abbiamo l'ID squadra.
+    player_params = {"team": team_id, "season": int(season), "page": 1}
+    if league_id:
+        player_params["league"] = league_id
+    first_payload = api_football_get("players", json.dumps(player_params), api_key)
     total_pages = min(10, max(1, int(to_num((first_payload.get("paging") or {}).get("total")))))
     player_items = list(first_payload.get("response") or [])
     for page_no in range(2, total_pages + 1):
-        page_payload = api_football_get("players", json.dumps({"team": team_id, "league": league_id, "season": int(season), "page": page_no}), api_key)
+        page_params = dict(player_params)
+        page_params["page"] = page_no
+        page_payload = api_football_get("players", json.dumps(page_params), api_key)
         page_items = page_payload.get("response") or []
         if not page_items:
             break
@@ -2259,6 +2270,7 @@ def get_team_full_sportapi_data(
     skip_sportapi: bool = False,
     api_football_key: str = "",
     api_country: str = "",
+    api_football_team_id: int = 0,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]], Dict[str, Any]]:
     tid = team_id or resolve_team_id(team_name_lbl, sportapi_key, hl_api_key, rapid_key, sync_tick, skip_sportapi)
     tid_int = int(tid) if (tid and str(tid).isdigit()) else -1
@@ -2416,7 +2428,7 @@ def get_team_full_sportapi_data(
     squad_list: List[Dict[str, Any]] = []
     if api_football_key:
         try:
-            squad_list = _api_football_player_rows(team_name_lbl, league_name, api_country, season, api_football_key)
+            squad_list = _api_football_player_rows(team_name_lbl, league_name, api_country, season, api_football_key, api_football_team_id)
         except Exception as exc:
             _record_diag(f"API-Football giocatori {team_name_lbl}: {exc}")
     if not squad_list:
@@ -2697,11 +2709,13 @@ h_prev, h_logs, h_squad, h_venue = get_team_full_sportapi_data(
     hid, hn, lg_id, lg_info.get("name") or t_league, lg_season, lg_season_start_iso,
     SPORTAPI_KEY, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY, fallback_matches_json=played_fb_json, sync_tick=sync_tick_val, skip_sportapi=skip_sa,
     api_football_key=API_FOOTBALL_KEY, api_country=t_country,
+    api_football_team_id=int(to_num(next((r.get("team_id") for r in standings_rows if isinstance(r, dict) and team_matches_filter(r.get("Squadra") or "", str(r.get("team_id") or ""), hn, hid) and str(r.get("team_id") or "").isdigit()), 0))),
 )
 a_prev, a_logs, a_squad, a_venue = get_team_full_sportapi_data(
     aid, an, lg_id, lg_info.get("name") or t_league, lg_season, lg_season_start_iso,
     SPORTAPI_KEY, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY, fallback_matches_json=played_fb_json, sync_tick=sync_tick_val, skip_sportapi=skip_sa,
     api_football_key=API_FOOTBALL_KEY, api_country=t_country,
+    api_football_team_id=int(to_num(next((r.get("team_id") for r in standings_rows if isinstance(r, dict) and team_matches_filter(r.get("Squadra") or "", str(r.get("team_id") or ""), an, aid) and str(r.get("team_id") or "").isdigit()), 0))),
 )
 
 # Quote: usiamo l'endpoint gratuito API-Football già configurato.
@@ -2827,9 +2841,9 @@ st.markdown("</div>", unsafe_allow_html=True)
 # ==============================================================================
 st.markdown('<div class="qr-box"><div class="qr-box-title">📂 Sezione Statistica Separata (Menù a Tendina)</div>', unsafe_allow_html=True)
 selected_section = st.selectbox(
-    "Scegli la sezione statistica da visualizzare",
+    "📊 Area di analisi — scegli cosa vuoi consultare",
     options=STAT_SECTIONS,
-    index=0,
+    index=3,
     key="sb_stat_section",
 )
 st.markdown(
@@ -3016,7 +3030,13 @@ elif selected_section == "Statistiche Squadre Casa/Trasferta":
             st.info("Nessun match precedente registrato nella stagione corrente per la squadra ospite.")
 
 elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri":
-    st.subheader("👥 Statistiche Giocatori & Portieri (Tiri Totali, Tiri in Porta, Gialli, Rossi, PG, Minuti, Gol, Assist, Gol Subiti GK)")
+    st.subheader("👥 Centro Giocatori — rendimento stagionale")
+    st.caption("Dati individuali ufficiali API-Football. Se il provider non pubblica una statistica o la competizione non è coperta dal piano, il dato resta vuoto: nessun numero viene inventato.")
+    pmet1, pmet2, pmet3, pmet4 = st.columns(4)
+    pmet1.metric("Giocatori casa", len(h_squad))
+    pmet2.metric("Giocatori ospite", len(a_squad))
+    pmet3.metric("Presenze casa", sum(int(to_num(x.get("PG"))) for x in h_squad))
+    pmet4.metric("Presenze ospite", sum(int(to_num(x.get("PG"))) for x in a_squad))
     p_cols = ["Giocatore", "Ruolo", "PG", "Minuti", "Gol", "Assist", "Tiri Tot.", "Tiri Porta", "Gialli", "Rossi", "Gol Subiti GK", "Parate"]
     g_left, g_right = st.columns(2)
     with g_left:
@@ -3026,7 +3046,7 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
             present_h = [c for c in p_cols if c in df_hs.columns]
             st.dataframe(df_hs[present_h], width="stretch", hide_index=True)
         else:
-            st.info("Statistiche giocatori non disponibili per la casa.")
+            st.warning("Nessuna statistica giocatori restituita per la squadra di casa. Controlla la sezione Diagnostica API & Dati in fondo alla pagina.")
     with g_right:
         st.markdown(f"#### ✈️ {an}")
         if a_squad:
@@ -3034,7 +3054,7 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
             present_a = [c for c in p_cols if c in df_as.columns]
             st.dataframe(df_as[present_a], width="stretch", hide_index=True)
         else:
-            st.info("Statistiche giocatori non disponibili per l'ospite.")
+            st.warning("Nessuna statistica giocatori restituita per la squadra ospite. Controlla la sezione Diagnostica API & Dati in fondo alla pagina.")
 
 
 elif selected_section == "Generatore Scommessa":
