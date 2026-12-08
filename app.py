@@ -3,9 +3,85 @@ import requests
 import streamlit as st
 from groq import Groq
 
-st.set_page_config(page_title="QuotaRadar", page_icon="⚽", layout="centered")
-st.title("⚽ QuotaRadar")
-st.caption("Scanner quote, giocatori, tiri, falli, cartellini, classifiche, risultati, H2H e corner casa/trasferta.")
+st.set_page_config(page_title="QuotaRadar", page_icon="⚽", layout="wide")
+
+st.markdown(
+    """
+    <style>
+        .qr-hero {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #065f46 100%);
+            padding: 20px 24px;
+            border-radius: 16px;
+            color: #f8fafc;
+            border: 1px solid rgba(255,255,255,0.12);
+            margin-bottom: 16px;
+        }
+        .qr-hero h1 {
+            margin: 0;
+            font-size: 1.85rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+        }
+        .qr-hero p {
+            margin: 6px 0 0 0;
+            color: #cbd5e1;
+            font-size: 0.95rem;
+        }
+        .qr-badge {
+            display: inline-block;
+            background: rgba(16, 185, 129, 0.2);
+            color: #6ee7b7;
+            border: 1px solid rgba(110, 231, 183, 0.35);
+            padding: 3px 10px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 700;
+            margin-bottom: 8px;
+        }
+        .qr-subbox {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-left: 4px solid #10b981;
+            border-radius: 10px;
+            padding: 10px 12px;
+            margin: 6px 0;
+            color: #0f172a;
+        }
+        .qr-subbox-alt {
+            background: #f8fafc;
+            border: 1px solid #e2e8f0;
+            border-left: 4px solid #3b82f6;
+            border-radius: 10px;
+            padding: 10px 12px;
+            margin: 6px 0;
+            color: #0f172a;
+        }
+        .qr-team-banner {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            border-radius: 12px;
+            padding: 10px 14px;
+            margin-bottom: 10px;
+            color: #0f172a;
+        }
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
+
+st.markdown(
+    """
+    <div class="qr-hero">
+        <div class="qr-badge">⚡ QUOTARADAR PRO DASHBOARD</div>
+        <h1>⚽ QuotaRadar</h1>
+        <p>Quote live, tiri totali e tiri in porta giocatori, classifiche, risultati, H2H, corner casa/trasferta e 2-3 pronostici con % di esattezza.</p>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
 
 try:
     GROQ_KEY = st.secrets["GROQ_API_KEY"]
@@ -18,14 +94,14 @@ except Exception as e:
 client = Groq(api_key=GROQ_KEY)
 
 LEAGUES = {
-    "Serie A": ("soccer_italy_serie_a", 3),
-    "Premier League": ("soccer_epl", 24),
-    "LaLiga": ("soccer_spain_la_liga", 1),
-    "Bundesliga": ("soccer_germany_bundesliga", 2),
-    "Ligue 1": ("soccer_france_ligue_one", 9),
-    "Champions League": ("soccer_uefa_champs_league", 18),
-    "Europa League": ("soccer_uefa_europa_league", 22),
-    "Conference League": ("soccer_uefa_europa_conference_league", 23),
+    "🇮🇹 Serie A": ("soccer_italy_serie_a", 3),
+    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 Premier League": ("soccer_epl", 24),
+    "🇪🇸 LaLiga": ("soccer_spain_la_liga", 1),
+    "🇩🇪 Bundesliga": ("soccer_germany_bundesliga", 2),
+    "🇫🇷 Ligue 1": ("soccer_france_ligue_one", 9),
+    "🏆 Champions League": ("soccer_uefa_champs_league", 18),
+    "🥈 Europa League": ("soccer_uefa_europa_league", 22),
+    "🥉 Conference League": ("soccer_uefa_europa_conference_league", 23),
 }
 
 MARKETS = {
@@ -38,7 +114,6 @@ MARKETS = {
     "correct_score": "Risultato Esatto",
     "alternate_corners": "Under / Over Angoli",
     "h1_corners": "Angoli 1° Tempo",
-    "player_shots_on_target": "Tiri in Porta Giocatori",
 }
 
 ROLES = {
@@ -54,20 +129,15 @@ ROLES = {
     "gk": "Portiere",
 }
 
-FOCUS_MODES = {
-    "shots": "Tiri (totali e in porta)",
-    "fouls": "Falli e Contrasti",
-    "cards": "Ammonizioni ed Espulsioni",
-    "all": "Tutte le voci giocatore",
+SHOT_VIEW_MODES = {
+    "both": "Entrambi (Tiri Totali + Tiri in Porta)",
+    "total": "Solo Tiri Totali",
+    "on_target": "Solo Tiri in Porta",
 }
 
-SORT_OPTS = {
-    "shots_total": ("Media Tiri Totali", lambda x: (x["has_shots_tot"], x["avg_tot"], x["shots_total"], x["games_used"])),
-    "shots_on": ("Media Tiri in Porta", lambda x: (x["has_shots_on"], x["avg_on"], x["shots_on"], x["games_used"])),
-    "fouls_committed": ("Media Falli / Contrasti", lambda x: (x["has_fouls_c"], x["avg_fc"], x["fouls_committed"], x["games_used"])),
-    "fouls_drawn": ("Media Falli Subiti", lambda x: (x["has_fouls_d"], x["avg_fd"], x["fouls_drawn"], x["games_used"])),
-    "yellow": ("Media Ammonizioni", lambda x: (x["has_yel"], x["avg_yel"], x["yellow"], x["games_used"])),
-    "red": ("Media Espulsioni", lambda x: (x["has_red"], x["avg_red"], x["red"], x["games_used"])),
+SHOT_SORT_MODES = {
+    "total_avg": ("Media Tiri Totali", lambda x: (x["has_shots_tot"], x["avg_tot"], x["shots_total"])),
+    "on_target_avg": ("Media Tiri in Porta", lambda x: (x["has_shots_on"], x["avg_on"], x["shots_on"])),
 }
 
 
@@ -167,8 +237,6 @@ def fmt_pick(mkt, name, pt, desc, h, a):
         u = "Angoli 1°T" if mkt == "h1_corners" else ("Angoli" if mkt == "alternate_corners" else ("Gol 1°T" if mkt == "totals_h1" else "Gol"))
         side = "Over" if low == "over" else ("Under" if low == "under" else sn)
         return f"{side} {pt} {u}" if pt is not None else f"{side} {u}"
-    if mkt == "player_shots_on_target":
-        return f"{desc or sn} - {sn} {pt} tiri in porta".strip()
     return f"{sn} ({pt})" if pt is not None else sn
 
 
@@ -212,7 +280,14 @@ def filter_ev(raw_ev, mkts, bookie, min_o, max_o):
                         if lbl not in picks or odd > picks[lbl]["odd"]:
                             picks[lbl] = {"pick": lbl, "odd": odd, "prob": round(100.0 / odd, 1), "bookmaker": bname}
         if picks:
-            out.append({"id": e.get("id", ""), "match": f"{h} vs {a}", "commence": e.get("commence_time", ""), "picks": sorted(picks.values(), key=lambda x: x["prob"], reverse=True)})
+            out.append({
+                "id": e.get("id", ""),
+                "home": h,
+                "away": a,
+                "match": f"{h} vs {a}",
+                "commence": e.get("commence_time", ""),
+                "picks": sorted(picks.values(), key=lambda x: x["prob"], reverse=True),
+            })
     return out
 
 
@@ -221,14 +296,14 @@ def get_events(sk):
     return (r.json(), None) if r.status_code == 200 else (None, f"Errore partite ({r.status_code}): {r.text}")
 
 
-def get_player_odds(sk, eid, bookie="Tutti"):
+def get_player_sot_odds(sk, eid, bookie="Tutti"):
     r = requests.get(
         f"https://api.the-odds-api.com/v4/sports/{sk}/events/{eid}/odds",
         params={"apiKey": ODDS_KEY, "regions": "eu,uk,us", "markets": "player_shots_on_target", "oddsFormat": "decimal"},
         timeout=20,
     )
     if r.status_code != 200:
-        return {}, f"Quote tiri in porta non disponibili ({r.status_code})."
+        return {}
     bn = norm(bookie) if bookie and bookie != "Tutti" else ""
     mp = {}
     for bk in r.json().get("bookmakers", []):
@@ -246,7 +321,7 @@ def get_player_odds(sk, eid, bookie="Tutti"):
                 cur = mp.get(k)
                 if cur is None or (ov and not cur["ov"]) or (ov == cur["ov"] and odd > cur["odd"]):
                     mp[k] = {"line": f"{side} {pt} in porta".strip() if pt is not None else side, "odd": odd, "bookmaker": bname, "ov": ov}
-    return mp, None
+    return mp
 
 
 def find_odd(pname, mp):
@@ -282,7 +357,7 @@ def parse_roster_entry(rec, team_name):
     }
 
 
-def fetch_player_stats_endpoint(base, hdr, player_name, tid, shirt_num=None, hist_limit=10):
+def fetch_player_shots_both(base, hdr, player_name, tid, shirt_num=None, hist_limit=10):
     params = {"name": player_name, "team_id": tid}
     if shirt_num:
         params["shirt_number"] = shirt_num
@@ -296,103 +371,44 @@ def fetch_player_stats_endpoint(base, hdr, player_name, tid, shirt_num=None, his
     matches_list = payload.get("matches") if isinstance(payload.get("matches"), list) else []
     recent_matches = matches_list[:hist_limit] if matches_list else []
 
-    so = stot = fc = fd = gl = ast = yel = red = mins = 0
-    h_so = h_stot = h_fc = h_fd = h_gl = h_ast = h_yel = h_red = False
+    stot = 0
+    son = 0
+    h_stot = False
+    h_son = False
 
     if recent_matches:
         games_used = len(recent_matches)
         for m in recent_matches:
             if not isinstance(m, dict):
                 continue
-            v, ok = _pick_num([m], ("shots_on_target", "shotsOnTarget", "on_target"))
-            if ok:
-                so += v
-                h_so = True
-            v, ok = _pick_num([m], ("shots_total", "shotsTotal", "shots"))
-            if ok:
-                stot += v
+            v1, ok1 = _pick_num([m], ("shots_total", "shotsTotal", "shots"))
+            if ok1:
+                stot += v1
                 h_stot = True
-            v, ok = _pick_num([m], ("fouls_committed", "foulsCommitted", "fouls", "tackles"))
-            if ok:
-                fc += v
-                h_fc = True
-            v, ok = _pick_num([m], ("fouls_drawn", "foulsDrawn", "was_fouled"))
-            if ok:
-                fd += v
-                h_fd = True
-            v, ok = _pick_num([m], ("goals", "scored"))
-            if ok:
-                gl += v
-                h_gl = True
-            v, ok = _pick_num([m], ("assists", "assist"))
-            if ok:
-                ast += v
-                h_ast = True
-            v, ok = _pick_num([m], ("yellow_cards", "yellowCards", "yellow"))
-            if ok:
-                yel += v
-                h_yel = True
-            v, ok = _pick_num([m], ("red_cards", "redCards", "red"))
-            if ok:
-                red += v
-                h_red = True
-            v, _ = _pick_num([m], ("mins_played", "minutes_played", "minutes"))
-            mins += v
+            v2, ok2 = _pick_num([m], ("shots_on_target", "shotsOnTarget", "on_target"))
+            if ok2:
+                son += v2
+                h_son = True
     else:
         tot = payload.get("totals") if isinstance(payload.get("totals"), dict) else {}
         games_used, _ = _pick_num([tot], ("appearances", "appearences", "games", "matches"))
-        v, ok = _pick_num([tot], ("shots_on_target", "shotsOnTarget", "on_target"))
-        if ok:
-            so, h_so = v, True
-        v, ok = _pick_num([tot], ("shots_total", "shotsTotal", "shots"))
-        if ok:
-            stot, h_stot = v, True
-        v, ok = _pick_num([tot], ("fouls_committed", "foulsCommitted", "fouls", "tackles"))
-        if ok:
-            fc, h_fc = v, True
-        v, ok = _pick_num([tot], ("fouls_drawn", "foulsDrawn", "was_fouled"))
-        if ok:
-            fd, h_fd = v, True
-        v, ok = _pick_num([tot], ("goals", "scored"))
-        if ok:
-            gl, h_gl = v, True
-        v, ok = _pick_num([tot], ("assists", "assist"))
-        if ok:
-            ast, h_ast = v, True
-        v, ok = _pick_num([tot], ("yellow_cards", "yellowCards", "yellow"))
-        if ok:
-            yel, h_yel = v, True
-        v, ok = _pick_num([tot], ("red_cards", "redCards", "red"))
-        if ok:
-            red, h_red = v, True
-        mins, _ = _pick_num([tot], ("mins_played", "minutes_played", "minutes"))
+        v1, ok1 = _pick_num([tot], ("shots_total", "shotsTotal", "shots"))
+        if ok1:
+            stot, h_stot = v1, True
+        v2, ok2 = _pick_num([tot], ("shots_on_target", "shotsOnTarget", "on_target"))
+        if ok2:
+            son, h_son = v2, True
 
     g = max(games_used, 0)
     return {
         "role": role,
         "games_used": g,
-        "mins_played": mins,
-        "shots_on": so,
         "shots_total": stot,
-        "fouls_committed": fc,
-        "fouls_drawn": fd,
-        "goals": gl,
-        "assists": ast,
-        "yellow": yel,
-        "red": red,
-        "has_shots_on": h_so,
+        "shots_on": son,
         "has_shots_tot": h_stot,
-        "has_fouls_c": h_fc,
-        "has_fouls_d": h_fd,
-        "has_yel": h_yel,
-        "has_red": h_red,
-        "has_any": any((h_so, h_stot, h_fc, h_fd, h_gl, h_ast, h_yel, h_red, g > 0)),
-        "avg_on": round(so / g, 2) if g > 0 and h_so else 0.0,
+        "has_shots_on": h_son,
         "avg_tot": round(stot / g, 2) if g > 0 and h_stot else 0.0,
-        "avg_fc": round(fc / g, 2) if g > 0 and h_fc else 0.0,
-        "avg_fd": round(fd / g, 2) if g > 0 and h_fd else 0.0,
-        "avg_yel": round(yel / g, 2) if g > 0 and h_yel else 0.0,
-        "avg_red": round(red / g, 2) if g > 0 and h_red else 0.0,
+        "avg_on": round(son / g, 2) if g > 0 and h_son else 0.0,
     }, None
 
 
@@ -441,14 +457,31 @@ def resolve_team_id(base, hdr, team_name, league_id=None, mdate=""):
     return None, team_name
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def fetch_team_logo_bytes(team_id):
+    if not team_id:
+        return None
+    try:
+        r = requests.get(
+            f"https://sportapi.ai/api/teams/{team_id}/logo",
+            headers={"X-Api-Key": SPORTAPI_KEY.strip()},
+            timeout=10,
+        )
+        if r.status_code == 200 and r.content:
+            return r.content
+    except Exception:
+        pass
+    return None
+
+
 @st.cache_data(ttl=1800, show_spinner=False)
-def get_shooters_sportapi(team_name, league_id=None, mdate="", opponent_name="", hist_limit=10):
+def get_shooters_both_shots(team_name, league_id=None, mdate="", hist_limit=10):
     hdr = {"X-Api-Key": SPORTAPI_KEY.strip()}
     base = "https://sportapi.ai/api"
     log = []
     tid, res_name = resolve_team_id(base, hdr, team_name, league_id, mdate)
     if not tid:
-        return [], False, f"Squadra {team_name} non trovata su SportAPI.", "nessun ID squadra"
+        return [], None, False, f"Squadra {team_name} non trovata su SportAPI.", "nessun ID squadra"
 
     team_payload = None
     try:
@@ -458,8 +491,6 @@ def get_shooters_sportapi(team_name, league_id=None, mdate="", opponent_name="",
             t_obj = team_payload.get("team") if isinstance(team_payload.get("team"), dict) else team_payload
             if isinstance(t_obj, dict) and (t_obj.get("name") or t_obj.get("full_name")):
                 res_name = str(t_obj.get("name") or t_obj.get("full_name"))
-        else:
-            log.append(f"/teams/{tid}->{rt.status_code}")
     except Exception as ex:
         log.append(f"/teams/{tid}->{ex}")
 
@@ -471,8 +502,6 @@ def get_shooters_sportapi(team_name, league_id=None, mdate="", opponent_name="",
             rsq = requests.get(f"{base}/teams/{tid}/squad", headers=hdr, timeout=15)
             if rsq.status_code == 200:
                 squad_raw = grab_list(rsq.json())
-            else:
-                log.append(f"/teams/{tid}/squad->{rsq.status_code}")
         except Exception as ex:
             log.append(f"/teams/{tid}/squad->{ex}")
 
@@ -485,12 +514,12 @@ def get_shooters_sportapi(team_name, league_id=None, mdate="", opponent_name="",
             roster.append(pr)
 
     if not roster:
-        return [], False, f"Rosa non trovata per {res_name} (ID {tid}).", " | ".join(log[:6]) or "rosa vuota"
+        return [], tid, False, f"Rosa non trovata per {res_name} (ID {tid}).", " | ".join(log[:6]) or "rosa vuota"
 
     rows = []
-    stats_hits = 0
+    hits = 0
     for pl in roster[:16]:
-        st_data, st_err = fetch_player_stats_endpoint(base, hdr, pl["player"], tid, pl.get("shirt"), hist_limit=hist_limit)
+        st_data, st_err = fetch_player_shots_both(base, hdr, pl["player"], tid, pl.get("shirt"), hist_limit=hist_limit)
         if st_err:
             log.append(st_err)
         row = {
@@ -498,36 +527,19 @@ def get_shooters_sportapi(team_name, league_id=None, mdate="", opponent_name="",
             "role": st_data["role"] if (st_data and st_data.get("role") and st_data["role"] != "Ruolo N/D") else pl["role"],
             "team": pl["team"],
             "games_used": st_data["games_used"] if st_data else 0,
-            "mins_played": st_data["mins_played"] if st_data else 0,
-            "shots_on": st_data["shots_on"] if st_data else 0,
             "shots_total": st_data["shots_total"] if st_data else 0,
-            "fouls_committed": st_data["fouls_committed"] if st_data else 0,
-            "fouls_drawn": st_data["fouls_drawn"] if st_data else 0,
-            "goals": st_data["goals"] if st_data else 0,
-            "assists": st_data["assists"] if st_data else 0,
-            "yellow": st_data["yellow"] if st_data else 0,
-            "red": st_data["red"] if st_data else 0,
-            "has_shots_on": st_data["has_shots_on"] if st_data else False,
+            "shots_on": st_data["shots_on"] if st_data else 0,
             "has_shots_tot": st_data["has_shots_tot"] if st_data else False,
-            "has_fouls_c": st_data["has_fouls_c"] if st_data else False,
-            "has_fouls_d": st_data["has_fouls_d"] if st_data else False,
-            "has_yel": st_data["has_yel"] if st_data else False,
-            "has_red": st_data["has_red"] if st_data else False,
-            "has_any": st_data["has_any"] if st_data else False,
-            "avg_on": st_data["avg_on"] if st_data else 0.0,
+            "has_shots_on": st_data["has_shots_on"] if st_data else False,
             "avg_tot": st_data["avg_tot"] if st_data else 0.0,
-            "avg_fc": st_data["avg_fc"] if st_data else 0.0,
-            "avg_fd": st_data["avg_fd"] if st_data else 0.0,
-            "avg_yel": st_data["avg_yel"] if st_data else 0.0,
-            "avg_red": st_data["avg_red"] if st_data else 0.0,
+            "avg_on": st_data["avg_on"] if st_data else 0.0,
         }
-        if row["has_any"]:
-            stats_hits += 1
+        if row["has_shots_tot"] or row["has_shots_on"]:
+            hits += 1
         rows.append(row)
 
-    rows.sort(key=SORT_OPTS["shots_total"][1], reverse=True)
-    dbg_txt = f"Team ID: {tid} ({res_name}) | Giocatori: {len(rows)} (con storico: {stats_hits})" + (f" | {' | '.join(log[:4])}" if log else "")
-    return rows, stats_hits > 0, None, dbg_txt
+    dbg_txt = f"Team ID: {tid} ({res_name}) | Giocatori: {len(rows)} (con dati tiri: {hits})" + (f" | {' | '.join(log[:3])}" if log else "")
+    return rows, tid, hits > 0, None, dbg_txt
 
 
 @st.cache_data(ttl=1800, show_spinner=False)
@@ -574,7 +586,7 @@ def fetch_standings_data(league_id):
 def fetch_league_hub_data(league_id, date_str):
     hdr = {"X-Api-Key": SPORTAPI_KEY.strip()}
     base = "https://sportapi.ai/api"
-    out = {"teams_count": 0, "recent": [], "upcoming": [], "by_date": [], "leaders": []}
+    out = {"teams_count": 0, "recent": [], "upcoming": [], "by_date": []}
 
     try:
         rl = requests.get(f"{base}/leagues/{league_id}", headers=hdr, timeout=15)
@@ -602,20 +614,6 @@ def fetch_league_hub_data(league_id, date_str):
     except Exception:
         pass
 
-    for ep, lbl, key_val in (
-        ("topscorers", "Gol", "goals"),
-        ("topassists", "Assist", "assists"),
-        ("topcards", "Cartellini", "total_cards"),
-    ):
-        try:
-            rr = requests.get(f"{base}/leagues/{league_id}/{ep}", headers=hdr, params={"limit": 5}, timeout=12)
-            if rr.status_code == 200:
-                for row in grab_list(rr.json())[:5]:
-                    if isinstance(row, dict):
-                        out["leaders"].append(f"[{lbl}] {row.get('player_name','')} ({row.get('team_name','')}) -> {row.get(key_val, 'N/D')}")
-        except Exception:
-            pass
-
     return out
 
 
@@ -638,63 +636,71 @@ def fetch_h2h_data(team_a, team_b, league_id=None):
 
 
 @st.cache_data(ttl=1800, show_spinner=False)
-def fetch_corners_home_away(league_id, date_str):
+def fetch_match_corners_per_game(home_team, away_team, league_id=None, ref_date_str=None):
     hdr = {"X-Api-Key": SPORTAPI_KEY.strip()}
     base = "https://sportapi.ai/api"
-    dates = [date_str]
-    try:
-        d0 = datetime.date.fromisoformat(date_str[:10])
-        for d in (-1, -2, -3, -4, -5):
-            dates.append((d0 + datetime.timedelta(days=d)).isoformat())
-    except Exception:
-        pass
 
-    fixture_ids = []
-    for ds in dates[:6]:
+    def team_venue_corners(tname, want_home):
+        tid, res_n = resolve_team_id(base, hdr, tname, league_id, ref_date_str or "")
+        if not tid:
+            return None, 0, res_n, None
+        fixture_ids = []
         try:
-            r = requests.get(f"{base}/fixtures/date/{ds}", headers=hdr, timeout=15)
-            if r.status_code == 200:
-                for fx in grab_list(r.json()):
-                    if isinstance(fx, dict) and str(fx.get("league_id") or "") == str(league_id):
-                        fid = fx.get("id") or fx.get("fixture_id")
-                        if fid and fid not in fixture_ids:
-                            fixture_ids.append(fid)
-            if len(fixture_ids) >= 8:
-                break
+            rt = requests.get(f"{base}/teams/{tid}", headers=hdr, timeout=15)
+            if rt.status_code == 200 and isinstance(rt.json(), dict):
+                tp = rt.json()
+                for bucket in ("results", "recent_results", "matches"):
+                    for m in (tp.get(bucket) or []):
+                        if not isinstance(m, dict):
+                            continue
+                        is_h = str(m.get("home_id") or "") == str(tid) or match_team(m.get("home_team", ""), res_n)
+                        if is_h == want_home:
+                            fid = m.get("id") or m.get("fixture_id")
+                            if fid and fid not in fixture_ids:
+                                fixture_ids.append(fid)
         except Exception:
             pass
 
-    home_corners = []
-    away_corners = []
-    matches_with_corners = 0
+        vals = []
+        for fid in fixture_ids[:8]:
+            try:
+                rst = requests.get(f"{base}/fixtures/{fid}/stats", headers=hdr, timeout=12)
+                if rst.status_code != 200:
+                    continue
+                payload = rst.json() if isinstance(rst.json(), dict) else {}
+                data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
+                side_blk = data.get("home" if want_home else "away")
+                c_val, ok = _pick_num([side_blk], ("corners", "corner_kicks", "corners_total", "total_corners"))
+                if ok:
+                    vals.append(c_val)
+            except Exception:
+                pass
 
-    for fid in fixture_ids[:8]:
-        try:
-            rst = requests.get(f"{base}/fixtures/{fid}/stats", headers=hdr, timeout=12)
-            if rst.status_code != 200:
-                continue
-            payload = rst.json() if isinstance(rst.json(), dict) else {}
-            data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
-            h_block = data.get("home") if isinstance(data.get("home"), dict) else {}
-            a_block = data.get("away") if isinstance(data.get("away"), dict) else {}
-            hc, h_ok = _pick_num([h_block], ("corners", "corner_kicks", "corners_total", "total_corners"))
-            ac, a_ok = _pick_num([a_block], ("corners", "corner_kicks", "corners_total", "total_corners"))
-            if h_ok or a_ok:
-                matches_with_corners += 1
-                if h_ok:
-                    home_corners.append(hc)
-                if a_ok:
-                    away_corners.append(ac)
-        except Exception:
-            pass
+        if not vals:
+            return None, 0, res_n, tid
+        return round(sum(vals) / len(vals), 2), len(vals), res_n, tid
+
+    h_avg, h_games, h_resolved, h_id = team_venue_corners(home_team, True)
+    a_avg, a_games, a_resolved, a_id = team_venue_corners(away_team, False)
+
+    combined_avg = None
+    if h_avg is not None and a_avg is not None:
+        combined_avg = round(h_avg + a_avg, 2)
+    elif h_avg is not None:
+        combined_avg = h_avg
+    elif a_avg is not None:
+        combined_avg = a_avg
 
     return {
-        "fixtures_checked": len(fixture_ids[:8]),
-        "matches_with_corners": matches_with_corners,
-        "home_total": sum(home_corners) if home_corners else None,
-        "home_avg": round(sum(home_corners) / len(home_corners), 2) if home_corners else None,
-        "away_total": sum(away_corners) if away_corners else None,
-        "away_avg": round(sum(away_corners) / len(away_corners), 2) if away_corners else None,
+        "home_id": h_id,
+        "away_id": a_id,
+        "home_team": h_resolved,
+        "away_team": a_resolved,
+        "home_avg": h_avg,
+        "home_games": h_games,
+        "away_avg": a_avg,
+        "away_games": a_games,
+        "combined_avg": combined_avg,
     }
 
 
@@ -707,96 +713,111 @@ def ask_ai(prompt):
     ).choices[0].message.content
 
 
-def fmt_metric_lines(p, focus_mode):
-    g = p.get("games_used", 0)
-    g_lbl = f"{g} gare" if g > 0 else "0 gare"
-    tot_s = f"**{p['shots_total']}** in {g_lbl} (**{p['avg_tot']}/g**)" if p.get("has_shots_tot") else "N/D"
-    on_s = f"**{p['shots_on']}** in {g_lbl} (**{p['avg_on']}/g**)" if p.get("has_shots_on") else "N/D"
-    fc_s = f"**{p['fouls_committed']}** in {g_lbl} (**{p['avg_fc']}/g**)" if p.get("has_fouls_c") else "N/D"
-    fd_s = f"**{p['fouls_drawn']}** in {g_lbl} (**{p['avg_fd']}/g**)" if p.get("has_fouls_d") else "N/D"
-    yel_s = f"**{p['yellow']}** in {g_lbl} (**{p['avg_yel']}/g**)" if p.get("has_yel") else "N/D"
-    red_s = f"**{p['red']}** in {g_lbl} (**{p['avg_red']}/g**)" if p.get("has_red") else "N/D"
-
-    shots_line = f"🎯 **Tiri totali:** {tot_s}  |  **Tiri in porta:** {on_s}"
-    fouls_line = f"🛡️ **Falli/Contrasti:** {fc_s}  |  **Falli subiti:** {fd_s}"
-    cards_line = f"🟨 **Ammonizioni:** {yel_s}  |  🟥 **Espulsioni:** {red_s}"
-
-    if focus_mode == "shots":
-        return shots_line, None
-    if focus_mode == "fouls":
-        return fouls_line, None
-    if focus_mode == "cards":
-        return cards_line, None
-    return shots_line, f"{fouls_line}  |  {cards_line}"
+def build_2_3_picks_prompt(league_lbl, match_lbl, picks_txt="", corners_info=""):
+    return (
+        "Sei un analista sportivo. Per questa partita fornisci ESATTAMENTE 2 o 3 opzioni di pronostico tra cui l'utente possa scegliere "
+        "(es. una opzione sull'esito 1X2/DC, una su Over/Under Gol e una su Over/Under Calci d'Angolo).\n"
+        "Per CIASCUN pronostico indica:\n"
+        "- Pronostico (es. 1 Vittoria Casa, Over 1.5/2.5 Gol, Over 8.5/9.5 Angoli)\n"
+        "- % di esattezza stimata (es. 68%)\n"
+        "- Breve motivazione (1 riga)\n"
+        "Alla fine aggiungi una riga 'Somma e consiglio finale' con una sintesi pratica.\n\n"
+        f"Competizione: {league_lbl}\n"
+        f"Partita: {match_lbl}\n"
+        f"{corners_info}\n"
+        f"{picks_txt}"
+    )
 
 
-def render_col(title, players, has_real_stats, err, dbg, match_s, league_s, tag, only_over, focus_mode):
-    st.subheader(title)
+def render_team_header(badge, team_name, team_id):
+    c_logo, c_txt = st.columns([1, 6])
+    logo_bytes = fetch_team_logo_bytes(team_id)
+    with c_logo:
+        if logo_bytes:
+            st.image(logo_bytes, width=44)
+        else:
+            st.markdown(f"<div style='font-size:28px;text-align:center;'>{badge}</div>", unsafe_allow_html=True)
+    with c_txt:
+        st.markdown(f"<div class='qr-team-banner'><strong>{badge} {team_name}</strong></div>", unsafe_allow_html=True)
+
+
+def render_col(title, team_id, badge, players, has_real_stats, err, dbg, match_s, league_s, tag, shot_view):
+    render_team_header(badge, title, team_id)
     if err:
         st.warning(err)
     if dbg:
         with st.expander("Dettaglio risposta SportAPI"):
             st.code(dbg)
-    filtered = [p for p in (players or []) if (not only_over or p.get("ov"))]
-    if not filtered:
-        st.info("Nessun giocatore disponibile con i filtri attivi.")
+    if not players:
+        st.info("Nessun giocatore disponibile.")
         return
     if not has_real_stats:
-        st.caption("ℹ️ SportAPI non ha restituito partite/statistiche in `/api/players/stats` per questa squadra al momento.")
+        st.caption("ℹ️ SportAPI non ha restituito tiri in `/api/players/stats` per questa squadra al momento.")
 
-    top = filtered[0]
-    qt = f"Quota: **{top['odd']:.2f}** ({top['line']} - {top['bookmaker']})" if top.get("odd") else "Quota: N/D"
-    if focus_mode == "fouls":
-        st.success(f"Top ({top['role']}): **{top['player']}** | Falli/Contrasti: **{top['avg_fc']}**/g ({top['fouls_committed']}) · Subiti: **{top['avg_fd']}**/g ({top['fouls_drawn']}) | {qt}")
-    elif focus_mode == "cards":
-        st.success(f"Top ({top['role']}): **{top['player']}** | Gialli: **{top['avg_yel']}**/g ({top['yellow']}) · Rossi: **{top['avg_red']}**/g ({top['red']}) | {qt}")
-    else:
-        st.success(f"Top ({top['role']}): **{top['player']}** | Tiri tot: **{top['avg_tot']}**/g ({top['shots_total']} in {top['games_used']}g) · In porta: **{top['avg_on']}**/g | {qt}")
+    top = players[0]
+    st.success(
+        f"⭐ Top ({top['role']}): **{top['player']}** | "
+        f"Tiri tot: **{top['avg_tot']}/partita** ({top['shots_total']} in {top['games_used']}g) · "
+        f"In porta: **{top['avg_on']}/partita** ({top['shots_on']} in {top['games_used']}g)"
+    )
 
-    for i, p in enumerate(filtered):
+    for i, p in enumerate(players):
         with st.container(border=True):
-            qs = f"**Quota: {p['odd']:.2f}** ({p['line']} - {p['bookmaker']})" if p.get("odd") else "Quota: N/D"
-            st.write(f"**{i+1}. {p['player']}** — *{p['role']}* ({p['games_used']} gare · {p['mins_played']} min) | {qs}")
-            main_l, extra_l = fmt_metric_lines(p, focus_mode)
-            st.markdown(main_l)
-            if extra_l:
-                st.caption(extra_l)
-            if st.button("Analizza rischio giocatore con IA", key=f"aip_{tag}_{i}_{p['player']}"):
+            qs = f" | 🎯 Quota: **{p['odd']:.2f}** ({p['line']} - {p['bookmaker']})" if p.get("odd") else ""
+            st.markdown(f"**{i+1}. {p['player']}** — *{p['role']}* ({p['games_used']} gare){qs}")
+
+            tot_s = f"**{p['shots_total']}** in {p['games_used']} gare (**{p['avg_tot']}/partita**)" if p.get("has_shots_tot") else "N/D"
+            on_s = f"**{p['shots_on']}** in {p['games_used']} gare (**{p['avg_on']}/partita**)" if p.get("has_shots_on") else "N/D"
+
+            if shot_view == "both":
+                col_t1, col_t2 = st.columns(2)
+                with col_t1:
+                    st.markdown(f"<div class='qr-subbox'>🎯 <strong>Sezione Tiri Totali</strong><br>{tot_s}</div>", unsafe_allow_html=True)
+                with col_t2:
+                    st.markdown(f"<div class='qr-subbox-alt'>🥅 <strong>Sezione Tiri in Porta</strong><br>{on_s}</div>", unsafe_allow_html=True)
+            elif shot_view == "total":
+                st.markdown(f"<div class='qr-subbox'>🎯 <strong>Sezione Tiri Totali</strong><br>{tot_s}</div>", unsafe_allow_html=True)
+            else:
+                st.markdown(f"<div class='qr-subbox-alt'>🥅 <strong>Sezione Tiri in Porta</strong><br>{on_s}</div>", unsafe_allow_html=True)
+
+            if st.button("Analizza tiri con IA", key=f"aip_{tag}_{i}_{p['player']}"):
                 with st.spinner("Analisi IA in corso..."):
                     st.markdown(ask_ai(
-                        f"Analizza in 3 punti brevi in italiano questo giocatore ({p['role']}) focalizzandoti su '{FOCUS_MODES.get(focus_mode, 'Tutto')}': "
-                        f"{league_s} | {match_s} | {p['player']} ({p['team']}) | Gare: {p['games_used']}, Minuti: {p['mins_played']} | "
-                        f"Tiri totali: {p['shots_total']} ({p['avg_tot']}/g, disp={p['has_shots_tot']}), "
-                        f"Tiri in porta: {p['shots_on']} ({p['avg_on']}/g, disp={p['has_shots_on']}) | "
-                        f"Falli/Contrasti: {p['fouls_committed']} ({p['avg_fc']}/g, disp={p['has_fouls_c']}), "
-                        f"Falli subiti: {p['fouls_drawn']} ({p['avg_fd']}/g, disp={p['has_fouls_d']}) | "
-                        f"Gialli: {p['yellow']} ({p['avg_yel']}/g, disp={p['has_yel']}), Rossi: {p['red']} ({p['avg_red']}/g, disp={p['has_red']}) | "
-                        f"Quota Over: {p['odd'] or 'N/D'} ({p.get('line') or 'N/D'}). "
-                        "Indica: 1) Media storica e soglie Over raggiungibili (segnalando i campi N/D), 2) Coerenza con la quota, 3) Sintesi prudente."
+                        f"Analizza in 3 punti brevi in italiano tiri totali e tiri in porta di questo giocatore:\n"
+                        f"{league_s} | {match_s} | {p['player']} ({p['team']}, {p['role']}) | "
+                        f"Tiri totali: {p['shots_total']} in {p['games_used']} gare (media {p['avg_tot']}/partita, disp={p['has_shots_tot']}) | "
+                        f"Tiri in porta: {p['shots_on']} in {p['games_used']} gare (media {p['avg_on']}/partita, disp={p['has_shots_on']}) | "
+                        f"Quota tiri in porta: {p.get('odd') or 'N/D'} ({p.get('line') or 'N/D'}). "
+                        "Indica: 1) Medie a partita (tiri totali e in porta), 2) Soglie raggiungibili, 3) Sintesi."
                     ))
 
 
 def run():
-    league_name = st.selectbox("Campionato / Coppa", list(LEAGUES.keys()))
+    col_l, col_info = st.columns([2, 1])
+    with col_l:
+        league_name = st.selectbox("🏆 Campionato / Coppa", list(LEAGUES.keys()))
+    with col_info:
+        st.metric("Competizione attiva", league_name.split(" ", 1)[-1])
+
     sk, league_id = LEAGUES[league_name]
 
     t1, t2, t3, t4, t5 = st.tabs([
-        "1. Quote & Esito",
-        "2. Giocatori (Tiri/Falli/Cartellini)",
-        "3. Classifica",
-        "4. Campionati, Risultati & H2H",
-        "5. Corner Casa/Trasferta",
+        "📊 1. Quote & 2-3 Pronostici",
+        "🎯 2. Tiri Totali & In Porta",
+        "🏅 3. Classifica",
+        "📅 4. Campionati, Risultati & H2H",
+        "🚩 5. Corner a Partita & Pronostici",
     ])
 
     with t1:
-        sel_mkts = st.multiselect("Mercati da cercare", list(MARKETS.keys()), default=["h2h", "totals"], format_func=lambda x: MARKETS.get(x, x))
+        sel_mkts = st.multiselect("Mercati da cercare", list(MARKETS.keys()), default=["h2h", "totals", "alternate_corners"], format_func=lambda x: MARKETS.get(x, x))
         c1, c2 = st.columns(2)
         with c1:
-            min_o, max_o = st.slider("Fascia Quota", 1.01, 10.00, (1.10, 1.25), 0.01)
+            min_o, max_o = st.slider("Fascia Quota", 1.01, 10.00, (1.10, 2.50), 0.01)
         with c2:
             bookie_c = st.text_input("Filtro Bookmaker (es. Tutti, Pinnacle, Unibet)", value="Tutti")
 
-        if st.button("Cerca partite e esito consigliato", type="primary", use_container_width=True):
+        if st.button("🔍 Cerca partite", type="primary", use_container_width=True):
             if not sel_mkts:
                 st.warning("Seleziona almeno un mercato.")
             else:
@@ -812,58 +833,44 @@ def run():
             st.error(st.session_state["m_err"])
         elif "raw_ev" in st.session_state:
             if st.session_state.get("blist"):
-                st.caption("Bookmaker presenti: " + ", ".join(st.session_state["blist"][:12]))
+                st.caption("🏦 Bookmaker presenti: " + ", ".join(st.session_state["blist"][:12]))
             matches = filter_ev(
                 st.session_state.get("raw_ev"),
                 st.session_state.get("m_mkts") or [],
                 st.session_state.get("m_bookie", "Tutti"),
                 st.session_state.get("m_min", 1.10),
-                st.session_state.get("m_max", 1.25),
+                st.session_state.get("m_max", 2.50),
             )
             if not matches:
                 st.info("Nessuna partita trovata con questi filtri.")
             for i, ev in enumerate(matches):
                 with st.container(border=True):
-                    st.subheader(ev["match"])
-                    st.caption(f"Orario UTC: {ev['commence']}")
+                    st.subheader(f"⚽ {ev['match']}")
+                    st.caption(f"🕒 Orario UTC: {ev['commence']}")
                     lmap = {f"{p['pick']} (@ {p['odd']:.2f} - {p['prob']}%)": p for p in ev["picks"]}
-                    chosen = st.multiselect("Scegli gli esiti da visualizzare", options=list(lmap.keys()), default=list(lmap.keys())[:1], key=f"sel_{i}_{ev['id']}")
-                    if st.button("Estrai esito più probabile con IA", key=f"best_{i}_{ev['id']}"):
-                        with st.spinner("Analisi IA in corso..."):
-                            lines = "\n".join(f"- {p['pick']} | Quota: {p['odd']:.2f} | Prob. implicita: {p['prob']}% | {p['bookmaker']}" for p in ev["picks"])
+                    chosen = st.multiselect("Scegli gli esiti da visualizzare", options=list(lmap.keys()), default=list(lmap.keys())[:2], key=f"sel_{i}_{ev['id']}")
+                    if st.button("🎯 Genera 2-3 pronostici con % esattezza", key=f"best_{i}_{ev['id']}"):
+                        with st.spinner("Elaborazione 2-3 pronostici..."):
+                            lines = "\n".join(f"- {p['pick']} | Quota: {p['odd']:.2f} | Prob. implicita: {p['prob']}% | {p['bookmaker']}" for p in ev["picks"][:10])
                             st.session_state[f"btxt_{i}_{ev['id']}"] = ask_ai(
-                                f"Analizza questi esiti disponibili ed estrai UN SOLO risultato principale più probabile da valutare.\n"
-                                f"Competizione: {st.session_state.get('m_league','')}\nPartita: {ev['match']}\nEsiti:\n{lines}\n"
-                                "Rispondi in italiano in 3 punti brevi: 1) Esito più probabile (uno solo), 2) Motivazione, 3) Rischio principale."
+                                build_2_3_picks_prompt(st.session_state.get("m_league", ""), ev["match"], f"Quote disponibili:\n{lines}")
                             )
                     if st.session_state.get(f"btxt_{i}_{ev['id']}"):
                         st.info(st.session_state[f"btxt_{i}_{ev['id']}"])
-                    for j, pk in enumerate([lmap[x] for x in chosen if x in lmap]):
+                    for pk in [lmap[x] for x in chosen if x in lmap]:
                         st.success(f"Esito: **{pk['pick']}** | Quota: **{pk['odd']:.2f}** ({pk['bookmaker']}) | Prob. implicita: **{pk['prob']}%**")
-                        if st.button("Analizza rischio con IA", key=f"risk_{i}_{j}_{ev['id']}"):
-                            with st.spinner("Analisi IA in corso..."):
-                                st.markdown(ask_ai(
-                                    f"Analizza in 3 punti brevi in italiano: {st.session_state.get('m_league','')} | "
-                                    f"{ev['match']} | {pk['pick']} @ {pk['odd']:.2f}. Indica: 1) Rischio, 2) Fattori chiave, 3) Sintesi prudente."
-                                ))
 
     with t2:
-        st.write("Casella dedicata ai giocatori: scegli **Tiri**, **Falli e Contrasti**, **Ammonizioni ed Espulsioni** oppure **Tutte le voci giocatore**.")
+        st.markdown("Scegli cosa visualizzare tra **Tiri Totali**, **Tiri in Porta** oppure **Entrambi** (ognuno nella sua sezione).")
         c1, c2, c3 = st.columns(3)
         with c1:
-            focus_mode = st.selectbox("Casella metrica", list(FOCUS_MODES.keys()), format_func=lambda k: FOCUS_MODES[k])
+            shot_view = st.selectbox("Sezione Tiri da mostrare", list(SHOT_VIEW_MODES.keys()), format_func=lambda k: SHOT_VIEW_MODES[k])
         with c2:
-            skey = st.selectbox("Ordina per", list(SORT_OPTS.keys()), format_func=lambda k: SORT_OPTS[k][0])
+            shot_sort = st.selectbox("Ordina classifica per", list(SHOT_SORT_MODES.keys()), format_func=lambda k: SHOT_SORT_MODES[k][0])
         with c3:
-            bfp = st.text_input("Filtro Bookmaker", value="Tutti", key="bfp")
+            hist_limit = st.slider("Partite storiche", 1, 20, 10)
 
-        c4, c5 = st.columns(2)
-        with c4:
-            hist_limit = st.slider("Partite storiche da analizzare", 1, 20, 10)
-        with c5:
-            only_over = st.checkbox("Mostra solo giocatori con quota Over disponibile", value=False)
-
-        if st.button("Carica partite della competizione", use_container_width=True):
+        if st.button("📆 Carica partite della competizione", use_container_width=True):
             with st.spinner("Caricamento calendario..."):
                 ev_list, ev_err = get_events(sk)
             st.session_state.update({"ev_list": ev_list or [], "ev_err": ev_err})
@@ -873,20 +880,20 @@ def run():
         elif st.session_state.get("ev_list"):
             emap = {f"{e.get('home_team')} vs {e.get('away_team')} ({str(e.get('commence_time', ''))[:10]})": e for e in st.session_state["ev_list"]}
             ch = emap[st.selectbox("Seleziona la partita", list(emap.keys()))]
-            if st.button("Interroga Giocatori (Tiri, Falli, Cartellini & Over)", type="primary", use_container_width=True):
+            if st.button("🚀 Interroga Tiri Totali & Tiri in Porta", type="primary", use_container_width=True):
                 ht, at, eid, mdate = ch.get("home_team", ""), ch.get("away_team", ""), ch.get("id", ""), str(ch.get("commence_time", ""))[:10]
-                with st.spinner("Interrogazione dati giocatori in corso..."):
-                    hl, rh, eh, dh = get_shooters_sportapi(ht, league_id, mdate, at, hist_limit=hist_limit)
-                    al, ra, ea, da = get_shooters_sportapi(at, league_id, mdate, ht, hist_limit=hist_limit)
-                    omap, eodd = get_player_odds(sk, eid, bfp)
+                with st.spinner("Interrogazione dati tiri in corso..."):
+                    hl, h_tid, rh, eh, dh = get_shooters_both_shots(ht, league_id, mdate, hist_limit=hist_limit)
+                    al, a_tid, ra, ea, da = get_shooters_both_shots(at, league_id, mdate, hist_limit=hist_limit)
+                    omap = get_player_sot_odds(sk, eid, "Tutti")
 
                 st.session_state.update({
                     "p_raw_home": hl, "p_raw_away": al,
+                    "p_htid": h_tid, "p_atid": a_tid,
                     "p_rh": rh, "p_ra": ra,
                     "p_ht": ht, "p_at": at,
                     "p_eh": eh, "p_ea": ea,
                     "p_dh": dh, "p_da": da,
-                    "p_eodd": eodd,
                     "p_match": f"{ht} vs {at}",
                     "p_league": league_name,
                     "p_omap": omap,
@@ -895,7 +902,7 @@ def run():
         if "p_raw_home" in st.session_state or "p_raw_away" in st.session_state:
             omap_cur = st.session_state.get("p_omap") or {}
 
-            def prep(lst):
+            def prep_shots(lst):
                 out = []
                 for s in (lst or []):
                     it, mo = dict(s), find_odd(s["player"], omap_cur)
@@ -903,25 +910,46 @@ def run():
                         "odd": mo["odd"] if mo else None,
                         "line": mo["line"] if mo else None,
                         "bookmaker": mo["bookmaker"] if mo else None,
-                        "ov": bool(mo and mo.get("ov")),
                     })
                     out.append(it)
-                return sorted(out, key=SORT_OPTS[skey][1], reverse=True)
+                return sorted(out, key=SHOT_SORT_MODES[shot_sort][1], reverse=True)
 
-            home_ready = prep(st.session_state.get("p_raw_home"))
-            away_ready = prep(st.session_state.get("p_raw_away"))
+            home_ready = prep_shots(st.session_state.get("p_raw_home"))
+            away_ready = prep_shots(st.session_state.get("p_raw_away"))
 
-            if st.session_state.get("p_eodd"):
-                st.info(st.session_state["p_eodd"])
             c1, c2 = st.columns(2)
             with c1:
-                render_col(f"🏠 Casa: {st.session_state.get('p_ht', 'Squadra Casa')}", home_ready, st.session_state.get("p_rh", False), st.session_state.get("p_eh"), st.session_state.get("p_dh"), st.session_state.get("p_match", ""), st.session_state.get("p_league", ""), "home", only_over, focus_mode)
+                render_col(
+                    st.session_state.get("p_ht", "Squadra Casa"),
+                    st.session_state.get("p_htid"),
+                    "🏠",
+                    home_ready,
+                    st.session_state.get("p_rh", False),
+                    st.session_state.get("p_eh"),
+                    st.session_state.get("p_dh"),
+                    st.session_state.get("p_match", ""),
+                    st.session_state.get("p_league", ""),
+                    "home",
+                    shot_view,
+                )
             with c2:
-                render_col(f"✈️ Trasferta: {st.session_state.get('p_at', 'Squadra Trasferta')}", away_ready, st.session_state.get("p_ra", False), st.session_state.get("p_ea"), st.session_state.get("p_da"), st.session_state.get("p_match", ""), st.session_state.get("p_league", ""), "away", only_over, focus_mode)
+                render_col(
+                    st.session_state.get("p_at", "Squadra Trasferta"),
+                    st.session_state.get("p_atid"),
+                    "✈️",
+                    away_ready,
+                    st.session_state.get("p_ra", False),
+                    st.session_state.get("p_ea"),
+                    st.session_state.get("p_da"),
+                    st.session_state.get("p_match", ""),
+                    st.session_state.get("p_league", ""),
+                    "away",
+                    shot_view,
+                )
 
     with t3:
-        st.write("Casella classifica e forma recente della competizione selezionata.")
-        if st.button("Interroga Classifica Campionato", type="primary", use_container_width=True):
+        st.markdown("Classifica aggiornata e forma recente della competizione selezionata.")
+        if st.button("🏅 Interroga Classifica Campionato", type="primary", use_container_width=True):
             with st.spinner("Caricamento classifica..."):
                 st_rows, st_season, st_err = fetch_standings_data(league_id)
             st.session_state.update({"st_rows": st_rows, "st_season": st_season, "st_err": st_err, "st_league": league_name})
@@ -934,15 +962,15 @@ def run():
             st.dataframe(st.session_state["st_rows"], use_container_width=True, hide_index=True)
 
     with t4:
-        st.write("Casella campionati, risultati recenti, partite del giorno e scontri diretti (H2H).")
+        st.markdown("Risultati recenti, partite del giorno e scontri diretti (H2H).")
         ref_date = st.date_input("Data riferimento risultati/partite", value=datetime.date.today(), key="hub_date")
         c1, c2 = st.columns(2)
         with c1:
-            t_h2h_1 = st.text_input("Squadra 1 (H2H)", value="", placeholder="Es. Arsenal o Inter")
+            t_h2h_1 = st.text_input("Squadra 1 (H2H)", value="", placeholder="Es. Lazio o Inter")
         with c2:
-            t_h2h_2 = st.text_input("Squadra 2 (H2H)", value="", placeholder="Es. Liverpool o Milan")
+            t_h2h_2 = st.text_input("Squadra 2 (H2H)", value="", placeholder="Es. Roma o Milan")
 
-        if st.button("Interroga Dati Campionato & Risultati", type="primary", use_container_width=True):
+        if st.button("📅 Interroga Dati Campionato & Risultati", type="primary", use_container_width=True):
             with st.spinner("Caricamento dati campionato e risultati..."):
                 hub_d = fetch_league_hub_data(league_id, ref_date.isoformat())
                 h2h_list, h2h_err = ([], None)
@@ -952,50 +980,73 @@ def run():
 
         if "hub_d" in st.session_state:
             hd = st.session_state["hub_d"]
-            st.caption(f"Squadre censite nella competizione: {hd.get('teams_count', 0)}")
-            if hd.get("by_date"):
-                st.markdown("**Partite / Risultati nella data selezionata:**")
-                for line in hd["by_date"][:20]:
-                    st.write(f"- {line}")
-            if hd.get("recent"):
-                st.markdown("**Risultati recenti competizione:**")
-                for line in hd["recent"][:10]:
-                    st.write(f"- {line}")
-            if hd.get("upcoming"):
-                st.markdown("**Prossime partite competizione:**")
-                for line in hd["upcoming"][:10]:
-                    st.write(f"- {line}")
-            if hd.get("leaders"):
-                st.markdown("**Top marcatori / assist / cartellini:**")
-                for line in hd["leaders"]:
-                    st.write(f"- {line}")
-            if st.session_state.get("h2h_err"):
-                st.warning(st.session_state["h2h_err"])
-            elif st.session_state.get("h2h_list"):
-                st.markdown("**Scontri diretti (H2H):**")
-                for line in st.session_state["h2h_list"][:10]:
-                    st.write(f"- {line}")
+            st.metric("Squadre censite nella competizione", hd.get("teams_count", 0))
+            col_a, col_b = st.columns(2)
+            with col_a:
+                if hd.get("by_date"):
+                    st.markdown("**📌 Partite / Risultati nella data:**")
+                    for line in hd["by_date"][:20]:
+                        st.write(f"- {line}")
+                if hd.get("upcoming"):
+                    st.markdown("**🗓️ Prossime partite:**")
+                    for line in hd["upcoming"][:10]:
+                        st.write(f"- {line}")
+            with col_b:
+                if hd.get("recent"):
+                    st.markdown("**✅ Risultati recenti:**")
+                    for line in hd["recent"][:10]:
+                        st.write(f"- {line}")
+                if st.session_state.get("h2h_err"):
+                    st.warning(st.session_state["h2h_err"])
+                elif st.session_state.get("h2h_list"):
+                    st.markdown("**⚔️ Scontri diretti (H2H):**")
+                    for line in st.session_state["h2h_list"][:10]:
+                        st.write(f"- {line}")
 
     with t5:
-        st.write("Casella dedicata ai **corner in casa e fuori casa** calcolati sulle gare disponibili della competizione.")
-        c_date = st.date_input("Data base per ricerca corner", value=datetime.date.today(), key="c_date")
-        if st.button("Interroga Corner Casa / Trasferta", type="primary", use_container_width=True):
-            with st.spinner("Calcolo corner casa e trasferta..."):
-                c_res = fetch_corners_home_away(league_id, c_date.isoformat())
-            st.session_state["c_res"] = c_res
+        st.markdown("Inserisci squadra in casa e squadra in trasferta: calcola la **media corner a partita**, tira le somme e propone **2-3 pronostici con % di esattezza**.")
+        c1, c2 = st.columns(2)
+        with c1:
+            c_home = st.text_input("🏠 Squadra in Casa", value="", placeholder="Es. Lazio")
+        with c2:
+            c_away = st.text_input("✈️ Squadra in Trasferta", value="", placeholder="Es. Roma")
+        c_date = st.date_input("Data riferimento", value=datetime.date.today(), key="c_date")
 
-        if "c_res" in st.session_state:
-            cr = st.session_state["c_res"]
-            st.caption(f"Partite controllate: {cr['fixtures_checked']} | Con dato corner esposto: {cr['matches_with_corners']}")
-            col_h, col_a = st.columns(2)
+        if st.button("🚩 Calcola Corner a Partita e 2-3 Pronostici", type="primary", use_container_width=True):
+            if not c_home.strip() or not c_away.strip():
+                st.warning("Inserisci sia la squadra in casa sia quella in trasferta.")
+            else:
+                with st.spinner("Calcolo media corner a partita e pronostici..."):
+                    cres = fetch_match_corners_per_game(c_home.strip(), c_away.strip(), league_id, c_date.isoformat())
+                    h_str = f"{cres['home_avg']} angoli/partita ({cres['home_games']} gare)" if cres["home_avg"] is not None else "N/D"
+                    a_str = f"{cres['away_avg']} angoli/partita ({cres['away_games']} gare)" if cres["away_avg"] is not None else "N/D"
+                    sum_str = f"{cres['combined_avg']} angoli/partita" if cres["combined_avg"] is not None else "N/D"
+                    c_info = (
+                        f"Media corner {cres['home_team']} in casa: {h_str} | "
+                        f"Media corner {cres['away_team']} fuori casa: {a_str} | "
+                        f"Somma media corner a partita: {sum_str}"
+                    )
+                    picks_23 = ask_ai(
+                        build_2_3_picks_prompt(league_name, f"{cres['home_team']} vs {cres['away_team']}", corners_info=c_info)
+                    )
+                st.session_state["c_match_res"] = {"cres": cres, "picks_23": picks_23}
+
+        if "c_match_res" in st.session_state:
+            pack = st.session_state["c_match_res"]
+            cr = pack["cres"]
+            col_h, col_a, col_s = st.columns(3)
             with col_h:
-                h_avg_s = f"{cr['home_avg']}/gara" if cr["home_avg"] is not None else "N/D"
-                h_tot_s = f"Totale: {cr['home_total']}" if cr["home_total"] is not None else "Totale: N/D"
-                st.metric("🏠 Corner Casa (media)", h_avg_s, h_tot_s)
+                render_team_header("🏠", f"{cr['home_team']} (Casa)", cr.get("home_id"))
+                st.metric("Media Corner Casa", f"{cr['home_avg']}/gara" if cr["home_avg"] is not None else "N/D", f"{cr['home_games']} gare")
             with col_a:
-                a_avg_s = f"{cr['away_avg']}/gara" if cr["away_avg"] is not None else "N/D"
-                a_tot_s = f"Totale: {cr['away_total']}" if cr["away_total"] is not None else "Totale: N/D"
-                st.metric("✈️ Corner Trasferta (media)", a_avg_s, a_tot_s)
+                render_team_header("✈️", f"{cr['away_team']} (Trasferta)", cr.get("away_id"))
+                st.metric("Media Corner Trasferta", f"{cr['away_avg']}/gara" if cr["away_avg"] is not None else "N/D", f"{cr['away_games']} gare")
+            with col_s:
+                st.markdown("<div class='qr-team-banner'><strong>📐 Somma a Partita</strong></div>", unsafe_allow_html=True)
+                st.metric("Somma Media Corner", f"{cr['combined_avg']}/gara" if cr["combined_avg"] is not None else "N/D", "Casa + Trasferta")
+
+            st.markdown("### 🎯 2-3 Pronostici per la partita e % di esattezza")
+            st.info(pack["picks_23"])
 
 
 try:
