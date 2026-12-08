@@ -1,1552 +1,1058 @@
-import datetime
-import io
+import json
+import re
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+import pandas as pd
 import requests
 import streamlit as st
-import streamlit.components.v1 as components
 from groq import Groq
-from PIL import Image
 
-st.set_page_config(page_title="QuotaRadar", page_icon="⚽", layout="wide")
+# ==============================================================================
+# CONFIGURAZIONE PAGINA & TEMA VISIVO
+# ==============================================================================
+st.set_page_config(
+    page_title="QuotaRadar — Highlightly Pro Dashboard",
+    page_icon="⚽",
+    layout="wide",
+    initial_sidebar_state="collapsed",
+)
+
+ROME_TZ = ZoneInfo("Europe/Rome")
 
 st.markdown(
     """
     <style>
+        .stApp {
+            background: radial-gradient(circle at top left, #0f172a 0%, #090d16 55%, #060911 100%);
+            color: #e2e8f0;
+        }
+        .block-container {
+            padding-top: 1.2rem;
+            padding-bottom: 3rem;
+            max-width: 1280px;
+        }
         .qr-hero {
-            background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #065f46 100%);
-            padding: 20px 24px;
-            border-radius: 16px;
-            color: #f8fafc;
-            border: 1px solid rgba(255,255,255,0.12);
-            margin-bottom: 16px;
-        }
-        .qr-hero-top {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            flex-wrap: wrap;
-            gap: 10px;
-        }
-        .qr-hero h1 {
-            margin: 0;
-            font-size: 1.85rem;
-            font-weight: 800;
-            letter-spacing: -0.02em;
-        }
-        .qr-hero p {
-            margin: 6px 0 0 0;
-            color: #cbd5e1;
-            font-size: 0.95rem;
+            background: linear-gradient(125deg, #0b2538 0%, #0d3b2e 55%, #111827 100%);
+            border: 1px solid rgba(52, 211, 153, 0.25);
+            border-radius: 20px;
+            padding: 22px 24px;
+            margin-bottom: 18px;
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.45);
         }
         .qr-badge {
             display: inline-block;
-            background: rgba(16, 185, 129, 0.2);
+            background: rgba(16, 185, 129, 0.16);
+            border: 1px solid rgba(52, 211, 153, 0.4);
             color: #6ee7b7;
-            border: 1px solid rgba(110, 231, 183, 0.35);
-            padding: 3px 10px;
+            font-size: 0.74rem;
+            font-weight: 700;
+            letter-spacing: 0.06em;
+            padding: 4px 10px;
+            border-radius: 999px;
+            margin-bottom: 8px;
+        }
+        .qr-title {
+            font-size: 1.9rem;
+            font-weight: 800;
+            color: #f8fafc;
+            margin: 0;
+            line-height: 1.2;
+        }
+        .qr-sub {
+            color: #cbd5e1;
+            font-size: 0.94rem;
+            margin-top: 6px;
+            margin-bottom: 0;
+        }
+        .qr-card {
+            background: rgba(17, 24, 39, 0.78);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            border-radius: 16px;
+            padding: 16px 18px;
+            margin-bottom: 14px;
+            backdrop-filter: blur(8px);
+        }
+        .qr-card-title {
+            font-size: 1rem;
+            font-weight: 700;
+            color: #f1f5f9;
+            margin-bottom: 8px;
+        }
+        .qr-pill {
+            display: inline-block;
+            background: rgba(59, 130, 246, 0.15);
+            border: 1px solid rgba(96, 165, 250, 0.35);
+            color: #93c5fd;
+            padding: 3px 9px;
             border-radius: 999px;
             font-size: 0.78rem;
-            font-weight: 700;
+            margin-right: 6px;
+            margin-bottom: 6px;
         }
-        .qr-subbox {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-left: 4px solid #10b981;
-            border-radius: 10px;
-            padding: 10px 12px;
-            margin: 6px 0;
-            color: #0f172a;
+        div[data-testid="stMetric"] {
+            background: rgba(15, 23, 42, 0.85);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            padding: 12px 14px;
+            border-radius: 14px;
         }
-        .qr-subbox-alt {
-            background: #f8fafc;
-            border: 1px solid #e2e8f0;
-            border-left: 4px solid #3b82f6;
-            border-radius: 10px;
-            padding: 10px 12px;
-            margin: 6px 0;
-            color: #0f172a;
-        }
-        .qr-team-banner {
-            display: flex;
-            align-items: center;
-            gap: 12px;
-            background: #f1f5f9;
-            border: 1px solid #e2e8f0;
+        .stButton > button {
             border-radius: 12px;
-            padding: 10px 14px;
-            margin-bottom: 10px;
-            color: #0f172a;
+            font-weight: 700;
+            padding: 0.55rem 1rem;
+            border: 1px solid rgba(52, 211, 153, 0.35);
+            background: linear-gradient(90deg, #059669 0%, #0d9488 100%);
+            color: #ffffff;
         }
-        .qr-weather-box {
-            background: #eff6ff;
-            border: 1px solid #bfdbfe;
-            border-left: 4px solid #0284c7;
-            border-radius: 10px;
-            padding: 10px 14px;
-            margin: 8px 0 12px 0;
-            color: #0f172a;
-            font-size: 0.92rem;
+        .stButton > button:hover {
+            filter: brightness(1.08);
+            border-color: #6ee7b7;
         }
     </style>
     """,
     unsafe_allow_html=True,
 )
 
-st.markdown(
-    """
-    <div class="qr-hero">
-        <div class="qr-hero-top">
-            <div>
-                <div class="qr-badge">⚡ QUOTARADAR PRO DASHBOARD</div>
-                <h1>⚽ QuotaRadar</h1>
-            </div>
-            <div id="qr-live-clock-host"></div>
-        </div>
-        <p>Quote live, tiri totali e in porta, partite/minuti/ammonizioni/espulsioni giocatori, classifiche, risultati, H2H, corner prossime partite, meteo giornata e 2-3 pronostici con % di esattezza.</p>
-    </div>
-    """,
-    unsafe_allow_html=True,
-)
 
-components.html(
-    """
-    <script>
-    (function() {
-        function updateClock() {
-            const doc = window.parent.document;
-            const host = doc.getElementById("qr-live-clock-host");
-            if (!host) return;
-            let badge = doc.getElementById("qr-clock-display");
-            if (!badge) {
-                badge = doc.createElement("div");
-                badge.id = "qr-clock-display";
-                badge.style.cssText = [
-                    "background: rgba(15, 23, 42, 0.72)",
-                    "border: 1px solid rgba(110, 231, 183, 0.45)",
-                    "color: #a7f3d0",
-                    "padding: 8px 14px",
-                    "border-radius: 12px",
-                    "font-family: monospace",
-                    "font-size: 0.95rem",
-                    "font-weight: 700"
-                ].join(";");
-                host.appendChild(badge);
-            }
-            const now = new Date();
-            const pad = (n) => String(n).padStart(2, "0");
-            const dateStr = pad(now.getDate()) + "/" + pad(now.getMonth() + 1) + "/" + now.getFullYear();
-            const timeStr = pad(now.getHours()) + ":" + pad(now.getMinutes()) + ":" + pad(now.getSeconds());
-            badge.textContent = "🕒 Ora: " + dateStr + " · " + timeStr;
-        }
-        updateClock();
-        setInterval(updateClock, 1000);
-    })();
-    </script>
-    """,
-    height=0,
-)
-
-try:
-    GROQ_KEY = st.secrets["GROQ_API_KEY"]
-    ODDS_KEY = st.secrets["ODDS_API_KEY"]
-    SPORTAPI_KEY = st.secrets["SPORTAPI_KEY"]
-except Exception as e:
-    st.error(f"Errore Secrets: {e}")
-    st.stop()
-
-BBS_KEY = st.secrets.get("BIGBALLS_API_KEY", "").strip()
-client = Groq(api_key=GROQ_KEY)
-
-LEAGUES = {
-    "🇮🇹 Serie A": ("soccer_italy_serie_a", 3, "serie-a", "Rome"),
-    "🏴󠁧󠁢󠁥󠁮󠁧󠁿 Premier League": ("soccer_epl", 24, "epl", "London"),
-    "🇪🇸 LaLiga": ("soccer_spain_la_liga", 1, "la-liga", "Madrid"),
-    "🇩🇪 Bundesliga": ("soccer_germany_bundesliga", 2, "bundesliga", "Berlin"),
-    "🇫🇷 Ligue 1": ("soccer_france_ligue_one", 9, "ligue-1", "Paris"),
-    "🏆 Champions League": ("soccer_uefa_champs_league", 18, "champions-league", "Nyon"),
-    "🥈 Europa League": ("soccer_uefa_europa_league", 22, "europa-league", "Nyon"),
-    "🥉 Conference League": ("soccer_uefa_europa_conference_league", 23, "conference-league", "Nyon"),
-}
-
-TEAM_CITIES = {
-    "inter": "Milan", "milan": "Milan", "atalanta": "Bergamo", "como": "Como", "monza": "Monza",
-    "juventus": "Turin", "torino": "Turin", "lazio": "Rome", "roma": "Rome",
-    "napoli": "Naples", "fiorentina": "Florence", "bologna": "Bologna",
-    "genoa": "Genoa", "sampdoria": "Genoa", "parma": "Parma", "verona": "Verona",
-    "hellas verona": "Verona", "udinese": "Udine", "cagliari": "Cagliari",
-    "empoli": "Empoli", "lecce": "Lecce", "venezia": "Venice", "sassuolo": "Sassuolo",
-    "arsenal": "London", "chelsea": "London", "tottenham": "London", "spurs": "London",
-    "west ham": "London", "crystal palace": "London", "fulham": "London", "brentford": "London",
-    "manchester city": "Manchester", "man city": "Manchester",
-    "manchester united": "Manchester", "man utd": "Manchester",
-    "liverpool": "Liverpool", "everton": "Liverpool", "aston villa": "Birmingham",
-    "newcastle": "Newcastle upon Tyne", "brighton": "Brighton", "wolves": "Wolverhampton",
-    "wolverhampton": "Wolverhampton", "nottingham forest": "Nottingham", "bournemouth": "Bournemouth",
-    "leicester": "Leicester", "ipswich": "Ipswich", "southampton": "Southampton",
-    "real madrid": "Madrid", "atletico madrid": "Madrid", "getafe": "Getafe", "rayo vallecano": "Madrid",
-    "barcelona": "Barcelona", "espanyol": "Barcelona", "sevilla": "Seville", "real betis": "Seville",
-    "betis": "Seville", "valencia": "Valencia", "villarreal": "Villarreal",
-    "athletic bilbao": "Bilbao", "athletic club": "Bilbao", "real sociedad": "San Sebastian",
-    "celta vigo": "Vigo", "osasuna": "Pamplona", "mallorca": "Palma", "girona": "Girona",
-    "alaves": "Vitoria-Gasteiz", "las palmas": "Las Palmas", "valladolid": "Valladolid",
-    "bayern munich": "Munich", "bayern": "Munich", "borussia dortmund": "Dortmund", "dortmund": "Dortmund",
-    "rb leipzig": "Leipzig", "leipzig": "Leipzig", "bayer leverkusen": "Leverkusen", "leverkusen": "Leverkusen",
-    "stuttgart": "Stuttgart", "eintracht frankfurt": "Frankfurt", "frankfurt": "Frankfurt",
-    "wolfsburg": "Wolfsburg", "freiburg": "Freiburg", "hoffenheim": "Sinsheim",
-    "mainz": "Mainz", "augsburg": "Augsburg", "union berlin": "Berlin",
-    "werder bremen": "Bremen", "borussia monchengladbach": "Monchengladbach",
-    "paris saint germain": "Paris", "psg": "Paris", "marseille": "Marseille",
-    "lyon": "Lyon", "monaco": "Monaco", "lille": "Lille", "nice": "Nice",
-    "rennes": "Rennes", "lens": "Lens", "strasbourg": "Strasbourg", "toulouse": "Toulouse",
-    "nantes": "Nantes", "brest": "Brest", "montpellier": "Montpellier", "reims": "Reims",
-}
-
-MARKETS = {
-    "h2h": "1X2 Finale",
-    "totals": "Under / Over Gol",
-    "double_chance": "Doppia Chance",
-    "btts": "Gol / No Gol",
-    "h2h_h1": "1X2 1° Tempo",
-    "totals_h1": "Under / Over Gol 1° Tempo",
-    "correct_score": "Risultato Esatto",
-    "alternate_corners": "Under / Over Angoli",
-    "h1_corners": "Angoli 1° Tempo",
-}
-
-ROLES = {
-    "attacker": "Attaccante",
-    "attacking midfielder": "Trequartista / Centrocampista",
-    "forward": "Attaccante",
-    "fw": "Attaccante",
-    "midfielder": "Centrocampista",
-    "mf": "Centrocampista",
-    "defender": "Difensore",
-    "df": "Difensore",
-    "goalkeeper": "Portiere",
-    "gk": "Portiere",
-}
-
-SHOT_VIEW_MODES = {
-    "both": "Entrambi (Tiri Totali + Tiri in Porta)",
-    "total": "Solo Tiri Totali",
-    "on_target": "Solo Tiri in Porta",
-}
-
-SHOT_SORT_MODES = {
-    "total_shots": ("Più Tiri Totali", lambda x: (x["has_shots_tot"], x["shots_total"], x["games_used"])),
-    "on_target_shots": ("Più Tiri in Porta", lambda x: (x["has_shots_on"], x["shots_on"], x["games_used"])),
-    "games_played": ("Più Partite Giocate", lambda x: (x["games_used"], x["mins_played"])),
-    "mins_played": ("Più Minuti Giocati", lambda x: (x["has_mins"], x["mins_played"], x["games_used"])),
-    "yellow_cards": ("Più Ammonizioni", lambda x: (x["has_yel"], x["yellow"], x["games_used"])),
-    "red_cards": ("Più Espulsioni", lambda x: (x["has_red"], x["red"], x["games_used"])),
-}
-
-
-def norm(s):
-    return " ".join((s or "").lower().replace("-", " ").replace(".", " ").split())
-
-
-def role_it(r):
-    return ROLES.get(str(r or "").strip().lower(), str(r or "Ruolo N/D").strip().title())
-
-
-def match_team(a, b):
-    na, nb = norm(a), norm(b)
-    if not na or not nb:
-        return False
-    if na == nb or na in nb or nb in na:
-        return True
-    skip = {"calcio", "club", "fc", "ac", "as", "ss", "us", "ssc", "cf", "rc", "ud", "cd"}
-    return bool({w for w in na.split() if len(w) > 2 and w not in skip} & {w for w in nb.split() if len(w) > 2 and w not in skip})
-
-
-def grab_list(p):
-    if isinstance(p, list):
-        return p
-    if isinstance(p, dict):
-        for k in (
-            "data", "response", "leagues", "fixtures", "matches", "recent_matches",
-            "recent_results", "upcoming_fixtures", "results", "upcoming",
-            "standings", "table", "squad", "teams", "players", "lineups",
-            "statistics", "stats", "events", "items", "form",
-        ):
-            if isinstance(p.get(k), list):
-                return p[k]
-        if isinstance(p.get("data"), dict):
-            for k in ("home", "away", "standings", "table", "teams", "results", "matches"):
-                if isinstance(p["data"].get(k), list):
-                    return p["data"][k]
-    return []
-
-
-def walk_teams(obj, out):
-    if isinstance(obj, list):
-        for it in obj:
-            walk_teams(it, out)
-    elif isinstance(obj, dict):
-        t = obj.get("team") if isinstance(obj.get("team"), dict) else None
-        if t and (t.get("id") or t.get("team_id")) and (t.get("name") or t.get("team_name") or t.get("full_name")):
-            out.append((t.get("id") or t.get("team_id"), str(t.get("name") or t.get("team_name") or t.get("full_name"))))
-        for hk in ("home_team", "home", "away_team", "away"):
-            ht = obj.get(hk)
-            if isinstance(ht, dict) and (ht.get("id") or ht.get("team_id")) and (ht.get("name") or ht.get("team_name") or ht.get("full_name")):
-                out.append((ht.get("id") or ht.get("team_id"), str(ht.get("name") or ht.get("team_name") or ht.get("full_name"))))
-        if not t and (obj.get("id") or obj.get("team_id")) and (obj.get("name") or obj.get("team_name") or obj.get("full_name")) and any(
-            k in obj for k in ("logo", "logo_file", "crest", "country", "code", "short_name", "rank", "position", "points", "league_id")
-        ):
-            out.append((obj.get("id") or obj.get("team_id"), str(obj.get("name") or obj.get("team_name") or obj.get("full_name"))))
-        for v in obj.values():
-            if isinstance(v, (list, dict)):
-                walk_teams(v, out)
-
-
-def _to_int(v):
-    if v is None or isinstance(v, bool):
-        return None
-    if isinstance(v, (int, float)):
-        return int(v)
+# ==============================================================================
+# GESTIONE SECRETS & CHIAVI API
+# ==============================================================================
+def get_secret(key_name: str, default: str = "") -> str:
     try:
-        return int(float(str(v).strip()))
+        val = st.secrets.get(key_name, default)
+        return str(val).strip() if val is not None else default
     except Exception:
-        return None
+        return default
 
 
-def _pick_num(dicts, keys):
-    for d in dicts:
-        if not isinstance(d, dict):
-            continue
-        for k in keys:
-            if k in d and d[k] is not None:
-                val = _to_int(d[k])
-                if val is not None:
-                    return val, True
-    return 0, False
+GROQ_API_KEY = get_secret("GROQ_API_KEY")
+ODDS_API_KEY = get_secret("ODDS_API_KEY")
+HIGHLIGHTLY_API_KEY = get_secret("HIGHLIGHTLY_API_KEY") or get_secret("SPORTAPI_KEY")
 
 
-def _weather_desc(code):
-    mapping = {
-        0: "☀️ Sereno",
-        1: "🌤️ Prevalentemente sereno",
-        2: "⛅ Parzialmente nuvoloso",
-        3: "☁️ Coperto",
-        45: "🌫️ Nebbia",
-        48: "🌫️ Nebbia con brina",
-        51: "🌦️ Pioviggine leggera",
-        53: "🌦️ Pioviggine moderata",
-        55: "🌧️ Pioviggine intensa",
-        61: "🌧️ Pioggia debole",
-        63: "🌧️ Pioggia moderata",
-        65: "⛈️ Pioggia forte",
-        71: "🌨️ Neve debole",
-        73: "🌨️ Neve moderata",
-        75: "❄️ Neve forte",
-        80: "🌦️ Rovesci deboli",
-        81: "🌧️ Rovesci moderati",
-        82: "⛈️ Rovesci forti",
-        95: "⛈️ Temporale",
-        96: "⛈️ Temporale con grandine",
-        99: "⛈️ Temporale forte con grandine",
-    }
-    return mapping.get(_to_int(code), f"🌡️ Condizione {code}")
-
-
-def resolve_match_city(home_team, fallback_city="Rome"):
-    hn = norm(home_team)
-    for k, city in TEAM_CITIES.items():
-        if k in hn:
-            return city
-    return fallback_city
-
-
-@st.cache_data(ttl=3600, show_spinner=False)
-def fetch_match_weather(home_team, date_str="", fallback_city="Rome"):
-    city = resolve_match_city(home_team, fallback_city)
-    try:
-        g = requests.get(
-            "https://geocoding-api.open-meteo.com/v1/search",
-            params={"name": city, "count": 1, "language": "it"},
-            timeout=10,
-        )
-        g_res = (g.json() or {}).get("results") or []
-        if not g_res:
-            return None
-        lat = g_res[0]["latitude"]
-        lon = g_res[0]["longitude"]
-        resolved_city = g_res[0].get("name") or city
-
-        clean_date = str(date_str or "")[:10]
-        try:
-            target_d = datetime.date.fromisoformat(clean_date) if len(clean_date) == 10 else datetime.date.today()
-        except Exception:
-            target_d = datetime.date.today()
-
-        today = datetime.date.today()
-        daily_vars = "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max"
-
-        if target_d < (today - datetime.timedelta(days=2)):
-            w = requests.get(
-                "https://archive-api.open-meteo.com/v1/archive",
-                params={
-                    "latitude": lat,
-                    "longitude": lon,
-                    "start_date": target_d.isoformat(),
-                    "end_date": target_d.isoformat(),
-                    "daily": "weather_code,temperature_2m_max,temperature_2m_min,wind_speed_10m_max",
-                    "timezone": "Europe/Rome",
-                },
-                timeout=10,
-            )
-        else:
-            w = requests.get(
-                "https://api.open-meteo.com/v1/forecast",
-                params={
-                    "latitude": lat,
-                    "longitude": lon,
-                    "start_date": target_d.isoformat(),
-                    "end_date": target_d.isoformat(),
-                    "daily": daily_vars,
-                    "timezone": "Europe/Rome",
-                },
-                timeout=10,
-            )
-
-        if w.status_code != 200:
-            return None
-        daily = (w.json() or {}).get("daily") or {}
-        codes = daily.get("weather_code") or []
-        tmax = daily.get("temperature_2m_max") or []
-        tmin = daily.get("temperature_2m_min") or []
-        precip = daily.get("precipitation_probability_max") or []
-        wind = daily.get("wind_speed_10m_max") or []
-
-        if not codes and not tmax:
-            return None
-
-        w_txt = _weather_desc(codes[0]) if codes else "N/D"
-        t_txt = f"{tmin[0]}°C / {tmax[0]}°C" if (tmin and tmax) else (f"{tmax[0]}°C" if tmax else "N/D")
-        p_txt = f"{precip[0]}%" if precip else "N/D"
-        wi_txt = f"{wind[0]} km/h" if wind else "N/D"
-
-        return {
-            "city": resolved_city,
-            "date": target_d.isoformat(),
-            "condition": w_txt,
-            "temp": t_txt,
-            "precip": p_txt,
-            "wind": wi_txt,
-            "summary": f"{resolved_city} ({target_d.isoformat()}): {w_txt} · Temp {t_txt} · Pioggia {p_txt} · Vento {wi_txt}",
-        }
-    except Exception:
-        return None
-
-
-def render_weather_banner(weather_obj, match_label=""):
-    if not weather_obj:
-        return
-    prefix = f"<strong>{match_label}</strong> · " if match_label else ""
+# ==============================================================================
+# OROLOGIO REAL-TIME (HTML/JS INJECTION)
+# ==============================================================================
+def render_header() -> None:
+    now_str = datetime.now(ROME_TZ).strftime("%d/%m/%Y · %H:%M:%S")
     st.markdown(
-        f"<div class='qr-weather-box'>🌤️ <strong>Meteo giornata</strong> — {prefix}"
-        f"📍 <strong>{weather_obj['city']}</strong> ({weather_obj['date']}) · "
-        f"{weather_obj['condition']} · 🌡️ <strong>{weather_obj['temp']}</strong> · "
-        f"💧 Pioggia: <strong>{weather_obj['precip']}</strong> · 💨 Vento: <strong>{weather_obj['wind']}</strong></div>",
+        f"""
+        <div class="qr-hero">
+            <div style="display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:12px;">
+                <div>
+                    <div class="qr-badge">⚡ QUOTARADAR PRO · HIGHLIGHTLY ENGINE</div>
+                    <h1 class="qr-title">⚽ QuotaRadar</h1>
+                    <p class="qr-sub">Quote live, tiri totali e in porta, cartellini, minuti, classifiche, formazioni, box score, corner, meteo e pronostici IA.</p>
+                </div>
+                <div id="qr-live-clock" style="background:rgba(2,6,23,0.68); border:1px solid rgba(52,211,153,0.35); color:#a7f3d0; padding:8px 14px; border-radius:999px; font-family:monospace; font-size:0.9rem; font-weight:700;">
+                    🕒 Ora: {now_str}
+                </div>
+            </div>
+        </div>
+        <script>
+            (function() {{
+                function updateClock() {{
+                    const el = document.getElementById("qr-live-clock");
+                    if (!el) return;
+                    const now = new Date();
+                    const fmt = new Intl.DateTimeFormat("it-IT", {{
+                        timeZone: "Europe/Rome",
+                        day: "2-digit",
+                        month: "2-digit",
+                        year: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                        second: "2-digit"
+                    }});
+                    el.textContent = "🕒 Ora: " + fmt.format(now).replace(", ", " · ");
+                }}
+                updateClock();
+                if (window.__qrClockInterval) clearInterval(window.__qrClockInterval);
+                window.__qrClockInterval = setInterval(updateClock, 1000);
+            }})();
+        </script>
+        """,
         unsafe_allow_html=True,
     )
 
 
-def _bbs_headers():
-    return {"x-api-key": BBS_KEY, "Authorization": f"Bearer {BBS_KEY}"}
+# ==============================================================================
+# CLIENT HIGHLIGHTLY (SOCCER + FALLBACK ALL-SPORTS FOOTBALL)
+# ==============================================================================
+HIGHLIGHTLY_BASES = [
+    ("https://soccer.highlightly.net", "soccer"),
+    ("https://sports.highlightly.net/football", "all_sports"),
+]
 
 
-def _bbs_fetch_player_extras(player_name, team_name):
-    """Prova a recuperare tiri in porta, ammonizioni ed espulsioni da BigBallsData."""
-    if not BBS_KEY:
-        return None, None
-    hdr = _bbs_headers()
-    base = "https://api.bigballsdata.com/v1"
-    log = []
-
-    def same_name(a, b):
-        na, nb = norm(a), norm(b)
-        if not na or not nb:
-            return False
-        if na == nb or na in nb or nb in na:
-            return True
-        pa = [w for w in na.split() if len(w) > 2]
-        pb = [w for w in nb.split() if len(w) > 2]
-        return bool(pa and pb and set(pa) & set(pb))
-
-    try:
-        r = requests.get(f"{base}/players", headers=hdr, params={"sport": "football", "search": player_name}, timeout=10)
-        if r.status_code == 200:
-            items = grab_list(r.json())
-            cand = None
-            for it in items:
-                if not isinstance(it, dict):
-                    continue
-                pname = it.get("name") or it.get("full_name") or it.get("player_name") or ""
-                tname = it.get("team_name") or (it.get("team", {}) if isinstance(it.get("team"), dict) else {}).get("name") or ""
-                if same_name(pname, player_name):
-                    cand = it
-                    if match_team(tname, team_name):
-                        break
-            if cand and (cand.get("id") or cand.get("player_id")):
-                pid = cand.get("id") or cand.get("player_id")
-                rs = requests.get(f"{base}/players/{pid}/stats", headers=hdr, params={"sport": "football"}, timeout=10)
-                if rs.status_code == 200:
-                    sp = rs.json() if isinstance(rs.json(), dict) else {}
-                    s_dicts = [sp]
-                    for k in ("data", "stats", "statistics", "totals", "season"):
-                        if isinstance(sp.get(k), dict):
-                            s_dicts.append(sp[k])
-                        elif isinstance(sp.get(k), list) and sp[k] and isinstance(sp[k][0], dict):
-                            s_dicts.append(sp[k][0])
-                    son, h_son = _pick_num(s_dicts, ("shots_on_target", "shotsOnTarget", "on_target", "shots_on"))
-                    stot, h_stot = _pick_num(s_dicts, ("shots_total", "shotsTotal", "shots"))
-                    yel, h_yel = _pick_num(s_dicts, ("yellow_cards", "yellowCards", "yellow", "yellow_card"))
-                    red, h_red = _pick_num(s_dicts, ("red_cards", "redCards", "red", "red_card"))
-                    mins, h_mins = _pick_num(s_dicts, ("mins_played", "minutes_played", "minutes", "mins"))
-                    return {
-                        "shots_total": stot, "has_shots_tot": h_stot,
-                        "shots_on": son, "has_shots_on": h_son,
-                        "yellow": yel, "has_yel": h_yel,
-                        "red": red, "has_red": h_red,
-                        "mins_played": mins, "has_mins": h_mins,
-                    }, f"BBS hit({pname})"
-                else:
-                    log.append(f"BBS /players/{pid}/stats->{rs.status_code}")
-        else:
-            log.append(f"BBS /players->{r.status_code}")
-    except Exception as ex:
-        log.append(f"BBS err->{ex}")
-
-    return None, " | ".join(log) if log else None
+class HighlightlyError(Exception):
+    pass
 
 
-def _extract_cards_from_events_and_stats(base, hdr, player_name, match_dicts):
-    yel_total = 0
-    red_total = 0
-    has_yel = False
-    has_red = False
-    p_norm = norm(player_name)
-    p_parts = [w for w in p_norm.split() if len(w) > 2]
-
-    def same_player(cand):
-        cn = norm(cand)
-        if not cn or not p_norm:
-            return False
-        if cn == p_norm or cn in p_norm or p_norm in cn:
-            return True
-        return bool(p_parts and all(w in cn for w in p_parts))
-
-    checked_fids = set()
-    for m in match_dicts or []:
-        if not isinstance(m, dict):
-            continue
-        fid = m.get("fixture_id") or m.get("id") or m.get("match_id")
-        if not fid or fid in checked_fids:
-            continue
-        checked_fids.add(fid)
-
-        try:
-            rev = requests.get(f"{base}/fixtures/{fid}/events", headers=hdr, timeout=10)
-            if rev.status_code == 200:
-                for ev in grab_list(rev.json()):
-                    if not isinstance(ev, dict):
-                        continue
-                    pl_name = ev.get("player_name") or ev.get("player") or ""
-                    if isinstance(pl_name, dict):
-                        pl_name = pl_name.get("name") or pl_name.get("full_name") or ""
-                    if not same_player(pl_name):
-                        continue
-                    etype = norm(str(ev.get("event_type") or ev.get("type") or ev.get("detail") or ""))
-                    if "yellow" in etype and "red" not in etype and "second" not in etype:
-                        yel_total += 1
-                        has_yel = True
-                    elif "red" in etype or "second_yellow" in etype or "dismissal" in etype:
-                        red_total += 1
-                        has_red = True
-        except Exception:
-            pass
-
-    return yel_total, red_total, has_yel, has_red
-
-
-def fmt_pick(mkt, name, pt, desc, h, a):
-    sn, low = str(name or ""), str(name or "").lower()
-    if mkt in ("h2h", "h2h_h1"):
-        s = " (1°T)" if mkt == "h2h_h1" else ""
-        return f"1 - Vittoria {h}{s}" if sn == h else (f"2 - Vittoria {a}{s}" if sn == a else (f"X - Pareggio{s}" if low == "draw" else f"{sn}{s}"))
-    if mkt == "double_chance":
-        return f"DC {sn}"
-    if mkt == "btts":
-        return f"Gol/NoGol: {sn}"
-    if mkt == "correct_score":
-        return f"Risultato Esatto {sn}"
-    if mkt in ("totals", "totals_h1", "alternate_corners", "h1_corners"):
-        u = "Angoli 1°T" if mkt == "h1_corners" else ("Angoli" if mkt == "alternate_corners" else ("Gol 1°T" if mkt == "totals_h1" else "Gol"))
-        side = "Over" if low == "over" else ("Under" if low == "under" else sn)
-        return f"{side} {pt} {u}" if pt is not None else f"{side} {u}"
-    return f"{sn} ({pt})" if pt is not None else sn
-
-
-def fetch_odds(sk, mkts):
-    r = requests.get(
-        f"https://api.the-odds-api.com/v4/sports/{sk}/odds",
-        params={"apiKey": ODDS_KEY, "regions": "eu,uk", "markets": ",".join(mkts), "oddsFormat": "decimal"},
-        timeout=25,
-    )
-    if r.status_code == 422:
-        r = requests.get(
-            f"https://api.the-odds-api.com/v4/sports/{sk}/odds",
-            params={"apiKey": ODDS_KEY, "regions": "eu,uk", "markets": ",".join([m for m in mkts if m in ("h2h", "totals")] or ["h2h"]), "oddsFormat": "decimal"},
-            timeout=25,
-        )
-    if r.status_code != 200:
-        return None, [], f"Errore API Quote ({r.status_code}): {r.text}"
-    ev = r.json()
-    return ev, sorted({bk.get("title") for e in ev for bk in e.get("bookmakers", []) if bk.get("title")}), None
-
-
-def filter_ev(raw_ev, mkts, bookie, min_o, max_o):
-    bn = norm(bookie) if bookie and bookie != "Tutti" else ""
-    out = []
-    for e in raw_ev or []:
-        h, a, picks = e.get("home_team", ""), e.get("away_team", ""), {}
-        for bk in e.get("bookmakers", []):
-            bname = bk.get("title", "Bookmaker")
-            if bn and bn not in norm(bname):
-                continue
-            for m in bk.get("markets", []):
-                mk = m.get("key", "")
-                if mkts and mk not in mkts:
-                    continue
-                for o in m.get("outcomes", []):
-                    if o.get("price") is None:
-                        continue
-                    odd = float(o["price"])
-                    if min_o <= odd <= max_o:
-                        lbl = fmt_pick(mk, o.get("name", ""), o.get("point"), o.get("description", ""), h, a)
-                        if lbl not in picks or odd > picks[lbl]["odd"]:
-                            picks[lbl] = {"pick": lbl, "odd": odd, "prob": round(100.0 / odd, 1), "bookmaker": bname}
-        if picks:
-            out.append({
-                "id": e.get("id", ""),
-                "home": h,
-                "away": a,
-                "match": f"{h} vs {a}",
-                "commence": e.get("commence_time", ""),
-                "picks": sorted(picks.values(), key=lambda x: x["prob"], reverse=True),
-            })
-    return out
-
-
-def get_events(sk):
-    r = requests.get(f"https://api.the-odds-api.com/v4/sports/{sk}/events", params={"apiKey": ODDS_KEY}, timeout=20)
-    return (r.json(), None) if r.status_code == 200 else (None, f"Errore partite ({r.status_code}): {r.text}")
-
-
-def get_player_sot_odds(sk, eid, bookie="Tutti"):
-    r = requests.get(
-        f"https://api.the-odds-api.com/v4/sports/{sk}/events/{eid}/odds",
-        params={"apiKey": ODDS_KEY, "regions": "eu,uk,us", "markets": "player_shots_on_target", "oddsFormat": "decimal"},
-        timeout=20,
-    )
-    if r.status_code != 200:
-        return {}
-    bn = norm(bookie) if bookie and bookie != "Tutti" else ""
-    mp = {}
-    for bk in r.json().get("bookmakers", []):
-        bname = bk.get("title", "Bookmaker")
-        if bn and bn not in norm(bname):
-            continue
-        for m in bk.get("markets", []):
-            if m.get("key") != "player_shots_on_target":
-                continue
-            for o in m.get("outcomes", []):
-                pname, side, pt, pr = o.get("description") or o.get("name", ""), o.get("name", ""), o.get("point"), o.get("price")
-                if not pname or pr is None:
-                    continue
-                odd, k, ov = float(pr), norm(pname), str(side).lower() == "over"
-                cur = mp.get(k)
-                if cur is None or (ov and not cur["ov"]) or (ov == cur["ov"] and odd > cur["odd"]):
-                    mp[k] = {"line": f"{side} {pt} in porta".strip() if pt is not None else side, "odd": odd, "bookmaker": bname, "ov": ov}
-    return mp
-
-
-def find_odd(pname, mp):
-    if not mp or not pname:
-        return None
-    ke = norm(pname)
-    if ke in mp:
-        return mp[ke]
-    parts = [p for p in ke.split() if len(p) > 1]
-    if not parts:
-        return None
-    best, bsc = None, 0
-    for k, v in mp.items():
-        kt = k.split()
-        sc = (2 if parts[-1] in kt else 0) + sum(1 for p in parts if p in kt)
-        if sc > bsc:
-            bsc, best = sc, v
-    return best if bsc >= 2 else None
-
-
-def parse_roster_entry(rec, team_name):
-    po = rec.get("player") if isinstance(rec.get("player"), dict) else rec
-    name = str(po.get("full_name") or po.get("name") or rec.get("player_name") or rec.get("name") or "").strip()
-    if not name:
-        return None
-    pos = po.get("position") or rec.get("position") or ""
-    shirt = po.get("shirt_number") or po.get("jersey_number") or rec.get("shirt_number") or rec.get("jersey_number")
-    return {
-        "player": name,
-        "role": role_it(pos),
-        "shirt": _to_int(shirt),
-        "team": team_name,
-    }
-
-
-def fetch_player_totals_stats(base, hdr, player_name, tid, shirt_num=None, hist_limit=10, team_name=""):
-    params = {"name": player_name, "team_id": tid}
-    if shirt_num:
-        params["shirt_number"] = shirt_num
-    r = requests.get(f"{base}/players/stats", headers=hdr, params=params, timeout=12)
-    payload = r.json() if (r.status_code == 200 and isinstance(r.json(), dict)) else {}
-    p_obj = payload.get("player") if isinstance(payload.get("player"), dict) else {}
-    role = role_it(p_obj.get("position") or "")
-
-    matches_list = payload.get("matches") if isinstance(payload.get("matches"), list) else []
-    recent_matches = matches_list[:hist_limit] if matches_list else []
-    tot = payload.get("totals") if isinstance(payload.get("totals"), dict) else {}
-
-    stot = son = mins = yel = red = 0
-    h_stot = h_son = h_mins = h_yel = h_red = False
-
-    if recent_matches:
-        games_used = len(recent_matches)
-        for m in recent_matches:
-            if not isinstance(m, dict):
-                continue
-            v1, ok1 = _pick_num([m], ("shots_total", "shotsTotal", "shots"))
-            if ok1:
-                stot += v1
-                h_stot = True
-            v2, ok2 = _pick_num([m], ("shots_on_target", "shotsOnTarget", "on_target", "shots_on"))
-            if ok2:
-                son += v2
-                h_son = True
-            v3, ok3 = _pick_num([m], ("mins_played", "minutes_played", "minutes", "mins"))
-            if ok3:
-                mins += v3
-                h_mins = True
-            v6, ok6 = _pick_num([m], ("yellow_cards", "yellowCards", "yellow", "yellow_card"))
-            if ok6:
-                yel += v6
-                h_yel = True
-            v7, ok7 = _pick_num([m], ("red_cards", "redCards", "red", "red_card"))
-            if ok7:
-                red += v7
-                h_red = True
+def _build_headers(api_key: str, is_rapid: bool = False) -> dict:
+    headers = {"Accept": "application/json"}
+    if not api_key:
+        return headers
+    if is_rapid or api_key.startswith("rapid_"):
+        headers["x-rapidapi-key"] = api_key
     else:
-        games_used, _ = _pick_num([tot], ("appearances", "appearences", "games", "matches"))
-        v1, ok1 = _pick_num([tot], ("shots_total", "shotsTotal", "shots"))
-        if ok1:
-            stot, h_stot = v1, True
-        v2, ok2 = _pick_num([tot], ("shots_on_target", "shotsOnTarget", "on_target", "shots_on"))
-        if ok2:
-            son, h_son = v2, True
-        v3, ok3 = _pick_num([tot], ("mins_played", "minutes_played", "minutes", "mins"))
-        if ok3:
-            mins, h_mins = v3, True
-        v6, ok6 = _pick_num([tot], ("yellow_cards", "yellowCards", "yellow", "yellow_card"))
-        if ok6:
-            yel, h_yel = v6, True
-        v7, ok7 = _pick_num([tot], ("red_cards", "redCards", "red", "red_card"))
-        if ok7:
-            red, h_red = v7, True
-
-    if not h_son and tot:
-        v2t, ok2t = _pick_num([tot], ("shots_on_target", "shotsOnTarget", "on_target", "shots_on"))
-        if ok2t:
-            son, h_son = v2t, True
-
-    if not h_yel and tot:
-        v6t, ok6t = _pick_num([tot], ("yellow_cards", "yellowCards", "yellow", "yellow_card"))
-        if ok6t:
-            yel, h_yel = v6t, True
-
-    if not h_red and tot:
-        v7t, ok7t = _pick_num([tot], ("red_cards", "redCards", "red", "red_card"))
-        if ok7t:
-            red, h_red = v7t, True
-
-    if (not h_yel or not h_red) and recent_matches:
-        ev_yel, ev_red, has_ev_y, has_ev_r = _extract_cards_from_events_and_stats(base, hdr, player_name, recent_matches[:5])
-        if has_ev_y and not h_yel:
-            yel, h_yel = ev_yel, True
-        if has_ev_r and not h_red:
-            red, h_red = ev_red, True
-
-    extra_log = None
-    if BBS_KEY and (not h_son or not h_yel or not h_red):
-        bbs_ext, extra_log = _bbs_fetch_player_extras(player_name, team_name)
-        if bbs_ext:
-            if bbs_ext.get("has_shots_on") and not h_son:
-                son, h_son = bbs_ext["shots_on"], True
-            if bbs_ext.get("has_shots_tot") and not h_stot:
-                stot, h_stot = bbs_ext["shots_total"], True
-            if bbs_ext.get("has_yel") and not h_yel:
-                yel, h_yel = bbs_ext["yellow"], True
-            if bbs_ext.get("has_red") and not h_red:
-                red, h_red = bbs_ext["red"], True
-            if bbs_ext.get("has_mins") and not h_mins:
-                mins, h_mins = bbs_ext["mins_played"], True
-
-    err_msg = None if r.status_code == 200 else f"/players/stats({player_name})->{r.status_code}"
-    if extra_log and not payload:
-        err_msg = extra_log
-
-    g = max(games_used, 0)
-    return {
-        "role": role,
-        "games_used": g,
-        "shots_total": stot,
-        "shots_on": son,
-        "mins_played": mins,
-        "yellow": yel,
-        "red": red,
-        "has_shots_tot": h_stot,
-        "has_shots_on": h_son,
-        "has_mins": h_mins,
-        "has_yel": h_yel,
-        "has_red": h_red,
-    }, err_msg
+        headers["x-api-key"] = api_key
+        headers["Authorization"] = f"Bearer {api_key}"
+    return headers
 
 
-def resolve_team_id(base, hdr, team_name, league_id=None, mdate=""):
-    today = datetime.date.today()
-    if league_id:
-        for path in (f"/standings/{league_id}", f"/leagues/{league_id}"):
+@st.cache_data(ttl=120, show_spinner=False)
+def hl_get(path: str, params_json: str = "{}", api_key: str = "") -> dict:
+    if not api_key:
+        raise HighlightlyError("Chiave HIGHLIGHTLY_API_KEY non impostata nei Secrets.")
+
+    params = json.loads(params_json) if params_json else {}
+    clean_path = "/" + path.lstrip("/")
+    last_error = "Nessuna risposta valida da Highlightly."
+
+    for base_url, mode in HIGHLIGHTLY_BASES:
+        url = f"{base_url}{clean_path}"
+        for is_rapid in (False, True):
             try:
-                rs = requests.get(f"{base}{path}", headers=hdr, timeout=15)
-                if rs.status_code == 200:
-                    cands = []
-                    walk_teams(rs.json(), cands)
-                    for cid, cname in cands:
-                        if match_team(team_name, cname):
-                            return cid, cname
+                resp = requests.get(
+                    url,
+                    params=params,
+                    headers=_build_headers(api_key, is_rapid=is_rapid),
+                    timeout=18,
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    if isinstance(data, dict):
+                        return data
+                    if isinstance(data, list):
+                        return {"data": data}
+                elif resp.status_code in (401, 403):
+                    last_error = f"HTTP {resp.status_code} su {url} (verifica API Key / piano)."
+                elif resp.status_code == 404:
+                    last_error = f"HTTP 404 su {url} ({mode})."
+                elif resp.status_code == 429:
+                    last_error = "Limite richieste Highlightly raggiunto (HTTP 429)."
+                else:
+                    last_error = f"HTTP {resp.status_code} su {url}: {resp.text[:180]}"
+            except requests.RequestException as exc:
+                last_error = f"Errore di rete su {url}: {exc}"
+
+    raise HighlightlyError(last_error)
+
+
+def extract_items(payload: dict | list) -> list:
+    if isinstance(payload, list):
+        return payload
+    if not isinstance(payload, dict):
+        return []
+    for key in ("data", "matches", "fixtures", "items", "results", "players", "teams", "leagues", "standings"):
+        val = payload.get(key)
+        if isinstance(val, list):
+            return val
+        if isinstance(val, dict):
+            for sub_key in ("data", "items", "list", "matches", "standings"):
+                if isinstance(val.get(sub_key), list):
+                    return val[sub_key]
+    return []
+
+
+# ==============================================================================
+# HELPER CAMPIONATI, PARTITE, STATISTICHE, GIOCATORI, QUOTE & METEO
+# ==============================================================================
+POPULAR_LEAGUES = [
+    ("Serie A (Italia)", "Italy", "Serie A"),
+    ("Premier League (Inghilterra)", "England", "Premier League"),
+    ("La Liga (Spagna)", "Spain", "La Liga"),
+    ("Bundesliga (Germania)", "Germany", "Bundesliga"),
+    ("Ligue 1 (Francia)", "France", "Ligue 1"),
+    ("UEFA Champions League", "", "Champions League"),
+]
+
+STADIUM_COORDS = {
+    "inter": (45.4781, 9.1240, "Milano"),
+    "ac milan": (45.4781, 9.1240, "Milano"),
+    "milan": (45.4781, 9.1240, "Milano"),
+    "juventus": (45.1096, 7.6413, "Torino"),
+    "torino": (45.0418, 7.6500, "Torino"),
+    "roma": (41.9341, 12.4547, "Roma"),
+    "lazio": (41.9341, 12.4547, "Roma"),
+    "napoli": (40.8280, 14.1931, "Napoli"),
+    "atalanta": (45.7089, 9.6808, "Bergamo"),
+    "fiorentina": (43.7808, 11.2826, "Firenze"),
+    "bologna": (44.4922, 11.3099, "Bologna"),
+    "udinese": (46.0815, 13.2002, "Udine"),
+    "frosinone": (41.6480, 13.3420, "Frosinone"),
+    "cagliari": (39.2007, 9.1381, "Cagliari"),
+    "venezia": (45.4408, 12.3155, "Venezia"),
+    "lecce": (40.3653, 18.2098, "Lecce"),
+    "sassuolo": (44.5311, 10.8644, "Sassuolo"),
+    "como": (45.8104, 9.0778, "Como"),
+    "parma": (44.7959, 10.3383, "Parma"),
+    "genoa": (44.4165, 8.9525, "Genova"),
+    "monza": (45.6156, 9.2811, "Monza"),
+}
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def resolve_league_info(country: str, league_name: str, api_key: str) -> dict:
+    params = {"limit": 50}
+    if league_name:
+        params["leagueName"] = league_name
+    if country:
+        params["countryName"] = country
+    res = hl_get("/leagues", json.dumps(params), api_key)
+    items = extract_items(res)
+    if not items and country:
+        res = hl_get("/leagues", json.dumps({"limit": 100, "leagueName": league_name}), api_key)
+        items = extract_items(res)
+
+    chosen = items[0] if items else {}
+    seasons = chosen.get("seasons") or []
+    latest_season = datetime.now(ROME_TZ).year
+    if isinstance(seasons, list) and seasons:
+        parsed_seasons = []
+        for s in seasons:
+            if isinstance(s, dict):
+                yr = s.get("season") or s.get("year")
+            else:
+                yr = s
+            try:
+                parsed_seasons.append(int(str(yr)[:4]))
             except Exception:
                 pass
-    dates = []
-    for d in (-5, -3, -1, 0, 1, 2):
-        ds = (today + datetime.timedelta(days=d)).isoformat()
-        if ds not in dates:
-            dates.append(ds)
-    if mdate and len(str(mdate)) >= 10:
-        try:
-            d0 = datetime.date.fromisoformat(str(mdate)[:10])
-            for d in (-2, -1, 0, 1):
-                ds = (d0 + datetime.timedelta(days=d)).isoformat()
-                if ds not in dates:
-                    dates.append(ds)
-        except Exception:
-            pass
-    for ds in dates[:7]:
-        try:
-            r = requests.get(f"{base}/fixtures/date/{ds}", headers=hdr, timeout=15)
-            if r.status_code == 200:
-                for fx in grab_list(r.json()):
-                    if not isinstance(fx, dict):
-                        continue
-                    cands = []
-                    walk_teams(fx, cands)
-                    for cid, cname in cands:
-                        if match_team(team_name, cname):
-                            return cid, cname
-        except Exception:
-            pass
-    return None, team_name
-
-
-@st.cache_data(ttl=3600, show_spinner=False)
-def fetch_team_logo_pil(team_id):
-    if not team_id:
-        return None
-    try:
-        r = requests.get(
-            f"https://sportapi.ai/api/teams/{team_id}/logo",
-            headers={"X-Api-Key": SPORTAPI_KEY.strip()},
-            timeout=10,
-        )
-        if r.status_code == 200 and r.content:
-            ctype = (r.headers.get("Content-Type") or "").lower()
-            if "svg" in ctype or "html" in ctype or "json" in ctype:
-                return None
-            img = Image.open(io.BytesIO(r.content))
-            img.load()
-            return img.convert("RGBA")
-    except Exception:
-        return None
-    return None
-
-
-@st.cache_data(ttl=1800, show_spinner=False)
-def get_shooters_both_shots(team_name, league_id=None, mdate="", hist_limit=10):
-    hdr = {"X-Api-Key": SPORTAPI_KEY.strip()}
-    base = "https://sportapi.ai/api"
-    log = []
-    tid, res_name = resolve_team_id(base, hdr, team_name, league_id, mdate)
-    if not tid:
-        return [], None, False, f"Squadra {team_name} non trovata su SportAPI.", "nessun ID squadra"
-
-    team_payload = None
-    try:
-        rt = requests.get(f"{base}/teams/{tid}", headers=hdr, timeout=15)
-        if rt.status_code == 200 and isinstance(rt.json(), dict):
-            team_payload = rt.json()
-            t_obj = team_payload.get("team") if isinstance(team_payload.get("team"), dict) else team_payload
-            if isinstance(t_obj, dict) and (t_obj.get("name") or t_obj.get("full_name")):
-                res_name = str(t_obj.get("name") or t_obj.get("full_name"))
-    except Exception as ex:
-        log.append(f"/teams/{tid}->{ex}")
-
-    roster = []
-    seen_names = set()
-    squad_raw = team_payload.get("squad") if isinstance(team_payload, dict) and isinstance(team_payload.get("squad"), list) else []
-    if not squad_raw:
-        try:
-            rsq = requests.get(f"{base}/teams/{tid}/squad", headers=hdr, timeout=15)
-            if rsq.status_code == 200:
-                squad_raw = grab_list(rsq.json())
-        except Exception as ex:
-            log.append(f"/teams/{tid}/squad->{ex}")
-
-    for item in squad_raw:
-        if not isinstance(item, dict):
-            continue
-        pr = parse_roster_entry(item, res_name)
-        if pr and norm(pr["player"]) not in seen_names:
-            seen_names.add(norm(pr["player"]))
-            roster.append(pr)
-
-    if not roster:
-        return [], tid, False, f"Rosa non trovata per {res_name} (ID {tid}).", " | ".join(log[:6]) or "rosa vuota"
-
-    rows = []
-    hits = 0
-    for pl in roster[:16]:
-        st_data, st_err = fetch_player_totals_stats(base, hdr, pl["player"], tid, pl.get("shirt"), hist_limit=hist_limit, team_name=res_name)
-        if st_err:
-            log.append(st_err)
-        row = {
-            "player": pl["player"],
-            "role": st_data["role"] if (st_data and st_data.get("role") and st_data["role"] != "Ruolo N/D") else pl["role"],
-            "team": pl["team"],
-            "games_used": st_data["games_used"] if st_data else 0,
-            "shots_total": st_data["shots_total"] if st_data else 0,
-            "shots_on": st_data["shots_on"] if st_data else 0,
-            "mins_played": st_data["mins_played"] if st_data else 0,
-            "yellow": st_data["yellow"] if st_data else 0,
-            "red": st_data["red"] if st_data else 0,
-            "has_shots_tot": st_data["has_shots_tot"] if st_data else False,
-            "has_shots_on": st_data["has_shots_on"] if st_data else False,
-            "has_mins": st_data["has_mins"] if st_data else False,
-            "has_yel": st_data["has_yel"] if st_data else False,
-            "has_red": st_data["has_red"] if st_data else False,
-        }
-        if any((row["has_shots_tot"], row["has_shots_on"], row["has_mins"], row["has_yel"], row["has_red"])):
-            hits += 1
-        rows.append(row)
-
-    bbs_tag = "BBS attivo" if BBS_KEY else "BBS non configurato"
-    dbg_txt = f"Team ID: {tid} ({res_name}) | Giocatori: {len(rows)} (con stats: {hits}) | {bbs_tag}" + (f" | {' | '.join(log[:3])}" if log else "")
-    return rows, tid, hits > 0, None, dbg_txt
-
-
-@st.cache_data(ttl=1800, show_spinner=False)
-def fetch_standings_data(league_id):
-    hdr = {"X-Api-Key": SPORTAPI_KEY.strip()}
-    r = requests.get(f"https://sportapi.ai/api/standings/{league_id}", headers=hdr, timeout=15)
-    if r.status_code != 200:
-        return [], None, f"Classifica non disponibile ({r.status_code})."
-    payload = r.json() if isinstance(r.json(), dict) else {}
-    season = payload.get("season") or ""
-    raw_rows = grab_list(payload)
-    out = []
-    for idx, it in enumerate(raw_rows):
-        if not isinstance(it, dict):
-            continue
-        t_obj = it.get("team") if isinstance(it.get("team"), dict) else {}
-        t_name = str(t_obj.get("name") or it.get("team_name") or it.get("name") or f"Squadra {idx+1}")
-        pos = _to_int(it.get("position") or it.get("rank")) or (idx + 1)
-        pld = _to_int(it.get("played")) or 0
-        won = _to_int(it.get("won")) or 0
-        drw = _to_int(it.get("draw")) or 0
-        lst = _to_int(it.get("lost")) or 0
-        gf = _to_int(it.get("goals_for"))
-        ga = _to_int(it.get("goals_against"))
-        pts = _to_int(it.get("points"))
-        form_items = it.get("form") if isinstance(it.get("form"), list) else []
-        form_str = "".join(str(x.get("result") or "") for x in form_items if isinstance(x, dict))
-        out.append({
-            "Pos": pos,
-            "Squadra": t_name,
-            "G": pld,
-            "V": won,
-            "P": drw,
-            "S": lst,
-            "GF": gf if gf is not None else "N/D",
-            "GS": ga if ga is not None else "N/D",
-            "Pt": pts if pts is not None else "N/D",
-            "Forma": form_str or "N/D",
-        })
-    return out, season, None
-
-
-@st.cache_data(ttl=1800, show_spinner=False)
-def fetch_league_hub_data(league_id, date_str):
-    hdr = {"X-Api-Key": SPORTAPI_KEY.strip()}
-    base = "https://sportapi.ai/api"
-    out = {"teams_count": 0, "recent": [], "upcoming": [], "by_date": []}
-
-    try:
-        rl = requests.get(f"{base}/leagues/{league_id}", headers=hdr, timeout=15)
-        if rl.status_code == 200 and isinstance(rl.json(), dict):
-            ld = rl.json()
-            if isinstance(ld.get("teams"), list):
-                out["teams_count"] = len(ld["teams"])
-            for m in (ld.get("recent_results") or []):
-                if isinstance(m, dict):
-                    out["recent"].append(f"{m.get('date','')} | {m.get('home_team','')} {m.get('home_score','-')} - {m.get('away_score','-')} {m.get('away_team','')}")
-            for m in (ld.get("upcoming_fixtures") or []):
-                if isinstance(m, dict):
-                    out["upcoming"].append(f"{m.get('date','')} | {m.get('home_team','')} vs {m.get('away_team','')}")
-    except Exception:
-        pass
-
-    try:
-        rd = requests.get(f"{base}/fixtures/date/{date_str}", headers=hdr, timeout=15)
-        if rd.status_code == 200:
-            for fx in grab_list(rd.json()):
-                if isinstance(fx, dict) and str(fx.get("league_id") or "") == str(league_id):
-                    st_lbl = fx.get("status") or ""
-                    sc = f"{fx.get('home_score','-')} - {fx.get('away_score','-')}" if fx.get("home_score") is not None else "vs"
-                    out["by_date"].append(f"{fx.get('home_team','')} {sc} {fx.get('away_team','')} [{st_lbl}]")
-    except Exception:
-        pass
-
-    return out
-
-
-@st.cache_data(ttl=1800, show_spinner=False)
-def fetch_h2h_data(team_a, team_b, league_id=None):
-    hdr = {"X-Api-Key": SPORTAPI_KEY.strip()}
-    base = "https://sportapi.ai/api"
-    id1, n1 = resolve_team_id(base, hdr, team_a, league_id)
-    id2, n2 = resolve_team_id(base, hdr, team_b, league_id)
-    if not id1 or not id2:
-        return [], f"Impossibile trovare entrambi gli ID squadra ({team_a} / {team_b})."
-    r = requests.get(f"{base}/fixtures/h2h/{id1}/{id2}", headers=hdr, timeout=15)
-    if r.status_code != 200:
-        return [], f"H2H non disponibile ({r.status_code})."
-    items = []
-    for fx in grab_list(r.json()):
-        if isinstance(fx, dict):
-            items.append(f"{fx.get('date','')} | {fx.get('home_team', n1)} {fx.get('home_score','-')} - {fx.get('away_score','-')} {fx.get('away_team', n2)} [{fx.get('status','')}]")
-    return items, None
-
-
-@st.cache_data(ttl=1800, show_spinner=False)
-def fetch_upcoming_league_matches(league_id):
-    hdr = {"X-Api-Key": SPORTAPI_KEY.strip()}
-    base = "https://sportapi.ai/api"
-    matches = []
-    try:
-        rl = requests.get(f"{base}/leagues/{league_id}", headers=hdr, timeout=15)
-        if rl.status_code == 200 and isinstance(rl.json(), dict):
-            for m in (rl.json().get("upcoming_fixtures") or []):
-                if isinstance(m, dict) and m.get("home_team") and m.get("away_team"):
-                    matches.append({
-                        "id": m.get("id", ""),
-                        "home_team": str(m.get("home_team")),
-                        "away_team": str(m.get("away_team")),
-                        "date": str(m.get("date") or ""),
-                    })
-    except Exception:
-        pass
-
-    if not matches:
-        today = datetime.date.today()
-        for d in range(0, 7):
-            ds = (today + datetime.timedelta(days=d)).isoformat()
-            try:
-                rd = requests.get(f"{base}/fixtures/date/{ds}", headers=hdr, timeout=15)
-                if rd.status_code == 200:
-                    for fx in grab_list(rd.json()):
-                        if isinstance(fx, dict) and str(fx.get("league_id") or "") == str(league_id):
-                            if fx.get("home_team") and fx.get("away_team"):
-                                matches.append({
-                                    "id": fx.get("id", ""),
-                                    "home_team": str(fx.get("home_team")),
-                                    "away_team": str(fx.get("away_team")),
-                                    "date": str(fx.get("date") or ds),
-                                })
-            except Exception:
-                pass
-    return matches
-
-
-@st.cache_data(ttl=1800, show_spinner=False)
-def fetch_corners_home_away_totals(home_team, away_team, league_id=None, ref_date_str=None):
-    hdr = {"X-Api-Key": SPORTAPI_KEY.strip()}
-    base = "https://sportapi.ai/api"
-
-    def venue_totals(tname, want_home):
-        tid, res_n = resolve_team_id(base, hdr, tname, league_id, ref_date_str or "")
-        if not tid:
-            return 0, None, False, res_n, None
-        fixture_ids = []
-        try:
-            rt = requests.get(f"{base}/teams/{tid}", headers=hdr, timeout=15)
-            if rt.status_code == 200 and isinstance(rt.json(), dict):
-                tp = rt.json()
-                for bucket in ("results", "recent_results", "matches"):
-                    for m in (tp.get(bucket) or []):
-                        if not isinstance(m, dict):
-                            continue
-                        status_s = str(m.get("status") or "").upper()
-                        if status_s in ("SCHEDULED", "NS", "PST", "CANC"):
-                            continue
-                        is_h = str(m.get("home_id") or "") == str(tid) or match_team(m.get("home_team", ""), res_n)
-                        if is_h == want_home:
-                            fid = m.get("id") or m.get("fixture_id")
-                            if fid and fid not in fixture_ids:
-                                fixture_ids.append(fid)
-        except Exception:
-            pass
-
-        corner_vals = []
-        for fid in fixture_ids[:15]:
-            try:
-                rst = requests.get(f"{base}/fixtures/{fid}/stats", headers=hdr, timeout=12)
-                if rst.status_code != 200:
-                    continue
-                payload = rst.json() if isinstance(rst.json(), dict) else {}
-                data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
-                side_blk = data.get("home" if want_home else "away")
-                c_val, ok = _pick_num([side_blk], ("corners", "corner_kicks", "corners_total", "total_corners"))
-                if ok:
-                    corner_vals.append(c_val)
-            except Exception:
-                pass
-
-        games_cnt = len(corner_vals) if corner_vals else len(fixture_ids[:15])
-        if corner_vals:
-            return games_cnt, sum(corner_vals), True, res_n, tid
-        return games_cnt, None, False, res_n, tid
-
-    h_games, h_corners, h_has, h_name, h_id = venue_totals(home_team, True)
-    a_games, a_corners, a_has, a_name, a_id = venue_totals(away_team, False)
-
-    diff_corners = None
-    if h_has and a_has and h_corners is not None and a_corners is not None:
-        diff_corners = h_corners - a_corners
+        if parsed_seasons:
+            latest_season = max(parsed_seasons)
 
     return {
-        "home_id": h_id,
-        "away_id": a_id,
-        "home_team": h_name,
-        "away_team": a_name,
-        "home_games": h_games,
-        "home_corners": h_corners,
-        "home_has": h_has,
-        "away_games": a_games,
-        "away_corners": a_corners,
-        "away_has": a_has,
-        "diff_corners": diff_corners,
+        "id": chosen.get("id"),
+        "name": chosen.get("name") or league_name,
+        "country": (chosen.get("country") or {}).get("name", country) if isinstance(chosen.get("country"), dict) else country,
+        "season": latest_season,
+        "raw": chosen,
     }
 
 
-def ask_ai(prompt):
-    return client.chat.completions.create(
-        model="openai/gpt-oss-120b",
-        messages=[{"role": "user", "content": prompt}],
-        temperature=0.3,
-        max_tokens=900,
-    ).choices[0].message.content
+def _match_team_name(obj: dict, side: str) -> str:
+    if not isinstance(obj, dict):
+        return ""
+    for k in (f"{side}Team", side, f"{side}_team"):
+        sub = obj.get(k)
+        if isinstance(sub, dict) and sub.get("name"):
+            return str(sub["name"])
+        if isinstance(sub, str) and sub:
+            return sub
+    return str(obj.get(f"{side}TeamName") or obj.get(f"{side}_name") or "")
 
 
-def build_2_3_picks_prompt(league_lbl, match_lbl, picks_txt="", corners_info="", weather_txt=""):
-    return (
-        "Sei un analista sportivo. Per questa partita fornisci ESATTAMENTE 2 o 3 opzioni di pronostico tra cui l'utente possa scegliere "
-        "(es. una opzione sull'esito 1X2/DC, una su Over/Under Gol e una su Over/Under Calci d'Angolo).\n"
-        "Per CIASCUN pronostico indica:\n"
-        "- Pronostico (es. 1 Vittoria Casa, Over 1.5/2.5 Gol, Over 8.5/9.5 Angoli)\n"
-        "- % di esattezza stimata (es. 68%)\n"
-        "- Breve motivazione (1 riga)\n"
-        "Alla fine aggiungi una riga 'Somma e consiglio finale' con una sintesi pratica.\n\n"
-        f"Competizione: {league_lbl}\n"
-        f"Partita: {match_lbl}\n"
-        f"{weather_txt}\n"
-        f"{corners_info}\n"
-        f"{picks_txt}"
-    )
+def _match_score(obj: dict) -> str:
+    for k in ("score", "result", "ftScore", "fullTimeScore"):
+        val = obj.get(k)
+        if isinstance(val, dict):
+            h = val.get("home")
+            a = val.get("away")
+            if h is not None and a is not None:
+                return f"{h} - {a}"
+        elif isinstance(val, str) and val:
+            return val
+    hg = obj.get("homeGoals") if obj.get("homeGoals") is not None else obj.get("homeScore")
+    ag = obj.get("awayGoals") if obj.get("awayGoals") is not None else obj.get("awayScore")
+    if hg is not None and ag is not None:
+        return f"{hg} - {ag}"
+    return "-"
 
 
-def render_team_header(badge, team_name, team_id):
-    c_logo, c_txt = st.columns([1, 6])
-    logo_img = fetch_team_logo_pil(team_id)
-    with c_logo:
-        if logo_img is not None:
-            st.image(logo_img, width=44)
+def _match_date_str(obj: dict) -> str:
+    for k in ("date", "startDate", "timestamp", "utcDate", "matchDate"):
+        val = obj.get(k)
+        if val:
+            return str(val)[:10]
+    return ""
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def fetch_matches_for_league(league_id: int | None, season: int, date_from: str, date_to: str, api_key: str) -> list[dict]:
+    params: dict = {"limit": 100}
+    if league_id:
+        params["leagueId"] = league_id
+    if season:
+        params["season"] = season
+    if date_from:
+        params["date"] = date_from
+        params["fromDate"] = date_from
+    if date_to:
+        params["toDate"] = date_to
+
+    try:
+        res = hl_get("/matches", json.dumps(params), api_key)
+        items = extract_items(res)
+        if items:
+            return items
+    except HighlightlyError:
+        pass
+
+    fallback_params = {"limit": 100}
+    if league_id:
+        fallback_params["leagueId"] = league_id
+    if season:
+        fallback_params["season"] = season
+    res = hl_get("/matches", json.dumps(fallback_params), api_key)
+    return extract_items(res)
+
+
+@st.cache_data(ttl=300, show_spinner=False)
+def fetch_weather(team_home: str, match_date_str: str) -> dict:
+    key_norm = (team_home or "").lower()
+    lat, lon, city = 41.9028, 12.4964, "Roma"
+    for k, coords in STADIUM_COORDS.items():
+        if k in key_norm:
+            lat, lon, city = coords
+            break
+
+    try:
+        target_dt = datetime.strptime(match_date_str[:10], "%Y-%m-%d").date()
+    except Exception:
+        target_dt = datetime.now(ROME_TZ).date()
+
+    today_dt = datetime.now(ROME_TZ).date()
+    try:
+        if target_dt < today_dt:
+            url = "https://archive-api.open-meteo.com/v1/archive"
         else:
-            st.markdown(f"<div style='font-size:28px;text-align:center;'>{badge}</div>", unsafe_allow_html=True)
-    with c_txt:
-        st.markdown(f"<div class='qr-team-banner'><strong>{badge} {team_name}</strong></div>", unsafe_allow_html=True)
+            url = "https://api.open-meteo.com/v1/forecast"
+        params = {
+            "latitude": lat,
+            "longitude": lon,
+            "start_date": target_dt.isoformat(),
+            "end_date": target_dt.isoformat(),
+            "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max",
+            "timezone": "Europe/Rome",
+        }
+        r = requests.get(url, params=params, timeout=12)
+        if r.status_code == 200:
+            daily = (r.json() or {}).get("daily") or {}
+            tmax = (daily.get("temperature_2m_max") or ["N/D"])[0]
+            tmin = (daily.get("temperature_2m_min") or ["N/D"])[0]
+            rain = (daily.get("precipitation_sum") or ["N/D"])[0]
+            wind = (daily.get("wind_speed_10m_max") or ["N/D"])[0]
+            return {
+                "citta": city,
+                "data": target_dt.isoformat(),
+                "temp_min": tmin,
+                "temp_max": tmax,
+                "pioggia_mm": rain,
+                "vento_kmh": wind,
+            }
+    except Exception:
+        pass
+
+    return {
+        "citta": city,
+        "data": target_dt.isoformat(),
+        "temp_min": "N/D",
+        "temp_max": "N/D",
+        "pioggia_mm": "N/D",
+        "vento_kmh": "N/D",
+    }
 
 
-def render_col(title, team_id, badge, players, has_real_stats, err, dbg, match_s, league_s, tag, shot_view):
-    render_team_header(badge, title, team_id)
-    if err:
-        st.warning(err)
-    if dbg:
-        with st.expander("Dettaglio risposta SportAPI"):
-            st.code(dbg)
-    if not players:
-        st.info("Nessun giocatore disponibile.")
-        return
-    if not has_real_stats:
-        st.caption("ℹ️ SportAPI non ha restituito statistiche in `/api/players/stats` per questa squadra al momento.")
+@st.cache_data(ttl=120, show_spinner=False)
+def fetch_odds_football(odds_key: str) -> list[dict]:
+    if not odds_key:
+        return []
+    try:
+        r = requests.get(
+            "https://api.the-odds-api.com/v4/sports/soccer_italy_serie_a/odds",
+            params={
+                "apiKey": odds_key,
+                "regions": "eu",
+                "markets": "h2h,totals",
+                "oddsFormat": "decimal",
+            },
+            timeout=14,
+        )
+        if r.status_code == 200 and isinstance(r.json(), list):
+            return r.json()
+    except Exception:
+        pass
+    return []
 
-    top = players[0]
-    st.success(
-        f"⭐ Top ({top['role']}): **{top['player']}** | "
-        f"Gare: **{top['games_used']}** · Min: **{top['mins_played'] if top.get('has_mins') else 'N/D'}** · "
-        f"Tiri tot: **{top['shots_total'] if top.get('has_shots_tot') else 'N/D'}** · "
-        f"In porta: **{top['shots_on'] if top.get('has_shots_on') else 'N/D'}** · "
-        f"Amm: **{top['yellow'] if top.get('has_yel') else 'N/D'}** · "
-        f"Esp: **{top['red'] if top.get('has_red') else 'N/D'}**"
-    )
 
-    for i, p in enumerate(players):
-        with st.container(border=True):
-            qs = f" | 🎯 Quota: **{p['odd']:.2f}** ({p['line']} - {p['bookmaker']})" if p.get("odd") else ""
-            st.markdown(f"**{i+1}. {p['player']}** — *{p['role']}* | **Partite giocate: {p['games_used']}**{qs}")
+def parse_number_safe(val) -> float:
+    if val is None:
+        return 0.0
+    if isinstance(val, (int, float)):
+        return float(val)
+    s = str(val).replace("%", "").replace(",", ".").strip()
+    m = re.search(r"-?\d+(\.\d+)?", s)
+    return float(m.group(0)) if m else 0.0
 
-            tot_s = f"**{p['shots_total']}** tiri totali" if p.get("has_shots_tot") else "N/D"
-            on_s = f"**{p['shots_on']}** tiri in porta" if p.get("has_shots_on") else "N/D"
 
-            if shot_view == "both":
-                col_t1, col_t2 = st.columns(2)
-                with col_t1:
-                    st.markdown(f"<div class='qr-subbox'>🎯 <strong>Sezione Tiri Totali</strong><br>{tot_s}</div>", unsafe_allow_html=True)
-                with col_t2:
-                    st.markdown(f"<div class='qr-subbox-alt'>🥅 <strong>Sezione Tiri in Porta</strong><br>{on_s}</div>", unsafe_allow_html=True)
-            elif shot_view == "total":
-                st.markdown(f"<div class='qr-subbox'>🎯 <strong>Sezione Tiri Totali</strong><br>{tot_s}</div>", unsafe_allow_html=True)
+def extract_corners_from_stats_payload(stats_payload: dict) -> tuple[float, float]:
+    home_c, away_c = 0.0, 0.0
+    teams_block = stats_payload.get("data") if isinstance(stats_payload.get("data"), list) else stats_payload
+    if isinstance(teams_block, list):
+        for idx, team_entry in enumerate(teams_block[:2]):
+            st_list = team_entry.get("statistics") or team_entry.get("stats") or []
+            c_val = 0.0
+            if isinstance(st_list, list):
+                for item in st_list:
+                    label = str(item.get("displayName") or item.get("name") or item.get("type") or "").lower()
+                    if "corner" in label:
+                        c_val = parse_number_safe(item.get("value"))
+                        break
+            elif isinstance(st_list, dict):
+                for k, v in st_list.items():
+                    if "corner" in str(k).lower():
+                        c_val = parse_number_safe(v)
+                        break
+            if idx == 0:
+                home_c = c_val
             else:
-                st.markdown(f"<div class='qr-subbox-alt'>🥅 <strong>Sezione Tiri in Porta</strong><br>{on_s}</div>", unsafe_allow_html=True)
-
-            mins_s = f"**{p['mins_played']}** min" if p.get("has_mins") else "N/D"
-            yel_s = f"**{p['yellow']}**" if p.get("has_yel") else "N/D"
-            red_s = f"**{p['red']}**" if p.get("has_red") else "N/D"
-
-            st.caption(
-                f"⏱️ Minuti giocati: {mins_s} | 🟨 Ammonizioni: {yel_s} | 🟥 Espulsioni: {red_s} | ⚽ Partite giocate: **{p['games_used']}**"
-            )
-
-            if st.button("Analizza giocatore con IA", key=f"aip_{tag}_{i}_{p['player']}"):
-                with st.spinner("Analisi IA in corso..."):
-                    st.markdown(ask_ai(
-                        f"Analizza in 3 punti brevi in italiano questo giocatore (senza calcolare medie):\n"
-                        f"{league_s} | {match_s} | {p['player']} ({p['team']}, {p['role']}) | "
-                        f"Partite giocate: {p['games_used']} | Minuti giocati: {p['mins_played'] if p.get('has_mins') else 'N/D'} | "
-                        f"Tiri totali: {p['shots_total'] if p.get('has_shots_tot') else 'N/D'} | "
-                        f"Tiri in porta: {p['shots_on'] if p.get('has_shots_on') else 'N/D'} | "
-                        f"Ammonizioni: {p['yellow'] if p.get('has_yel') else 'N/D'} | "
-                        f"Espulsioni: {p['red'] if p.get('has_red') else 'N/D'} | "
-                        f"Quota tiri in porta: {p.get('odd') or 'N/D'}. "
-                        "Indica: 1) Volume totale su partite/minuti, 2) Tiri e cartellini totali, 3) Sintesi."
-                    ))
+                away_c = c_val
+    return home_c, away_c
 
 
-def run():
-    col_l, col_info = st.columns([2, 1])
-    with col_l:
-        league_name = st.selectbox("🏆 Campionato / Coppa", list(LEAGUES.keys()))
-    with col_info:
-        st.metric("Competizione attiva", league_name.split(" ", 1)[-1])
+def ask_groq_forecast(prompt: str, groq_key: str) -> str:
+    if not groq_key:
+        return "⚠️ Chiave `GROQ_API_KEY` non configurata nei Secrets: impossibile generare i pronostici IA."
+    try:
+        client = Groq(api_key=groq_key)
+        completion = client.chat.completions.create(
+            model="llama-3.3-70b-versatile",
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "Sei un analista sportivo quantitativo esperto di calcio e quote. "
+                        "Rispondi in italiano in modo chiaro, sintetico e strutturato, fornendo 2-3 pronostici "
+                        "con motivazione statistica e percentuale stimata di esattezza."
+                    ),
+                },
+                {"role": "user", "content": prompt},
+            ],
+            temperature=0.35,
+            max_tokens=750,
+        )
+        return completion.choices[0].message.content or "Nessuna risposta generata dal modello."
+    except Exception as exc:
+        return f"⚠️ Errore chiamata Groq IA: {exc}"
 
-    sk, league_id, _, default_city = LEAGUES[league_name]
 
-    t1, t2, t3, t4, t5 = st.tabs([
-        "📊 1. Quote & 2-3 Pronostici",
-        "🎯 2. Tiri, Partite, Minuti & Cartellini",
-        "🏅 3. Classifica",
-        "📅 4. Campionati, Risultati & H2H",
-        "🚩 5. Corner Prossime Partite & Pronostici",
-    ])
+# ==============================================================================
+# INTESTAZIONE & CONTROLLI GLOBALI CON AGGIORNAMENTO AUTOMATICO
+# ==============================================================================
+render_header()
 
-    with t1:
-        sel_mkts = st.multiselect("Mercati da cercare", list(MARKETS.keys()), default=["h2h", "totals", "alternate_corners"], format_func=lambda x: MARKETS.get(x, x))
-        c1, c2 = st.columns(2)
-        with c1:
-            min_o, max_o = st.slider("Fascia Quota", 1.01, 10.00, (1.10, 2.50), 0.01)
-        with c2:
-            bookie_c = st.text_input("Filtro Bookmaker (es. Tutti, Pinnacle, Unibet)", value="Tutti")
+SECTIONS = [
+    "1. Quote Live & Mercati",
+    "2. Tiri, Partite, Minuti & Cartellini (Box Score)",
+    "3. Classifica Campionato",
+    "4. Risultati, Prossime Partite & H2H",
+    "5. Corner Prossime Partite, Meteo & Pronostici IA",
+    "6. Giocatori, Formazioni & Statistiche Squadra",
+]
 
-        if st.button("🔍 Cerca partite", type="primary", use_container_width=True):
-            if not sel_mkts:
-                st.warning("Seleziona almeno un mercato.")
-            else:
-                with st.spinner("Scansione quote in corso..."):
-                    raw_ev, blist, err = fetch_odds(sk, sel_mkts)
-                st.session_state.update({
-                    "raw_ev": raw_ev, "blist": blist, "m_err": err,
-                    "m_league": league_name, "m_mkts": sel_mkts,
-                    "m_bookie": bookie_c, "m_min": min_o, "m_max": max_o,
-                    "m_city": default_city,
-                })
+with st.container():
+    st.markdown('<div class="qr-card"><div class="qr-card-title">🎛️ Navigazione Rapida & Selezione Competizione</div>', unsafe_allow_html=True)
+    c1, c2, c3 = st.columns([2.2, 1.5, 0.8])
 
-        if st.session_state.get("m_err"):
-            st.error(st.session_state["m_err"])
-        elif "raw_ev" in st.session_state:
-            if st.session_state.get("blist"):
-                st.caption("🏦 Bookmaker presenti: " + ", ".join(st.session_state["blist"][:12]))
-            matches = filter_ev(
-                st.session_state.get("raw_ev"),
-                st.session_state.get("m_mkts") or [],
-                st.session_state.get("m_bookie", "Tutti"),
-                st.session_state.get("m_min", 1.10),
-                st.session_state.get("m_max", 2.50),
-            )
-            if not matches:
-                st.info("Nessuna partita trovata con questi filtri.")
-            for i, ev in enumerate(matches):
-                with st.container(border=True):
-                    st.subheader(f"⚽ {ev['match']}")
-                    st.caption(f"🕒 Orario UTC: {ev['commence']}")
-                    w_obj = fetch_match_weather(ev["home"], ev.get("commence", ""), st.session_state.get("m_city", default_city))
-                    render_weather_banner(w_obj)
-                    lmap = {f"{p['pick']} (@ {p['odd']:.2f} - {p['prob']}%)": p for p in ev["picks"]}
-                    chosen = st.multiselect("Scegli gli esiti da visualizzare", options=list(lmap.keys()), default=list(lmap.keys())[:2], key=f"sel_{i}_{ev['id']}")
-                    if st.button("🎯 Genera 2-3 pronostici con % esattezza", key=f"best_{i}_{ev['id']}"):
-                        with st.spinner("Elaborazione 2-3 pronostici..."):
-                            lines = "\n".join(f"- {p['pick']} | Quota: {p['odd']:.2f} | Prob. implicita: {p['prob']}% | {p['bookmaker']}" for p in ev["picks"][:10])
-                            w_txt = f"Meteo giornata: {w_obj['summary']}" if w_obj else ""
-                            st.session_state[f"btxt_{i}_{ev['id']}"] = ask_ai(
-                                build_2_3_picks_prompt(st.session_state.get("m_league", ""), ev["match"], f"Quote disponibili:\n{lines}", weather_txt=w_txt)
-                            )
-                    if st.session_state.get(f"btxt_{i}_{ev['id']}"):
-                        st.info(st.session_state[f"btxt_{i}_{ev['id']}"])
-                    for pk in [lmap[x] for x in chosen if x in lmap]:
-                        st.success(f"Esito: **{pk['pick']}** | Quota: **{pk['odd']:.2f}** ({pk['bookmaker']}) | Prob. implicita: **{pk['prob']}%**")
+    with c1:
+        selected_section = st.selectbox(
+            "Sezione attiva (aggiornamento istantaneo)",
+            options=SECTIONS,
+            index=0,
+            key="qr_active_section",
+        )
 
-    with t2:
-        st.markdown("Scegli cosa visualizzare tra **Tiri Totali**, **Tiri in Porta** oppure **Entrambi**, più **partite giocate**, **minuti giocati**, **ammonizioni** ed **espulsioni**.")
-        c1, c2, c3 = st.columns(3)
-        with c1:
-            shot_view = st.selectbox("Sezione Tiri da mostrare", list(SHOT_VIEW_MODES.keys()), format_func=lambda k: SHOT_VIEW_MODES[k])
-        with c2:
-            shot_sort = st.selectbox("Ordina classifica per", list(SHOT_SORT_MODES.keys()), format_func=lambda k: SHOT_SORT_MODES[k][0])
-        with c3:
-            hist_limit = st.slider("Partite storiche", 1, 20, 10)
+    with c2:
+        league_labels = [x[0] for x in POPULAR_LEAGUES] + ["Personalizzata..."]
+        selected_league_label = st.selectbox(
+            "Campionato / Coppa",
+            options=league_labels,
+            index=0,
+            key="qr_league_select",
+        )
 
-        if st.button("📆 Carica partite della competizione", use_container_width=True):
-            with st.spinner("Caricamento calendario..."):
-                ev_list, ev_err = get_events(sk)
-            st.session_state.update({"ev_list": ev_list or [], "ev_err": ev_err})
+    with c3:
+        st.markdown("<div style='height:26px'></div>", unsafe_allow_html=True)
+        if st.button("🔄 Svuota Cache", use_container_width=True):
+            st.cache_data.clear()
+            st.rerun()
 
-        if st.session_state.get("ev_err"):
-            st.error(st.session_state["ev_err"])
-        elif st.session_state.get("ev_list"):
-            emap = {f"{e.get('home_team')} vs {e.get('away_team')} ({str(e.get('commence_time', ''))[:10]})": e for e in st.session_state["ev_list"]}
-            ch = emap[st.selectbox("Seleziona la partita", list(emap.keys()))]
-            if st.button("🚀 Interroga Statistiche Giocatori", type="primary", use_container_width=True):
-                ht, at, eid, mdate = ch.get("home_team", ""), ch.get("away_team", ""), ch.get("id", ""), str(ch.get("commence_time", ""))[:10]
-                with st.spinner("Interrogazione statistiche giocatori e meteo in corso..."):
-                    hl, h_tid, rh, eh, dh = get_shooters_both_shots(ht, league_id, mdate, hist_limit=hist_limit)
-                    al, a_tid, ra, ea, da = get_shooters_both_shots(at, league_id, mdate, hist_limit=hist_limit)
-                    omap = get_player_sot_odds(sk, eid, "Tutti")
-                    m_weather = fetch_match_weather(ht, mdate, default_city)
+    custom_country, custom_league = "", ""
+    if selected_league_label == "Personalizzata...":
+        cc1, cc2 = st.columns(2)
+        with cc1:
+            custom_country = st.text_input("Nazione (es. Italy, England)", value="Italy")
+        with cc2:
+            custom_league = st.text_input("Nome competizione (es. Serie A)", value="Serie A")
 
-                st.session_state.update({
-                    "p_raw_home": hl, "p_raw_away": al,
-                    "p_htid": h_tid, "p_atid": a_tid,
-                    "p_rh": rh, "p_ra": ra,
-                    "p_ht": ht, "p_at": at,
-                    "p_eh": eh, "p_ea": ea,
-                    "p_dh": dh, "p_da": da,
-                    "p_match": f"{ht} vs {at}",
-                    "p_league": league_name,
-                    "p_omap": omap,
-                    "p_weather": m_weather,
-                })
+    st.markdown("</div>", unsafe_allow_html=True)
 
-        if "p_raw_home" in st.session_state or "p_raw_away" in st.session_state:
-            render_weather_banner(st.session_state.get("p_weather"), st.session_state.get("p_match", ""))
-            omap_cur = st.session_state.get("p_omap") or {}
+if not HIGHLIGHTLY_API_KEY:
+    st.error("Chiave `HIGHLIGHTLY_API_KEY` mancante nei Secrets di Streamlit. Aggiungila per interrogare Highlightly.")
+    st.stop()
 
-            def prep_shots(lst):
-                out = []
-                for s in (lst or []):
-                    it, mo = dict(s), find_odd(s["player"], omap_cur)
-                    it.update({
-                        "odd": mo["odd"] if mo else None,
-                        "line": mo["line"] if mo else None,
-                        "bookmaker": mo["bookmaker"] if mo else None,
-                    })
-                    out.append(it)
-                return sorted(out, key=SHOT_SORT_MODES[shot_sort][1], reverse=True)
-
-            home_ready = prep_shots(st.session_state.get("p_raw_home"))
-            away_ready = prep_shots(st.session_state.get("p_raw_away"))
-
-            c1, c2 = st.columns(2)
-            with c1:
-                render_col(
-                    st.session_state.get("p_ht", "Squadra Casa"),
-                    st.session_state.get("p_htid"),
-                    "🏠",
-                    home_ready,
-                    st.session_state.get("p_rh", False),
-                    st.session_state.get("p_eh"),
-                    st.session_state.get("p_dh"),
-                    st.session_state.get("p_match", ""),
-                    st.session_state.get("p_league", ""),
-                    "home",
-                    shot_view,
-                )
-            with c2:
-                render_col(
-                    st.session_state.get("p_at", "Squadra Trasferta"),
-                    st.session_state.get("p_atid"),
-                    "✈️",
-                    away_ready,
-                    st.session_state.get("p_ra", False),
-                    st.session_state.get("p_ea"),
-                    st.session_state.get("p_da"),
-                    st.session_state.get("p_match", ""),
-                    st.session_state.get("p_league", ""),
-                    "away",
-                    shot_view,
-                )
-
-    with t3:
-        st.markdown("Classifica aggiornata e forma recente della competizione selezionata.")
-        if st.button("🏅 Interroga Classifica Campionato", type="primary", use_container_width=True):
-            with st.spinner("Caricamento classifica..."):
-                st_rows, st_season, st_err = fetch_standings_data(league_id)
-            st.session_state.update({"st_rows": st_rows, "st_season": st_season, "st_err": st_err, "st_league": league_name})
-
-        if st.session_state.get("st_err"):
-            st.warning(st.session_state["st_err"])
-        elif st.session_state.get("st_rows"):
-            s_lbl = f" ({st.session_state['st_season']})" if st.session_state.get("st_season") else ""
-            st.subheader(f"Classifica {st.session_state.get('st_league', league_name)}{s_lbl}")
-            st.dataframe(st.session_state["st_rows"], use_container_width=True, hide_index=True)
-
-    with t4:
-        st.markdown("Risultati recenti, partite del giorno e scontri diretti (H2H).")
-        ref_date = st.date_input("Data riferimento risultati/partite", value=datetime.date.today(), key="hub_date")
-        c1, c2 = st.columns(2)
-        with c1:
-            t_h2h_1 = st.text_input("Squadra 1 (H2H)", value="", placeholder="Es. Lazio o Inter")
-        with c2:
-            t_h2h_2 = st.text_input("Squadra 2 (H2H)", value="", placeholder="Es. Roma o Milan")
-
-        if st.button("📅 Interroga Dati Campionato & Risultati", type="primary", use_container_width=True):
-            with st.spinner("Caricamento dati campionato e risultati..."):
-                hub_d = fetch_league_hub_data(league_id, ref_date.isoformat())
-                h2h_list, h2h_err = ([], None)
-                if t_h2h_1.strip() and t_h2h_2.strip():
-                    h2h_list, h2h_err = fetch_h2h_data(t_h2h_1.strip(), t_h2h_2.strip(), league_id)
-            st.session_state.update({"hub_d": hub_d, "h2h_list": h2h_list, "h2h_err": h2h_err})
-
-        if "hub_d" in st.session_state:
-            hd = st.session_state["hub_d"]
-            st.metric("Squadre censite nella competizione", hd.get("teams_count", 0))
-            col_a, col_b = st.columns(2)
-            with col_a:
-                if hd.get("by_date"):
-                    st.markdown("**📌 Partite / Risultati nella data:**")
-                    for line in hd["by_date"][:20]:
-                        st.write(f"- {line}")
-                if hd.get("upcoming"):
-                    st.markdown("**🗓️ Prossime partite:**")
-                    for line in hd["upcoming"][:10]:
-                        st.write(f"- {line}")
-            with col_b:
-                if hd.get("recent"):
-                    st.markdown("**✅ Risultati recenti:**")
-                    for line in hd["recent"][:10]:
-                        st.write(f"- {line}")
-                if st.session_state.get("h2h_err"):
-                    st.warning(st.session_state["h2h_err"])
-                elif st.session_state.get("h2h_list"):
-                    st.markdown("**⚔️ Scontri diretti (H2H):**")
-                    for line in st.session_state["h2h_list"][:10]:
-                        st.write(f"- {line}")
-
-    with t5:
-        st.markdown("Prende le squadre direttamente dalle **prossime partite** della competizione e calcola **partite giocate**, **corner totali** in casa e fuori casa, **differenza tra casa e trasferta** e **meteo della giornata**.")
-        if st.button("📆 Carica prossime partite", use_container_width=True):
-            with st.spinner("Caricamento prossime partite..."):
-                up_matches = fetch_upcoming_league_matches(league_id)
-            st.session_state["up_matches"] = up_matches
-
-        up_list = st.session_state.get("up_matches") or []
-        if up_list:
-            up_map = {f"{m['home_team']} vs {m['away_team']} ({m['date']})": m for m in up_list}
-            sel_up = up_map[st.selectbox("Seleziona una prossima partita", list(up_map.keys()), key="sel_up_corner")]
-            if st.button("🚩 Calcola Corner Casa vs Trasferta, Meteo e 2-3 Pronostici", type="primary", use_container_width=True):
-                with st.spinner("Calcolo partite, corner totali, meteo e pronostici..."):
-                    ref_d = sel_up.get("date") or datetime.date.today().isoformat()
-                    cres = fetch_corners_home_away_totals(
-                        sel_up["home_team"],
-                        sel_up["away_team"],
-                        league_id,
-                        ref_d,
-                    )
-                    w_obj = fetch_match_weather(sel_up["home_team"], ref_d, default_city)
-                    h_c_txt = f"{cres['home_corners']} corner totali in {cres['home_games']} partite in casa" if cres["home_has"] else f"corner N/D ({cres['home_games']} partite in casa)"
-                    a_c_txt = f"{cres['away_corners']} corner totali in {cres['away_games']} partite fuori casa" if cres["away_has"] else f"corner N/D ({cres['away_games']} partite fuori casa)"
-                    diff_txt = f"{cres['diff_corners']:+d} corner (Casa - Trasferta)" if cres["diff_corners"] is not None else "Differenza N/D"
-                    c_info = (
-                        f"{cres['home_team']}: {h_c_txt} | "
-                        f"{cres['away_team']}: {a_c_txt} | "
-                        f"Differenza casa/trasferta: {diff_txt}"
-                    )
-                    w_txt = f"Meteo giornata: {w_obj['summary']}" if w_obj else ""
-                    picks_23 = ask_ai(
-                        build_2_3_picks_prompt(league_name, f"{cres['home_team']} vs {cres['away_team']}", corners_info=c_info, weather_txt=w_txt)
-                    )
-                st.session_state["c_match_res"] = {"cres": cres, "picks_23": picks_23, "weather": w_obj}
-        else:
-            st.info("Clicca su **Carica prossime partite** per scegliere una gara della competizione.")
-
-        if "c_match_res" in st.session_state:
-            pack = st.session_state["c_match_res"]
-            cr = pack["cres"]
-            render_weather_banner(pack.get("weather"), f"{cr['home_team']} vs {cr['away_team']}")
-            col_h, col_a, col_s = st.columns(3)
-            with col_h:
-                render_team_header("🏠", f"{cr['home_team']} (In Casa)", cr.get("home_id"))
-                h_val = f"{cr['home_corners']} corner" if cr["home_has"] else "N/D"
-                st.metric("Corner Totali Casa", h_val, f"{cr['home_games']} partite giocate in casa")
-            with col_a:
-                render_team_header("✈️", f"{cr['away_team']} (Fuori Casa)", cr.get("away_id"))
-                a_val = f"{cr['away_corners']} corner" if cr["away_has"] else "N/D"
-                st.metric("Corner Totali Trasferta", a_val, f"{cr['away_games']} partite giocate fuori casa")
-            with col_s:
-                st.markdown("<div class='qr-team-banner'><strong>⚖️ Differenza Casa / Trasferta</strong></div>", unsafe_allow_html=True)
-                d_val = f"{cr['diff_corners']:+d}" if cr["diff_corners"] is not None else "N/D"
-                st.metric("Differenza Corner", d_val, "Casa meno Trasferta")
-
-            st.markdown("### 🎯 2-3 Pronostici per la partita e % di esattezza")
-            st.info(pack["picks_23"])
-
+if selected_league_label == "Personalizzata...":
+    target_country, target_league_name = custom_country.strip(), custom_league.strip()
+else:
+    _, target_country, target_league_name = next(x for x in POPULAR_LEAGUES if x[0] == selected_league_label)
 
 try:
-    run()
-except Exception as e:
-    st.error(f"Errore runtime: {e}")
+    league_info = resolve_league_info(target_country, target_league_name, HIGHLIGHTLY_API_KEY)
+except HighlightlyError as err:
+    st.error(f"Errore recupero campionato Highlightly: {err}")
+    st.stop()
+
+active_league_id = league_info.get("id")
+active_season = league_info.get("season") or datetime.now(ROME_TZ).year
+
+m1, m2, m3, m4 = st.columns(4)
+m1.metric("Competizione", league_info.get("name") or target_league_name)
+m2.metric("Paese / Area", league_info.get("country") or target_country or "Internazionale")
+m3.metric("Stagione", str(active_season))
+m4.metric("Provider Statistiche", "Highlightly")
+
+
+# ==============================================================================
+# SEZIONE 1: QUOTE LIVE & MERCATI
+# ==============================================================================
+if selected_section == "1. Quote Live & Mercati":
+    st.markdown("### 📊 Quote Live & Mercati (The Odds API)")
+    bookmaker_filter = st.text_input("Filtro Bookmaker (opzionale, es. Bet365, Pinnacle, Unibet)", value="")
+
+    odds_events = fetch_odds_football(ODDS_API_KEY)
+    if not ODDS_API_KEY:
+        st.warning("Chiave `ODDS_API_KEY` non configurata nei Secrets. Aggiungila per visualizzare le quote live.")
+    elif not odds_events:
+        st.info("Nessuna quota disponibile al momento o quota mensile The Odds API esaurita.")
+    else:
+        rows = []
+        for ev in odds_events:
+            home_t = ev.get("home_team", "")
+            away_t = ev.get("away_team", "")
+            commence = str(ev.get("commence_time", ""))[:16].replace("T", " ")
+            for bk in ev.get("bookmakers", []):
+                bk_title = bk.get("title", "")
+                if bookmaker_filter.strip() and bookmaker_filter.strip().lower() not in bk_title.lower():
+                    continue
+                h2h_str = "-"
+                ou_str = "-"
+                for mkt in bk.get("markets", []):
+                    mkey = mkt.get("key")
+                    outcomes = mkt.get("outcomes", [])
+                    if mkey == "h2h" and outcomes:
+                        h2h_str = " | ".join(f"{o.get('name')}: {o.get('price')}" for o in outcomes[:3])
+                    elif mkey == "totals" and outcomes:
+                        ou_str = " | ".join(
+                            f"{o.get('name')} {o.get('point', '')}: {o.get('price')}" for o in outcomes[:2]
+                        )
+                rows.append(
+                    {
+                        "Data/Ora": commence,
+                        "Partita": f"{home_t} vs {away_t}",
+                        "Bookmaker": bk_title,
+                        "1X2 (H2H)": h2h_str,
+                        "Over/Under": ou_str,
+                    }
+                )
+        if rows:
+            st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+        else:
+            st.info("Nessun bookmaker corrisponde al filtro inserito.")
+
+
+# ==============================================================================
+# SEZIONE 2: TIRI, PARTITE, MINUTI & CARTELLINI (BOX SCORE + MATCH STATS)
+# ==============================================================================
+elif selected_section == "2. Tiri, Partite, Minuti & Cartellini (Box Score)":
+    st.markdown("### 🎯 Tiri Totali & In Porta, Minuti Giocati e Cartellini (Highlightly Box Score)")
+
+    try:
+        matches_list = fetch_matches_for_league(active_league_id, active_season, "", "", HIGHLIGHTLY_API_KEY)
+    except HighlightlyError as err:
+        st.error(f"Errore caricamento partite: {err}")
+        matches_list = []
+
+    if not matches_list:
+        st.warning("Nessuna partita trovata per la competizione selezionata.")
+    else:
+        match_options = {}
+        for idx, m in enumerate(matches_list):
+            mid = m.get("id") or m.get("matchId") or idx
+            h_name = _match_team_name(m, "home") or "Squadra Casa"
+            a_name = _match_team_name(m, "away") or "Squadra Trasferta"
+            d_str = _match_date_str(m)
+            sc_str = _match_score(m)
+            label = f"[{mid}] {d_str} · {h_name} vs {a_name} ({sc_str})"
+            match_options[label] = str(mid)
+
+        chosen_label = st.selectbox("Seleziona una partita", options=list(match_options.keys()), key="qr_box_match")
+        selected_match_id = match_options[chosen_label]
+
+        try:
+            box_data = hl_get(f"/box-score/{selected_match_id}", "{}", HIGHLIGHTLY_API_KEY)
+            player_rows = []
+            teams_arr = box_data.get("data") if isinstance(box_data.get("data"), list) else []
+            if not teams_arr and isinstance(box_data, dict):
+                for k, v in box_data.items():
+                    if isinstance(v, list) and v and isinstance(v[0], dict) and ("players" in v[0] or "team" in v[0]):
+                        teams_arr = v
+                        break
+
+            for team_block in teams_arr:
+                t_info = team_block.get("team") if isinstance(team_block.get("team"), dict) else {}
+                t_name = t_info.get("name") or team_block.get("teamName") or "Squadra"
+                for p in team_block.get("players") or []:
+                    p_info = p.get("player") if isinstance(p.get("player"), dict) else p
+                    st_block = p.get("statistics") if isinstance(p.get("statistics"), dict) else p
+
+                    p_name = p_info.get("name") or p_info.get("fullName") or p.get("name") or "Giocatore"
+                    pos = p.get("position") or p_info.get("position") or "-"
+                    mins = p.get("minutesPlayed") if p.get("minutesPlayed") is not None else st_block.get("minutesPlayed", 0)
+                    shots_tot = st_block.get("shotsTotal", st_block.get("totalShots", 0))
+                    shots_on = st_block.get("shotsOnTarget", st_block.get("shotsOnGoal", 0))
+                    goals = st_block.get("goalsScored", st_block.get("goals", 0))
+                    assists = st_block.get("assists", 0)
+                    yc = st_block.get("yellowCards", st_block.get("cardsYellow", 0))
+                    syc = st_block.get("secondYellowCards", 0)
+                    rc = st_block.get("redCards", st_block.get("cardsRed", 0))
+                    fouls = st_block.get("foulsCommitted", st_block.get("fouledOthers", 0))
+
+                    player_rows.append(
+                        {
+                            "Squadra": t_name,
+                            "Giocatore": p_name,
+                            "Ruolo": pos,
+                            "Minuti": mins,
+                            "Tiri": shots_tot,
+                            "In Porta": shots_on,
+                            "Gol": goals,
+                            "Assist": assists,
+                            "Gialli": yc,
+                            "2° Giallo": syc,
+                            "Rossi": rc,
+                            "Falli": fouls,
+                        }
+                    )
+
+            if player_rows:
+                df_box = pd.DataFrame(player_rows)
+                st.dataframe(df_box, use_container_width=True, hide_index=True)
+            else:
+                st.info("Box Score non ancora disponibile o vuoto per questo match ID (spesso popolato a partita avviata o conclusa).")
+
+            try:
+                ms_data = hl_get(f"/statistics/{selected_match_id}", "{}", HIGHLIGHTLY_API_KEY)
+                ms_items = extract_items(ms_data)
+                if ms_items:
+                    st.markdown("#### 📈 Statistiche Aggregato Squadra (Match Statistics)")
+                    ms_rows = []
+                    for entry in ms_items:
+                        t_name = (entry.get("team") or {}).get("name") if isinstance(entry.get("team"), dict) else "Squadra"
+                        for stat in entry.get("statistics") or []:
+                            ms_rows.append(
+                                {
+                                    "Squadra": t_name,
+                                    "Voce": stat.get("displayName") or stat.get("name") or "-",
+                                    "Valore": stat.get("value"),
+                                }
+                            )
+                    if ms_rows:
+                        st.dataframe(pd.DataFrame(ms_rows), use_container_width=True, hide_index=True)
+            except HighlightlyError:
+                pass
+
+        except HighlightlyError as err:
+            st.warning(f"Dettaglio Box Score non disponibile per questa partita: {err}")
+
+
+# ==============================================================================
+# SEZIONE 3: CLASSIFICA CAMPIONATO
+# ==============================================================================
+elif selected_section == "3. Classifica Campionato":
+    st.markdown("### 🏆 Classifica Campionato (Highlightly Standings)")
+    if not active_league_id:
+        st.warning("ID campionato non trovato su Highlightly.")
+    else:
+        try:
+            st_res = hl_get(
+                "/standings",
+                json.dumps({"leagueId": active_league_id, "season": active_season}),
+                HIGHLIGHTLY_API_KEY,
+            )
+            groups = st_res.get("groups") or extract_items(st_res)
+            if not groups and isinstance(st_res.get("data"), dict):
+                groups = st_res["data"].get("groups") or []
+
+            table_rows = []
+            for grp in groups:
+                grp_name = grp.get("name") or "Classifica"
+                for row in grp.get("standings") or []:
+                    team_obj = row.get("team") if isinstance(row.get("team"), dict) else {}
+                    tot = row.get("total") if isinstance(row.get("total"), dict) else row
+                    table_rows.append(
+                        {
+                            "Gruppo": grp_name,
+                            "Pos": row.get("position", tot.get("position", "-")),
+                            "Squadra": team_obj.get("name") or row.get("teamName") or "-",
+                            "PG": tot.get("games", tot.get("played", 0)),
+                            "V": tot.get("wins", 0),
+                            "P": tot.get("draws", 0),
+                            "S": tot.get("loses", tot.get("losses", 0)),
+                            "GF": tot.get("scoredGoals", tot.get("goalsFor", 0)),
+                            "GS": tot.get("receivedGoals", tot.get("goalsAgainst", 0)),
+                            "Pt": row.get("points", tot.get("points", 0)),
+                        }
+                    )
+
+            if table_rows:
+                st.dataframe(pd.DataFrame(table_rows), use_container_width=True, hide_index=True)
+            else:
+                st.info("Classifica non disponibile per la stagione selezionata.")
+        except HighlightlyError as err:
+            st.error(f"Errore lettura classifica: {err}")
+
+
+# ==============================================================================
+# SEZIONE 4: RISULTATI, PROSSIME PARTITE & H2H
+# ==============================================================================
+elif selected_section == "4. Risultati, Prossime Partite & H2H":
+    st.markdown("### 📅 Risultati Recenti, Prossime Partite & Scontri Diretti (H2H)")
+
+    try:
+        all_matches = fetch_matches_for_league(active_league_id, active_season, "", "", HIGHLIGHTLY_API_KEY)
+    except HighlightlyError as err:
+        st.error(f"Errore caricamento partite: {err}")
+        all_matches = []
+
+    today_iso = datetime.now(ROME_TZ).date().isoformat()
+    upcoming, recent = [], []
+    for m in all_matches:
+        d_s = _match_date_str(m)
+        h_n = _match_team_name(m, "home")
+        a_n = _match_team_name(m, "away")
+        sc = _match_score(m)
+        if d_s and d_s >= today_iso and sc in ("-", "0 - 0") and str(m.get("status", "")).upper() not in ("FINISHED", "FT"):
+            upcoming.append({"Data": d_s, "Partita": f"{h_n} vs {a_n}", "Stato/Esito": sc})
+        else:
+            recent.append({"Data": d_s, "Partita": f"{h_n} vs {a_n}", "Risultato": sc})
+
+    col_u, col_r = st.columns(2)
+    with col_u:
+        st.markdown("#### ⏭️ Prossime Partite")
+        if upcoming:
+            st.dataframe(pd.DataFrame(upcoming[:20]), use_container_width=True, hide_index=True)
+        else:
+            st.info("Nessuna prossima partita filtrata.")
+
+    with col_r:
+        st.markdown("#### ✅ Risultati Recenti")
+        if recent:
+            st.dataframe(pd.DataFrame(recent[-20:][::-1]), use_container_width=True, hide_index=True)
+        else:
+            st.info("Nessun risultato recente trovato.")
+
+    st.markdown("#### ⚔️ Head-to-Head (H2H)")
+    h1, h2 = st.columns(2)
+    with h1:
+        t1_id = st.text_input("Team ID Squadra 1 (es. da tab 6)", value="")
+    with h2:
+        t2_id = st.text_input("Team ID Squadra 2 (es. da tab 6)", value="")
+
+    if t1_id.strip().isdigit() and t2_id.strip().isdigit():
+        try:
+            h2h_res = hl_get(
+                "/head-to-head",
+                json.dumps({"teamIdOne": int(t1_id.strip()), "teamIdTwo": int(t2_id.strip())}),
+                HIGHLIGHTLY_API_KEY,
+            )
+            h2h_items = extract_items(h2h_res)
+            if h2h_items:
+                h2h_rows = [
+                    {
+                        "Data": _match_date_str(x),
+                        "Partita": f"{_match_team_name(x, 'home')} vs {_match_team_name(x, 'away')}",
+                        "Risultato": _match_score(x),
+                    }
+                    for x in h2h_items[:15]
+                ]
+                st.dataframe(pd.DataFrame(h2h_rows), use_container_width=True, hide_index=True)
+            else:
+                st.info("Nessun precedente H2H trovato per questi ID.")
+        except HighlightlyError as err:
+            st.warning(f"Errore H2H: {err}")
+
+
+# ==============================================================================
+# SEZIONE 5: CORNER PROSSIME PARTITE, METEO & PRONOSTICI IA
+# ==============================================================================
+elif selected_section == "5. Corner Prossime Partite, Meteo & Pronostici IA":
+    st.markdown("### 🚩 Corner, Meteo Giornata & 2-3 Pronostici IA")
+
+    try:
+        matches_pool = fetch_matches_for_league(active_league_id, active_season, "", "", HIGHLIGHTLY_API_KEY)
+    except HighlightlyError as err:
+        st.error(f"Errore recupero partite: {err}")
+        matches_pool = []
+
+    if not matches_pool:
+        st.warning("Nessuna partita disponibile per elaborare corner, meteo e pronostici.")
+    else:
+        options_map = {}
+        for idx, m in enumerate(matches_pool):
+            mid = m.get("id") or m.get("matchId") or idx
+            hn = _match_team_name(m, "home") or "Casa"
+            an = _match_team_name(m, "away") or "Trasferta"
+            ds = _match_date_str(m) or datetime.now(ROME_TZ).date().isoformat()
+            lbl = f"{hn} vs {an} ({ds}) [ID {mid}]"
+            options_map[lbl] = (str(mid), hn, an, ds)
+
+        pick_lbl = st.selectbox("Seleziona partita", options=list(options_map.keys()), key="qr_corner_pick")
+        sel_mid, sel_home, sel_away, sel_date = options_map[pick_lbl]
+
+        home_c, away_c = 0.0, 0.0
+        try:
+            st_payload = hl_get(f"/statistics/{sel_mid}", "{}", HIGHLIGHTLY_API_KEY)
+            home_c, away_c = extract_corners_from_stats_payload(st_payload)
+        except HighlightlyError:
+            home_c, away_c = 0.0, 0.0
+
+        weather = fetch_weather(sel_home, sel_date)
+
+        c_a, c_b, c_c, c_d = st.columns(4)
+        c_a.metric(f"Corner {sel_home}", f"{home_c:g}")
+        c_b.metric(f"Corner {sel_away}", f"{away_c:g}")
+        c_c.metric("Differenza Corner", f"{(home_c - away_c):+g}")
+        c_d.metric(
+            f"Meteo ({weather['citta']})",
+            f"{weather['temp_min']}° / {weather['temp_max']}°C",
+            f"Pioggia {weather['pioggia_mm']} mm · Vento {weather['vento_kmh']} km/h",
+        )
+
+        if st.button("🤖 Genera 2-3 Pronostici con % Esattezza", key="qr_run_ai"):
+            prompt = (
+                f"Analizza la partita {sel_home} vs {sel_away} in data {sel_date} ({league_info.get('name')}).\n"
+                f"Corner rilevati su match ID {sel_mid}: {sel_home}={home_c:g}, {sel_away}={away_c:g} (diff {(home_c - away_c):+g}).\n"
+                f"Meteo a {weather['citta']}: min {weather['temp_min']}°C, max {weather['temp_max']}°C, "
+                f"pioggia {weather['pioggia_mm']} mm, vento {weather['vento_kmh']} km/h.\n"
+                "Fornisci 3 pronostici concreti (es. 1X2/Doppia Chance, Gol/Over/Corner) con percentuale stimata di esattezza."
+            )
+            with st.spinner("Elaborazione pronostici con Groq..."):
+                ai_out = ask_groq_forecast(prompt, GROQ_API_KEY)
+            st.markdown(f'<div class="qr-card"><div class="qr-card-title">🧠 Analisi & Pronostici IA</div>{ai_out}</div>', unsafe_allow_html=True)
+
+
+# ==============================================================================
+# SEZIONE 6: GIOCATORI, FORMAZIONI & STATISTICHE SQUADRA
+# ==============================================================================
+elif selected_section == "6. Giocatori, Formazioni & Statistiche Squadra":
+    st.markdown("### 👥 Giocatori, Formazioni & Statistiche Squadra (Highlightly)")
+
+    sub_mode = st.radio(
+        "Cosa vuoi interrogare?",
+        options=["Cerca Giocatore & Statistiche Carriera", "Formazioni Partita (Lineups)", "Statistiche Squadra"],
+        horizontal=True,
+        key="qr_sub_mode",
+    )
+
+    if sub_mode == "Cerca Giocatore & Statistiche Carriera":
+        p_query = st.text_input("Nome giocatore (es. Barella, Pulisic, Perisic)", value="Barella")
+        if p_query.strip():
+            try:
+                p_res = hl_get("/players", json.dumps({"name": p_query.strip(), "limit": 20}), HIGHLIGHTLY_API_KEY)
+                p_items = extract_items(p_res)
+                if not p_items:
+                    st.info("Nessun giocatore trovato con questo nome.")
+                else:
+                    p_map = {
+                        f"{x.get('fullName') or x.get('name')} [ID {x.get('id')}]": x.get("id")
+                        for x in p_items
+                        if x.get("id") is not None
+                    }
+                    chosen_p = st.selectbox("Seleziona giocatore", options=list(p_map.keys()))
+                    pid = p_map[chosen_p]
+                    st_p = hl_get(f"/players/{pid}/statistics", "{}", HIGHLIGHTLY_API_KEY)
+
+                    per_comp = st_p.get("perCompetition") or []
+                    if isinstance(per_comp, list) and per_comp:
+                        comp_rows = [
+                            {
+                                "Stagione": c.get("season", "-"),
+                                "Competizione": c.get("league") or c.get("competition") or "-",
+                                "Squadra": c.get("club") or c.get("team") or "-",
+                                "Presenze": c.get("gamesPlayed", 0),
+                                "Minuti": c.get("minutesPlayed", 0),
+                                "Gol": c.get("goals", 0),
+                                "Assist": c.get("assists", 0),
+                                "Gialli": c.get("yellowCards", 0),
+                                "2° Giallo": c.get("secondYellowCards", 0),
+                                "Rossi": c.get("redCards", 0),
+                            }
+                            for c in per_comp
+                        ]
+                        st.dataframe(pd.DataFrame(comp_rows), use_container_width=True, hide_index=True)
+                    else:
+                        st.json(st_p)
+            except HighlightlyError as err:
+                st.error(f"Errore dati giocatore: {err}")
+
+    elif sub_mode == "Formazioni Partita (Lineups)":
+        try:
+            m_list = fetch_matches_for_league(active_league_id, active_season, "", "", HIGHLIGHTLY_API_KEY)
+        except HighlightlyError:
+            m_list = []
+        if m_list:
+            m_dict = {
+                f"[{m.get('id')}] {_match_date_str(m)} · {_match_team_name(m, 'home')} vs {_match_team_name(m, 'away')}": str(m.get("id"))
+                for m in m_list
+                if m.get("id") is not None
+            }
+            sel_m_lbl = st.selectbox("Seleziona partita", options=list(m_dict.keys()))
+            try:
+                lu = hl_get(f"/lineups/{m_dict[sel_m_lbl]}", "{}", HIGHLIGHTLY_API_KEY)
+                col_h, col_a = st.columns(2)
+                for col_box, side_key in ((col_h, "homeTeam"), (col_a, "awayTeam")):
+                    t_block = lu.get(side_key) if isinstance(lu.get(side_key), dict) else {}
+                    with col_box:
+                        st.markdown(f"**{t_block.get('name', side_key)}** · Modulo: `{t_block.get('formation', 'N/D')}`")
+                        init_list = t_block.get("initialLineup") or []
+                        sub_list = t_block.get("substitutes") or []
+                        flat_players = []
+                        for row_item in init_list:
+                            if isinstance(row_item, list):
+                                for pl in row_item:
+                                    flat_players.append({"Tipo": "Titolare", "N°": pl.get("number", "-"), "Nome": pl.get("name", "-"), "Ruolo": pl.get("position", "-")})
+                            elif isinstance(row_item, dict):
+                                flat_players.append({"Tipo": "Titolare", "N°": row_item.get("number", "-"), "Nome": row_item.get("name", "-"), "Ruolo": row_item.get("position", "-")})
+                        for pl in sub_list:
+                            if isinstance(pl, dict):
+                                flat_players.append({"Tipo": "Panchina", "N°": pl.get("number", "-"), "Nome": pl.get("name", "-"), "Ruolo": pl.get("position", "-")})
+                        if flat_players:
+                            st.dataframe(pd.DataFrame(flat_players), use_container_width=True, hide_index=True)
+                        else:
+                            st.info("Formazione non ancora pubblicata per questa partita.")
+            except HighlightlyError as err:
+                st.warning(f"Formazioni non disponibili: {err}")
+
+    else:
+        t_search = st.text_input("Nome squadra (es. Inter, Milan, Juventus, Roma)", value="Inter")
+        from_dt_str = st.text_input("From Date (YYYY-MM-DD)", value=f"{active_season}-08-01")
+        if t_search.strip():
+            try:
+                t_res = hl_get("/teams", json.dumps({"name": t_search.strip(), "limit": 20}), HIGHLIGHTLY_API_KEY)
+                t_items = extract_items(t_res)
+                if t_items:
+                    t_map = {f"{x.get('name')} [ID {x.get('id')}]": x.get("id") for x in t_items if x.get("id") is not None}
+                    chosen_t = st.selectbox("Seleziona squadra", options=list(t_map.keys()))
+                    tid = t_map[chosen_t]
+                    st_t = hl_get(
+                        f"/teams/statistics/{tid}",
+                        json.dumps({"fromDate": from_dt_str.strip()}),
+                        HIGHLIGHTLY_API_KEY,
+                    )
+                    st.json(st_t)
+                else:
+                    st.info("Nessuna squadra trovata.")
+            except HighlightlyError as err:
+                st.error(f"Errore statistiche squadra: {err}")
