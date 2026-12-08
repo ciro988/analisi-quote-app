@@ -165,27 +165,18 @@ def render_banner() -> None:
 # ==============================================================================
 # 4. CLIENT HTTP HIGHLIGHTLY & UTILITY NUMERICHE
 # ==============================================================================
-HL_BASES = [
-    "https://soccer.highlightly.net",
-    "https://sports.highlightly.net/football",
-]
+HL_PRIMARY_BASE = "https://soccer.highlightly.net"
 
 
 class HLAPIError(Exception):
     pass
 
 
-def _hl_headers(api_key: str, mode: int = 0) -> dict:
-    h = {"Accept": "application/json"}
-    if not api_key:
-        return h
-    if mode == 0:
-        h["x-rapidapi-key"] = api_key
-    elif mode == 1:
-        h["x-api-key"] = api_key
-    else:
-        h["Authorization"] = f"Bearer {api_key}"
-    return h
+def _hl_headers(api_key: str) -> dict:
+    return {
+        "Accept": "application/json",
+        "x-api-key": api_key,
+    }
 
 
 @st.cache_data(ttl=180, show_spinner=False)
@@ -194,24 +185,18 @@ def hl_get(path: str, params_json: str = "{}", api_key: str = "") -> dict:
         raise HLAPIError("Chiave HIGHLIGHTLY_API_KEY mancante nei Secrets.")
     params = json.loads(params_json) if params_json else {}
     clean_path = "/" + path.lstrip("/")
-    last_err = "Nessuna risposta valida da Highlightly."
-
-    for base in HL_BASES:
-        url = f"{base}{clean_path}"
-        for mode in (0, 1, 2):
-            try:
-                resp = requests.get(url, params=params, headers=_hl_headers(api_key, mode), timeout=15)
-                if resp.status_code == 200:
-                    payload = resp.json()
-                    if isinstance(payload, dict):
-                        return payload
-                    if isinstance(payload, list):
-                        return {"data": payload}
-                else:
-                    last_err = f"HTTP {resp.status_code} su {url}: {resp.text[:140]}"
-            except requests.RequestException as exc:
-                last_err = f"Errore rete su {url}: {exc}"
-    raise HLAPIError(last_err)
+    url = f"{HL_PRIMARY_BASE}{clean_path}"
+    try:
+        resp = requests.get(url, params=params, headers=_hl_headers(api_key), timeout=15)
+        if resp.status_code == 200:
+            payload = resp.json()
+            if isinstance(payload, dict):
+                return payload
+            if isinstance(payload, list):
+                return {"data": payload}
+        raise HLAPIError(f"HTTP {resp.status_code} su {url}: {resp.text[:160]}")
+    except requests.RequestException as exc:
+        raise HLAPIError(f"Errore rete su {url}: {exc}") from exc
 
 
 def extract_rows(payload: dict | list) -> list:
@@ -291,34 +276,45 @@ STADIUM_LOCATIONS = {
 # ==============================================================================
 @st.cache_data(ttl=1800, show_spinner=False)
 def resolve_league(country: str, league_name: str, api_key: str) -> dict:
-    params = {"limit": 50}
-    if league_name:
-        params["leagueName"] = league_name
-    if country:
-        params["countryName"] = country
-    res = hl_get("/leagues", json.dumps(params), api_key)
-    rows = extract_rows(res)
-    if not rows and league_name:
-        res = hl_get("/leagues", json.dumps({"limit": 100, "leagueName": league_name}), api_key)
-        rows = extract_rows(res)
-    item = rows[0] if rows else {}
-    seasons = item.get("seasons") or []
-    latest_yr = datetime.now(ROME_TZ).year
-    yrs = []
-    for s in seasons if isinstance(seasons, list) else []:
-        raw_s = s.get("season") if isinstance(s, dict) else s
-        try:
-            yrs.append(int(str(raw_s)[:4]))
-        except Exception:
-            pass
-    if yrs:
-        latest_yr = max(yrs)
-    return {
-        "id": item.get("id"),
-        "name": item.get("name") or league_name,
-        "country": (item.get("country") or {}).get("name", country) if isinstance(item.get("country"), dict) else country,
-        "season": latest_yr,
+    fallback = {
+        "id": None,
+        "name": league_name or "Serie A",
+        "country": country or "Italy",
+        "season": datetime.now(ROME_TZ).year,
     }
+    if not api_key:
+        return fallback
+    try:
+        params = {"limit": 50}
+        if league_name:
+            params["leagueName"] = league_name
+        if country:
+            params["countryName"] = country
+        res = hl_get("/leagues", json.dumps(params), api_key)
+        rows = extract_rows(res)
+        if not rows and league_name:
+            res = hl_get("/leagues", json.dumps({"limit": 100, "leagueName": league_name}), api_key)
+            rows = extract_rows(res)
+        item = rows[0] if rows else {}
+        seasons = item.get("seasons") or []
+        latest_yr = datetime.now(ROME_TZ).year
+        yrs = []
+        for s in seasons if isinstance(seasons, list) else []:
+            raw_s = s.get("season") if isinstance(s, dict) else s
+            try:
+                yrs.append(int(str(raw_s)[:4]))
+            except Exception:
+                pass
+        if yrs:
+            latest_yr = max(yrs)
+        return {
+            "id": item.get("id"),
+            "name": item.get("name") or league_name or "Serie A",
+            "country": (item.get("country") or {}).get("name", country) if isinstance(item.get("country"), dict) else (country or "Internazionale"),
+            "season": latest_yr,
+        }
+    except Exception:
+        return fallback
 
 
 def get_side_info(match: dict, side: str) -> tuple[str, str]:
@@ -387,7 +383,7 @@ def load_matches_full(league_id: int | None, season: int, odds_events: list[dict
     collected: dict[str, dict] = {}
     today_dt = datetime.now(ROME_TZ).date()
 
-    if league_id:
+    if api_key and league_id:
         for delta in range(-5, 14):
             d_iso = (today_dt + timedelta(days=delta)).isoformat()
             try:
@@ -398,18 +394,18 @@ def load_matches_full(league_id: int | None, season: int, odds_events: list[dict
             except Exception:
                 pass
 
-    if len(collected) < 15 and league_id:
-        for off in (0, 100, 200):
-            try:
-                res = hl_get("/matches", json.dumps({"leagueId": league_id, "season": season, "limit": 100, "offset": off}), api_key)
-                rows = extract_rows(res)
-                if not rows:
+        if len(collected) < 15:
+            for off in (0, 100, 200):
+                try:
+                    res = hl_get("/matches", json.dumps({"leagueId": league_id, "season": season, "limit": 100, "offset": off}), api_key)
+                    rows = extract_rows(res)
+                    if not rows:
+                        break
+                    for m in rows:
+                        mid = str(m.get("id") or f"{get_m_date(m)}_{get_side_info(m, 'home')[0]}_{get_side_info(m, 'away')[0]}")
+                        collected[mid] = m
+                except Exception:
                     break
-                for m in rows:
-                    mid = str(m.get("id") or f"{get_m_date(m)}_{get_side_info(m, 'home')[0]}_{get_side_info(m, 'away')[0]}")
-                    collected[mid] = m
-            except Exception:
-                break
 
     existing_keys = {
         (get_m_date(m), get_side_info(m, "home")[0].lower()[:6], get_side_info(m, "away")[0].lower()[:6])
@@ -436,7 +432,7 @@ def load_matches_full(league_id: int | None, season: int, odds_events: list[dict
 
 @st.cache_data(ttl=300, show_spinner=False)
 def load_standings_full(league_id: int | None, season: int, api_key: str) -> list[dict]:
-    if not league_id:
+    if not api_key or not league_id:
         return []
     try:
         st_res = hl_get("/standings", json.dumps({"leagueId": league_id, "season": season}), api_key)
@@ -482,7 +478,7 @@ def load_standings_full(league_id: int | None, season: int, api_key: str) -> lis
 
 @st.cache_data(ttl=900, show_spinner=False)
 def resolve_team_id(team_name: str, api_key: str) -> str:
-    if not team_name:
+    if not api_key or not team_name:
         return ""
     clean = re.sub(r"\b(AC|AS|FC|US|SS|ACF|SSC|Hellas)\b", "", team_name, flags=re.I).strip()
     for q in dict.fromkeys([team_name.strip(), clean]):
@@ -503,14 +499,8 @@ def resolve_team_id(team_name: str, api_key: str) -> str:
 
 @st.cache_data(ttl=600, show_spinner=False)
 def get_players_detailed(team_id: str, team_name_lbl: str, league_name: str, api_key: str) -> list[dict]:
-    """
-    Recupera sempre i giocatori della squadra con statistiche visibili:
-    1) Da /box-score degli ultimi match giocati (minuti, gol, tiri, tiri in porta, cartellini)
-    2) Da /lineups dell'ultimo match se il box-score non ha dati
-    3) Arricchisce con /players/{id}/statistics sulla competizione attiva (gol subiti solo per portieri)
-    4) Se l'API non restituisce giocatori per quel teamId, cerca giocatori associati al nome squadra
-       su /players?name=... così la tabella non risulta mai vuota.
-    """
+    if not api_key:
+        return []
     tid = team_id or resolve_team_id(team_name_lbl, api_key)
     match_ids: list[str] = []
 
@@ -622,7 +612,6 @@ def get_players_detailed(team_id: str, team_name_lbl: str, league_name: str, api
         except Exception:
             pass
 
-    # Fallback su /players?name=... se ancora vuoto
     if not p_map and team_name_lbl:
         try:
             pres = hl_get("/players", json.dumps({"name": team_name_lbl.split()[0], "limit": 15}), api_key)
@@ -684,10 +673,6 @@ def get_players_detailed(team_id: str, team_name_lbl: str, league_name: str, api
 
 @st.cache_data(ttl=300, show_spinner=False)
 def get_match_team_stats_summary(team_id: str, team_name_lbl: str, standings_row: dict, api_key: str) -> dict:
-    """
-    Calcola medie statistiche di squadra: gol fatti/subiti, stima Over 0.5 casa/ospite,
-    corner, tiri totali, tiri in porta e cartellini.
-    """
     pg = max(1, int(to_num(standings_row.get("PG")))) if standings_row else 10
     gf_tot = to_num(standings_row.get("GF")) if standings_row else 0.0
     gs_tot = to_num(standings_row.get("GS")) if standings_row else 0.0
@@ -696,7 +681,7 @@ def get_match_team_stats_summary(team_id: str, team_name_lbl: str, standings_row
 
     corners_list, shots_list, sot_list, cards_list = [], [], [], []
     tid = team_id or resolve_team_id(team_name_lbl, api_key)
-    if tid and str(tid).isdigit():
+    if api_key and tid and str(tid).isdigit():
         try:
             ms = hl_get("/matches", json.dumps({"homeTeamId": int(tid), "limit": 8}), api_key)
             for m in extract_rows(ms):
@@ -858,9 +843,9 @@ st.markdown('<div class="qr-box"><div class="qr-box-title">🎛️ Campionato & 
 c1, c2, c3 = st.columns([1.4, 2.2, 0.7])
 with c1:
     comp_opts = [x[0] for x in COMPETITIONS] + ["Altro..."]
-    sel_comp = st.selectbox("Campionato", options=comp_opts, index=0, key="qr_comp_v3")
+    sel_comp = st.selectbox("Campionato", options=comp_opts, index=0, key="qr_comp_v4")
 with c2:
-    sel_sec = st.selectbox("Sezione", options=SINGLE_SECTIONS, index=0, key="qr_sec_v3")
+    sel_sec = st.selectbox("Sezione", options=SINGLE_SECTIONS, index=0, key="qr_sec_v4")
 with c3:
     st.markdown("<div style='height:26px'></div>", unsafe_allow_html=True)
     if st.button("🔄 Aggiorna", use_container_width=True):
@@ -876,21 +861,12 @@ if sel_comp == "Altro...":
         cust_l = st.text_input("Campionato", value="Serie A")
 st.markdown("</div>", unsafe_allow_html=True)
 
-if not HIGHLIGHTLY_API_KEY:
-    st.error("Chiave `HIGHLIGHTLY_API_KEY` non trovata nei Secrets.")
-    st.stop()
-
 if sel_comp == "Altro...":
     t_country, t_league, odds_key = cust_c.strip(), cust_l.strip(), "soccer_italy_serie_a"
 else:
     _, t_country, t_league, odds_key = next(x for x in COMPETITIONS if x[0] == sel_comp)
 
-try:
-    lg_info = resolve_league(t_country, t_league, HIGHLIGHTLY_API_KEY)
-except HLAPIError as err:
-    st.error(f"Errore campionato Highlightly: {err}")
-    st.stop()
-
+lg_info = resolve_league(t_country, t_league, HIGHLIGHTLY_API_KEY)
 lg_id = lg_info.get("id")
 lg_season = lg_info.get("season") or datetime.now(ROME_TZ).year
 odds_events = load_odds(odds_key, ODDS_API_KEY)
@@ -903,6 +879,9 @@ upcoming_matches = sorted(
     key=lambda x: get_m_date(x) or "9999-12-31",
 )
 match_pool = upcoming_matches if upcoming_matches else sorted(all_matches, key=lambda x: get_m_date(x) or "9999-12-31")
+
+if not HIGHLIGHTLY_API_KEY:
+    st.warning("Nota: `HIGHLIGHTLY_API_KEY` non impostata nei Secrets; restano attive Quote, Meteo e Pronostici IA.")
 
 k1, k2, k3, k4 = st.columns(4)
 k1.metric("Campionato", lg_info.get("name") or t_league)
@@ -968,7 +947,7 @@ elif sel_sec == "2. Quote Complete":
 
 
 # ==============================================================================
-# 3. GIOCATORI CASA & OSPITE (SEMPRE VISIBILI CON STATISTICHE COMPLETE)
+# 3. GIOCATORI CASA & OSPITE
 # ==============================================================================
 elif sel_sec == "3. Giocatori Casa & Ospite":
     st.markdown('<div class="qr-box"><div class="qr-box-title">👥 Giocatori Casa & Ospite (PG, Minuti, Gol Fatti/Subiti, Assist, Tiri, Cartellini)</div>', unsafe_allow_html=True)
@@ -1006,7 +985,7 @@ elif sel_sec == "3. Giocatori Casa & Ospite":
 
 
 # ==============================================================================
-# 4. MEDIE STATISTICHE (GOL, OVER 0.5 CASA/OSPITE, CORNER, TIRI, CARTELLINI)
+# 4. MEDIE STATISTICHE
 # ==============================================================================
 elif sel_sec == "4. Medie Statistiche":
     st.markdown('<div class="qr-box"><div class="qr-box-title">📊 Medie Statistiche (Gol, Over 0.5 Casa/Ospite, Corner, Tiri Totali & In Porta, Cartellini)</div>', unsafe_allow_html=True)
@@ -1073,7 +1052,7 @@ elif sel_sec == "6. Scontri Diretti (H2H)":
         hn, hid, an, aid = m_map[chosen]
         h_id_res = hid or resolve_team_id(hn, HIGHLIGHTLY_API_KEY)
         a_id_res = aid or resolve_team_id(an, HIGHLIGHTLY_API_KEY)
-        if h_id_res and a_id_res:
+        if HIGHLIGHTLY_API_KEY and h_id_res and a_id_res:
             try:
                 h2h_res = hl_get("/head-to-head", json.dumps({"homeTeamId": int(h_id_res), "awayTeamId": int(a_id_res)}), HIGHLIGHTLY_API_KEY)
                 h2h_rows = extract_rows(h2h_res)
@@ -1092,7 +1071,7 @@ elif sel_sec == "6. Scontri Diretti (H2H)":
             except HLAPIError as err:
                 st.info(f"H2H non disponibile: {err}")
         else:
-            st.info("ID squadre non disponibili per il confronto diretto.")
+            st.info("Dati H2H non disponibili per questo confronto.")
     st.markdown("</div>", unsafe_allow_html=True)
 
 
