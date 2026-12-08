@@ -345,6 +345,33 @@ st.markdown(
             .wp-match-meta {font-size:.73rem!important;}
             div[data-testid="stSelectbox"] label {font-size:.72rem!important;}
             .stButton>button {min-height:46px!important;}
+
+        /* Contrasto definitivo: regole dopo i vecchi temi in conflitto */
+        .stApp,[data-testid="stAppViewContainer"] {background:#071321!important;color:#eaf2fb!important;}
+        [data-testid="stAppViewContainer"] .stMarkdown,
+        [data-testid="stAppViewContainer"] .stMarkdown p,
+        [data-testid="stAppViewContainer"] .stMarkdown li,
+        [data-testid="stAppViewContainer"] .stMarkdown strong,
+        [data-testid="stAppViewContainer"] .stText,
+        [data-testid="stAppViewContainer"] [data-testid="stCaptionContainer"] {color:#e4edf7!important;}
+        [data-testid="stAppViewContainer"] label,
+        [data-testid="stAppViewContainer"] [data-testid="stWidgetLabel"] p {color:#d5e2ef!important;}
+        [data-testid="stSelectbox"] [data-baseweb="select"] > div {background:#102238!important;border:1px solid #58738e!important;}
+        [data-testid="stSelectbox"] [data-baseweb="select"] *,
+        [data-testid="stSelectbox"] [data-baseweb="select"] input {color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;opacity:1!important;}
+        [data-baseweb="popover"],[data-baseweb="popover"] > div,[data-baseweb="menu"],[role="listbox"] {background:#102238!important;color:#ffffff!important;border:1px solid #52718d!important;}
+        [role="option"],[data-baseweb="menu"] li,[role="option"] *,[data-baseweb="menu"] li * {background:#102238!important;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;opacity:1!important;font-weight:650!important;}
+        [role="option"]:hover,[role="option"][aria-selected="true"],[data-baseweb="menu"] li:hover {background:#075b50!important;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;}
+        [data-testid="stTextInput"] input,[data-testid="stNumberInput"] input,[data-testid="stDateInput"] input,[data-testid="stTimeInput"] input,[data-testid="stTextArea"] textarea {background:#102238!important;color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;border:1px solid #58738e!important;}
+        [data-testid="stExpander"] summary p {color:#f4f8ff!important;}
+        .qr-box,.qr-box p,.qr-box div {color:#e4edf7;}
+        .qr-box-title,.qr-banner .qr-title {color:#ffffff!important;}
+        .qr-banner .qr-sub {color:#e1edf7!important;}
+        @media(max-width:700px) {
+            .qr-banner {background:linear-gradient(120deg,#061321,#0b3545 70%,#075449)!important;}
+            [data-testid="stSelectbox"] [data-baseweb="select"] {min-height:48px!important;}
+            [role="option"] {min-height:44px!important;padding-top:10px!important;padding-bottom:10px!important;}
+        }
         }
     </style>
     """,
