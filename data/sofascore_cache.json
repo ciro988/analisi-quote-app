@@ -1,10 +1,12 @@
 {
-  "updated_at": "08/12/2026 · 16:09:59",
+  "updated_at": "08/12/2026 · 16:21:13",
   "competitions": {
     "Serie A": {
       "name": "Serie A",
       "country": "Italy",
-      "updated_at": "08/12/2026 · 16:09:59",
+      "league_id": null,
+      "season": 2026,
+      "updated_at": "08/12/2026 · 16:21:13",
       "standings": [
         {
           "Pos": 1,
@@ -4528,7 +4530,9 @@
     "Premier League": {
       "name": "Premier League",
       "country": "England",
-      "updated_at": "08/12/2026 · 16:09:59",
+      "league_id": null,
+      "season": 2026,
+      "updated_at": "08/12/2026 · 16:21:13",
       "standings": [
         {
           "Pos": 1,
@@ -8837,7 +8841,9 @@
     "La Liga": {
       "name": "La Liga",
       "country": "Spain",
-      "updated_at": "08/12/2026 · 16:09:59",
+      "league_id": null,
+      "season": 2026,
+      "updated_at": "08/12/2026 · 16:21:13",
       "standings": [
         {
           "Pos": 1,
@@ -13146,7 +13152,9 @@
     "Bundesliga": {
       "name": "Bundesliga",
       "country": "Germany",
-      "updated_at": "08/12/2026 · 16:09:59",
+      "league_id": null,
+      "season": 2026,
+      "updated_at": "08/12/2026 · 16:21:13",
       "standings": [
         {
           "Pos": 1,
@@ -17025,7 +17033,9 @@
     "Ligue 1": {
       "name": "Ligue 1",
       "country": "France",
-      "updated_at": "08/12/2026 · 16:09:59",
+      "league_id": null,
+      "season": 2026,
+      "updated_at": "08/12/2026 · 16:21:13",
       "standings": [
         {
           "Pos": 1,
@@ -20904,7 +20914,9 @@
     "Champions League": {
       "name": "Champions League",
       "country": "Europe",
-      "updated_at": "08/12/2026 · 16:09:59",
+      "league_id": null,
+      "season": 2026,
+      "updated_at": "08/12/2026 · 16:21:13",
       "standings": [
         {
           "Pos": 1,
