@@ -21,7 +21,7 @@ from odds_helpers import odds_api_double_chance_candidates, build_double_chance_
 # 1. CONFIGURAZIONE PAGINA & STILE QUOTARADAR
 # ==============================================================================
 st.set_page_config(
-    page_title="WINPULSE — Football Intelligence",
+    page_title="WINPULSE — Intelligenza calcistica",
     page_icon="⚽",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -283,7 +283,7 @@ def render_banner(season_label: str = "") -> None:
                 <div>
                     <div class="qr-badge">⚡ WINPULSE · FOOTBALL INTELLIGENCE · STAGIONE {s_lbl}</div>
                     <h1 class="qr-title">⚽ WINPULSE</h1>
-                    <p class="qr-sub">Football intelligence: forma, dati delle squadre e dei giocatori, tiri in porta e statistiche verificabili dei principali campionati europei.</p>
+                    <p class="qr-sub">Analisi calcistica: forma, dati delle squadre e dei giocatori, tiri in porta e statistiche verificabili dei principali campionati europei.</p>
                 </div>
                 <div class="wp-visuals" style="display:flex;gap:10px;align-items:center;">
                     <img src="https://images.unsplash.com/photo-1772707763637-b33140951647?auto=format&fit=crop&w=520&q=75" alt="Calciatori in campo sotto le luci dello stadio" style="width:118px;height:82px;object-fit:cover;border-radius:12px;border:1px solid rgba(217,249,157,.45);box-shadow:0 8px 20px rgba(0,0,0,.24);"/>
@@ -1675,8 +1675,8 @@ def _empty_team_standing_row(tname: str, tid: str = "") -> Dict[str, Any]:
         "Trasf (V-P-S)": "0-0-0",
         "GF/GS Trasf": "0/0",
         "Pt Trasf": 0,
-        "Clean Sheet": 0,
-        "Over 2.5": 0,
+        "Partite senza subire gol": 0,
+        "Oltre 2,5 gol": 0,
         "Goal (GG)": 0,
         "Forma": "-",
         "_h_v": 0,
@@ -3166,7 +3166,7 @@ elif selected_section == "Statistiche Squadre Casa/Trasferta":
             st.info("Nessun match precedente registrato nella stagione corrente per la squadra ospite.")
 
 elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri":
-    st.subheader("👥 Player Intelligence · Rendimento stagionale")
+    st.subheader("👥 Statistiche giocatori · Rendimento stagionale")
     st.caption("Statistiche individuali ufficiali restituite dal provider. Le celle non disponibili restano N/D: nessun dato viene stimato o inventato.")
     all_player_rows = []
     for side_label, players in (("Casa", h_squad), ("Ospite", a_squad)):
@@ -3225,116 +3225,83 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
         st.markdown("- **PG / Minuti:** presenze e minuti effettivi registrati dal provider.\n- **Tiri/90 e Gol/90:** frequenze normalizzate sui minuti giocati, non probabilità di segnare o tirare.\n- **Falli e cartellini:** dipendono dalla copertura statistica della competizione.\n- **N/D o colonne assenti:** dato non fornito dal provider per quella competizione/stagione.")
 
 elif selected_section == "Generatore Scommessa":
-    st.subheader("🧮 Generatore Scommessa — quote, doppie chance e ritorno teorico")
-    st.caption("Le quote effettive vengono mostrate solo quando restituite da un bookmaker. La modalità doppia chance usa le quote 1X2 di The Odds API per calcolare quote eque teoriche, non quotazioni realmente offerte.")
-    market_preference = st.radio(
-        "Tipo di selezioni",
-        options=["Doppia chance (stima da quote 1X2)", "Priorità tiri in porta giocatori", "Solo mercati giocatore", "Tutti i mercati disponibili"],
-        horizontal=True,
-        key="qr_builder_market_preference",
+    st.subheader("🧮 Generatore schedina multipla")
+    st.caption("Scegli personalmente ogni partita e il relativo esito. Le quote sono quelle restituite da The Odds API per il bookmaker selezionato.")
+    bet_stake = st.number_input("Importo della puntata (€)", min_value=1.0, max_value=1000.0, value=10.0, step=1.0, key="qr_manual_stake")
+    manual_candidates = odds_api_match_outcome_candidates(
+        odds_events,
+        start_date=datetime.now(ROME_TZ).date().isoformat(),
+        after_time=datetime.now(ROME_TZ).isoformat(),
     )
-    bet_stake = st.number_input("Quanto vuoi puntare (€)", min_value=1.0, max_value=1000.0, value=10.0, step=1.0, key="qr_builder_stake")
-
-    if market_preference == "Doppia chance (stima da quote 1X2)":
-        dc_candidates = odds_api_double_chance_candidates(
-            odds_events,
-            start_date=datetime.now(ROME_TZ).date().isoformat(),
-            after_time=datetime.now(ROME_TZ).isoformat(),
-        )
-        dc_result = build_double_chance_accumulator(dc_candidates, float(bet_stake), max_legs=4)
-        if not dc_result:
-            st.warning("Nessuna doppia chance calcolabile: The Odds API deve restituire, per la stessa partita e lo stesso bookmaker, tutte e tre le quote 1X2 (1, X, 2). Non vengono inventate quote mancanti.")
-        else:
-            st.dataframe(pd.DataFrame([
-                {
-                    "Data": leg["Data"],
-                    "Partita": leg["Partita"],
-                    "Mercato": "Doppia Chance",
-                    "Selezione": leg["Selezione"],
-                    "Quota equa teorica": leg["Quota"],
-                    "Probabilità stimata %": leg["Probabilità implicita stimata %"],
-                }
-                for leg in dc_result["Selezioni"]
-            ]), width="stretch", hide_index=True)
-            st.caption(f"Fonte di riferimento: {dc_result['Bookmaker']}. Selezioni: {dc_result['Numero partite']} (massimo 4).")
-            m1, m2, m3 = st.columns(3)
-            m1.metric("Quota multipla equa teorica", f"{dc_result['Quota complessiva equa']:.2f}")
-            m2.metric("Ritorno lordo teorico", f"€{dc_result['Ritorno lordo teorico']:.2f}")
-            m3.metric("Profitto netto teorico", f"€{dc_result['Profitto netto teorico']:.2f}")
-            st.metric("Probabilità indicativa multipla", f"{dc_result['Probabilità indicativa %']:.2f}%")
-            st.warning("ATTENZIONE: queste NON sono quote doppia chance offerte da un bookmaker. Sono quote eque matematiche ricavate dalle quote 1X2, dopo la rimozione proporzionale del margine. Il ritorno è solo teorico: verifica sempre le quote reali e la disponibilità del mercato.")
-            copy_text = "\n".join([f"{leg['Data']} | {leg['Partita']} | Doppia chance {leg['Selezione']} | quota equa teorica {float(leg['Quota']):.2f}" for leg in dc_result["Selezioni"]])
-            st.text_area("Riepilogo da copiare", value=copy_text, height=130, key="qr_dc_builder_copy")
+    if not manual_candidates:
+        st.warning("Non sono disponibili quote 1X2 complete per le prossime partite. Non vengono create quote o selezioni inventate.")
     else:
-        in1, in2 = st.columns(2)
-        with in2:
-            desired_profit = st.number_input("Quanto vuoi vincere NETTO (€)", min_value=1.0, max_value=10000.0, value=20.0, step=1.0, key="qr_builder_profit")
-        target_total_odds = (float(bet_stake) + float(desired_profit)) / max(0.01, float(bet_stake))
-        st.metric("Quota totale necessaria", f"{target_total_odds:.2f}")
-        st.caption(f"Puntata €{bet_stake:.2f} · profitto netto obiettivo €{desired_profit:.2f} · ritorno lordo obiettivo €{bet_stake + desired_profit:.2f}.")
-        if not API_FOOTBALL_KEY:
-            st.warning("Per i mercati giocatore e le quote effettive API-Football serve API_FOOTBALL_KEY configurata nei Secrets.")
-        else:
-            builder_candidates: List[Dict[str, Any]] = []
-            checked_matches = 0
-            for fixture in pool:
-                if checked_matches >= 10:
-                    break
-                fixture_id = int(to_num(fixture.get("_api_football_fixture_id")))
-                if not fixture_id or (get_m_date(fixture) or "9999-12-31") < datetime.now(ROME_TZ).date().isoformat():
-                    continue
-                home_name, _ = get_side_info(fixture, "home")
-                away_name, _ = get_side_info(fixture, "away")
-                if not home_name or not away_name:
-                    continue
-                checked_matches += 1
-                try:
-                    fixture_odds = api_football_fixture_odds(fixture_id, API_FOOTBALL_KEY, 0)
-                except Exception as exc:
-                    fixture_odds = []
-                    _record_diag(f"Generatore quote fixture {fixture_id}: {exc}")
-                match_meta = {"Data": get_m_date(fixture) or "N/D", "Partita": f"{home_name} vs {away_name}"}
-                builder_candidates.extend(build_bet_builder_candidates(match_meta, fixture_odds))
-            available_books = sorted({str(row.get("Bookmaker")) for row in builder_candidates if row.get("Bookmaker")})
-            if not builder_candidates:
-                st.info("Non ci sono quote effettive compatibili per le prossime partite. Il generatore non inventa selezioni o quote.")
+        books = sorted({str(row["Bookmaker"]) for row in manual_candidates})
+        chosen_book = st.selectbox("Scegli il bookmaker", books, key="qr_manual_book")
+        book_rows = [row for row in manual_candidates if row["Bookmaker"] == chosen_book]
+        match_map = {row["ID partita"]: row["Partita"] for row in book_rows}
+        match_ids = list(match_map)
+        chosen_match_id = st.selectbox(
+            "Scegli la partita da aggiungere", match_ids,
+            format_func=lambda value: f"{next((r['Data'] for r in book_rows if r['ID partita'] == value), '')} · {match_map[value]}",
+            key="qr_manual_match",
+        )
+        match_options = [row for row in book_rows if row["ID partita"] == chosen_match_id]
+        selected_label = st.selectbox(
+            "Scegli l'esito",
+            [row["Selezione"] for row in match_options],
+            format_func=lambda value: f"{value} — quota {next((r['Quota'] for r in match_options if r['Selezione'] == value), 0):.2f}",
+            key="qr_manual_outcome",
+        )
+        selected_candidate = next(row for row in match_options if row["Selezione"] == selected_label)
+        st.caption(f"Probabilità implicita indicativa: {selected_candidate['Probabilità implicita stimata %']:.2f}% · Quota: {selected_candidate['Quota']:.2f}")
+        if st.button("➕ Aggiungi alla schedina", key="qr_manual_add", use_container_width=True):
+            current_legs = list(st.session_state.get("qr_manual_legs", []))
+            if any(row.get("ID partita") == chosen_match_id for row in current_legs):
+                st.warning("Hai già inserito una selezione per questa partita. Rimuovila prima di cambiarla.")
+            elif current_legs and any(row.get("Bookmaker") != chosen_book for row in current_legs):
+                st.warning("Tutte le quote della schedina devono provenire dallo stesso bookmaker.")
             else:
-                book_counts = {book: len({str(row.get("Partita")) for row in builder_candidates if row.get("Bookmaker") == book}) for book in available_books}
-                default_book = max(available_books, key=lambda book: book_counts[book])
-                chosen_book = st.selectbox("Bookmaker da usare", options=available_books, index=available_books.index(default_book), key="qr_builder_book")
-                filtered_candidates = [row for row in builder_candidates if row.get("Bookmaker") == chosen_book]
-                player_terms = ("player shots", "shots on target", "tiri in porta", "player total shots", "total shots player")
-                def _is_shots_on_target_pick(row: Dict[str, Any]) -> bool:
-                    label = norm_text(f"{row.get('Mercato', '')} {row.get('Selezione', '')}")
-                    return any(term in label for term in player_terms)
-                if market_preference == "Priorità tiri in porta giocatori":
-                    player_shots = [row for row in filtered_candidates if _is_shots_on_target_pick(row)]
-                    if player_shots:
-                        filtered_candidates = player_shots
-                    else:
-                        st.warning("Nessuna quota reale sui tiri in porta dei giocatori è stata restituita per le partite controllate. Non sostituiamo questo mercato con 1X2.")
-                        filtered_candidates = []
-                elif market_preference == "Solo mercati giocatore":
-                    filtered_candidates = [row for row in filtered_candidates if row.get("Categoria") == "Giocatore"]
-                result = generate_bet_combination(filtered_candidates, float(bet_stake), float(desired_profit), max_legs=4)
-                st.caption(f"Partite con quote controllate: {checked_matches} · Partite con quote utilizzabili per {chosen_book}: {book_counts.get(chosen_book, 0)}.")
-                if result:
-                    st.success(f"Schedina trovata su {result['Bookmaker']}")
-                    st.dataframe(pd.DataFrame([
-                        {"Data": leg["Data"], "Partita": leg["Partita"], "Categoria": leg.get("Categoria", "Squadra"), "Mercato": leg["Mercato"], "Giocata": leg["Selezione"], "Quota": round(float(leg["Quota"]), 2), "Prob. implicita selezione %": leg["Probabilità implicita stimata %"]}
-                        for leg in result["Selezioni"]
-                    ]), width="stretch", hide_index=True)
-                    m1, m2, m3 = st.columns(3)
-                    m1.metric("Quota totale", f"{result['Quota complessiva']:.2f}")
-                    m2.metric("Vincita lorda", f"€{result['Vincita lorda']:.2f}")
-                    m3.metric("Profitto netto", f"€{result['Profitto netto']:.2f}")
-                    st.metric("Probabilità indicativa della multipla", f"{result['Probabilità indicativa %']:.2f}%")
-                    st.caption("La probabilità della multipla è il prodotto delle probabilità implicite stimate, assumendo indipendenza tra partite. Non è una previsione certa: quote, margine, copertura e correlazioni possono cambiare il valore reale. Controlla manualmente ogni selezione.")
-                    copy_text = "\n".join([f"{leg['Data']} | {leg['Partita']} | {leg['Mercato']}: {leg['Selezione']} @ {float(leg['Quota']):.2f}" for leg in result["Selezioni"]])
-                    st.text_area("Riepilogo da copiare", value=copy_text, height=130, key="qr_builder_copy")
-                else:
-                    st.warning("Con le quote disponibili non è stata trovata una combinazione fino a 4 partite che raggiunga il profitto netto richiesto.")
-                    st.caption("Puoi ridurre l'obiettivo o riprovare quando saranno pubblicate altre quote. Nessuna schedina viene forzata.")
+                current_legs.append(dict(selected_candidate))
+                st.session_state["qr_manual_legs"] = current_legs
+                st.rerun()
+
+        current_legs = list(st.session_state.get("qr_manual_legs", []))
+        if current_legs and any(row.get("Bookmaker") != chosen_book for row in current_legs):
+            st.info("La schedina già composta usa un bookmaker diverso. Seleziona quel bookmaker oppure svuota la schedina.")
+        if current_legs:
+            st.markdown("**🧾 La tua schedina**")
+            st.dataframe(pd.DataFrame([
+                {"Data": row["Data"], "Partita": row["Partita"], "Mercato": row["Mercato"], "Esito": row["Selezione"], "Quota": f"{float(row['Quota']):.2f}"}
+                for row in current_legs
+            ]), width="stretch", hide_index=True)
+            remove_labels = [f"{row['Partita']} — {row['Selezione']}" for row in current_legs]
+            remove_choice = st.selectbox("Seleziona un evento da rimuovere", remove_labels, key="qr_manual_remove_choice")
+            r1, r2 = st.columns(2)
+            with r1:
+                if st.button("➖ Rimuovi evento", key="qr_manual_remove", use_container_width=True):
+                    current_legs.pop(remove_labels.index(remove_choice))
+                    st.session_state["qr_manual_legs"] = current_legs
+                    st.rerun()
+            with r2:
+                if st.button("🗑️ Svuota schedina", key="qr_manual_clear", use_container_width=True):
+                    st.session_state["qr_manual_legs"] = []
+                    st.rerun()
+            result = calculate_manual_accumulator(current_legs, float(bet_stake))
+            if result:
+                q1, q2, q3 = st.columns(3)
+                q1.metric("Eventi selezionati", result["Numero eventi"])
+                q2.metric("Quota totale", f"{result['Quota complessiva']:.2f}")
+                q3.metric("Vincita lorda potenziale", f"€ {result['Vincita lorda potenziale']:.2f}")
+                q4, q5 = st.columns(2)
+                q4.metric("Profitto netto potenziale", f"€ {result['Profitto netto potenziale']:.2f}")
+                q5.metric("Probabilità indicativa", f"{result['Probabilità indicativa %']:.2f}%")
+                st.caption(f"Puntata: € {result['Puntata']:.2f} · Bookmaker di riferimento: {result['Bookmaker']}. La quota totale è il prodotto delle quote delle singole selezioni.")
+                copy_text = "\\n".join([f"{row['Data']} | {row['Partita']} | {row['Mercato']}: {row['Selezione']} @ {float(row['Quota']):.2f}" for row in current_legs])
+                st.text_area("Riepilogo della schedina", value=copy_text, height=130, key="qr_manual_copy")
+                st.warning("La vincita è soltanto potenziale. La probabilità indicativa moltiplica le probabilità implicite normalizzate dei singoli eventi e non considera tutte le dipendenze tra esiti. Nessuna combinazione garantisce una vincita.")
+        else:
+            st.info("La schedina è vuota: scegli una partita, seleziona l'esito e premi «Aggiungi alla schedina». Puoi aggiungere tutti gli eventi disponibili, uno per partita.")
 
 elif selected_section == "Analisi Giocatori della Partita: Tiri & Cartellini":
     st.subheader(f"🎯 Giocatori da osservare — {hn} vs {an}")
