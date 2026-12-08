@@ -8,6 +8,7 @@ as bookmaker-quoted odds.
 from __future__ import annotations
 
 from collections import defaultdict
+import itertools
 from typing import Any, Dict, List
 
 
