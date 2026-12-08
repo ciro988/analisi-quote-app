@@ -511,6 +511,47 @@ st.markdown(
             color:#075b50!important;
             -webkit-text-fill-color:#075b50!important;
         }
+        
+        /* WINPULSE: contrasto coerente e navigazione persistente su mobile */
+        .stApp,[data-testid="stAppViewContainer"] {background:#f1f5fa!important;color:#172b45!important;}
+        [data-testid="stAppViewContainer"] .stMarkdown,
+        [data-testid="stAppViewContainer"] .stMarkdown p,
+        [data-testid="stAppViewContainer"] .stMarkdown li,
+        [data-testid="stAppViewContainer"] .stCaptionContainer {color:#334963!important;}
+        h1,h2,h3,h4 {color:#102b50!important;}
+        .qr-box,div[data-testid="stVerticalBlockBorderWrapper"] {
+            background:#ffffff!important;color:#172b45!important;
+            border:1px solid #d5dfeb!important;box-shadow:0 7px 20px rgba(16,43,80,.08)!important;
+        }
+        .qr-box-title {color:#102b50!important;}
+        .wp-match-hero {background:linear-gradient(130deg,#12365d,#0b2747)!important;color:#ffffff!important;}
+        .wp-match-kicker,.wp-match-versus {color:#65e6bd!important;}
+        .wp-match-team strong {color:#ffffff!important;}
+        .wp-team-side {color:#d5e4f2!important;}
+        .wp-match-meta {color:#e0eaf4!important;border-color:#41617f!important;}
+        .wp-home-nav [data-testid="stButton"] button,
+        .stButton>button {
+            background:linear-gradient(115deg,#12365d,#1c527c)!important;
+            color:#ffffff!important;border:1px solid #52789b!important;
+            border-radius:12px!important;font-weight:850!important;
+            min-height:48px!important;box-shadow:0 4px 12px rgba(16,43,80,.14)!important;
+        }
+        .wp-home-nav [data-testid="stButton"] button p,
+        .stButton>button p {color:#ffffff!important;}
+        .wp-home-nav [data-testid="stButton"] button:hover,
+        .stButton>button:hover {background:#087e69!important;color:#ffffff!important;}
+        div[data-testid="stRadio"] label {background:#e8eef5!important;border:1px solid #c6d3e1!important;color:#183653!important;}
+        div[data-testid="stRadio"] label p {color:#183653!important;}
+        div[data-testid="stRadio"] label:has(input:checked) {background:#087e69!important;border-color:#087e69!important;}
+        div[data-testid="stRadio"] label:has(input:checked) p {color:#ffffff!important;}
+        [data-testid="stDataFrame"],[data-testid="stTable"] {background:#ffffff!important;border:1px solid #cbd7e4!important;}
+        [data-testid="stDataFrame"] * {color:#172b45!important;}
+        [data-testid="stCaptionContainer"] {color:#52677f!important;}
+        .qr-status-pill {background:#e1f7ef!important;color:#075b50!important;border-color:#8ed8c2!important;}
+        @media(max-width:700px){
+            .wp-home-nav [data-testid="stButton"] button {min-height:48px!important;font-size:.82rem!important;}
+            div[data-testid="stRadio"] label {background:#e8eef5!important;}
+        }
     </style>
     """,
     unsafe_allow_html=True,
@@ -3153,28 +3194,11 @@ with c3:
 st.markdown("</div>", unsafe_allow_html=True)
 
 
-if not chosen_key:
-    st.markdown("### ⚽ Partite in programma")
-    st.caption("Seleziona una partita dal menu qui sopra per aprire quote, mercati e analisi. Le partite mostrate provengono dai dati disponibili.")
-    event_cols = st.columns(2)
-    for idx, fixture in enumerate(pool[:8]):
-        home_name = get_side_info(fixture, "home")[0] or "Squadra casa"
-        away_name = get_side_info(fixture, "away")[0] or "Squadra ospite"
-        fixture_date = get_m_date(fixture) or "Data non disponibile"
-        with event_cols[idx % 2]:
-            st.markdown(
-                f'<div class="wp-event-card"><div class="wp-event-league">{lg_info.get("name") or t_league}</div><div class="wp-event-teams">{home_name}<br>VS<br>{away_name}</div><div class="wp-event-date">📅 {fixture_date}</div></div>',
-                unsafe_allow_html=True,
-            )
-    st.info("Scegli una partita dal menu «Partita in programma» per continuare.")
-    st.stop()
-
-if not selected_menu_item:
-    st.info("Partita selezionata. Ora scegli un mercato dal menu «Mercato da analizzare» per visualizzare quote e statistiche.")
-    st.stop()
-
+# Navigazione sempre disponibile: i moduli restano visibili anche se l'utente
+# non ha ancora scelto partita o mercato. In quel caso si usa un contesto
+# provvisorio interno, senza preselezionare i menu visibili.
 st.markdown("### 🏟️ WINPULSE · Centro sportivo")
-st.caption("Scegli dove andare: i pulsanti cambiano davvero il modulo visualizzato qui sotto.")
+st.caption("Scegli una sezione: i pulsanti restano sempre disponibili e aprono il relativo modulo.")
 st.markdown('<div class="wp-home-nav">', unsafe_allow_html=True)
 nav_cols = st.columns(4)
 nav_targets = [
@@ -3190,6 +3214,16 @@ for nav_col, (nav_label, nav_target) in zip(nav_cols, nav_targets):
             st.rerun()
 st.markdown('</div>', unsafe_allow_html=True)
 
+if not chosen_key:
+    st.info("Non hai ancora scelto una partita. I moduli sono comunque disponibili: per le analisi legate a un evento viene usata temporaneamente la prima partita disponibile. Il menu resta vuoto finché non fai la tua scelta.")
+    chosen_key = next(iter(m_map), None)
+if not selected_menu_item:
+    st.info("Non hai ancora scelto un mercato. Per mostrare il modulo pronostico viene usato temporaneamente «Esito Finale 1X2»; il menu resta vuoto finché non fai la tua scelta.")
+    selected_menu_item = "Esito Finale 1X2"
+
+if not chosen_key:
+    st.warning("Non ci sono partite disponibili per questo campionato. Puoi comunque consultare le sezioni che non richiedono una partita.")
+    st.stop()
 
 hn, hid, an, aid, m_date = m_map[chosen_key]
 selected_match_data = next(
