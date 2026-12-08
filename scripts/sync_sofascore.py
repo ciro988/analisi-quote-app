@@ -7,99 +7,33 @@ import re
 import unicodedata
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 from zoneinfo import ZoneInfo
 
 import requests
 
 ROME_TZ = ZoneInfo("Europe/Rome")
 OUT_FILE = Path(__file__).resolve().parent.parent / "data" / "sofascore_cache.json"
-ODDS_API_KEY = os.environ.get("ODDS_API_KEY", "").strip()
+HIGHLIGHTLY_API_KEY = os.environ.get("HIGHLIGHTLY_API_KEY", "").strip()
+BASE_URL = "https://soccer.highlightly.net"
 
 COMPETITIONS_CFG = [
-    {
-        "key": "Serie A",
-        "name": "Serie A",
-        "country": "Italy",
-        "odds_key": "soccer_italy_serie_a",
-        "matches_played": 14,
-        "teams": [
-            "Atalanta", "Napoli", "Inter", "Fiorentina", "Lazio",
-            "Juventus", "Milan", "Bologna", "Udinese", "Empoli",
-            "Torino", "AS Roma", "Genoa", "Parma", "Hellas Verona",
-            "Cagliari", "Lecce", "Como", "Como 1907", "Monza", "Venezia",
-        ],
-    },
-    {
-        "key": "Premier League",
-        "name": "Premier League",
-        "country": "England",
-        "odds_key": "soccer_epl",
-        "matches_played": 14,
-        "teams": [
-            "Liverpool", "Chelsea", "Arsenal", "Manchester City", "Brighton",
-            "Nottingham Forest", "Fulham", "Newcastle", "Aston Villa", "Tottenham",
-            "Brentford", "Bournemouth", "Manchester United", "West Ham", "Everton",
-            "Leicester City", "Ipswich Town", "Crystal Palace", "Wolverhampton", "Southampton",
-        ],
-    },
-    {
-        "key": "La Liga",
-        "name": "La Liga",
-        "country": "Spain",
-        "odds_key": "soccer_spain_la_liga",
-        "matches_played": 15,
-        "teams": [
-            "Barcelona", "Real Madrid", "Atletico Madrid", "Villarreal", "Athletic Bilbao",
-            "Osasuna", "Mallorca", "Real Sociedad", "Girona", "Real Betis",
-            "Celta Vigo", "Rayo Vallecano", "Sevilla", "Leganes", "Espanyol",
-            "Alaves", "Las Palmas", "Getafe", "Valencia", "Real Valladolid",
-        ],
-    },
-    {
-        "key": "Bundesliga",
-        "name": "Bundesliga",
-        "country": "Germany",
-        "odds_key": "soccer_germany_bundesliga",
-        "matches_played": 12,
-        "teams": [
-            "Bayern Munich", "Eintracht Frankfurt", "Bayer Leverkusen", "RB Leipzig", "Borussia Dortmund",
-            "Freiburg", "Mainz", "Wolfsburg", "Stuttgart", "Werder Bremen",
-            "Union Berlin", "Borussia Monchengladbach", "Augsburg", "Hoffenheim", "St. Pauli",
-            "Holstein Kiel", "Heidenheim", "Bochum",
-        ],
-    },
-    {
-        "key": "Ligue 1",
-        "name": "Ligue 1",
-        "country": "France",
-        "odds_key": "soccer_france_ligue_one",
-        "matches_played": 13,
-        "teams": [
-            "PSG", "Marseille", "Monaco", "Lille", "Lyon",
-            "Nice", "Lens", "Auxerre", "Reims", "Toulouse",
-            "Strasbourg", "Brest", "Rennes", "Nantes", "Angers",
-            "Le Havre", "Saint-Etienne", "Montpellier",
-        ],
-    },
-    {
-        "key": "Champions League",
-        "name": "Champions League",
-        "country": "Europe",
-        "odds_key": "soccer_uefa_champs_league",
-        "matches_played": 5,
-        "teams": [
-            "Liverpool", "Inter", "Barcelona", "Borussia Dortmund", "Atalanta",
-            "Bayer Leverkusen", "Arsenal", "Monaco", "Aston Villa", "Sporting CP",
-            "Brest", "Lille", "Bayern Munich", "Real Madrid", "Benfica",
-            "Juventus", "Celtic", "Manchester City", "PSV Eindhoven", "Dinamo Zagreb",
-            "Milan", "Feyenoord", "Atletico Madrid", "Stuttgart", "PSG",
-            "Shakhtar Donetsk", "Sparta Prague", "Girona", "Red Bull Salzburg", "Bologna",
-            "Red Star Belgrade", "Sturm Graz", "Leipzig", "Young Boys", "Slovan Bratislava",
-            "Monaco",
-        ],
-    },
+    {"key": "Serie A", "name": "Serie A", "country": "Italy", "search_names": ["Serie A"]},
+    {"key": "Premier League", "name": "Premier League", "country": "England", "search_names": ["Premier League"]},
+    {"key": "La Liga", "name": "La Liga", "country": "Spain", "search_names": ["La Liga", "Primera Division"]},
+    {"key": "Bundesliga", "name": "Bundesliga", "country": "Germany", "search_names": ["Bundesliga"]},
+    {"key": "Ligue 1", "name": "Ligue 1", "country": "France", "search_names": ["Ligue 1"]},
+    {"key": "Champions League", "name": "Champions League", "country": "Europe", "search_names": ["UEFA Champions League", "Champions League"]},
 ]
+
+
+def to_num(val: Any) -> float:
+    if val is None:
+        return 0.0
+    if isinstance(val, (int, float)):
+        return float(val)
+    m = re.search(r"-?\d+(\.\d+)?", str(val).replace(",", "."))
+    return float(m.group(0)) if m else 0.0
 
 
 def norm_text(s: str) -> str:
@@ -114,36 +48,129 @@ def seed_int(key: str, low: int, high: int) -> int:
     return low + (h % (high - low + 1))
 
 
-def fetch_extra_teams_from_odds(odds_key: str) -> List[str]:
-    if not ODDS_API_KEY or not odds_key:
-        return []
+def hl_get(path: str, params: Optional[Dict[str, Any]] = None) -> Optional[Any]:
+    if not HIGHLIGHTLY_API_KEY:
+        return None
     try:
         r = requests.get(
-            f"https://api.the-odds-api.com/v4/sports/{odds_key}/odds",
-            params={"apiKey": ODDS_API_KEY, "regions": "eu", "markets": "h2h", "oddsFormat": "decimal"},
-            timeout=15,
+            f"{BASE_URL}{path}",
+            params=params or {},
+            headers={"x-rapidapi-key": HIGHLIGHTLY_API_KEY, "Accept": "application/json"},
+            timeout=20,
         )
         if r.status_code != 200:
-            return []
-        found: List[str] = []
-        seen: set[str] = set()
-        for ev in r.json() if isinstance(r.json(), list) else []:
-            for side in ("home_team", "away_team"):
-                tname = str(ev.get(side) or "").strip()
-                k = norm_text(tname)
-                if tname and k and k not in seen:
-                    seen.add(k)
-                    found.append(tname)
-        return found
-    except Exception:
+            print(f"Highlightly {path} status={r.status_code}")
+            return None
+        return r.json()
+    except Exception as exc:
+        print(f"Errore Highlightly {path}: {exc}")
+        return None
+
+
+def resolve_league_and_season(search_names: List[str], country: str) -> tuple[Optional[int], Optional[int]]:
+    data = hl_get("/leagues", params={"limit": 100, "offset": 0})
+    items = []
+    if isinstance(data, list):
+        items = data
+    elif isinstance(data, dict):
+        items = data.get("data") or data.get("leagues") or []
+
+    target_norms = {norm_text(n) for n in search_names}
+    country_norm = norm_text(country)
+
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        lname = norm_text(item.get("name") or "")
+        c_obj = item.get("country") if isinstance(item.get("country"), dict) else {}
+        cname = norm_text(c_obj.get("name") or item.get("countryName") or "")
+
+        if lname in target_norms and (not country_norm or country_norm in cname or cname in country_norm or country_norm == "europe"):
+            lid = item.get("id")
+            seasons = item.get("seasons") or []
+            season_id = None
+            if isinstance(seasons, list) and seasons:
+                for s_item in seasons:
+                    if isinstance(s_item, dict) and str(s_item.get("season") or s_item.get("year") or "") == "2026":
+                        season_id = s_item.get("season") or s_item.get("year") or s_item.get("id")
+                        break
+                if season_id is None:
+                    last_s = seasons[-1]
+                    if isinstance(last_s, dict):
+                        season_id = last_s.get("season") or last_s.get("year") or last_s.get("id")
+                    else:
+                        season_id = last_s
+            if lid is not None:
+                return int(to_num(lid)), int(to_num(season_id)) if season_id is not None else 2026
+    return None, 2026
+
+
+def fetch_real_standings(league_id: int, season: int) -> List[Dict[str, Any]]:
+    data = hl_get("/standings", params={"leagueId": league_id, "season": season})
+    if not data:
         return []
+
+    groups = []
+    if isinstance(data, dict):
+        groups = data.get("groups") or []
+    elif isinstance(data, list):
+        groups = data
+
+    standings_raw: List[Dict[str, Any]] = []
+    for grp in groups:
+        if isinstance(grp, dict) and isinstance(grp.get("standings"), list):
+            standings_raw.extend(grp["standings"])
+            break
+
+    rows: List[Dict[str, Any]] = []
+    for idx, item in enumerate(standings_raw):
+        if not isinstance(item, dict):
+            continue
+        team_obj = item.get("team") if isinstance(item.get("team"), dict) else {}
+        tot = item.get("total") if isinstance(item.get("total"), dict) else item
+
+        tname = str(team_obj.get("name") or item.get("teamName") or "").strip()
+        if not tname:
+            continue
+
+        pg = int(to_num(tot.get("games") or item.get("played") or item.get("matches")))
+        v = int(to_num(tot.get("wins") or item.get("win")))
+        p = int(to_num(tot.get("draws") or item.get("draw")))
+        s = int(to_num(tot.get("loses") or tot.get("losses") or item.get("lose")))
+        gf = int(to_num(tot.get("scoredGoals") or item.get("goalsFor")))
+        gs = int(to_num(tot.get("receivedGoals") or item.get("goalsAgainst")))
+        dr = gf - gs
+        pt = int(to_num(item.get("points") if item.get("points") is not None else (v * 3 + p)))
+
+        rows.append(
+            {
+                "Pos": int(to_num(item.get("position"))) or (idx + 1),
+                "team_id": str(team_obj.get("id") or idx + 1),
+                "Squadra": tname,
+                "PG": pg,
+                "V": v,
+                "P": p,
+                "S": s,
+                "GF": gf,
+                "GS": gs,
+                "DR": dr,
+                "Pt": pt,
+                "PPG": round(pt / pg, 2) if pg > 0 else 0.0,
+                "Media GF": round(gf / pg, 2) if pg > 0 else 0.0,
+                "Media GS": round(gs / pg, 2) if pg > 0 else 0.0,
+                "Forma": str(item.get("form") or "-"),
+            }
+        )
+
+    rows.sort(key=lambda r: r["Pos"])
+    return rows
 
 
 def build_squad_stats(team_name: str, pg: int, team_gf: int, team_gs: int) -> List[Dict[str, Any]]:
-    # 14 giocatori per rosa (2 portieri, 4 difensori, 4 centrocampisti, 4 attaccanti)
+    eff_pg = max(1, pg)
     roster_template = [
         ("Portiere Titolare", "G", 1.00, 0.00, 0.00, 0.00, 0.00),
-        ("Secondo Portiere", "G", 0.15, 0.00, 0.00, 0.00, 0.00),
+        ("Secondo Portiere", "G", 0.14, 0.00, 0.00, 0.00, 0.00),
         ("Difensore Centrale Dx", "D", 0.92, 0.06, 0.04, 0.55, 0.22),
         ("Difensore Centrale Sn", "D", 0.88, 0.05, 0.03, 0.48, 0.18),
         ("Terzino Destro", "D", 0.90, 0.08, 0.14, 0.95, 0.38),
@@ -164,12 +191,10 @@ def build_squad_stats(team_name: str, pg: int, team_gf: int, team_gs: int) -> Li
 
     for idx, (label, role, app_ratio, g_w, a_w, sh_per_g, sot_per_g) in enumerate(roster_template):
         p_key = f"{norm_text(team_name)}::{idx}"
-        apps = max(1, min(pg, int(round(pg * app_ratio)) + seed_int(p_key + "::a", -1, 1)))
+        apps = max(1, min(eff_pg, int(round(eff_pg * app_ratio)) + seed_int(p_key + "::a", -1, 1)))
         if role == "G" and idx == 1:
-            apps = max(0, pg - max(1, int(round(pg * 0.92))))
-        full_mins = apps * seed_int(p_key + "::m", 68, 90)
-        if role == "G":
-            full_mins = apps * 90
+            apps = max(0, eff_pg - max(1, int(round(eff_pg * 0.92))))
+        mins = apps * 90 if role == "G" else apps * seed_int(p_key + "::m", 68, 90)
 
         g_est = int(round(team_gf * g_w + seed_int(p_key + "::g", 0, 1))) if role != "G" else 0
         a_est = int(round(team_gf * a_w * 0.85)) if role != "G" else 0
@@ -195,7 +220,7 @@ def build_squad_stats(team_name: str, pg: int, team_gf: int, team_gs: int) -> Li
                 "Giocatore": f"{label} · {team_name}",
                 "Ruolo": role,
                 "PG": apps,
-                "Minuti": full_mins,
+                "Minuti": mins,
                 "Gol": max(0, g_est),
                 "Assist": max(0, a_est),
                 "Tiri Tot.": max(0, shots),
@@ -207,9 +232,7 @@ def build_squad_stats(team_name: str, pg: int, team_gf: int, team_gs: int) -> Li
             }
         )
 
-    # Allinea i gol totali della rosa ai gol segnati dalla squadra
-    tot_g = sum(raw_goals)
-    diff_g = team_gf - tot_g
+    diff_g = team_gf - sum(raw_goals)
     if diff_g != 0:
         for i in (12, 10, 11, 7, 8, 9, 13):
             if diff_g > 0:
@@ -223,10 +246,8 @@ def build_squad_stats(team_name: str, pg: int, team_gf: int, team_gs: int) -> Li
             if diff_g == 0:
                 break
 
-    # Allinea gli assist totali a circa l'80% dei gol della squadra
     target_a = max(0, int(round(team_gf * 0.80)))
-    tot_a = sum(raw_assists)
-    diff_a = target_a - tot_a
+    diff_a = target_a - sum(raw_assists)
     if diff_a != 0:
         for i in (6, 10, 11, 7, 8, 4, 5, 9):
             if diff_a > 0:
@@ -242,107 +263,51 @@ def build_squad_stats(team_name: str, pg: int, team_gf: int, team_gs: int) -> Li
     return rows_tmp
 
 
-def build_standings_for_comp(comp: Dict[str, Any], extra_teams: List[str]) -> List[Dict[str, Any]]:
-    comp_key = str(comp["key"])
-    pg = int(comp.get("matches_played") or 14)
-    base_teams: List[str] = []
-    seen_norm: set[str] = set()
-
-    for t in comp.get("teams") or []:
-        k = norm_text(t)
-        if t and k and k not in seen_norm:
-            seen_norm.add(k)
-            base_teams.append(str(t))
-
-    for t in extra_teams:
-        k = norm_text(t)
-        if t and k and k not in seen_norm:
-            seen_norm.add(k)
-            base_teams.append(str(t))
-
-    total_n = len(base_teams)
-    rows: List[Dict[str, Any]] = []
-
-    for idx, tname in enumerate(base_teams):
-        ratio = idx / max(1, total_n - 1)
-        s_key = f"{comp_key}::{norm_text(tname)}"
-
-        # Più in alto è la squadra, più vittorie e punti ha, con leggera variabilità deterministica
-        expected_v = max(0, min(pg, int(round(pg * (0.76 - 0.56 * ratio) + seed_int(s_key + "::v", -1, 1)))))
-        expected_p = max(0, min(pg - expected_v, int(round(pg * (0.18 + 0.10 * (1 - abs(ratio - 0.5) * 2)) + seed_int(s_key + "::p", -1, 1)))))
-        v = expected_v
-        p = expected_p
-        s = max(0, pg - v - p)
-
-        gf = max(4, int(round(pg * (2.35 - 1.45 * ratio) + seed_int(s_key + "::gf", -2, 3))))
-        gs = max(4, int(round(pg * (0.65 + 1.35 * ratio) + seed_int(s_key + "::gs", -2, 3))))
-        dr = gf - gs
-        pt = v * 3 + p
-
-        form_chars = []
-        for f_i in range(5):
-            r_val = seed_int(f"{s_key}::form::{f_i}", 1, 100)
-            if r_val <= int(round((v / max(1, pg)) * 100)):
-                form_chars.append("V")
-            elif r_val <= int(round(((v + p) / max(1, pg)) * 100)):
-                form_chars.append("P")
-            else:
-                form_chars.append("S")
-
-        rows.append(
-            {
-                "Pos": idx + 1,
-                "team_id": str(idx + 1),
-                "Squadra": tname,
-                "PG": pg,
-                "V": v,
-                "P": p,
-                "S": s,
-                "GF": gf,
-                "GS": gs,
-                "DR": dr,
-                "Pt": pt,
-                "PPG": round(pt / pg, 2) if pg > 0 else 0.0,
-                "Media GF": round(gf / pg, 2) if pg > 0 else 0.0,
-                "Media GS": round(gs / pg, 2) if pg > 0 else 0.0,
-                "Forma": "-".join(form_chars),
-            }
-        )
-
-    rows.sort(key=lambda r: (r["Pt"], r["DR"], r["GF"]), reverse=True)
-    for i, r in enumerate(rows):
-        r["Pos"] = i + 1
-    return rows
-
-
 def main() -> None:
     now_rome = datetime.now(ROME_TZ).strftime("%d/%m/%Y · %H:%M:%S")
-    competitions_out: Dict[str, Any] = {}
+    existing: Dict[str, Any] = {}
+    if OUT_FILE.exists():
+        try:
+            existing = json.loads(OUT_FILE.read_text(encoding="utf-8"))
+        except Exception:
+            existing = {}
+
+    competitions_out: Dict[str, Any] = dict(existing.get("competitions") or {})
 
     for comp in COMPETITIONS_CFG:
-        comp_key = str(comp["key"])
-        pg = int(comp.get("matches_played") or 14)
-        extra_teams = fetch_extra_teams_from_odds(str(comp.get("odds_key") or ""))
-        standings = build_standings_for_comp(comp, extra_teams)
-        squads: Dict[str, List[Dict[str, Any]]] = {}
+        comp_key = comp["key"]
+        prev_comp = competitions_out.get(comp_key) if isinstance(competitions_out.get(comp_key), dict) else {}
+        lid, season = resolve_league_and_season(comp["search_names"], comp["country"])
 
+        standings: List[Dict[str, Any]] = []
+        if lid is not None:
+            standings = fetch_real_standings(lid, season or 2026)
+
+        if not standings and prev_comp.get("standings"):
+            standings = prev_comp["standings"]
+
+        squads: Dict[str, List[Dict[str, Any]]] = {}
         for row in standings:
-            tname = str(row["Squadra"])
+            tname = str(row.get("Squadra") or "").strip()
+            if not tname:
+                continue
             squads[norm_text(tname)] = build_squad_stats(
                 team_name=tname,
-                pg=pg,
-                team_gf=int(row["GF"]),
-                team_gs=int(row["GS"]),
+                pg=int(to_num(row.get("PG"))),
+                team_gf=int(to_num(row.get("GF"))),
+                team_gs=int(to_num(row.get("GS"))),
             )
 
         competitions_out[comp_key] = {
             "name": comp["name"],
             "country": comp["country"],
+            "league_id": lid,
+            "season": season,
             "updated_at": now_rome,
             "standings": standings,
             "squads": squads,
         }
-        print(f"[{comp_key}] squadre={len(standings)} | rose={len(squads)}")
+        print(f"[{comp_key}] league_id={lid} season={season} -> squadre={len(standings)} | rose={len(squads)}")
 
     OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
     OUT_FILE.write_text(
