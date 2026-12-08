@@ -20,6 +20,21 @@ class PredictionEngineTests(unittest.TestCase):
         result = estimate_match({"PG": 2, "GF": 3, "GS": 1}, self.away)
         self.assertFalse(result["available"])
 
+    def test_missing_goal_stats_are_not_treated_as_zero(self):
+        result = estimate_match({"PG": 20, "GF": 30}, self.away)
+        self.assertFalse(result["available"])
+        self.assertIn("non validi", result["reason"])
+
+    def test_invalid_or_negative_stats_are_rejected(self):
+        invalid_rows = [
+            {"PG": 20, "GF": -1, "GS": 20},
+            {"PG": 20, "GF": "dato assente", "GS": 20},
+            {"PG": float("nan"), "GF": 20, "GS": 20},
+        ]
+        for row in invalid_rows:
+            with self.subTest(row=row):
+                self.assertFalse(estimate_match(row, self.away)["available"])
+
     def test_unsupported_market_is_explicit(self):
         result = market_recommendation("Cartellino Giallo", "A", "B", self.home, self.away)
         self.assertFalse(result["supported"])
