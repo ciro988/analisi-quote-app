@@ -2496,10 +2496,10 @@ st.markdown("</div>", unsafe_allow_html=True)
 
 hn, hid, an, aid, m_date = m_map[chosen_key]
 selected_match_data = next(
-    (m for m in pool if f"{get_m_date(m) or 'N/D'} · {get_side_info(m, 'home')[0]} vs {get_side_info(m, 'away')[0]}" == chosen_key),
-    {},
+    (m for m in pool if f"{get_m_date(m) or 'N/D'} · {get_side_info(m, 'home')[0]} vs {get_side_info(m, 'away')[0]}" == chosen_key and m.get("_api_football_fixture_id")),
+    next((m for m in pool if f"{get_m_date(m) or 'N/D'} · {get_side_info(m, 'home')[0]} vs {get_side_info(m, 'away')[0]}" == chosen_key), {}),
 )
-selected_fixture_id = int(to_num(selected_match_data.get("_api_football_fixture_id") or selected_match_data.get("id"))) if selected_match_data else 0
+selected_fixture_id = int(to_num(selected_match_data.get("_api_football_fixture_id"))) if selected_match_data else 0
 
 h_prev, h_logs, h_squad, h_venue = get_team_full_sportapi_data(
     hid, hn, lg_id, lg_info.get("name") or t_league, lg_season, lg_season_start_iso,
