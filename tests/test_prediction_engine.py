@@ -122,6 +122,43 @@ class OddsHelperTests(unittest.TestCase):
         self.assertEqual(result["Ritorno lordo teorico"], round(10.0 * result["Quota complessiva equa"], 2))
 
 
+    def test_manual_accumulator_multiplies_user_selected_real_1x2_odds(self):
+        events = []
+        for index in range(3):
+            events.append({
+                "home_team": f"Casa {index}",
+                "away_team": f"Ospite {index}",
+                "commence_time": f"2026-12-{9 + index:02d}T20:00:00Z",
+                "bookmakers": [{
+                    "title": "Bookmaker reale",
+                    "markets": [{
+                        "key": "h2h",
+                        "outcomes": [
+                            {"name": f"Casa {index}", "price": 2.0},
+                            {"name": "Draw", "price": 3.5},
+                            {"name": f"Ospite {index}", "price": 4.0},
+                        ],
+                    }],
+                }],
+            })
+        from odds_helpers import odds_api_match_outcome_candidates, calculate_manual_accumulator
+        rows = odds_api_match_outcome_candidates(events)
+        self.assertEqual(len(rows), 9)
+        legs = [next(row for row in rows if row["ID partita"].startswith(f"2026-12-{9+i:02d}|") and row["Selezione"].startswith("1 —")) for i in range(3)]
+        result = calculate_manual_accumulator(legs, 10.0)
+        self.assertEqual(result["Numero eventi"], 3)
+        self.assertEqual(result["Quota complessiva"], 8.0)
+        self.assertEqual(result["Vincita lorda potenziale"], 80.0)
+        self.assertEqual(result["Profitto netto potenziale"], 70.0)
+
+    def test_manual_accumulator_rejects_duplicate_match_or_mixed_bookmakers(self):
+        from odds_helpers import calculate_manual_accumulator
+        base = {"ID partita": "match-1", "Bookmaker": "Book A", "Quota": 2.0, "Probabilità implicita stimata %": 40.0}
+        self.assertIsNone(calculate_manual_accumulator([base, dict(base)], 10.0))
+        other = {"ID partita": "match-2", "Bookmaker": "Book B", "Quota": 2.0, "Probabilità implicita stimata %": 40.0}
+        self.assertIsNone(calculate_manual_accumulator([base, other], 10.0))
+
+
 if __name__ == "__main__":
     unittest.main()
 
