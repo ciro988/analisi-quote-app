@@ -761,19 +761,50 @@ def resolve_league(
                 params["countryName"] = country
             res = hl_get("/leagues", json.dumps(params), hl_api_key, rapid_key, sync_tick)
             rows = extract_rows(res)
-            item = rows[0] if rows else {}
-            if isinstance(item, dict) and item.get("id"):
+            ln_norm, cn_norm = norm_text(league_name), norm_text(country)
+            ranked = []
+            for item in rows:
+                if not isinstance(item, dict) or not item.get("id"):
+                    continue
+                nm = norm_text(str(item.get("name") or item.get("leagueName") or ""))
+                cn = norm_text(str(item.get("country") or item.get("countryName") or ""))
+                score = 100 if nm == ln_norm else 50 if ln_norm and (ln_norm in nm or nm in ln_norm) else 0
+                if cn_norm and cn == cn_norm:
+                    score += 30
+                if score:
+                    ranked.append((score, item))
+            if ranked:
+                item = max(ranked, key=lambda x: x[0])[1]
                 return {
                     "id": item.get("id"),
                     "slug": default_slug,
                     "name": str(item.get("name") or league_name),
+                    "country": str(item.get("country") or country),
+                    "season": active_yr,
+                    "season_label": season_lbl,
+                    "season_start_iso": season_start_iso,
+                }
+        except Exception as exc:
+            _record_diag(f"Highlightly risoluzione lega {league_name}: {exc}")
+
+    # API-Football fallback: unlike odds-provider slugs, this resolves the real
+    # competition ID required by /standings and /players.
+    if API_FOOTBALL_KEY:
+        try:
+            resolved_id = api_football_resolve_league(country, league_name, active_yr, API_FOOTBALL_KEY)
+            if resolved_id:
+                return {
+                    "id": resolved_id,
+                    "slug": default_slug,
+                    "name": league_name,
                     "country": country,
                     "season": active_yr,
                     "season_label": season_lbl,
                     "season_start_iso": season_start_iso,
                 }
-        except Exception:
-            pass
+            _record_diag(f"API-Football: nessun ID lega trovato per {league_name}, {country}, stagione {active_yr}.")
+        except Exception as exc:
+            _record_diag(f"API-Football risoluzione lega {league_name}: {exc}")
 
     return fallback
 
@@ -1668,13 +1699,20 @@ def load_standings_sportapi(
     if computed:
         return computed, target_lbl, f"Calcolata da match conclusi ({target_lbl})"
 
+    # Upcoming fixtures identify participants, not a league table. Never turn
+    # an unplayed schedule into a fake all-zero standings table.
+    if not played_fb_only:
+        return [], target_lbl, "Classifica non disponibile: nessuna fonte ha restituito dati"
+
     try:
         fb_teams = json.loads(fallback_teams_json) if fallback_teams_json else []
     except Exception:
         fb_teams = []
     teams_pairs = [(str(x[0]), str(x[1])) for x in fb_teams if isinstance(x, (list, tuple)) and len(x) >= 2]
     if teams_pairs:
-        return build_standings_from_teams_and_matches(teams_pairs, played_fb_only), target_lbl, f"Squadre da match ({target_lbl})"
+        computed_from_results = build_standings_from_teams_and_matches(teams_pairs, played_fb_only)
+        if computed_from_results:
+            return computed_from_results, target_lbl, f"Classifica parziale calcolata da risultati ({target_lbl})"
 
     return [], target_lbl, "Non disponibile"
 
