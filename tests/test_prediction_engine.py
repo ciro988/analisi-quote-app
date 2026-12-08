@@ -49,9 +49,6 @@ class PredictionEngineTests(unittest.TestCase):
         self.assertLessEqual(len(rows), 4)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
 
 class OddsHelperTests(unittest.TestCase):
     def setUp(self):
@@ -122,8 +119,11 @@ class OddsHelperTests(unittest.TestCase):
         result = self.accumulator_fn(rows, 10.0, max_legs=4)
         self.assertIsNotNone(result)
         self.assertEqual(result["Numero partite"], 4)
-        self.assertAlmostEqual(result["Ritorno lordo teorico"], 10.0 * result["Quota complessiva equa"], places=2)
+        self.assertEqual(result["Ritorno lordo teorico"], round(10.0 * result["Quota complessiva equa"], 2))
 
+
+if __name__ == "__main__":
+    unittest.main()
 
 if __name__ == "__main__":
     unittest.main()
