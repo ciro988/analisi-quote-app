@@ -127,15 +127,16 @@ def build_double_chance_accumulator(
         for leg in legs:
             combined_odds *= float(leg["Quota"])
             combined_probability *= float(leg["Probabilità implicita stimata %"]) / 100.0
+        displayed_odds = round(combined_odds, 2)
         options.append({
             "Bookmaker": source,
             "Selezioni": legs,
             "Numero partite": len(legs),
-            "Quota complessiva equa": round(combined_odds, 2),
+            "Quota complessiva equa": displayed_odds,
             "Probabilità indicativa %": round(combined_probability * 100.0, 2),
             "Puntata": round(float(stake), 2),
-            "Ritorno lordo teorico": round(float(stake) * combined_odds, 2),
-            "Profitto netto teorico": round(float(stake) * (combined_odds - 1.0), 2),
+            "Ritorno lordo teorico": round(float(stake) * displayed_odds, 2),
+            "Profitto netto teorico": round(float(stake) * (displayed_odds - 1.0), 2),
         })
     if not options:
         return None
