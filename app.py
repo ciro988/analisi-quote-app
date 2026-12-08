@@ -636,6 +636,8 @@ def build_standings_from_teams_and_matches(teams_in_matches: List[Tuple[str, str
 
 
 def normalize_standings_df_rows(df: pd.DataFrame) -> List[Dict[str, Any]]:
+    if not isinstance(df, pd.DataFrame) or df.empty:
+        return []
     rows: List[Dict[str, Any]] = []
     for _, r in df.iterrows():
         sq = str(r.get("Squadra") or "").strip()
@@ -709,6 +711,8 @@ def load_standings_hl(
                         continue
                     tot_pg_sum = 0
                     for r in g_list:
+                        if not isinstance(r, dict):
+                            continue
                         tot = r.get("total") if isinstance(r.get("total"), dict) else r
                         tot_pg_sum += int(to_num(tot.get("games") or tot.get("played") or r.get("played")))
                     rank_key = (len(g_list), tot_pg_sum)
@@ -1472,20 +1476,36 @@ for m in all_matches:
     if an_m:
         teams_pairs_all.append([an_m, aid_m])
 
-raw_standings_rows, standings_season, standings_source = load_standings_hl(
-    lg_id,
-    lg_seasons,
-    HIGHLIGHTLY_API_KEY,
-    RAPIDAPI_KEY,
-    fallback_matches_json=played_fb_json,
-    fallback_teams_json=json.dumps(teams_pairs_all[:80], default=str),
-)
+# Inizializzazione sicura di classifica, stagione e fonte prima di qualsiasi blocco
+standings_rows: List[Dict[str, Any]] = []
+standings_season: int = int(lg_season)
+standings_source: str = "Non disponibile"
 
-# Se l'utente ha salvato o modificato una classifica aggiornata per questo campionato, la usiamo subito
+try:
+    loaded_rows, loaded_season, loaded_source = load_standings_hl(
+        lg_id,
+        lg_seasons,
+        HIGHLIGHTLY_API_KEY,
+        RAPIDAPI_KEY,
+        fallback_matches_json=played_fb_json,
+        fallback_teams_json=json.dumps(teams_pairs_all[:80], default=str),
+    )
+    if isinstance(loaded_rows, list):
+        standings_rows = loaded_rows
+    standings_season = int(loaded_season or lg_season)
+    standings_source = str(loaded_source or "Non disponibile")
+except Exception:
+    standings_rows = []
+    standings_source = "Non disponibile"
+
 custom_stand_key = f"qr_custom_standings_{sel_comp}"
-if custom_stand_key in st.session_state and st.session_state[custom_stand_key]:
-    standings_rows = st.session_state[custom_stand_key]
-    standings_source = "Classifica Aggiornata Manuale/Salvata"
+try:
+    saved_custom = st.session_state.get(custom_stand_key)
+    if isinstance(saved_custom, list) and saved_custom:
+        standings_rows = saved_custom
+        standings_source = "Classifica Aggiornata Manuale/Salvata"
+except Exception:
+    pass
 
 today_iso = datetime.now(ROME_TZ).date().isoformat()
 upcoming = sorted(
@@ -1527,8 +1547,9 @@ a_prev, a_logs, a_squad = get_previous_matches_and_player_logs(
     aid, an, lg_info.get("name") or t_league, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY, fallback_matches_json=played_fb_json
 )
 
-h_stand = next((r for r in standings_rows if team_matches_filter(r.get("Squadra") or "", "", hn, hid)), {})
-a_stand = next((r for r in standings_rows if team_matches_filter(r.get("Squadra") or "", "", an, aid)), {})
+safe_standings: List[Dict[str, Any]] = standings_rows if isinstance(standings_rows, list) else []
+h_stand = next((r for r in safe_standings if isinstance(r, dict) and team_matches_filter(r.get("Squadra") or "", "", hn, hid)), {})
+a_stand = next((r for r in safe_standings if isinstance(r, dict) and team_matches_filter(r.get("Squadra") or "", "", an, aid)), {})
 
 # ==============================================================================
 # RISULTATO PRONOSTICO IA PER L'EVENTO SELEZIONATO NEL MENÙ A TENDINA
@@ -1586,8 +1607,8 @@ st.markdown(
     f'<div class="qr-box"><div class="qr-box-title">🏆 Classifica Aggiornata — {lg_info.get("name")} (Stagione {standings_season} · Fonte: {standings_source})</div>',
     unsafe_allow_html=True,
 )
-if standings_rows:
-    df_st = pd.DataFrame(standings_rows)
+if safe_standings:
+    df_st = pd.DataFrame(safe_standings)
     edited_df = st.data_editor(
         df_st,
         use_container_width=True,
