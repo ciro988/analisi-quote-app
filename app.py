@@ -224,6 +224,31 @@ st.markdown(
             div[data-testid="stRadio"] label { padding: .38rem .55rem; font-size: .82rem; }
         }
 
+        /* WINPULSE sportsbook interface refresh */
+        :root { color-scheme: dark; }
+        .stApp { background:radial-gradient(ellipse at 50% -20%,#16304b 0%,#071321 48%,#050b14 100%) !important;color:#e7f0fa !important; }
+        [data-testid="stHeader"] { background:rgba(5,13,24,.94)!important; }
+        [data-testid="stSidebar"] { background:#091625!important;border-right:1px solid #20354b!important; }
+        [data-testid="stSidebar"] * { color:#dce8f5!important; }
+        .block-container { max-width:1600px!important;padding-top:.7rem!important;padding-bottom:3rem!important; }
+        .qr-banner { background:linear-gradient(110deg,rgba(3,12,24,.97),rgba(7,40,58,.92)),url("https://images.unsplash.com/photo-1522778119026-d647f0596c20?auto=format&fit=crop&w=1800&q=80") center/cover!important;border:1px solid #1d5260!important;border-radius:17px!important;box-shadow:0 16px 44px #0008!important;padding:24px!important; }
+        .qr-box,div[data-testid="stVerticalBlockBorderWrapper"] { background:linear-gradient(145deg,#101f31,#0b1726)!important;border:1px solid #263d54!important;border-radius:15px!important;box-shadow:0 10px 28px #0004!important;color:#e5edf7!important; }
+        .qr-box-title { color:#f3f8ff!important;font-size:1.04rem!important;letter-spacing:.02em!important;text-transform:uppercase; }
+        h1,h2,h3,h4 { color:#f5f9ff!important;letter-spacing:-.025em!important; }
+        div[data-testid="stSelectbox"] label,div[data-testid="stTextInput"] label,div[data-testid="stNumberInput"] label { color:#9fb5cb!important;font-size:.78rem!important;font-weight:800!important;text-transform:uppercase;letter-spacing:.055em; }
+        div[data-testid="stSelectbox"] > div > div,div[data-testid="stTextInput"] input,div[data-testid="stNumberInput"] input { background:#071321!important;color:#f1f7ff!important;border:1px solid #35516c!important;border-radius:10px!important;min-height:46px!important; }
+        div[data-testid="stRadio"] > div { gap:.45rem!important;flex-wrap:wrap!important; }
+        div[data-testid="stRadio"] label { background:#14283d!important;border:1px solid #304a63!important;border-radius:9px!important;padding:.55rem .85rem!important;color:#c7d7e7!important;font-weight:800!important; }
+        div[data-testid="stRadio"] label:has(input:checked) { background:linear-gradient(120deg,#00a887,#35d6a5)!important;border-color:#35d6a5!important;color:#031b18!important; }
+        .stButton>button { background:linear-gradient(110deg,#00a887,#24c99a)!important;color:#031b18!important;border:1px solid #35d6a5!important;border-radius:10px!important;min-height:45px!important;font-weight:900!important;box-shadow:0 5px 16px #00a88733!important; }
+        .stButton>button:hover { background:#49e0b1!important;transform:translateY(-1px); }
+        div[data-testid="stMetric"] { background:linear-gradient(145deg,#14283d,#0b1929)!important;border:1px solid #2a4961!important;border-radius:12px!important;padding:13px!important; }
+        div[data-testid="stMetric"] label { color:#8fa9c1!important;font-weight:800!important; }
+        div[data-testid="stMetric"] [data-testid="stMetricValue"] { color:#5ee6b8!important;font-weight:900!important; }
+        [data-testid="stDataFrame"],[data-testid="stTable"] { border:1px solid #2a435a!important;border-radius:12px!important;overflow:hidden; }
+        [data-testid="stExpander"] { background:#0d1b2b!important;border:1px solid #294158!important;border-radius:12px!important; }
+        .qr-status-pill { background:#092e2c!important;border:1px solid #167b69!important;color:#6ee7bd!important; }
+        @media(max-width:700px){.block-container{padding-left:.65rem!important;padding-right:.65rem!important}.qr-banner{padding:16px!important}.wp-visuals{display:none!important}div[data-testid="stRadio"] label{padding:.42rem .55rem!important;font-size:.78rem!important}}
     </style>
     """,
     unsafe_allow_html=True,
@@ -2737,7 +2762,11 @@ st.markdown(
 st.markdown('<div class="qr-box"><div class="qr-box-title">🎛️ Campionato, Partita & Menù Evento Voce per Voce</div>', unsafe_allow_html=True)
 c1, c2, c3 = st.columns([1.2, 2.0, 2.4])
 with c1:
-    sel_comp = st.selectbox("Campionato / Coppa Europea", options=[x[0] for x in COMPETITIONS], index=0, key="sb_comp")
+    sel_comp = st.selectbox("Campionato / Coppa Europea", options=[x[0] for x in COMPETITIONS], index=None, placeholder="Seleziona un campionato…", key="sb_comp")
+
+if not sel_comp:
+    st.info("Seleziona un campionato per caricare partite, quote e statistiche.")
+    st.stop()
 
 sync_tick_val = int(st.session_state.get("qr_sync_tick", 0))
 _, t_country, t_league, default_slug, odds_key = next(x for x in COMPETITIONS if x[0] == sel_comp)
@@ -2853,12 +2882,16 @@ m_map = {
 }
 
 with c2:
-    chosen_key = st.selectbox("Partita in programma", options=list(m_map.keys()), key="sb_match")
+    chosen_key = st.selectbox("Partita in programma", options=list(m_map.keys()), index=None, placeholder="Seleziona una partita…", key="sb_match")
 
 with c3:
-    selected_menu_item = st.selectbox("Menù Eventi & Mercati (voce per voce)", options=ALL_MENU_ITEMS, index=0, format_func=market_menu_label, key="sb_menu_item")
+    selected_menu_item = st.selectbox("Mercato da analizzare", options=ALL_MENU_ITEMS, index=None, placeholder="Seleziona un mercato…", format_func=market_menu_label, key="sb_menu_item")
 
 st.markdown("</div>", unsafe_allow_html=True)
+
+if not chosen_key or not selected_menu_item:
+    st.info("Seleziona una partita e un mercato per aprire il pannello di analisi.")
+    st.stop()
 
 hn, hid, an, aid, m_date = m_map[chosen_key]
 selected_match_data = next(
@@ -3005,7 +3038,7 @@ st.markdown('<div class="qr-box"><div class="qr-box-title">📊 Centro Analisi �
 selected_section = st.radio(
     "Modulo di analisi",
     options=STAT_SECTIONS,
-    index=3,
+    index=None,
     key="sb_stat_section",
     horizontal=True,
     label_visibility="collapsed",
