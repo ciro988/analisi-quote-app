@@ -15,7 +15,7 @@ import requests
 import streamlit as st
 from groq import Groq
 from prediction_engine import market_recommendation, shortlist_matches
-from odds_helpers_v2 import odds_api_double_chance_candidates, build_double_chance_accumulator, odds_api_match_outcome_candidates, calculate_manual_accumulator
+from odds_helpers_v2 import odds_api_double_chance_candidates, build_double_chance_accumulator, odds_api_match_outcome_candidates, calculate_manual_accumulator, odds_api_ai_candidates, generate_targeted_accumulator
 
 # ==============================================================================
 # 1. CONFIGURAZIONE PAGINA & STILE QUOTARADAR
@@ -436,6 +436,7 @@ STAT_SECTIONS: List[str] = [
     "Statistiche Squadre Casa/Trasferta",
     "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri",
     "Analisi Giocatori della Partita: Tiri & Cartellini",
+    "Generatore Pronostici IA",
     "Generatore Scommessa",
 ]
 
@@ -3250,6 +3251,106 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
 
     with st.expander("📚 Come leggere i dati giocatore", expanded=False):
         st.markdown("- **PG / Minuti:** presenze e minuti effettivi registrati dal provider.\n- **Tiri/90 e Gol/90:** frequenze normalizzate sui minuti giocati, non probabilità di segnare o tirare.\n- **Falli e cartellini:** dipendono dalla copertura statistica della competizione.\n- **N/D o colonne assenti:** dato non fornito dal provider per quella competizione/stagione.")
+
+elif selected_section == "Generatore Pronostici IA":
+    st.subheader("🤖 Generatore Pronostici IA")
+    st.caption("L'IA valuta le partite future e costruisce una proposta usando esclusivamente quote realmente restituite dai provider.")
+    g1, g2 = st.columns(2)
+    with g1:
+        ai_stake = st.number_input("Importo da simulare (€)", min_value=1.0, max_value=1000.0, value=10.0, step=1.0, key="qr_ai_stake")
+        ai_target = st.number_input("Obiettivo economico (€)", min_value=1.0, max_value=100000.0, value=100.0, step=5.0, key="qr_ai_target")
+    with g2:
+        ai_target_type = st.selectbox("L'obiettivo indica", ["Profitto netto", "Vincita lorda"], key="qr_ai_target_type")
+        ai_risk_mode = st.selectbox("Profilo di ricerca", ["Prudente", "Bilanciata", "Ambiziosa"], index=1, key="qr_ai_risk_mode")
+    ai_max_legs = st.select_slider("Numero massimo di eventi", options=[2, 3, 4], value=4, key="qr_ai_max_legs")
+    st.caption("Prudente privilegia probabilità più alte; Bilanciata cerca un compromesso; Ambiziosa accetta quote più elevate. Nessuna modalità rende sicura una schedina.")
+    st.info("La ricerca copre le competizioni per cui è configurato un codice quote The Odds API. Al momento i mercati richiesti sono 1X2 e Totali Over/Under; altri mercati saranno inclusi solo quando il provider li fornirà realmente.")
+    if st.button("🔎 Analizza campionati e genera proposta", key="qr_ai_generate", use_container_width=True):
+        all_ai_candidates = []
+        checked_competitions = []
+        api_competitions = [(row[0], row[4]) for row in COMPETITIONS if len(row) > 4 and row[4]]
+        with st.spinner("Analisi delle competizioni e delle quote disponibili..."):
+            for competition_name, sport_key in api_competitions:
+                league_events = load_odds_api(sport_key, ODDS_API_KEY, 0)
+                if league_events:
+                    checked_competitions.append(competition_name)
+                    all_ai_candidates.extend(odds_api_ai_candidates(league_events, competition_name))
+            ai_result = generate_targeted_accumulator(
+                all_ai_candidates, float(ai_stake), float(ai_target),
+                target_type=ai_target_type, risk_mode=ai_risk_mode,
+                max_legs=int(ai_max_legs),
+            )
+        st.session_state["qr_ai_generation"] = {
+            "result": ai_result,
+            "candidate_count": len(all_ai_candidates),
+            "competitions": checked_competitions,
+            "stake": float(ai_stake),
+            "target": float(ai_target),
+            "target_type": ai_target_type,
+            "risk_mode": ai_risk_mode,
+        }
+        if ai_result and GROQ_API_KEY:
+            prompt_rows = [
+                {
+                    "campionato": row.get("Campionato"), "data": row.get("Data"),
+                    "partita": row.get("Partita"), "mercato": row.get("Mercato"),
+                    "selezione": row.get("Selezione"), "quota": row.get("Quota"),
+                    "probabilita_implicita_stimata_percento": row.get("Probabilità implicita stimata %"),
+                }
+                for row in ai_result["Selezioni"]
+            ]
+            ai_prompt = (
+                "Analizza ESCLUSIVAMENTE i dati JSON forniti. Non aggiungere partite, quote, statistiche o probabilità. "
+                "Spiega in italiano, in modo breve e concreto, i mercati scelti e i limiti dei dati. "
+                "Distingui chiaramente probabilità implicita delle quote da probabilità reale. "
+                "Non definire la schedina sicura e non promettere vincite. "
+                f"Obiettivo richiesto: {ai_target_type} di {ai_target:.2f} euro con puntata simulata {ai_stake:.2f} euro. "
+                f"Selezioni verificate: {json.dumps(prompt_rows, ensure_ascii=False)}"
+            )
+            with st.spinner("L'IA sta preparando la motivazione statistica..."):
+                st.session_state["qr_ai_generation"]["explanation"] = ask_groq_on_selected_event(ai_prompt, GROQ_API_KEY)
+    ai_saved = st.session_state.get("qr_ai_generation")
+    if ai_saved:
+        st.caption(
+            f"Competizioni con eventi restituiti: {', '.join(ai_saved.get('competitions') or []) or 'nessuna'} · "
+            f"selezioni/mercati candidati verificati: {ai_saved.get('candidate_count', 0)}"
+        )
+        ai_result = ai_saved.get("result")
+        if not ai_result:
+            st.warning("Non è stata trovata una combinazione che raggiunga l'obiettivo con le quote disponibili e i limiti impostati. Prova a ridurre l'obiettivo o ripetere la ricerca più tardi. Non verrà inventata una schedina.")
+        else:
+            st.markdown("**🧾 Proposta di schedina generata**")
+            st.dataframe(pd.DataFrame([
+                {
+                    "Campionato": row.get("Campionato", "N/D"),
+                    "Data": row.get("Data", "N/D"),
+                    "Partita": row.get("Partita", "N/D"),
+                    "Mercato": row.get("Mercato", "N/D"),
+                    "Selezione": row.get("Selezione", "N/D"),
+                    "Quota": f"{float(row.get('Quota', 0)):.2f}",
+                    "Prob. implicita %": row.get("Probabilità implicita stimata %", "N/D"),
+                }
+                for row in ai_result["Selezioni"]
+            ]), width="stretch", hide_index=True)
+            q1, q2, q3 = st.columns(3)
+            q1.metric("Quota complessiva", f"{ai_result['Quota complessiva']:.2f}")
+            q2.metric("Vincita lorda potenziale", f"€ {ai_result['Vincita lorda potenziale']:.2f}")
+            q3.metric("Profitto netto potenziale", f"€ {ai_result['Profitto netto potenziale']:.2f}")
+            q4, q5 = st.columns(2)
+            q4.metric("Probabilità indicativa", f"{ai_result['Probabilità indicativa %']:.3f}%")
+            q5.metric("Eventi selezionati", ai_result["Numero eventi"])
+            st.caption(
+                f"Puntata simulata: € {ai_result['Puntata']:.2f} · Bookmaker di riferimento: {ai_result['Bookmaker']} · "
+                f"Obiettivo richiesto: {ai_saved['target_type']} € {ai_saved['target']:.2f}."
+            )
+            if ai_saved.get("explanation"):
+                st.markdown("**🧠 Motivazione dell'IA**")
+                st.write(ai_saved["explanation"])
+            elif not GROQ_API_KEY:
+                st.warning("Motivazione IA non disponibile: la chiave Groq non è configurata. La combinazione è stata calcolata sui dati quote verificati.")
+            st.warning("Simulazione teorica, non una giocata reale. Le probabilità sono derivate dalle quote e moltiplicate tra eventi; non sono probabilità certe e possono non considerare correlazioni, variazioni delle quote o dati incompleti.")
+    else:
+        st.info("Imposta puntata e obiettivo, poi avvia l'analisi. La ricerca usa solo competizioni e mercati effettivamente coperti dalle quote disponibili.")
 
 elif selected_section == "Generatore Scommessa":
     st.subheader("🧮 Generatore schedina multipla")
