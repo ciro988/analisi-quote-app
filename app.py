@@ -2947,6 +2947,22 @@ selected_match_data = next(
 )
 selected_fixture_id = int(to_num(selected_match_data.get("_api_football_fixture_id"))) if selected_match_data else 0
 
+# Scheda evento in evidenza: riepilogo visuale, senza simulare stati live non verificati.
+st.markdown(
+    f"""
+    <div class="wp-match-hero">
+        <div class="wp-match-kicker">⚽ EVENTO SELEZIONATO · {lg_info.get("name") or t_league}</div>
+        <div class="wp-match-teams">
+            <div class="wp-match-team"><span class="wp-team-side">CASA</span><strong>{hn}</strong></div>
+            <div class="wp-match-versus">VS</div>
+            <div class="wp-match-team wp-match-away"><span class="wp-team-side">TRASFERTA</span><strong>{an}</strong></div>
+        </div>
+        <div class="wp-match-meta">📅 {m_date or "Data non disponibile"} <span>·</span> 🎯 {market_menu_label(selected_menu_item)}</div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
 h_prev, h_logs, h_squad, h_venue = get_team_full_sportapi_data(
     hid, hn, lg_id, lg_info.get("name") or t_league, lg_season, lg_season_start_iso,
     SPORTAPI_KEY, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY, fallback_matches_json=played_fb_json, sync_tick=0, skip_sportapi=skip_sa,
