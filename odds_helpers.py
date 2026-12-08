@@ -145,9 +145,80 @@ def build_double_chance_accumulator(
     return options[0]
 
 
-def odds_api_match_outcome_candidates(events: List[Dict[str, Any]], start_date: str = "", after_time: str = "") -> List[Dict[str, Any]]:
-    """Restituisce esiti 1X2 con quote reali del bookmaker, senza inventare prezzi."""
-    from datetime import datetime
+
+def _market_candidate_groups(market: Dict[str, Any], home: str, away: str):
+    """Normalizza gli esiti di un mercato mantenendo solo quote realmente fornite."""
+    key = str(market.get("key") or "").lower()
+    outcomes = market.get("outcomes") or []
+    groups: Dict[str, List[Dict[str, Any]]] = {}
+
+    def add(group_name: str, selection: str, odd: Any):
+        try:
+            price = float(odd)
+        except (TypeError, ValueError):
+            return
+        if price > 1.01:
+            groups.setdefault(group_name, []).append({"selection": selection, "odd": price})
+
+    if key in {"h2h", "h2h_3_way"}:
+        for item in outcomes:
+            name = str(item.get("name") or "").strip()
+            normalized = _norm(name)
+            if normalized == _norm(home):
+                selection = f"1 — {home}"
+            elif normalized == _norm(away):
+                selection = f"2 — {away}"
+            elif normalized in {"draw", "tie", "pareggio"}:
+                selection = "X — Pareggio"
+            else:
+                selection = name
+            add("Esito finale 1X2", selection, item.get("price"))
+    elif key in {"totals", "alternate_totals"}:
+        for item in outcomes:
+            side = str(item.get("name") or "").lower()
+            try:
+                line = float(item.get("point"))
+            except (TypeError, ValueError):
+                continue
+            if side in {"over", "under"}:
+                add(f"Totale gol {line:g}", f"{'Over' if side == 'over' else 'Under'} {line:g} gol", item.get("price"))
+    elif key in {"spreads", "alternate_spreads"}:
+        for item in outcomes:
+            name = str(item.get("name") or "").strip()
+            try:
+                point = float(item.get("point"))
+            except (TypeError, ValueError):
+                continue
+            add(f"Handicap {abs(point):g}", f"{name} ({point:+g})", item.get("price"))
+    elif key in {"btts", "btts_h1"}:
+        label = "Entrambe le squadre segnano" if key == "btts" else "Entrambe segnano 1° tempo"
+        for item in outcomes:
+            side = str(item.get("name") or "").strip().lower()
+            selection = "Gol (Sì)" if side in {"yes", "si", "sì"} else ("Gol (No)" if side == "no" else str(item.get("name") or ""))
+            add(label, selection, item.get("price"))
+    elif key == "draw_no_bet":
+        for item in outcomes:
+            add("Esito senza pareggio", str(item.get("name") or "").strip(), item.get("price"))
+    elif key in {"double_chance", "double_chance_h1"}:
+        label = "Doppia Chance" if key == "double_chance" else "Doppia Chance 1° tempo"
+        for item in outcomes:
+            add(label, str(item.get("name") or "").strip(), item.get("price"))
+    elif key in {"team_totals", "alternate_team_totals"}:
+        for item in outcomes:
+            side = str(item.get("name") or "").lower()
+            team = str(item.get("description") or item.get("team") or item.get("participant") or "").strip()
+            try:
+                line = float(item.get("point"))
+            except (TypeError, ValueError):
+                continue
+            if side in {"over", "under"}:
+                add(f"Totale squadra {team} {line:g}".strip(), f"{'Over' if side == 'over' else 'Under'} {line:g} — {team}".strip(), item.get("price"))
+    return groups
+
+
+def _extract_odds_candidates(events: List[Dict[str, Any]], league_name: str = "", start_date: str = "",
+                             after_time: str = "", future_only: bool = False) -> List[Dict[str, Any]]:
+    from datetime import datetime, timezone
     rows: List[Dict[str, Any]] = []
     for event in events or []:
         if not isinstance(event, dict):
@@ -158,6 +229,12 @@ def odds_api_match_outcome_candidates(events: List[Dict[str, Any]], start_date: 
         event_date = commence[:10]
         if not home or not away or not event_date or (start_date and event_date < start_date):
             continue
+        if future_only:
+            try:
+                if datetime.fromisoformat(commence.replace("Z", "+00:00")) <= datetime.now(timezone.utc):
+                    continue
+            except ValueError:
+                continue
         if after_time:
             try:
                 kickoff = datetime.fromisoformat(commence.replace("Z", "+00:00"))
@@ -166,41 +243,35 @@ def odds_api_match_outcome_candidates(events: List[Dict[str, Any]], start_date: 
                     continue
             except ValueError:
                 continue
-        home_key, away_key = _norm(home), _norm(away)
+        match_id = f"{event_date}|{home}|{away}"
         for bookmaker in event.get("bookmakers") or []:
             book = str(bookmaker.get("title") or bookmaker.get("key") or "").strip()
             for market in bookmaker.get("markets") or []:
-                if str(market.get("key") or "").lower() != "h2h":
-                    continue
-                found: Dict[str, float] = {}
-                for outcome in market.get("outcomes") or []:
-                    name = str(outcome.get("name") or "").strip()
-                    try:
-                        price = float(outcome.get("price"))
-                    except (TypeError, ValueError):
+                for market_label, group in _market_candidate_groups(market, home, away).items():
+                    if len(group) < 2:
                         continue
-                    if price <= 1.0:
+                    inverse = [1.0 / item["odd"] for item in group]
+                    total = sum(inverse)
+                    if total <= 0:
                         continue
-                    key = _norm(name)
-                    if key == home_key:
-                        found["1"] = price
-                    elif key == away_key:
-                        found["2"] = price
-                    elif key in {"draw", "tie", "pareggio"}:
-                        found["X"] = price
-                if set(found) != {"1", "X", "2"}:
-                    continue
-                implied = {key: 1.0 / value for key, value in found.items()}
-                total = sum(implied.values())
-                match = f"{home} vs {away}"
-                for key, label in (("1", f"1 — {home}"), ("X", "X — Pareggio"), ("2", f"2 — {away}")):
-                    rows.append({
-                        "ID partita": f"{event_date}|{home}|{away}", "Data": event_date,
-                        "Partita": match, "Bookmaker": book, "Mercato": "Esito finale 1X2",
-                        "Selezione": label, "Quota": round(found[key], 2),
-                        "Probabilità implicita stimata %": round(implied[key] / total * 100.0, 2),
-                    })
+                    for item, raw_prob in zip(group, inverse):
+                        row = {
+                            "ID partita": match_id, "ID evento": str(event.get("id") or ""),
+                            "Data": event_date, "Partita": f"{home} vs {away}",
+                            "Bookmaker": book, "Mercato": market_label,
+                            "Selezione": item["selection"], "Quota": round(item["odd"], 2),
+                            "Probabilità implicita stimata %": round(raw_prob / total * 100.0, 2),
+                        }
+                        if league_name:
+                            row["Campionato"] = league_name
+                        rows.append(row)
     return rows
+
+
+def odds_api_match_outcome_candidates(events: List[Dict[str, Any]], start_date: str = "", after_time: str = "") -> List[Dict[str, Any]]:
+    """Esiti per schedina: solo mercati e quote reali restituiti da The Odds API."""
+    return _extract_odds_candidates(events, start_date=start_date, after_time=after_time)
+
 
 
 def calculate_manual_accumulator(legs: List[Dict[str, Any]], stake: float) -> Dict[str, Any] | None:
@@ -240,65 +311,9 @@ __all__ = [
 ]
 
 def odds_api_ai_candidates(events: List[Dict[str, Any]], league_name: str = "") -> List[Dict[str, Any]]:
-    """Extract only real h2h and totals selections returned by The Odds API."""
-    rows: List[Dict[str, Any]] = []
-    from datetime import datetime, timezone
-    for event in events or []:
-        if not isinstance(event, dict):
-            continue
-        home, away = str(event.get("home_team") or "").strip(), str(event.get("away_team") or "").strip()
-        commence = str(event.get("commence_time") or "")
-        if not home or not away or not commence:
-            continue
-        try:
-            if datetime.fromisoformat(commence.replace("Z", "+00:00")) <= datetime.now(timezone.utc):
-                continue
-        except ValueError:
-            continue
-        for bookmaker in event.get("bookmakers") or []:
-            book = str(bookmaker.get("title") or bookmaker.get("key") or "").strip()
-            for market in bookmaker.get("markets") or []:
-                key = str(market.get("key") or "").lower()
-                groups: Dict[str, List[Dict[str, Any]]] = {}
-                if key == "h2h":
-                    group = []
-                    for outcome in market.get("outcomes") or []:
-                        name = str(outcome.get("name") or "").strip()
-                        try:
-                            odd = float(outcome.get("price"))
-                        except (TypeError, ValueError):
-                            continue
-                        if name and odd > 1.01:
-                            group.append({"name": name, "odd": odd})
-                    if len(group) >= 2:
-                        groups["Esito finale 1X2"] = group
-                elif key == "totals":
-                    for outcome in market.get("outcomes") or []:
-                        name = str(outcome.get("name") or "").strip()
-                        try:
-                            odd, line = float(outcome.get("price")), float(outcome.get("point"))
-                        except (TypeError, ValueError):
-                            continue
-                        if odd > 1.01 and name.lower() in {"over", "under"}:
-                            groups.setdefault(f"Totale gol {line:g}", []).append({"name": f"{name} {line:g}", "odd": odd})
-                else:
-                    continue
-                for market_label, group in groups.items():
-                    if len(group) < 2:
-                        continue
-                    inverse = [1.0 / item["odd"] for item in group]
-                    total = sum(inverse)
-                    if total <= 0:
-                        continue
-                    for item, raw_prob in zip(group, inverse):
-                        rows.append({
-                            "Data": commence[:10], "Partita": f"{home} vs {away}",
-                            "Campionato": league_name or str(event.get("sport_title") or event.get("sport_key") or "Competizione"),
-                            "Bookmaker": book, "Mercato": market_label, "Selezione": item["name"],
-                            "Quota": round(item["odd"], 2),
-                            "Probabilità implicita stimata %": round(raw_prob / total * 100.0, 2),
-                        })
-    return rows
+    """Estrae selezioni future da tutti i mercati realmente presenti nella risposta API."""
+    return _extract_odds_candidates(events, league_name=league_name, future_only=True)
+
 
 
 def generate_targeted_accumulator(
