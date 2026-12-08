@@ -523,7 +523,16 @@ def football_charts_csv(league_code: str, resource: str, season_label: str = "",
         return []
     params = {"format": "csv"}
     if resource in ("table", "results") and season_label:
-        params["season"] = season_label
+        season_match = re.match(r"^(20\d{2})\s*[/\-]\s*(\d{2,4})$", str(season_label).strip())
+        if season_match:
+            start_year = int(season_match.group(1))
+            end_raw = season_match.group(2)
+            end_year = int(end_raw) if len(end_raw) == 4 else (start_year // 100) * 100 + int(end_raw)
+            if end_year < start_year:
+                end_year += 100
+            params["season"] = f"{start_year}-{end_year}"
+        else:
+            params["season"] = season_label
     headers = {"Accept": "text/csv"}
     if api_key:
         headers["Authorization"] = f"Bearer {api_key}"
