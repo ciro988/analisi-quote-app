@@ -340,13 +340,27 @@ STAT_SECTIONS: List[str] = [
     "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri",
 ]
 
+# Le competizioni senza chiave quote dedicata restano comunque consultabili tramite
+# API-Football (se il piano dell'utente copre la competizione).
 COMPETITIONS = [
     ("Serie A", "Italy", "Serie A", "serie-a", "soccer_italy_serie_a"),
+    ("Serie B", "Italy", "Serie B", "serie-b", ""),
     ("Premier League", "England", "Premier League", "premier-league", "soccer_epl"),
+    ("Championship", "England", "Championship", "championship", ""),
+    ("FA Cup", "England", "FA Cup", "fa-cup", ""),
     ("La Liga", "Spain", "La Liga", "la-liga", "soccer_spain_la_liga"),
+    ("Copa del Rey", "Spain", "Copa del Rey", "copa-del-rey", ""),
     ("Bundesliga", "Germany", "Bundesliga", "bundesliga", "soccer_germany_bundesliga"),
+    ("2. Bundesliga", "Germany", "2. Bundesliga", "2-bundesliga", ""),
+    ("DFB Pokal", "Germany", "DFB Pokal", "dfb-pokal", ""),
     ("Ligue 1", "France", "Ligue 1", "ligue-1", "soccer_france_ligue_one"),
-    ("Champions League", "Europe", "Champions League", "champions-league", "soccer_uefa_champs_league"),
+    ("Coupe de France", "France", "Coupe de France", "coupe-de-france", ""),
+    ("Eredivisie", "Netherlands", "Eredivisie", "eredivisie", ""),
+    ("Primeira Liga", "Portugal", "Primeira Liga", "primeira-liga", ""),
+    ("Champions League", "Europe", "UEFA Champions League", "champions-league", "soccer_uefa_champs_league"),
+    ("Europa League", "Europe", "UEFA Europa League", "europa-league", "soccer_uefa_europa_league"),
+    ("Conference League", "Europe", "UEFA Europa Conference League", "conference-league", "soccer_uefa_europa_conference_league"),
+    ("Coppa Italia", "Italy", "Coppa Italia", "coppa-italia", ""),
 ]
 
 
@@ -735,7 +749,7 @@ def _api_football_player_rows(team_name: str, league_name: str, country: str, se
         goals = stats.get("goals") or {}
         shots = stats.get("shots") or {}
         cards = stats.get("cards") or {}
-        fouls = stats.get(" fouls") or stats.get("fouls") or {}
+        fouls = stats.get("fouls") or {}
         tackles = stats.get("tackles") or {}
         duels = stats.get("duels") or {}
         penalty = stats.get("penalty") or {}
@@ -758,6 +772,38 @@ def _api_football_player_rows(team_name: str, league_name: str, country: str, se
         })
     out.sort(key=lambda x: (x["Minuti"], x["PG"], x["Gol"], x["Assist"]), reverse=True)
     return out
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def api_football_fixture_stats(fixture_id: int, api_key: str = "", cache_buster: int = 0) -> List[Dict[str, Any]]:
+    """Statistiche ufficiali della singola partita, inclusi tiri in porta."""
+    if not fixture_id or not api_key:
+        return []
+    payload = api_football_get("fixtures/statistics", json.dumps({"fixture": int(fixture_id)}), api_key, cache_buster)
+    out: List[Dict[str, Any]] = []
+    aliases = {
+        "Shots on Goal": "Tiri in porta",
+        "Total Shots": "Tiri totali",
+        "Shots off Goal": "Tiri fuori",
+        "Blocked Shots": "Tiri bloccati",
+        "Ball Possession": "Possesso %",
+        "Corner Kicks": "Calci d'angolo",
+        "Fouls": "Falli",
+        "Yellow Cards": "Ammonizioni",
+        "Red Cards": "Espulsioni",
+        "Offsides": "Fuorigioco",
+        "Goalkeeper Saves": "Parate",
+    }
+    for team_block in payload.get("response") or []:
+        team = (team_block.get("team") or {}).get("name") or "Squadra"
+        row: Dict[str, Any] = {"Squadra": team}
+        for stat in team_block.get("statistics") or []:
+            label = str(stat.get("type") or "")
+            if label in aliases:
+                value = stat.get("value")
+                row[aliases[label]] = value if value is not None else "N/D"
+        out.append(row)
+    return out
+
 
 def extract_rows(payload: Any) -> list:
     if isinstance(payload, list):
@@ -1118,6 +1164,8 @@ def load_matches_merged(
     skip_sportapi: bool = False,
     football_charts_key: str = "",
     football_charts_code: str = "",
+    api_football_key: str = "",
+    api_country: str = "",
 ) -> list[dict]:
     collected: dict[str, dict] = {}
     today_dt = datetime.now(ROME_TZ).date()
@@ -1209,23 +1257,83 @@ def load_matches_merged(
         for resource in ("fixtures", "results"):
             rows = football_charts_csv(football_charts_code, resource, season_label, football_charts_key, sync_tick)
             for row in rows:
-                home = str(row.get("home_team") or "").strip()
-                away = str(row.get("away_team") or "").strip()
-                match_date = str(row.get("match_date") or row.get("date") or row.get("kickoff_utc") or "")[:10]
+                # I nomi dei campi cambiano tra endpoint/versioni del provider:
+                # normalizziamo alias documentati senza trasformare dati mancanti in zeri.
+                home_raw = next((row.get(k) for k in ("home_team", "home", "team_home", "home_name", "localteam") if row.get(k) is not None), "")
+                away_raw = next((row.get(k) for k in ("away_team", "away", "team_away", "away_name", "visitorteam") if row.get(k) is not None), "")
+                home = str((home_raw.get("name") if isinstance(home_raw, dict) else home_raw) or "").strip()
+                away = str((away_raw.get("name") if isinstance(away_raw, dict) else away_raw) or "").strip()
+                date_raw = next((row.get(k) for k in ("match_date", "date", "kickoff_utc", "datetime", "start_time", "fixture_date") if row.get(k) is not None), "")
+                match_date = str(date_raw or "")[:10]
                 if not home or not away or not match_date or not is_in_current_season(match_date, season_start_iso):
                     continue
-                hg, ag = row.get("home_goals"), row.get("away_goals")
-                played = pd.notna(hg) and pd.notna(ag) and str(hg).strip() != "" and str(ag).strip() != ""
+                hg = next((row.get(k) for k in ("home_goals", "home_score", "goals_home", "score_home", "localteam_score") if row.get(k) is not None), None)
+                ag = next((row.get(k) for k in ("away_goals", "away_score", "goals_away", "score_away", "visitorteam_score") if row.get(k) is not None), None)
+                played = hg is not None and ag is not None and str(hg).strip() != "" and str(ag).strip() != ""
+                status_raw = str(row.get("status") or row.get("state") or "").strip()
+                if not status_raw and played:
+                    status_raw = "Conclusa"
                 fixture = {
-                    "id": f"fc_{resource}_{match_date}_{norm_text(home)}_{norm_text(away)}",
-                    "start_time": str(row.get("kickoff_utc") or row.get("match_date") or match_date),
-                    "home_team": {"name": home, "id": ""},
-                    "away_team": {"name": away, "id": ""},
+                    "id": str(row.get("id") or row.get("match_id") or f"fc_{resource}_{match_date}_{norm_text(home)}_{norm_text(away)}"),
+                    "start_time": str(date_raw or match_date),
+                    "home_team": {"name": home, "id": str((home_raw.get("id") if isinstance(home_raw, dict) else "") or "")},
+                    "away_team": {"name": away, "id": str((away_raw.get("id") if isinstance(away_raw, dict) else "") or "")},
                     "score": f"{int(float(hg))}-{int(float(ag))}" if played else "-",
-                    "status": "Conclusa" if played else str(row.get("status") or "Programmata"),
+                    "status": status_raw or "Programmata",
                     "_source": "Football Charts",
                 }
                 _add_if_current_season(fixture)
+
+    # API-Football fornisce fixture con ID ufficiale e risultati FT; è anche
+    # la base per interrogare le statistiche dettagliate della singola partita.
+    if api_football_key:
+        try:
+            api_league_id = api_football_resolve_league(api_country, league_name, season, api_football_key)
+            if api_league_id:
+                date_to = today_dt.isoformat()
+                first = api_football_get(
+                    "fixtures",
+                    json.dumps({"league": api_league_id, "season": int(season), "from": season_start_iso, "to": date_to, "page": 1}),
+                    api_football_key,
+                )
+                fixture_rows = list(first.get("response") or [])
+                pages = min(10, max(1, int(to_num((first.get("paging") or {}).get("total")))))
+                for page_no in range(2, pages + 1):
+                    page_payload = api_football_get(
+                        "fixtures",
+                        json.dumps({"league": api_league_id, "season": int(season), "from": season_start_iso, "to": date_to, "page": page_no}),
+                        api_football_key,
+                    )
+                    fixture_rows.extend(page_payload.get("response") or [])
+                for item in fixture_rows:
+                    fx = item.get("fixture") or {}
+                    teams = item.get("teams") or {}
+                    goals = item.get("goals") or {}
+                    home_obj, away_obj = teams.get("home") or {}, teams.get("away") or {}
+                    home, away = str(home_obj.get("name") or ""), str(away_obj.get("name") or "")
+                    date_raw = str(fx.get("date") or "")
+                    if not home or not away or not date_raw:
+                        continue
+                    status_obj = fx.get("status") or {}
+                    status_short = str(status_obj.get("short") or "")
+                    is_finished = status_short in {"FT", "AET", "PEN"}
+                    hg, ag = goals.get("home"), goals.get("away")
+                    has_score = is_finished and hg is not None and ag is not None
+                    normalized = {
+                        "id": str(fx.get("id") or ""),
+                        "start_time": date_raw,
+                        "home_team": {"name": home, "id": str(home_obj.get("id") or "")},
+                        "away_team": {"name": away, "id": str(away_obj.get("id") or "")},
+                        "score": f"{int(hg)}-{int(ag)}" if has_score else "-",
+                        "status": "Conclusa" if is_finished else str(status_obj.get("long") or "Programmata"),
+                        "_source": "API-Football",
+                        "_api_football_fixture_id": fx.get("id"),
+                    }
+                    _add_if_current_season(normalized)
+            else:
+                _record_diag(f"API-Football: competizione non risolta per {league_name} ({api_country}), stagione {season}.")
+        except Exception as exc:
+            _record_diag(f"API-Football calendario/risultati {league_name}: {exc}")
 
     existing_keys = {
         (get_m_date(m), norm_text(get_side_info(m, "home")[0])[:8], norm_text(get_side_info(m, "away")[0])[:8])
@@ -1252,11 +1360,8 @@ def load_matches_merged(
 
     real_matches = [m for m in collected.values() if not m.get("_is_seed")]
     if not real_matches:
-        _record_diag(f"Nessun match reale restituito dalle API per {league_name}: attivato set partite di riferimento stagione {season_label}.")
-        for sm in _seed_fallback_matches(league_name, today_dt, season_start_iso):
-            collected[sm["id"]] = sm
-
-    return list(collected.values())
+        _record_diag(f"Nessuna partita reale restituita dalle fonti abilitate per {league_name} ({season_label}). Nessun calendario dimostrativo viene mostrato.")
+    return real_matches
 
 
 def _empty_team_standing_row(tname: str, tid: str = "") -> Dict[str, Any]:
@@ -1705,16 +1810,23 @@ def load_standings_sportapi(
         fc_rows = football_charts_csv(football_charts_code, "table", target_lbl, football_charts_key, sync_tick)
         parsed_fc: List[Dict[str, Any]] = []
         for r in fc_rows:
-            team = str(r.get("team") or "").strip()
+            team_raw = next((r.get(k) for k in ("team", "team_name", "name", "club") if r.get(k) is not None), "")
+            team = str((team_raw.get("name") if isinstance(team_raw, dict) else team_raw) or "").strip()
             if not team:
                 continue
-            pg, v, p = int(to_num(r.get("played"))), int(to_num(r.get("won"))), int(to_num(r.get("drawn")))
-            lost = int(to_num(r.get("lost")))
-            gf, gs, pts = int(to_num(r.get("goals_for"))), int(to_num(r.get("goals_against"))), int(to_num(r.get("points")))
-            seed = {"Pos": int(to_num(r.get("position"))), "team_id": "", "Squadra": team,
-                    "PG": pg, "V": v, "P": p, "S": lost, "GF": gf, "GS": gs,
-                    "DR": int(to_num(r.get("goal_difference"))), "Pt": pts}
-            form = str(r.get("last_5_form") or "").strip()
+            pg = int(to_num(next((r.get(k) for k in ("played", "matches_played", "games_played", "mp") if r.get(k) is not None), 0)))
+            v = int(to_num(next((r.get(k) for k in ("won", "wins", "w") if r.get(k) is not None), 0)))
+            p = int(to_num(next((r.get(k) for k in ("drawn", "draws", "d") if r.get(k) is not None), 0)))
+            lost = int(to_num(next((r.get(k) for k in ("lost", "losses", "l") if r.get(k) is not None), 0)))
+            gf = int(to_num(next((r.get(k) for k in ("goals_for", "goals_scored", "gf", "goalsFor") if r.get(k) is not None), 0)))
+            gs = int(to_num(next((r.get(k) for k in ("goals_against", "goals_conceded", "ga", "goalsAgainst") if r.get(k) is not None), 0)))
+            pts = int(to_num(next((r.get(k) for k in ("points", "pts", "pt") if r.get(k) is not None), v * 3 + p)))
+            gd = int(to_num(next((r.get(k) for k in ("goal_difference", "goals_diff", "gd", "goalDifference") if r.get(k) is not None), gf - gs)))
+            pos = int(to_num(next((r.get(k) for k in ("position", "rank", "place") if r.get(k) is not None), 0)))
+            seed = {"Pos": pos, "team_id": str((team_raw.get("id") if isinstance(team_raw, dict) else r.get("team_id")) or ""),
+                    "Squadra": team, "PG": pg, "V": v, "P": p, "S": lost,
+                    "GF": gf, "GS": gs, "DR": gd, "Pt": pts}
+            form = str(r.get("last_5_form") or r.get("form") or "").strip()
             if form:
                 seed["Forma"] = form
             parsed_fc.append(_enrich_standings_row_metrics(seed, derived_from_matches))
@@ -2289,6 +2401,8 @@ all_matches = load_matches_merged(
     skip_sportapi=skip_sa,
     football_charts_key=FOOTBALL_CHARTS_API_KEY,
     football_charts_code=football_charts_league_code(t_country, t_league),
+    api_football_key=API_FOOTBALL_KEY,
+    api_country=t_country,
 )
 skip_sa = _is_sportapi_unauthorized_blocked()
 
@@ -2381,6 +2495,11 @@ with c3:
 st.markdown("</div>", unsafe_allow_html=True)
 
 hn, hid, an, aid, m_date = m_map[chosen_key]
+selected_match_data = next(
+    (m for m in pool if f"{get_m_date(m) or 'N/D'} · {get_side_info(m, 'home')[0]} vs {get_side_info(m, 'away')[0]}" == chosen_key and m.get("_api_football_fixture_id")),
+    next((m for m in pool if f"{get_m_date(m) or 'N/D'} · {get_side_info(m, 'home')[0]} vs {get_side_info(m, 'away')[0]}" == chosen_key), {}),
+)
+selected_fixture_id = int(to_num(selected_match_data.get("_api_football_fixture_id"))) if selected_match_data else 0
 
 h_prev, h_logs, h_squad, h_venue = get_team_full_sportapi_data(
     hid, hn, lg_id, lg_info.get("name") or t_league, lg_season, lg_season_start_iso,
@@ -2392,6 +2511,21 @@ a_prev, a_logs, a_squad, a_venue = get_team_full_sportapi_data(
     SPORTAPI_KEY, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY, fallback_matches_json=played_fb_json, sync_tick=sync_tick_val, skip_sportapi=skip_sa,
     api_football_key=API_FOOTBALL_KEY, api_country=t_country,
 )
+
+# Statistiche match reali: vengono richieste solo quando il fixture ID ufficiale è disponibile.
+if selected_fixture_id and API_FOOTBALL_KEY:
+    try:
+        selected_fixture_stats = api_football_fixture_stats(selected_fixture_id, API_FOOTBALL_KEY, sync_tick_val)
+    except Exception as exc:
+        selected_fixture_stats = []
+        _record_diag(f"API-Football statistiche partita {selected_fixture_id}: {exc}")
+    if selected_fixture_stats:
+        st.markdown("**📊 Statistiche ufficiali della partita selezionata**")
+        st.dataframe(pd.DataFrame(selected_fixture_stats), width="stretch", hide_index=True)
+    else:
+        st.caption("Statistiche della partita non disponibili per questo evento o non incluse nella copertura API.")
+else:
+    st.caption("Tiri in porta e statistiche della singola partita: disponibili quando la fonte fornisce un ID fixture ufficiale e la copertura API li include.")
 
 safe_standings: List[Dict[str, Any]] = standings_rows if isinstance(standings_rows, list) else []
 h_stand = next((r for r in safe_standings if isinstance(r, dict) and team_matches_filter(r.get("Squadra") or "", str(r.get("team_id") or ""), hn, hid)), {})
