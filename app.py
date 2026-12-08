@@ -203,6 +203,19 @@ def norm_text(s: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", txt.lower()).strip()
 
 
+def team_matches_filter(candidate_name: str, candidate_id: str, target_name: str, target_id: str) -> bool:
+    if target_id and str(target_id).isdigit() and candidate_id and str(candidate_id) == str(target_id):
+        return True
+    cn = norm_text(candidate_name)
+    tn = norm_text(target_name)
+    if not cn or not tn:
+        return False
+    if cn == tn or tn in cn or cn in tn:
+        return True
+    t_toks = [w for w in tn.split() if len(w) >= 4 and w not in {"calcio", "club", "city", "united"}]
+    return any(w in cn for w in t_toks)
+
+
 # ==============================================================================
 # 5. CLIENT HIGHLIGHTLY & THE ODDS API
 # ==============================================================================
@@ -368,7 +381,7 @@ def load_matches_merged(league_id: int | None, season: int, odds_events: list[di
     today_dt = datetime.now(ROME_TZ).date()
 
     if api_key and league_id:
-        for delta in range(-10, 14):
+        for delta in range(-15, 14):
             d_iso = (today_dt + timedelta(days=delta)).isoformat()
             try:
                 res = hl_get("/matches", json.dumps({"leagueId": league_id, "date": d_iso, "limit": 50}), api_key)
@@ -438,23 +451,87 @@ def resolve_team_id(team_name: str, api_key: str) -> str:
 # ==============================================================================
 # 6. RISULTATI PRECEDENTI & STATISTICHE GIOCATORI (PER MATCH GIOCATO + ROSA)
 # ==============================================================================
+def _collect_players_from_box_block(
+    tb: Dict[str, Any],
+    m_date: str,
+    match_lbl: str,
+    match_player_logs: List[Dict[str, Any]],
+    squad_acc: Dict[str, Dict[str, Any]],
+) -> None:
+    for p in tb.get("players") or []:
+        if not isinstance(p, dict):
+            continue
+        pi = p.get("player") if isinstance(p.get("player"), dict) else p
+        sb = p.get("statistics") if isinstance(p.get("statistics"), dict) else p
+        pid = str(pi.get("id") or p.get("id") or "")
+        pname = pi.get("fullName") or pi.get("name") or p.get("name") or "Giocatore"
+        role = str(p.get("position") or pi.get("position") or "-")
+        mins = int(to_num(p.get("minutesPlayed") if p.get("minutesPlayed") is not None else sb.get("minutesPlayed")))
+        goals = int(to_num(sb.get("goalsScored") if sb.get("goalsScored") is not None else sb.get("goals")))
+        assists = int(to_num(sb.get("assists")))
+        shots = int(to_num(sb.get("shotsTotal")))
+        sot = int(to_num(sb.get("shotsOnTarget")))
+        yc = int(to_num(sb.get("yellowCards") if sb.get("yellowCards") is not None else sb.get("cardsYellow")))
+        rc = int(to_num(sb.get("redCards") if sb.get("redCards") is not None else sb.get("cardsRed")))
+
+        match_player_logs.append(
+            {
+                "Data": m_date,
+                "Partita": match_lbl,
+                "Giocatore": pname,
+                "Ruolo": role,
+                "Min": mins,
+                "Gol": goals,
+                "Assist": assists,
+                "Tiri": shots,
+                "In Porta": sot,
+                "Ammonizioni": yc,
+                "Espulsioni": rc,
+            }
+        )
+
+        key = pid if pid and pid != "0" else norm_text(pname)
+        if key:
+            if key not in squad_acc:
+                squad_acc[key] = {
+                    "id": pid,
+                    "Giocatore": pname,
+                    "Ruolo": role,
+                    "PG": 0,
+                    "Minuti": 0,
+                    "Gol": 0,
+                    "Assist": 0,
+                    "Tiri": 0,
+                    "In Porta": 0,
+                    "Ammonizioni": 0,
+                    "Espulsioni": 0,
+                }
+            acc = squad_acc[key]
+            acc["PG"] += 1
+            acc["Minuti"] += mins
+            acc["Gol"] += goals
+            acc["Assist"] += assists
+            acc["Tiri"] += shots
+            acc["In Porta"] += sot
+            acc["Ammonizioni"] += yc
+            acc["Espulsioni"] += rc
+
+
 @st.cache_data(ttl=300, show_spinner=False)
 def get_previous_matches_and_player_logs(
     team_id: str,
     team_name_lbl: str,
     league_name: str,
     api_key: str,
-    max_matches: int = 5,
+    fallback_matches_json: str = "[]",
+    max_matches: int = 6,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]]]:
-    if not api_key:
-        return [], [], []
-
-    tid = team_id or resolve_team_id(team_name_lbl, api_key)
+    tid = team_id or (resolve_team_id(team_name_lbl, api_key) if api_key else "")
     tid_int = int(tid) if (tid and str(tid).isdigit()) else -1
-    t_prefix = norm_text(team_name_lbl)[:5]
 
     raw_matches: Dict[str, Dict[str, Any]] = {}
-    if tid_int > 0:
+
+    if api_key and tid_int > 0:
         try:
             l5 = hl_get("/last-five-games", json.dumps({"teamId": tid_int}), api_key)
             for m in extract_rows(l5):
@@ -471,6 +548,30 @@ def get_previous_matches_and_player_logs(
             except Exception:
                 pass
 
+    if api_key and len(raw_matches) < 3 and team_name_lbl:
+        for sp in ("homeTeamName", "awayTeamName"):
+            try:
+                ms = hl_get("/matches", json.dumps({sp: team_name_lbl, "limit": 15}), api_key)
+                for m in extract_rows(ms):
+                    if m.get("id") and str(m["id"]) not in raw_matches:
+                        raw_matches[str(m["id"])] = m
+            except Exception:
+                pass
+
+    try:
+        fb_list = json.loads(fallback_matches_json) if fallback_matches_json else []
+    except Exception:
+        fb_list = []
+    for m in fb_list:
+        if not isinstance(m, dict):
+            continue
+        hn_m, hid_m = get_side_info(m, "home")
+        an_m, aid_m = get_side_info(m, "away")
+        if team_matches_filter(hn_m, hid_m, team_name_lbl, tid) or team_matches_filter(an_m, aid_m, team_name_lbl, tid):
+            mid_k = str(m.get("id") or f"{get_m_date(m)}_{norm_text(hn_m)}_{norm_text(an_m)}")
+            if mid_k not in raw_matches:
+                raw_matches[mid_k] = m
+
     played_list = [m for m in raw_matches.values() if parse_score_tuple(get_m_score(m)) is not None]
     played_list.sort(key=lambda x: get_m_date(x), reverse=True)
     played_list = played_list[:max_matches]
@@ -480,19 +581,18 @@ def get_previous_matches_and_player_logs(
     squad_acc: Dict[str, Dict[str, Any]] = {}
 
     for m in played_list:
-        mid = str(m.get("id"))
+        mid = str(m.get("id") or "")
         m_date = get_m_date(m)
-        hn, _ = get_side_info(m, "home")
-        an, _ = get_side_info(m, "away")
+        hn, hid_m = get_side_info(m, "home")
+        an, aid_m = get_side_info(m, "away")
+        match_lbl = f"{hn} vs {an}"
         sc_str = get_m_score(m)
         sc_tup = parse_score_tuple(sc_str)
 
         esito_str = "-"
         if sc_tup:
             hg, ag = sc_tup
-            is_home = (tid_int > 0 and str(get_side_info(m, "home")[1]) == str(tid_int)) or (
-                t_prefix and t_prefix in norm_text(hn)
-            )
+            is_home = team_matches_filter(hn, hid_m, team_name_lbl, tid)
             my_g, opp_g = (hg, ag) if is_home else (ag, hg)
             esito_str = "V" if my_g > opp_g else ("P" if my_g == opp_g else "S")
 
@@ -502,101 +602,44 @@ def get_previous_matches_and_player_logs(
         m_yellows = 0
         m_reds = 0
 
-        try:
-            st_res = hl_get(f"/statistics/{mid}", "{}", api_key)
-            for entry in extract_rows(st_res):
-                t_obj = entry.get("team") if isinstance(entry.get("team"), dict) else {}
-                if (tid_int > 0 and str(t_obj.get("id") or "") == str(tid_int)) or (
-                    t_prefix and t_prefix in norm_text(t_obj.get("name") or "")
-                ):
-                    for s in entry.get("statistics") or []:
-                        nm = norm_text(s.get("displayName") or s.get("name") or "")
-                        val = int(to_num(s.get("value")))
-                        if "on target" in nm or "in porta" in nm:
-                            m_sot += val
-                        elif "shot" in nm or "tir" in nm:
-                            m_shots += val
-                        elif "corner" in nm:
-                            m_corners += val
-                        elif "yellow" in nm or "giall" in nm:
-                            m_yellows += val
-                        elif "red" in nm or "ross" in nm:
-                            m_reds += val
-        except Exception:
-            pass
+        if api_key and mid.isdigit():
+            try:
+                st_res = hl_get(f"/statistics/{mid}", "{}", api_key)
+                for entry in extract_rows(st_res):
+                    t_obj = entry.get("team") if isinstance(entry.get("team"), dict) else {}
+                    if team_matches_filter(t_obj.get("name") or "", str(t_obj.get("id") or ""), team_name_lbl, tid):
+                        for s in entry.get("statistics") or []:
+                            nm = norm_text(s.get("displayName") or s.get("name") or "")
+                            val = int(to_num(s.get("value")))
+                            if "on target" in nm or "in porta" in nm:
+                                m_sot += val
+                            elif "shot" in nm or "tir" in nm:
+                                m_shots += val
+                            elif "corner" in nm:
+                                m_corners += val
+                            elif "yellow" in nm or "giall" in nm:
+                                m_yellows += val
+                            elif "red" in nm or "ross" in nm:
+                                m_reds += val
+            except Exception:
+                pass
 
-        try:
-            box = hl_get(f"/box-score/{mid}", "{}", api_key)
-            for tb in extract_rows(box) or (box.get("data") or []):
-                t_obj = tb.get("team") if isinstance(tb.get("team"), dict) else {}
-                tb_id_s = str(t_obj.get("id") or "")
-                tb_nm_s = norm_text(t_obj.get("name") or "")
-                if tid_int > 0 and tb_id_s != str(tid_int) and (not t_prefix or t_prefix not in tb_nm_s):
-                    continue
-                for p in tb.get("players") or []:
-                    pi = p.get("player") if isinstance(p.get("player"), dict) else p
-                    sb = p.get("statistics") if isinstance(p.get("statistics"), dict) else p
-                    pid = str(pi.get("id") or p.get("id") or "")
-                    pname = pi.get("fullName") or pi.get("name") or p.get("name") or "Giocatore"
-                    role = str(p.get("position") or pi.get("position") or "-")
-                    mins = int(to_num(p.get("minutesPlayed") if p.get("minutesPlayed") is not None else sb.get("minutesPlayed")))
-                    goals = int(to_num(sb.get("goalsScored") if sb.get("goalsScored") is not None else sb.get("goals")))
-                    assists = int(to_num(sb.get("assists")))
-                    shots = int(to_num(sb.get("shotsTotal")))
-                    sot = int(to_num(sb.get("shotsOnTarget")))
-                    yc = int(to_num(sb.get("yellowCards") if sb.get("yellowCards") is not None else sb.get("cardsYellow")))
-                    rc = int(to_num(sb.get("redCards") if sb.get("redCards") is not None else sb.get("cardsRed")))
-
-                    if mins > 0 or goals > 0 or shots > 0 or sot > 0 or yc > 0 or rc > 0:
-                        match_player_logs.append(
-                            {
-                                "Data": m_date,
-                                "Partita": f"{hn} vs {an}",
-                                "Giocatore": pname,
-                                "Ruolo": role,
-                                "Min": mins,
-                                "Gol": goals,
-                                "Assist": assists,
-                                "Tiri": shots,
-                                "In Porta": sot,
-                                "Ammonizioni": yc,
-                                "Espulsioni": rc,
-                            }
-                        )
-
-                    key = pid if pid and pid != "0" else norm_text(pname)
-                    if key:
-                        if key not in squad_acc:
-                            squad_acc[key] = {
-                                "id": pid,
-                                "Giocatore": pname,
-                                "Ruolo": role,
-                                "PG": 0,
-                                "Minuti": 0,
-                                "Gol": 0,
-                                "Assist": 0,
-                                "Tiri": 0,
-                                "In Porta": 0,
-                                "Ammonizioni": 0,
-                                "Espulsioni": 0,
-                            }
-                        acc = squad_acc[key]
-                        if mins > 0:
-                            acc["PG"] += 1
-                        acc["Minuti"] += mins
-                        acc["Gol"] += goals
-                        acc["Assist"] += assists
-                        acc["Tiri"] += shots
-                        acc["In Porta"] += sot
-                        acc["Ammonizioni"] += yc
-                        acc["Espulsioni"] += rc
-        except Exception:
-            pass
+            try:
+                box = hl_get(f"/box-score/{mid}", "{}", api_key)
+                blocks = extract_rows(box) or (box.get("data") if isinstance(box, dict) else []) or []
+                for tb in blocks:
+                    if not isinstance(tb, dict):
+                        continue
+                    t_obj = tb.get("team") if isinstance(tb.get("team"), dict) else {}
+                    if team_matches_filter(t_obj.get("name") or "", str(t_obj.get("id") or ""), team_name_lbl, tid):
+                        _collect_players_from_box_block(tb, m_date, match_lbl, match_player_logs, squad_acc)
+            except Exception:
+                pass
 
         previous_matches.append(
             {
                 "Data": m_date,
-                "Partita": f"{hn} vs {an}",
+                "Partita": match_lbl,
                 "Risultato": sc_str,
                 "Esito": esito_str,
                 "Tiri": m_shots,
@@ -610,7 +653,7 @@ def get_previous_matches_and_player_logs(
     squad_list: List[Dict[str, Any]] = []
     for acc in list(squad_acc.values())[:25]:
         pid = acc.pop("id", "")
-        if pid and pid.isdigit() and int(pid) > 0:
+        if api_key and pid and pid.isdigit() and int(pid) > 0:
             try:
                 pst = hl_get(f"/players/{pid}/statistics", "{}", api_key)
                 p_objs = extract_rows(pst)
@@ -898,8 +941,17 @@ st.markdown("</div>", unsafe_allow_html=True)
 
 hn, hid, an, aid, m_date = m_map[chosen_key]
 
-h_prev, h_logs, h_squad = get_previous_matches_and_player_logs(hid, hn, lg_info.get("name") or t_league, HIGHLIGHTLY_API_KEY)
-a_prev, a_logs, a_squad = get_previous_matches_and_player_logs(aid, an, lg_info.get("name") or t_league, HIGHLIGHTLY_API_KEY)
+played_fb_json = json.dumps(
+    [m for m in all_matches if parse_score_tuple(get_m_score(m)) is not None][:60],
+    default=str,
+)
+
+h_prev, h_logs, h_squad = get_previous_matches_and_player_logs(
+    hid, hn, lg_info.get("name") or t_league, HIGHLIGHTLY_API_KEY, fallback_matches_json=played_fb_json
+)
+a_prev, a_logs, a_squad = get_previous_matches_and_player_logs(
+    aid, an, lg_info.get("name") or t_league, HIGHLIGHTLY_API_KEY, fallback_matches_json=played_fb_json
+)
 
 tab_prev, tab_squad, tab_events_ia = st.tabs(
     [
@@ -998,8 +1050,8 @@ with tab_events_ia:
             f"Campionato: {lg_info.get('name')} ({lg_season}). Partita: {hn} vs {an} ({m_date}).\n"
             f"Risultati precedenti {hn}: {h_prev}\n"
             f"Risultati precedenti {an}: {a_prev}\n"
-            f"Statistiche giocatori in rosa {hn}: {h_squad[:12]}\n"
-            f"Statistiche giocatori in rosa {an}: {a_squad[:12]}\n"
+            f"Statistiche giocatori in rosa {hn}: {h_squad[:15]}\n"
+            f"Statistiche giocatori in rosa {an}: {a_squad[:15]}\n"
             f"Pronostici calcolati per evento: {ev_rows}\n"
             "Indica in modo chiaro qual è il pronostico più fattibile e con alta probabilità di uscita, "
             "mostrando % di probabilità stimata, quota indicativa e una proposta di quota combinata coerente."
