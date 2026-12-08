@@ -93,26 +93,33 @@ st.markdown(
             padding: 14px 16px;
             margin-top: 10px;
         }
-        /* Menù a tendina più grandi, leggibili e senza cursore di scrittura */
+        /* Menù a tendina più piccoli, con nomi ben leggibili e senza cursore di scrittura */
         div[data-testid="stSelectbox"] label {
-            font-size: 0.96rem !important;
+            font-size: 0.88rem !important;
             font-weight: 800 !important;
             color: #0f172a !important;
         }
         div[data-testid="stSelectbox"] > div > div {
-            min-height: 52px !important;
-            height: 52px !important;
-            padding: 6px 14px !important;
-            font-size: 1.02rem !important;
+            min-height: 42px !important;
+            height: 42px !important;
+            padding: 2px 10px !important;
+            font-size: 0.92rem !important;
             font-weight: 700 !important;
-            border-radius: 12px !important;
+            border-radius: 10px !important;
             border: 1.5px solid #94a3b8 !important;
             background-color: #ffffff !important;
             cursor: pointer !important;
         }
+        div[data-testid="stSelectbox"] > div > div > div {
+            color: #0f172a !important;
+            overflow: visible !important;
+            text-overflow: clip !important;
+            white-space: nowrap !important;
+        }
         div[data-testid="stSelectbox"] input {
             caret-color: transparent !important;
-            color: transparent !important;
+            color: #0f172a !important;
+            pointer-events: none !important;
             cursor: pointer !important;
             user-select: none !important;
             -webkit-user-select: none !important;
@@ -134,7 +141,7 @@ st.markdown(
             border: none !important;
             border-radius: 8px !important;
             font-weight: 700 !important;
-            min-height: 44px !important;
+            min-height: 42px !important;
         }
         .stButton > button:hover {
             background-color: #7f1d1d !important;
@@ -417,7 +424,6 @@ def resolve_league(country: str, league_name: str, api_key: str, rapid_key: str 
         lid = item.get("id")
         seasons_raw = item.get("seasons") or []
 
-        # Se disponibile, legge anche GET /leagues/{id} per avere la lista completa delle stagioni
         if lid and str(lid).isdigit():
             try:
                 by_id = hl_get(f"/leagues/{int(lid)}", "{}", api_key, rapid_key)
@@ -526,7 +532,7 @@ def load_matches_merged(league_id: int | None, season: int, odds_events: list[di
     today_dt = datetime.now(ROME_TZ).date()
 
     if (api_key or rapid_key) and league_id:
-        for delta in range(-25, 14):
+        for delta in range(-30, 14):
             d_iso = (today_dt + timedelta(days=delta)).isoformat()
             try:
                 res = hl_get("/matches", json.dumps({"leagueId": league_id, "date": d_iso, "limit": 50}), api_key, rapid_key)
@@ -608,6 +614,31 @@ def build_standings_from_matches(matches: List[Dict[str, Any]]) -> List[Dict[str
     return out
 
 
+def build_standings_from_teams_and_matches(teams_in_matches: List[Tuple[str, str]], matches: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Costruisce una tabella classifica ordinata anche quando ci sono solo le squadre in programma/giocate."""
+    base = build_standings_from_matches(matches)
+    seen = {norm_text(r["Squadra"]) for r in base}
+    for tname, _tid in teams_in_matches:
+        nn = norm_text(tname)
+        if nn and nn not in seen:
+            seen.add(nn)
+            base.append(
+                {
+                    "Pos": len(base) + 1,
+                    "Squadra": tname,
+                    "PG": 0,
+                    "V": 0,
+                    "P": 0,
+                    "S": 0,
+                    "GF": 0,
+                    "GS": 0,
+                    "DR": 0,
+                    "Pt": 0,
+                }
+            )
+    return base
+
+
 @st.cache_data(ttl=120, show_spinner=False)
 def load_standings_hl(
     league_id: int | None,
@@ -615,17 +646,21 @@ def load_standings_hl(
     api_key: str,
     rapid_key: str = "",
     fallback_matches_json: str = "[]",
+    fallback_teams_json: str = "[]",
 ) -> Tuple[List[Dict[str, Any]], int, str]:
     """
     Carica la classifica aggiornata del campionato per (leagueId, season).
-    Se l'endpoint /standings non ha dati per la stagione corrente, usa i match giocati.
+    Usa nell'ordine:
+      1. Highlightly /standings per le stagioni disponibili
+      2. Ricostruzione da partite giocate
+      3. Tabella squadre della competizione se disponibile
     """
     now_yr = datetime.now(ROME_TZ).year
     candidate_seasons = list(dict.fromkeys([s for s in (seasons or []) if s] + [now_yr, now_yr - 1]))
 
     best_api_rows: List[Dict[str, Any]] = []
     best_api_season = candidate_seasons[0] if candidate_seasons else now_yr
-    best_pg_total = 0
+    best_pg_total = -1
 
     if (api_key or rapid_key) and league_id:
         for s_try in candidate_seasons:
@@ -699,13 +734,12 @@ def load_standings_hl(
                     best_api_rows = parsed_rows
                     best_api_season = s_try
                     best_pg_total = pg_sum_curr
-                    # Se troviamo la stagione corrente con partite giocate, la preferiamo subito
                     if s_try == now_yr and pg_sum_curr > 0:
                         return best_api_rows, best_api_season, "Highlightly /standings"
             except Exception:
                 pass
 
-    if best_api_rows:
+    if best_api_rows and best_pg_total > 0:
         return best_api_rows, best_api_season, "Highlightly /standings"
 
     try:
@@ -715,6 +749,14 @@ def load_standings_hl(
     computed = build_standings_from_matches(fb_matches)
     if computed:
         return computed, now_yr, "Calcolata da partite giocate"
+
+    try:
+        fb_teams = json.loads(fallback_teams_json) if fallback_teams_json else []
+    except Exception:
+        fb_teams = []
+    teams_pairs = [(str(x[0]), str(x[1])) for x in fb_teams if isinstance(x, (list, tuple)) and len(x) >= 2]
+    if teams_pairs:
+        return build_standings_from_teams_and_matches(teams_pairs, fb_matches), now_yr, "Squadre in programma"
 
     return [], now_yr, "Non disponibile"
 
@@ -1393,12 +1435,26 @@ odds_events = load_odds_api(odds_key, ODDS_API_KEY)
 all_matches = load_matches_merged(lg_id, lg_season, odds_events, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY)
 
 played_fb_json = json.dumps(
-    [m for m in all_matches if parse_score_tuple(get_m_score(m)) is not None][:120],
+    [m for m in all_matches if parse_score_tuple(get_m_score(m)) is not None][:150],
     default=str,
 )
 
+teams_pairs_all: List[List[str]] = []
+for m in all_matches:
+    hn_m, hid_m = get_side_info(m, "home")
+    an_m, aid_m = get_side_info(m, "away")
+    if hn_m:
+        teams_pairs_all.append([hn_m, hid_m])
+    if an_m:
+        teams_pairs_all.append([an_m, aid_m])
+
 standings_rows, standings_season, standings_source = load_standings_hl(
-    lg_id, lg_seasons, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY, fallback_matches_json=played_fb_json
+    lg_id,
+    lg_seasons,
+    HIGHLIGHTLY_API_KEY,
+    RAPIDAPI_KEY,
+    fallback_matches_json=played_fb_json,
+    fallback_teams_json=json.dumps(teams_pairs_all[:80], default=str),
 )
 
 today_iso = datetime.now(ROME_TZ).date().isoformat()
@@ -1484,28 +1540,26 @@ if st.button("🧠 Approfondisci con IA su Questo Evento"):
 st.markdown("</div>", unsafe_allow_html=True)
 
 # ==============================================================================
-# CLASSIFICA AGGIORNATA + GIOCATORI CON NOMI & STATISTICHE + RISULTATI PRECEDENTI
+# CLASSIFICA AGGIORNATA SEMPRE VISIBILE SOTTO + SCHEDE DETTAGLIO
 # ==============================================================================
-tab_stand, tab_squad, tab_logs, tab_prev = st.tabs(
+st.markdown(
+    f'<div class="qr-box"><div class="qr-box-title">🏆 Classifica Aggiornata — {lg_info.get("name")} (Stagione {standings_season} · Fonte: {standings_source})</div>',
+    unsafe_allow_html=True,
+)
+if standings_rows:
+    df_st = pd.DataFrame(standings_rows)
+    st.dataframe(df_st, use_container_width=True, hide_index=True)
+else:
+    st.info("Nessun dato classifica restituito al momento per questo campionato.")
+st.markdown("</div>", unsafe_allow_html=True)
+
+tab_squad, tab_logs, tab_prev = st.tabs(
     [
-        "🏆 Classifica Aggiornata",
         "👥 Giocatori in Rosa (Nomi & Statistiche)",
         "🎯 Statistiche Giocatori nei Match Giocati",
         "📜 Risultati Precedenti Squadre",
     ]
 )
-
-with tab_stand:
-    st.markdown(
-        f'<div class="qr-box"><div class="qr-box-title">🏆 Classifica Aggiornata — {lg_info.get("name")} (Stagione {standings_season} · Fonte: {standings_source})</div>',
-        unsafe_allow_html=True,
-    )
-    if standings_rows:
-        df_st = pd.DataFrame(standings_rows)
-        st.dataframe(df_st, use_container_width=True, hide_index=True)
-    else:
-        st.info("Classifica non disponibile per questo campionato.")
-    st.markdown("</div>", unsafe_allow_html=True)
 
 with tab_squad:
     st.markdown('<div class="qr-box"><div class="qr-box-title">👥 Giocatori con Nomi e Statistiche Complete in Rosa</div>', unsafe_allow_html=True)
