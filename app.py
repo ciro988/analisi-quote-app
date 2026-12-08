@@ -163,6 +163,7 @@ def get_secret(name: str, default: str = "") -> str:
 GROQ_API_KEY = get_secret("GROQ_API_KEY")
 ODDS_API_KEY = get_secret("ODDS_API_KEY")
 HIGHLIGHTLY_API_KEY = get_secret("HIGHLIGHTLY_API_KEY") or get_secret("SPORTAPI_KEY")
+RAPIDAPI_KEY = get_secret("RAPIDAPI_KEY")
 
 
 # ==============================================================================
@@ -349,13 +350,17 @@ class HLAPIError(Exception):
 
 
 @st.cache_data(ttl=120, show_spinner=False)
-def hl_get(path: str, params_json: str = "{}", api_key: str = "") -> dict:
-    if not api_key:
+def hl_get(path: str, params_json: str = "{}", api_key: str = "", rapid_key: str = "") -> dict:
+    if not api_key and not rapid_key:
         raise HLAPIError("Chiave Highlightly non configurata nei Secrets.")
     params = json.loads(params_json) if params_json else {}
     clean_path = "/" + path.lstrip("/")
     url = f"{HL_BASE}{clean_path}"
-    headers = {"Accept": "application/json", "x-api-key": api_key}
+    headers: Dict[str, str] = {"Accept": "application/json"}
+    if api_key:
+        headers["x-api-key"] = api_key
+    if rapid_key:
+        headers["x-rapidapi-key"] = rapid_key
     try:
         resp = requests.get(url, params=params, headers=headers, timeout=15)
         if resp.status_code == 200:
@@ -386,7 +391,7 @@ def extract_rows(payload: Any) -> list:
 
 
 @st.cache_data(ttl=900, show_spinner=False)
-def resolve_league(country: str, league_name: str, api_key: str) -> dict:
+def resolve_league(country: str, league_name: str, api_key: str, rapid_key: str = "") -> dict:
     now_yr = datetime.now(ROME_TZ).year
     fallback = {
         "id": None,
@@ -395,21 +400,36 @@ def resolve_league(country: str, league_name: str, api_key: str) -> dict:
         "season": now_yr,
         "seasons": [now_yr, now_yr - 1],
     }
-    if not api_key:
+    if not api_key and not rapid_key:
         return fallback
     try:
-        params: Dict[str, Any] = {"limit": 50}
+        params: Dict[str, Any] = {"limit": 100}
         if league_name:
             params["leagueName"] = league_name
         if country:
             params["countryName"] = country
-        res = hl_get("/leagues", json.dumps(params), api_key)
+        res = hl_get("/leagues", json.dumps(params), api_key, rapid_key)
         rows = extract_rows(res)
         if not rows and league_name:
-            res = hl_get("/leagues", json.dumps({"limit": 100, "leagueName": league_name}), api_key)
+            res = hl_get("/leagues", json.dumps({"limit": 100, "leagueName": league_name}), api_key, rapid_key)
             rows = extract_rows(res)
         item = rows[0] if rows else {}
+        lid = item.get("id")
         seasons_raw = item.get("seasons") or []
+
+        # Se disponibile, legge anche GET /leagues/{id} per avere la lista completa delle stagioni
+        if lid and str(lid).isdigit():
+            try:
+                by_id = hl_get(f"/leagues/{int(lid)}", "{}", api_key, rapid_key)
+                id_rows = extract_rows(by_id)
+                id_obj = id_rows[0] if id_rows else (by_id if isinstance(by_id, dict) else {})
+                if isinstance(id_obj.get("seasons"), list) and id_obj.get("seasons"):
+                    seasons_raw = id_obj["seasons"]
+                if id_obj.get("name"):
+                    item["name"] = id_obj["name"]
+            except Exception:
+                pass
+
         yrs: List[int] = []
         for s in seasons_raw if isinstance(seasons_raw, list) else []:
             raw_s = s.get("season") if isinstance(s, dict) else s
@@ -421,7 +441,7 @@ def resolve_league(country: str, league_name: str, api_key: str) -> dict:
         if not yrs:
             yrs = [now_yr, now_yr - 1]
         return {
-            "id": item.get("id"),
+            "id": lid,
             "name": item.get("name") or league_name or "Serie A",
             "country": (item.get("country") or {}).get("name", country) if isinstance(item.get("country"), dict) else (country or "Internazionale"),
             "season": yrs[0],
@@ -501,15 +521,15 @@ def load_odds_api(sport_key: str, odds_key: str) -> list[dict]:
 
 
 @st.cache_data(ttl=180, show_spinner=False)
-def load_matches_merged(league_id: int | None, season: int, odds_events: list[dict], api_key: str) -> list[dict]:
+def load_matches_merged(league_id: int | None, season: int, odds_events: list[dict], api_key: str, rapid_key: str = "") -> list[dict]:
     collected: dict[str, dict] = {}
     today_dt = datetime.now(ROME_TZ).date()
 
-    if api_key and league_id:
-        for delta in range(-20, 14):
+    if (api_key or rapid_key) and league_id:
+        for delta in range(-25, 14):
             d_iso = (today_dt + timedelta(days=delta)).isoformat()
             try:
-                res = hl_get("/matches", json.dumps({"leagueId": league_id, "date": d_iso, "limit": 50}), api_key)
+                res = hl_get("/matches", json.dumps({"leagueId": league_id, "date": d_iso, "limit": 50}), api_key, rapid_key)
                 for m in extract_rows(res):
                     mid = str(m.get("id") or f"{get_m_date(m)}_{norm_text(get_side_info(m, 'home')[0])}_{norm_text(get_side_info(m, 'away')[0])}")
                     collected[mid] = m
@@ -518,7 +538,7 @@ def load_matches_merged(league_id: int | None, season: int, odds_events: list[di
 
         for off in (0, 100, 200):
             try:
-                res = hl_get("/matches", json.dumps({"leagueId": league_id, "season": season, "limit": 100, "offset": off}), api_key)
+                res = hl_get("/matches", json.dumps({"leagueId": league_id, "season": season, "limit": 100, "offset": off}), api_key, rapid_key)
                 rows = extract_rows(res)
                 if not rows:
                     break
@@ -551,102 +571,164 @@ def load_matches_merged(league_id: int | None, season: int, odds_events: list[di
     return list(collected.values())
 
 
+def build_standings_from_matches(matches: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Calcola la classifica aggiornata dalle partite concluse se l'endpoint standings non restituisce dati aggiornati."""
+    acc: Dict[str, Dict[str, Any]] = {}
+    for m in matches or []:
+        tup = parse_score_tuple(get_m_score(m))
+        if not tup:
+            continue
+        hg, ag = tup
+        hn, hid = get_side_info(m, "home")
+        an, aid = get_side_info(m, "away")
+        for tname, tid, gf, gs in ((hn, hid, hg, ag), (an, aid, ag, hg)):
+            key = tid if (tid and tid.isdigit()) else norm_text(tname)
+            if not key or not tname:
+                continue
+            if key not in acc:
+                acc[key] = {"Squadra": tname, "PG": 0, "V": 0, "P": 0, "S": 0, "GF": 0, "GS": 0, "DR": 0, "Pt": 0}
+            row = acc[key]
+            row["PG"] += 1
+            row["GF"] += gf
+            row["GS"] += gs
+            row["DR"] = row["GF"] - row["GS"]
+            if gf > gs:
+                row["V"] += 1
+                row["Pt"] += 3
+            elif gf == gs:
+                row["P"] += 1
+                row["Pt"] += 1
+            else:
+                row["S"] += 1
+
+    out = list(acc.values())
+    out.sort(key=lambda x: (-x["Pt"], -x["DR"], -x["GF"]))
+    for i, r in enumerate(out, start=1):
+        r["Pos"] = i
+    return out
+
+
 @st.cache_data(ttl=120, show_spinner=False)
-def load_standings_hl(league_id: int | None, seasons: List[int], api_key: str) -> Tuple[List[Dict[str, Any]], int]:
+def load_standings_hl(
+    league_id: int | None,
+    seasons: List[int],
+    api_key: str,
+    rapid_key: str = "",
+    fallback_matches_json: str = "[]",
+) -> Tuple[List[Dict[str, Any]], int, str]:
     """
-    Carica la classifica aggiornata del campionato selezionato.
-    Sceglie il gruppo principale (con più squadre / partite giocate) e ordina per Pt, DR, GF.
+    Carica la classifica aggiornata del campionato per (leagueId, season).
+    Se l'endpoint /standings non ha dati per la stagione corrente, usa i match giocati.
     """
-    if not api_key or not league_id:
-        return [], datetime.now(ROME_TZ).year
+    now_yr = datetime.now(ROME_TZ).year
+    candidate_seasons = list(dict.fromkeys([s for s in (seasons or []) if s] + [now_yr, now_yr - 1]))
 
-    candidate_seasons = list(dict.fromkeys([s for s in (seasons or []) if s] + [datetime.now(ROME_TZ).year, datetime.now(ROME_TZ).year - 1]))
+    best_api_rows: List[Dict[str, Any]] = []
+    best_api_season = candidate_seasons[0] if candidate_seasons else now_yr
+    best_pg_total = 0
 
-    for s_try in candidate_seasons:
-        try:
-            st_res = hl_get("/standings", json.dumps({"leagueId": league_id, "season": s_try}), api_key)
-            groups = st_res.get("groups") if isinstance(st_res, dict) else None
-            if not isinstance(groups, list) or not groups:
-                rows_flat = extract_rows(st_res)
-                groups = [{"name": "Classifica", "standings": rows_flat}] if rows_flat else []
+    if (api_key or rapid_key) and league_id:
+        for s_try in candidate_seasons:
+            try:
+                st_res = hl_get("/standings", json.dumps({"leagueId": league_id, "season": s_try}), api_key, rapid_key)
+                groups = st_res.get("groups") if isinstance(st_res, dict) else None
+                if not isinstance(groups, list) or not groups:
+                    rows_flat = extract_rows(st_res)
+                    groups = [{"name": "Classifica", "standings": rows_flat}] if rows_flat else []
 
-            best_group_rows: List[Dict[str, Any]] = []
-            best_score_tuple = (-1, -1)
+                best_group_rows: List[Dict[str, Any]] = []
+                best_group_score = (-1, -1)
 
-            for g in groups:
-                if not isinstance(g, dict):
-                    continue
-                g_name = norm_text(str(g.get("name") or g.get("groupName") or ""))
-                # Esclude eventuali tabelle puramente casa/trasferta se esiste la tabella generale
-                if any(tok in g_name for tok in ("home only", "away only", "solo casa", "solo trasferta")):
-                    continue
-                g_list = g.get("standings") or g.get("rows") or g.get("items") or []
-                if not isinstance(g_list, list) or not g_list:
-                    continue
-                tot_pg_sum = 0
-                for r in g_list:
+                for g in groups:
+                    if not isinstance(g, dict):
+                        continue
+                    g_name = norm_text(str(g.get("name") or g.get("groupName") or ""))
+                    if any(tok in g_name for tok in ("home only", "away only", "solo casa", "solo trasferta")):
+                        continue
+                    g_list = g.get("standings") or g.get("rows") or g.get("items") or []
+                    if not isinstance(g_list, list) or not g_list:
+                        continue
+                    tot_pg_sum = 0
+                    for r in g_list:
+                        tot = r.get("total") if isinstance(r.get("total"), dict) else r
+                        tot_pg_sum += int(to_num(tot.get("games") or tot.get("played") or r.get("played")))
+                    rank_key = (len(g_list), tot_pg_sum)
+                    if rank_key > best_group_score:
+                        best_group_score = rank_key
+                        best_group_rows = g_list
+
+                parsed_rows: List[Dict[str, Any]] = []
+                pg_sum_curr = 0
+                for r in best_group_rows:
+                    if not isinstance(r, dict):
+                        continue
+                    t_obj = r.get("team") if isinstance(r.get("team"), dict) else {}
                     tot = r.get("total") if isinstance(r.get("total"), dict) else r
-                    tot_pg_sum += int(to_num(tot.get("games") or tot.get("played") or r.get("played")))
-                rank_key = (len(g_list), tot_pg_sum)
-                if rank_key > best_score_tuple:
-                    best_score_tuple = rank_key
-                    best_group_rows = g_list
+                    pg = int(to_num(tot.get("games") if tot.get("games") is not None else (tot.get("played") if tot.get("played") is not None else r.get("played"))))
+                    v = int(to_num(tot.get("wins") if tot.get("wins") is not None else r.get("wins")))
+                    p = int(to_num(tot.get("draws") if tot.get("draws") is not None else r.get("draws")))
+                    s = int(to_num(tot.get("loses") if tot.get("loses") is not None else (tot.get("losses") if tot.get("losses") is not None else r.get("losses"))))
+                    gf = int(to_num(tot.get("scoredGoals") if tot.get("scoredGoals") is not None else (tot.get("goalsFor") if tot.get("goalsFor") is not None else r.get("goalsFor"))))
+                    gs = int(to_num(tot.get("receivedGoals") if tot.get("receivedGoals") is not None else (tot.get("goalsAgainst") if tot.get("goalsAgainst") is not None else r.get("goalsAgainst"))))
+                    pts_raw = r.get("points") if r.get("points") is not None else tot.get("points")
+                    pts = int(to_num(pts_raw)) if pts_raw is not None else (v * 3 + p)
+                    dr = gf - gs
+                    pg_sum_curr += pg
 
-            parsed_rows: List[Dict[str, Any]] = []
-            for r in best_group_rows:
-                if not isinstance(r, dict):
-                    continue
-                t_obj = r.get("team") if isinstance(r.get("team"), dict) else {}
-                tot = r.get("total") if isinstance(r.get("total"), dict) else r
-                pg = int(to_num(tot.get("games") if tot.get("games") is not None else (tot.get("played") if tot.get("played") is not None else r.get("played"))))
-                v = int(to_num(tot.get("wins") if tot.get("wins") is not None else r.get("wins")))
-                p = int(to_num(tot.get("draws") if tot.get("draws") is not None else r.get("draws")))
-                s = int(to_num(tot.get("loses") if tot.get("loses") is not None else (tot.get("losses") if tot.get("losses") is not None else r.get("losses"))))
-                gf = int(to_num(tot.get("scoredGoals") if tot.get("scoredGoals") is not None else (tot.get("goalsFor") if tot.get("goalsFor") is not None else r.get("goalsFor"))))
-                gs = int(to_num(tot.get("receivedGoals") if tot.get("receivedGoals") is not None else (tot.get("goalsAgainst") if tot.get("goalsAgainst") is not None else r.get("goalsAgainst"))))
-                pts_raw = r.get("points") if r.get("points") is not None else tot.get("points")
-                pts = int(to_num(pts_raw)) if pts_raw is not None else (v * 3 + p)
-                dr = gf - gs
+                    parsed_rows.append(
+                        {
+                            "Pos": 0,
+                            "Squadra": str(t_obj.get("name") or r.get("teamName") or "-"),
+                            "PG": pg,
+                            "V": v,
+                            "P": p,
+                            "S": s,
+                            "GF": gf,
+                            "GS": gs,
+                            "DR": dr,
+                            "Pt": pts,
+                            "_api_pos": int(to_num(r.get("position") or r.get("rank"))) or 999,
+                        }
+                    )
 
-                parsed_rows.append(
-                    {
-                        "Pos": 0,
-                        "Squadra": str(t_obj.get("name") or r.get("teamName") or "-"),
-                        "PG": pg,
-                        "V": v,
-                        "P": p,
-                        "S": s,
-                        "GF": gf,
-                        "GS": gs,
-                        "DR": dr,
-                        "Pt": pts,
-                        "_api_pos": int(to_num(r.get("position") or r.get("rank"))) or 999,
-                    }
-                )
+                if parsed_rows and pg_sum_curr > best_pg_total:
+                    parsed_rows.sort(key=lambda x: (-x["Pt"], -x["DR"], -x["GF"], x["_api_pos"]))
+                    for idx_r, item_r in enumerate(parsed_rows, start=1):
+                        item_r["Pos"] = idx_r
+                        item_r.pop("_api_pos", None)
+                    best_api_rows = parsed_rows
+                    best_api_season = s_try
+                    best_pg_total = pg_sum_curr
+                    # Se troviamo la stagione corrente con partite giocate, la preferiamo subito
+                    if s_try == now_yr and pg_sum_curr > 0:
+                        return best_api_rows, best_api_season, "Highlightly /standings"
+            except Exception:
+                pass
 
-            if parsed_rows:
-                # Ordina per Punti, Differenza Reti, Gol Fatti, e come tie-breaker posizione API
-                parsed_rows.sort(key=lambda x: (-x["Pt"], -x["DR"], -x["GF"], x["_api_pos"]))
-                for idx_r, item_r in enumerate(parsed_rows, start=1):
-                    item_r["Pos"] = idx_r
-                    item_r.pop("_api_pos", None)
-                return parsed_rows, s_try
-        except Exception:
-            pass
+    if best_api_rows:
+        return best_api_rows, best_api_season, "Highlightly /standings"
 
-    return [], datetime.now(ROME_TZ).year
+    try:
+        fb_matches = json.loads(fallback_matches_json) if fallback_matches_json else []
+    except Exception:
+        fb_matches = []
+    computed = build_standings_from_matches(fb_matches)
+    if computed:
+        return computed, now_yr, "Calcolata da partite giocate"
+
+    return [], now_yr, "Non disponibile"
 
 
 @st.cache_data(ttl=900, show_spinner=False)
-def resolve_team_id(team_name: str, api_key: str) -> str:
-    if not api_key or not team_name:
+def resolve_team_id(team_name: str, api_key: str, rapid_key: str = "") -> str:
+    if (not api_key and not rapid_key) or not team_name:
         return ""
     clean = re.sub(r"\b(AC|AS|FC|US|SS|ACF|SSC|Hellas|Calcio)\b", "", team_name, flags=re.I).strip()
     for q in dict.fromkeys([team_name.strip(), clean]):
         if not q:
             continue
         try:
-            res = hl_get("/teams", json.dumps({"name": q, "limit": 10}), api_key)
+            res = hl_get("/teams", json.dumps({"name": q, "limit": 10}), api_key, rapid_key)
             rows = extract_rows(res)
             if rows:
                 qn = norm_text(q)
@@ -760,17 +842,18 @@ def get_previous_matches_and_player_logs(
     team_name_lbl: str,
     league_name: str,
     api_key: str,
+    rapid_key: str = "",
     fallback_matches_json: str = "[]",
     max_matches: int = 8,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], List[Dict[str, Any]]]:
-    tid = team_id or (resolve_team_id(team_name_lbl, api_key) if api_key else "")
+    tid = team_id or (resolve_team_id(team_name_lbl, api_key, rapid_key) if (api_key or rapid_key) else "")
     tid_int = int(tid) if (tid and str(tid).isdigit()) else -1
 
     raw_matches: Dict[str, Dict[str, Any]] = {}
 
-    if api_key and tid_int > 0:
+    if (api_key or rapid_key) and tid_int > 0:
         try:
-            l5 = hl_get("/last-five-games", json.dumps({"teamId": tid_int}), api_key)
+            l5 = hl_get("/last-five-games", json.dumps({"teamId": tid_int}), api_key, rapid_key)
             for m in extract_rows(l5):
                 if m.get("id"):
                     raw_matches[str(m["id"])] = m
@@ -778,17 +861,17 @@ def get_previous_matches_and_player_logs(
             pass
         for sp in ("homeTeamId", "awayTeamId"):
             try:
-                ms = hl_get("/matches", json.dumps({sp: tid_int, "limit": 20}), api_key)
+                ms = hl_get("/matches", json.dumps({sp: tid_int, "limit": 20}), api_key, rapid_key)
                 for m in extract_rows(ms):
                     if m.get("id") and str(m["id"]) not in raw_matches:
                         raw_matches[str(m["id"])] = m
             except Exception:
                 pass
 
-    if api_key and len(raw_matches) < 4 and team_name_lbl:
+    if (api_key or rapid_key) and len(raw_matches) < 4 and team_name_lbl:
         for sp in ("homeTeamName", "awayTeamName"):
             try:
-                ms = hl_get("/matches", json.dumps({sp: team_name_lbl, "limit": 20}), api_key)
+                ms = hl_get("/matches", json.dumps({sp: team_name_lbl, "limit": 20}), api_key, rapid_key)
                 for m in extract_rows(ms):
                     if m.get("id") and str(m["id"]) not in raw_matches:
                         raw_matches[str(m["id"])] = m
@@ -839,9 +922,9 @@ def get_previous_matches_and_player_logs(
         m_yellows = 0
         m_reds = 0
 
-        if api_key and mid.isdigit():
+        if (api_key or rapid_key) and mid.isdigit():
             try:
-                st_res = hl_get(f"/statistics/{mid}", "{}", api_key)
+                st_res = hl_get(f"/statistics/{mid}", "{}", api_key, rapid_key)
                 for entry in extract_rows(st_res):
                     t_obj = entry.get("team") if isinstance(entry.get("team"), dict) else {}
                     if team_matches_filter(t_obj.get("name") or "", str(t_obj.get("id") or ""), team_name_lbl, tid):
@@ -862,7 +945,7 @@ def get_previous_matches_and_player_logs(
                 pass
 
             try:
-                box = hl_get(f"/box-score/{mid}", "{}", api_key)
+                box = hl_get(f"/box-score/{mid}", "{}", api_key, rapid_key)
                 blocks = extract_rows(box) or (box.get("data") if isinstance(box, dict) else []) or []
                 for tb in blocks:
                     if not isinstance(tb, dict):
@@ -890,9 +973,9 @@ def get_previous_matches_and_player_logs(
     squad_list: List[Dict[str, Any]] = []
     for acc in list(squad_acc.values())[:30]:
         pid = acc.pop("id", "")
-        if api_key and pid and pid.isdigit() and int(pid) > 0:
+        if (api_key or rapid_key) and pid and pid.isdigit() and int(pid) > 0:
             try:
-                pst = hl_get(f"/players/{pid}/statistics", "{}", api_key)
+                pst = hl_get(f"/players/{pid}/statistics", "{}", api_key, rapid_key)
                 p_objs = extract_rows(pst)
                 p_obj = p_objs[0] if p_objs else (pst if isinstance(pst, dict) else {})
                 per_comp = p_obj.get("perCompetition") or []
@@ -1290,7 +1373,7 @@ def ask_groq_on_selected_event(prompt: str, groq_key: str) -> str:
 with st.sidebar:
     st.title("⚙️ Stato Servizi")
     st.caption("Le chiavi API sono lette solo dai Secrets.")
-    st.write("Highlightly:", "✅ Attiva" if HIGHLIGHTLY_API_KEY else "⚠️ Mancante")
+    st.write("Highlightly:", "✅ Attiva" if (HIGHLIGHTLY_API_KEY or RAPIDAPI_KEY) else "⚠️ Mancante")
     st.write("The Odds API:", "✅ Attiva" if ODDS_API_KEY else "⚠️ Mancante")
     st.write("Groq IA:", "✅ Attiva" if GROQ_API_KEY else "⚠️ Mancante")
 
@@ -1302,13 +1385,21 @@ with c1:
     sel_comp = st.selectbox("Campionato", options=[x[0] for x in COMPETITIONS], index=0, key="sb_comp")
 
 _, t_country, t_league, odds_key = next(x for x in COMPETITIONS if x[0] == sel_comp)
-lg_info = resolve_league(t_country, t_league, HIGHLIGHTLY_API_KEY)
+lg_info = resolve_league(t_country, t_league, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY)
 lg_id = lg_info.get("id")
 lg_season = lg_info.get("season") or datetime.now(ROME_TZ).year
 lg_seasons = lg_info.get("seasons") or [lg_season]
 odds_events = load_odds_api(odds_key, ODDS_API_KEY)
-all_matches = load_matches_merged(lg_id, lg_season, odds_events, HIGHLIGHTLY_API_KEY)
-standings_rows, standings_season = load_standings_hl(lg_id, lg_seasons, HIGHLIGHTLY_API_KEY)
+all_matches = load_matches_merged(lg_id, lg_season, odds_events, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY)
+
+played_fb_json = json.dumps(
+    [m for m in all_matches if parse_score_tuple(get_m_score(m)) is not None][:120],
+    default=str,
+)
+
+standings_rows, standings_season, standings_source = load_standings_hl(
+    lg_id, lg_seasons, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY, fallback_matches_json=played_fb_json
+)
 
 today_iso = datetime.now(ROME_TZ).date().isoformat()
 upcoming = sorted(
@@ -1343,16 +1434,11 @@ st.markdown("</div>", unsafe_allow_html=True)
 
 hn, hid, an, aid, m_date = m_map[chosen_key]
 
-played_fb_json = json.dumps(
-    [m for m in all_matches if parse_score_tuple(get_m_score(m)) is not None][:80],
-    default=str,
-)
-
 h_prev, h_logs, h_squad = get_previous_matches_and_player_logs(
-    hid, hn, lg_info.get("name") or t_league, HIGHLIGHTLY_API_KEY, fallback_matches_json=played_fb_json
+    hid, hn, lg_info.get("name") or t_league, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY, fallback_matches_json=played_fb_json
 )
 a_prev, a_logs, a_squad = get_previous_matches_and_player_logs(
-    aid, an, lg_info.get("name") or t_league, HIGHLIGHTLY_API_KEY, fallback_matches_json=played_fb_json
+    aid, an, lg_info.get("name") or t_league, HIGHLIGHTLY_API_KEY, RAPIDAPI_KEY, fallback_matches_json=played_fb_json
 )
 
 h_stand = next((r for r in standings_rows if team_matches_filter(r.get("Squadra") or "", "", hn, hid)), {})
@@ -1374,7 +1460,7 @@ pm3.metric("Quota Indicativa", f"{pick_info['Quota Indicativa']:.2f}")
 st.markdown(
     f"""
     <div class="qr-pick-card">
-        <strong>Riferimento classifica & campionato:</strong> {pick_info["Riferimento Stagionale"]}<br>
+        <strong>Riferimento classifica & campionato ({standings_source}):</strong> {pick_info["Riferimento Stagionale"]}<br>
         <strong>Dettaglio giocatori estratti:</strong> {hn} ({len(h_squad)} in rosa / {len(h_logs)} log match) · {an} ({len(a_squad)} in rosa / {len(a_logs)} log match)
     </div>
     """,
@@ -1411,7 +1497,7 @@ tab_stand, tab_squad, tab_logs, tab_prev = st.tabs(
 
 with tab_stand:
     st.markdown(
-        f'<div class="qr-box"><div class="qr-box-title">🏆 Classifica Aggiornata — {lg_info.get("name")} (Stagione {standings_season})</div>',
+        f'<div class="qr-box"><div class="qr-box-title">🏆 Classifica Aggiornata — {lg_info.get("name")} (Stagione {standings_season} · Fonte: {standings_source})</div>',
         unsafe_allow_html=True,
     )
     if standings_rows:
