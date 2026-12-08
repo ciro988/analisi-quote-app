@@ -1,7 +1,9 @@
 import datetime
+import io
 import requests
 import streamlit as st
 from groq import Groq
+from PIL import Image
 
 st.set_page_config(page_title="QuotaRadar", page_icon="⚽", layout="wide")
 
@@ -77,7 +79,7 @@ st.markdown(
     <div class="qr-hero">
         <div class="qr-badge">⚡ QUOTARADAR PRO DASHBOARD</div>
         <h1>⚽ QuotaRadar</h1>
-        <p>Quote live, tiri totali e tiri in porta giocatori, classifiche, risultati, H2H, corner casa/trasferta e 2-3 pronostici con % di esattezza.</p>
+        <p>Quote live, tiri totali e in porta, medie minuti/falli/cartellini giocatori, classifiche, risultati, H2H, corner casa/trasferta e 2-3 pronostici con % di esattezza.</p>
     </div>
     """,
     unsafe_allow_html=True,
@@ -138,6 +140,11 @@ SHOT_VIEW_MODES = {
 SHOT_SORT_MODES = {
     "total_avg": ("Media Tiri Totali", lambda x: (x["has_shots_tot"], x["avg_tot"], x["shots_total"])),
     "on_target_avg": ("Media Tiri in Porta", lambda x: (x["has_shots_on"], x["avg_on"], x["shots_on"])),
+    "mins_avg": ("Media Minuti Giocati", lambda x: (x["has_mins"], x["avg_mins"], x["mins_played"])),
+    "fouls_c_avg": ("Media Falli Fatti", lambda x: (x["has_fouls_c"], x["avg_fc"], x["fouls_committed"])),
+    "fouls_d_avg": ("Media Falli Subiti", lambda x: (x["has_fouls_d"], x["avg_fd"], x["fouls_drawn"])),
+    "yellow_avg": ("Media Ammonizioni", lambda x: (x["has_yel"], x["avg_yel"], x["yellow"])),
+    "red_avg": ("Media Espulsioni", lambda x: (x["has_red"], x["avg_red"], x["red"])),
 }
 
 
@@ -357,7 +364,7 @@ def parse_roster_entry(rec, team_name):
     }
 
 
-def fetch_player_shots_both(base, hdr, player_name, tid, shirt_num=None, hist_limit=10):
+def fetch_player_full_stats(base, hdr, player_name, tid, shirt_num=None, hist_limit=10):
     params = {"name": player_name, "team_id": tid}
     if shirt_num:
         params["shirt_number"] = shirt_num
@@ -371,10 +378,8 @@ def fetch_player_shots_both(base, hdr, player_name, tid, shirt_num=None, hist_li
     matches_list = payload.get("matches") if isinstance(payload.get("matches"), list) else []
     recent_matches = matches_list[:hist_limit] if matches_list else []
 
-    stot = 0
-    son = 0
-    h_stot = False
-    h_son = False
+    stot = son = mins = fc = fd = yel = red = 0
+    h_stot = h_son = h_mins = h_fc = h_fd = h_yel = h_red = False
 
     if recent_matches:
         games_used = len(recent_matches)
@@ -389,6 +394,26 @@ def fetch_player_shots_both(base, hdr, player_name, tid, shirt_num=None, hist_li
             if ok2:
                 son += v2
                 h_son = True
+            v3, ok3 = _pick_num([m], ("mins_played", "minutes_played", "minutes", "mins"))
+            if ok3:
+                mins += v3
+                h_mins = True
+            v4, ok4 = _pick_num([m], ("fouls_committed", "foulsCommitted", "fouls"))
+            if ok4:
+                fc += v4
+                h_fc = True
+            v5, ok5 = _pick_num([m], ("fouls_drawn", "foulsDrawn", "was_fouled"))
+            if ok5:
+                fd += v5
+                h_fd = True
+            v6, ok6 = _pick_num([m], ("yellow_cards", "yellowCards", "yellow"))
+            if ok6:
+                yel += v6
+                h_yel = True
+            v7, ok7 = _pick_num([m], ("red_cards", "redCards", "red"))
+            if ok7:
+                red += v7
+                h_red = True
     else:
         tot = payload.get("totals") if isinstance(payload.get("totals"), dict) else {}
         games_used, _ = _pick_num([tot], ("appearances", "appearences", "games", "matches"))
@@ -398,6 +423,21 @@ def fetch_player_shots_both(base, hdr, player_name, tid, shirt_num=None, hist_li
         v2, ok2 = _pick_num([tot], ("shots_on_target", "shotsOnTarget", "on_target"))
         if ok2:
             son, h_son = v2, True
+        v3, ok3 = _pick_num([tot], ("mins_played", "minutes_played", "minutes", "mins"))
+        if ok3:
+            mins, h_mins = v3, True
+        v4, ok4 = _pick_num([tot], ("fouls_committed", "foulsCommitted", "fouls"))
+        if ok4:
+            fc, h_fc = v4, True
+        v5, ok5 = _pick_num([tot], ("fouls_drawn", "foulsDrawn", "was_fouled"))
+        if ok5:
+            fd, h_fd = v5, True
+        v6, ok6 = _pick_num([tot], ("yellow_cards", "yellowCards", "yellow"))
+        if ok6:
+            yel, h_yel = v6, True
+        v7, ok7 = _pick_num([tot], ("red_cards", "redCards", "red"))
+        if ok7:
+            red, h_red = v7, True
 
     g = max(games_used, 0)
     return {
@@ -405,10 +445,25 @@ def fetch_player_shots_both(base, hdr, player_name, tid, shirt_num=None, hist_li
         "games_used": g,
         "shots_total": stot,
         "shots_on": son,
+        "mins_played": mins,
+        "fouls_committed": fc,
+        "fouls_drawn": fd,
+        "yellow": yel,
+        "red": red,
         "has_shots_tot": h_stot,
         "has_shots_on": h_son,
+        "has_mins": h_mins,
+        "has_fouls_c": h_fc,
+        "has_fouls_d": h_fd,
+        "has_yel": h_yel,
+        "has_red": h_red,
         "avg_tot": round(stot / g, 2) if g > 0 and h_stot else 0.0,
         "avg_on": round(son / g, 2) if g > 0 and h_son else 0.0,
+        "avg_mins": round(mins / g, 1) if g > 0 and h_mins else 0.0,
+        "avg_fc": round(fc / g, 2) if g > 0 and h_fc else 0.0,
+        "avg_fd": round(fd / g, 2) if g > 0 and h_fd else 0.0,
+        "avg_yel": round(yel / g, 2) if g > 0 and h_yel else 0.0,
+        "avg_red": round(red / g, 2) if g > 0 and h_red else 0.0,
     }, None
 
 
@@ -458,7 +513,7 @@ def resolve_team_id(base, hdr, team_name, league_id=None, mdate=""):
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def fetch_team_logo_bytes(team_id):
+def fetch_team_logo_pil(team_id):
     if not team_id:
         return None
     try:
@@ -468,9 +523,14 @@ def fetch_team_logo_bytes(team_id):
             timeout=10,
         )
         if r.status_code == 200 and r.content:
-            return r.content
+            ctype = (r.headers.get("Content-Type") or "").lower()
+            if "svg" in ctype or "html" in ctype or "json" in ctype:
+                return None
+            img = Image.open(io.BytesIO(r.content))
+            img.load()
+            return img.convert("RGBA")
     except Exception:
-        pass
+        return None
     return None
 
 
@@ -519,7 +579,7 @@ def get_shooters_both_shots(team_name, league_id=None, mdate="", hist_limit=10):
     rows = []
     hits = 0
     for pl in roster[:16]:
-        st_data, st_err = fetch_player_shots_both(base, hdr, pl["player"], tid, pl.get("shirt"), hist_limit=hist_limit)
+        st_data, st_err = fetch_player_full_stats(base, hdr, pl["player"], tid, pl.get("shirt"), hist_limit=hist_limit)
         if st_err:
             log.append(st_err)
         row = {
@@ -529,16 +589,31 @@ def get_shooters_both_shots(team_name, league_id=None, mdate="", hist_limit=10):
             "games_used": st_data["games_used"] if st_data else 0,
             "shots_total": st_data["shots_total"] if st_data else 0,
             "shots_on": st_data["shots_on"] if st_data else 0,
+            "mins_played": st_data["mins_played"] if st_data else 0,
+            "fouls_committed": st_data["fouls_committed"] if st_data else 0,
+            "fouls_drawn": st_data["fouls_drawn"] if st_data else 0,
+            "yellow": st_data["yellow"] if st_data else 0,
+            "red": st_data["red"] if st_data else 0,
             "has_shots_tot": st_data["has_shots_tot"] if st_data else False,
             "has_shots_on": st_data["has_shots_on"] if st_data else False,
+            "has_mins": st_data["has_mins"] if st_data else False,
+            "has_fouls_c": st_data["has_fouls_c"] if st_data else False,
+            "has_fouls_d": st_data["has_fouls_d"] if st_data else False,
+            "has_yel": st_data["has_yel"] if st_data else False,
+            "has_red": st_data["has_red"] if st_data else False,
             "avg_tot": st_data["avg_tot"] if st_data else 0.0,
             "avg_on": st_data["avg_on"] if st_data else 0.0,
+            "avg_mins": st_data["avg_mins"] if st_data else 0.0,
+            "avg_fc": st_data["avg_fc"] if st_data else 0.0,
+            "avg_fd": st_data["avg_fd"] if st_data else 0.0,
+            "avg_yel": st_data["avg_yel"] if st_data else 0.0,
+            "avg_red": st_data["avg_red"] if st_data else 0.0,
         }
-        if row["has_shots_tot"] or row["has_shots_on"]:
+        if any((row["has_shots_tot"], row["has_shots_on"], row["has_mins"], row["has_fouls_c"], row["has_fouls_d"], row["has_yel"], row["has_red"])):
             hits += 1
         rows.append(row)
 
-    dbg_txt = f"Team ID: {tid} ({res_name}) | Giocatori: {len(rows)} (con dati tiri: {hits})" + (f" | {' | '.join(log[:3])}" if log else "")
+    dbg_txt = f"Team ID: {tid} ({res_name}) | Giocatori: {len(rows)} (con stats: {hits})" + (f" | {' | '.join(log[:3])}" if log else "")
     return rows, tid, hits > 0, None, dbg_txt
 
 
@@ -731,10 +806,10 @@ def build_2_3_picks_prompt(league_lbl, match_lbl, picks_txt="", corners_info="")
 
 def render_team_header(badge, team_name, team_id):
     c_logo, c_txt = st.columns([1, 6])
-    logo_bytes = fetch_team_logo_bytes(team_id)
+    logo_img = fetch_team_logo_pil(team_id)
     with c_logo:
-        if logo_bytes:
-            st.image(logo_bytes, width=44)
+        if logo_img is not None:
+            st.image(logo_img, width=44)
         else:
             st.markdown(f"<div style='font-size:28px;text-align:center;'>{badge}</div>", unsafe_allow_html=True)
     with c_txt:
@@ -752,13 +827,14 @@ def render_col(title, team_id, badge, players, has_real_stats, err, dbg, match_s
         st.info("Nessun giocatore disponibile.")
         return
     if not has_real_stats:
-        st.caption("ℹ️ SportAPI non ha restituito tiri in `/api/players/stats` per questa squadra al momento.")
+        st.caption("ℹ️ SportAPI non ha restituito statistiche in `/api/players/stats` per questa squadra al momento.")
 
     top = players[0]
     st.success(
         f"⭐ Top ({top['role']}): **{top['player']}** | "
-        f"Tiri tot: **{top['avg_tot']}/partita** ({top['shots_total']} in {top['games_used']}g) · "
-        f"In porta: **{top['avg_on']}/partita** ({top['shots_on']} in {top['games_used']}g)"
+        f"Tiri tot: **{top['avg_tot']}/gara** · In porta: **{top['avg_on']}/gara** · "
+        f"Min: **{top['avg_mins']}m/gara** · Falli fatti/subiti: **{top['avg_fc']}** / **{top['avg_fd']}** · "
+        f"Cartellini G/R: **{top['avg_yel']}** / **{top['avg_red']}**"
     )
 
     for i, p in enumerate(players):
@@ -766,8 +842,8 @@ def render_col(title, team_id, badge, players, has_real_stats, err, dbg, match_s
             qs = f" | 🎯 Quota: **{p['odd']:.2f}** ({p['line']} - {p['bookmaker']})" if p.get("odd") else ""
             st.markdown(f"**{i+1}. {p['player']}** — *{p['role']}* ({p['games_used']} gare){qs}")
 
-            tot_s = f"**{p['shots_total']}** in {p['games_used']} gare (**{p['avg_tot']}/partita**)" if p.get("has_shots_tot") else "N/D"
-            on_s = f"**{p['shots_on']}** in {p['games_used']} gare (**{p['avg_on']}/partita**)" if p.get("has_shots_on") else "N/D"
+            tot_s = f"**{p['avg_tot']}/partita** ({p['shots_total']} in {p['games_used']}g)" if p.get("has_shots_tot") else "N/D"
+            on_s = f"**{p['avg_on']}/partita** ({p['shots_on']} in {p['games_used']}g)" if p.get("has_shots_on") else "N/D"
 
             if shot_view == "both":
                 col_t1, col_t2 = st.columns(2)
@@ -780,15 +856,28 @@ def render_col(title, team_id, badge, players, has_real_stats, err, dbg, match_s
             else:
                 st.markdown(f"<div class='qr-subbox-alt'>🥅 <strong>Sezione Tiri in Porta</strong><br>{on_s}</div>", unsafe_allow_html=True)
 
-            if st.button("Analizza tiri con IA", key=f"aip_{tag}_{i}_{p['player']}"):
+            m_mins = f"**{p['avg_mins']} min/partita**" if p.get("has_mins") else "N/D"
+            m_fc = f"**{p['avg_fc']}/partita**" if p.get("has_fouls_c") else "N/D"
+            m_fd = f"**{p['avg_fd']}/partita**" if p.get("has_fouls_d") else "N/D"
+            m_yel = f"**{p['avg_yel']}/partita**" if p.get("has_yel") else "N/D"
+            m_red = f"**{p['avg_red']}/partita**" if p.get("has_red") else "N/D"
+
+            st.caption(
+                f"⏱️ Media minuti: {m_mins} | 🛡️ Media falli fatti: {m_fc} · Falli subiti: {m_fd} | "
+                f"🟨 Media ammonizioni: {m_yel} · 🟥 Media espulsioni: {m_red}"
+            )
+
+            if st.button("Analizza giocatore con IA", key=f"aip_{tag}_{i}_{p['player']}"):
                 with st.spinner("Analisi IA in corso..."):
                     st.markdown(ask_ai(
-                        f"Analizza in 3 punti brevi in italiano tiri totali e tiri in porta di questo giocatore:\n"
-                        f"{league_s} | {match_s} | {p['player']} ({p['team']}, {p['role']}) | "
-                        f"Tiri totali: {p['shots_total']} in {p['games_used']} gare (media {p['avg_tot']}/partita, disp={p['has_shots_tot']}) | "
-                        f"Tiri in porta: {p['shots_on']} in {p['games_used']} gare (media {p['avg_on']}/partita, disp={p['has_shots_on']}) | "
-                        f"Quota tiri in porta: {p.get('odd') or 'N/D'} ({p.get('line') or 'N/D'}). "
-                        "Indica: 1) Medie a partita (tiri totali e in porta), 2) Soglie raggiungibili, 3) Sintesi."
+                        f"Analizza in 3 punti brevi in italiano questo giocatore:\n"
+                        f"{league_s} | {match_s} | {p['player']} ({p['team']}, {p['role']}) | Gare: {p['games_used']} | "
+                        f"Media tiri totali: {p['avg_tot']}/g (disp={p['has_shots_tot']}) | Media tiri in porta: {p['avg_on']}/g (disp={p['has_shots_on']}) | "
+                        f"Media minuti: {p['avg_mins']}m/g (disp={p['has_mins']}) | "
+                        f"Media falli fatti: {p['avg_fc']}/g (disp={p['has_fouls_c']}), Falli subiti: {p['avg_fd']}/g (disp={p['has_fouls_d']}) | "
+                        f"Media ammonizioni: {p['avg_yel']}/g (disp={p['has_yel']}), Media espulsioni: {p['avg_red']}/g (disp={p['has_red']}) | "
+                        f"Quota tiri in porta: {p.get('odd') or 'N/D'}. "
+                        "Indica: 1) Medie a partita principali, 2) Soglie/rischi realistici, 3) Sintesi."
                     ))
 
 
@@ -803,7 +892,7 @@ def run():
 
     t1, t2, t3, t4, t5 = st.tabs([
         "📊 1. Quote & 2-3 Pronostici",
-        "🎯 2. Tiri Totali & In Porta",
+        "🎯 2. Tiri, Falli, Cartellini & Minuti",
         "🏅 3. Classifica",
         "📅 4. Campionati, Risultati & H2H",
         "🚩 5. Corner a Partita & Pronostici",
@@ -861,7 +950,7 @@ def run():
                         st.success(f"Esito: **{pk['pick']}** | Quota: **{pk['odd']:.2f}** ({pk['bookmaker']}) | Prob. implicita: **{pk['prob']}%**")
 
     with t2:
-        st.markdown("Scegli cosa visualizzare tra **Tiri Totali**, **Tiri in Porta** oppure **Entrambi** (ognuno nella sua sezione).")
+        st.markdown("Scegli cosa visualizzare tra **Tiri Totali**, **Tiri in Porta** oppure **Entrambi**, più le medie a partita di **minuti giocati**, **falli fatti/subiti**, **ammonizioni** ed **espulsioni**.")
         c1, c2, c3 = st.columns(3)
         with c1:
             shot_view = st.selectbox("Sezione Tiri da mostrare", list(SHOT_VIEW_MODES.keys()), format_func=lambda k: SHOT_VIEW_MODES[k])
@@ -880,9 +969,9 @@ def run():
         elif st.session_state.get("ev_list"):
             emap = {f"{e.get('home_team')} vs {e.get('away_team')} ({str(e.get('commence_time', ''))[:10]})": e for e in st.session_state["ev_list"]}
             ch = emap[st.selectbox("Seleziona la partita", list(emap.keys()))]
-            if st.button("🚀 Interroga Tiri Totali & Tiri in Porta", type="primary", use_container_width=True):
+            if st.button("🚀 Interroga Statistiche Giocatori", type="primary", use_container_width=True):
                 ht, at, eid, mdate = ch.get("home_team", ""), ch.get("away_team", ""), ch.get("id", ""), str(ch.get("commence_time", ""))[:10]
-                with st.spinner("Interrogazione dati tiri in corso..."):
+                with st.spinner("Interrogazione statistiche giocatori in corso..."):
                     hl, h_tid, rh, eh, dh = get_shooters_both_shots(ht, league_id, mdate, hist_limit=hist_limit)
                     al, a_tid, ra, ea, da = get_shooters_both_shots(at, league_id, mdate, hist_limit=hist_limit)
                     omap = get_player_sot_odds(sk, eid, "Tutti")
