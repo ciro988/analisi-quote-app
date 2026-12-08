@@ -338,6 +338,7 @@ STAT_SECTIONS: List[str] = [
     "Prossime Partite",
     "Statistiche Squadre Casa/Trasferta",
     "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri",
+    "Analisi Giocatori della Partita: Tiri & Cartellini",
 ]
 
 # Le competizioni senza chiave quote dedicata restano comunque consultabili tramite
@@ -803,6 +804,71 @@ def api_football_fixture_stats(fixture_id: int, api_key: str = "", cache_buster:
                 row[aliases[label]] = value if value is not None else "N/D"
         out.append(row)
     return out
+
+
+@st.cache_data(ttl=1800, show_spinner=False)
+def api_football_fixture_players(fixture_id: int, api_key: str = "", cache_buster: int = 0) -> List[Dict[str, Any]]:
+    """Statistiche individuali ufficiali del singolo incontro, se pubblicate dal provider."""
+    if not fixture_id or not api_key:
+        return []
+    payload = api_football_get("fixtures/players", json.dumps({"fixture": int(fixture_id)}), api_key, cache_buster)
+    out: List[Dict[str, Any]] = []
+    for team_block in payload.get("response") or []:
+        team_name = (team_block.get("team") or {}).get("name") or "Squadra"
+        for player_block in team_block.get("players") or []:
+            player = player_block.get("player") or {}
+            stats_list = player_block.get("statistics") or []
+            stats = stats_list[0] if stats_list else {}
+            games = stats.get("games") or {}
+            shots = stats.get("shots") or {}
+            cards = stats.get("cards") or {}
+            fouls = stats.get("fouls") or {}
+            tackles = stats.get("tackles") or {}
+            out.append({
+                "Squadra": team_name,
+                "Giocatore": player.get("name") or "-",
+                "Minuti": int(to_num(games.get("minutes"))),
+                "Voto": games.get("rating") or "N/D",
+                "Tiri": int(to_num(shots.get("total"))),
+                "Tiri in porta": int(to_num(shots.get("on"))),
+                "Falli commessi": int(to_num(fouls.get("committed"))),
+                "Gialli": int(to_num(cards.get("yellow"))),
+                "Rossi": int(to_num(cards.get("red"))),
+                "Contrasti": int(to_num(tackles.get("total"))),
+            })
+    return out
+
+
+def build_player_match_analysis(home_players: List[Dict[str, Any]], away_players: List[Dict[str, Any]]) -> Dict[str, List[Dict[str, Any]]]:
+    """Ordina i giocatori per frequenza stagionale per 90 minuti; non è una previsione di titolarità."""
+    result: Dict[str, List[Dict[str, Any]]] = {}
+    metrics = [
+        ("Più tiri", "Tiri Tot.", "Tiri/90"),
+        ("Più tiri in porta", "Tiri Porta", "Tiri in porta/90"),
+        ("Più ammonizioni", "Gialli", "Gialli/90"),
+        ("Più falli commessi", "Falli Fatti", "Falli/90"),
+    ]
+    for title, source_key, rate_key in metrics:
+        rows: List[Dict[str, Any]] = []
+        for team_name, players in (("Casa", home_players), ("Ospite", away_players)):
+            for player in players:
+                minutes = int(to_num(player.get("Minuti")))
+                appearances = int(to_num(player.get("PG")))
+                if minutes < 180 or appearances < 2:
+                    continue
+                total = int(to_num(player.get(source_key)))
+                rate = total * 90.0 / minutes
+                rows.append({
+                    "Squadra": team_name,
+                    "Giocatore": player.get("Giocatore") or "-",
+                    "Partite": appearances,
+                    "Minuti": minutes,
+                    "Totale stagione": total,
+                    rate_key: round(rate, 2),
+                })
+        rows.sort(key=lambda row: row[rate_key], reverse=True)
+        result[title] = rows[:8]
+    return result
 
 
 def extract_rows(payload: Any) -> list:
@@ -2884,6 +2950,46 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
             st.dataframe(df_as[present_a], width="stretch", hide_index=True)
         else:
             st.info("Statistiche giocatori non disponibili per l'ospite.")
+
+
+elif selected_section == "Analisi Giocatori della Partita: Tiri & Cartellini":
+    st.subheader(f"🎯 Giocatori da osservare — {hn} vs {an}")
+    st.caption("Graduatorie basate sui dati stagionali reali per 90 minuti. Sono indicatori di frequenza, non garanzie e non confermano che il giocatore sarà titolare.")
+    analysis = build_player_match_analysis(h_squad, a_squad)
+    metric_order = ["Più tiri", "Più tiri in porta", "Più ammonizioni", "Più falli commessi"]
+    for metric_name in metric_order:
+        rows = analysis.get(metric_name) or []
+        st.markdown(f"**{metric_name}**")
+        if rows:
+            st.dataframe(pd.DataFrame(rows), width="stretch", hide_index=True)
+        else:
+            st.info(f"Dati insufficienti per {metric_name.lower()}: servono almeno 2 presenze e 180 minuti registrati.")
+    st.markdown("**🟥 Espulsioni**")
+    red_rows = []
+    for team_name, players in (("Casa", h_squad), ("Ospite", a_squad)):
+        for player in players:
+            reds = int(to_num(player.get("Rossi")))
+            appearances = int(to_num(player.get("PG")))
+            if reds > 0 and appearances > 0:
+                red_rows.append({"Squadra": team_name, "Giocatore": player.get("Giocatore") or "-", "Rossi stagione": reds, "Presenze": appearances})
+    red_rows.sort(key=lambda row: (row["Rossi stagione"], row["Presenze"]), reverse=True)
+    if red_rows:
+        st.dataframe(pd.DataFrame(red_rows[:8]), width="stretch", hide_index=True)
+    else:
+        st.caption("Nessuna espulsione registrata nei dati stagionali disponibili per i giocatori delle due squadre.")
+    if selected_fixture_id and API_FOOTBALL_KEY:
+        try:
+            match_player_rows = api_football_fixture_players(selected_fixture_id, API_FOOTBALL_KEY, sync_tick_val)
+        except Exception as exc:
+            match_player_rows = []
+            _record_diag(f"API-Football giocatori partita {selected_fixture_id}: {exc}")
+        st.markdown("**📋 Dati individuali effettivi della partita selezionata**")
+        if match_player_rows:
+            st.dataframe(pd.DataFrame(match_player_rows), width="stretch", hide_index=True)
+        else:
+            st.caption("Il provider non ha ancora restituito le statistiche individuali di questa partita. Per gli incontri futuri è normale che siano vuote fino alla pubblicazione delle formazioni e dei dati live/finali.")
+    else:
+        st.caption("Statistiche individuali della singola partita non disponibili: manca l'ID ufficiale API-Football o la relativa chiave.")
 
 
 with st.expander("🛠️ Diagnostica API & Dati", expanded=False):
