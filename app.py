@@ -2661,12 +2661,35 @@ st.markdown(
             <div style="font-weight:850;color:#10243d;font-size:1rem;">🟢 Accesso gratuito a WINPULSE</div>
             <div style="color:#52657d;font-size:.9rem;margin-top:4px;">
                 Puoi consultare le funzionalità disponibili senza registrarti a siti esterni.
-                Eventuali servizi Premium futuri saranno facoltativi e chiaramente indicati.
+                WINPULSE è pensata per restare gratuita per tutti: nessun abbonamento,
+                nessuna funzione a pagamento e nessuna registrazione esterna obbligatoria.
             </div>
         </div>
         <div style="font-size:.76rem;font-weight:800;color:#365314;background:#ecfccb;
                     border:1px solid #bef264;padding:6px 11px;border-radius:999px;">
             NESSUN OBBLIGO DI REGISTRAZIONE
+        </div>
+    </div>
+    """,
+    unsafe_allow_html=True,
+)
+
+st.markdown(
+    """
+    <div style="background:linear-gradient(120deg,#fff7e6,#fffdf7);
+                border:1px solid #f3d49a;border-left:5px solid #d99a22;
+                border-radius:15px;padding:15px 18px;margin:12px 0 16px 0;">
+        <div style="font-size:1.02rem;font-weight:850;color:#754b08;margin-bottom:6px;">
+            ⚠️ Gioca con consapevolezza
+        </div>
+        <div style="color:#604d2c;font-size:.9rem;line-height:1.55;">
+            I pronostici e le indicazioni di WINPULSE sono elaborati sulla base di dati,
+            statistiche e tendenze disponibili. Sono valutazioni probabilistiche e non
+            previsioni certe: una partita può avere sviluppi imprevedibili e i dati
+            potrebbero essere incompleti o non aggiornati. Nessun pronostico garantisce
+            un risultato o una vincita. Le scommesse comportano sempre il rischio di
+            perdere il denaro giocato. Gioca solo se maggiorenne, con moderazione e
+            senza puntare somme che non puoi permetterti di perdere.
         </div>
     </div>
     """,
