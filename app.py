@@ -346,6 +346,8 @@ st.markdown(
             div[data-testid="stSelectbox"] label {font-size:.72rem!important;}
             .stButton>button {min-height:46px!important;}
 
+        }
+        
         /* Contrasto definitivo: regole dopo i vecchi temi in conflitto */
         .stApp,[data-testid="stAppViewContainer"] {background:#071321!important;color:#eaf2fb!important;}
         [data-testid="stAppViewContainer"] .stMarkdown,
@@ -414,7 +416,6 @@ st.markdown(
             .qr-banner {padding:15px!important;}
             .wp-home-nav [data-testid="stButton"] button {font-size:.78rem!important;padding:7px 3px!important;}
             .wp-event-card {padding:11px!important;}
-        }
         }
     </style>
     """,
