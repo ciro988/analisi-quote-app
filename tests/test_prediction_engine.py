@@ -123,3 +123,7 @@ class OddsHelperTests(unittest.TestCase):
         self.assertIsNotNone(result)
         self.assertEqual(result["Numero partite"], 4)
         self.assertAlmostEqual(result["Ritorno lordo teorico"], 10.0 * result["Quota complessiva equa"], places=2)
+
+
+if __name__ == "__main__":
+    unittest.main()
