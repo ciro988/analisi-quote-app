@@ -409,24 +409,18 @@ STAT_SECTIONS: List[str] = [
 # Le competizioni senza chiave quote dedicata restano comunque consultabili tramite
 # API-Football (se il piano dell'utente copre la competizione).
 COMPETITIONS = [
+    # Focus sulle prime divisioni europee: priorità ai mercati e alle statistiche
+    # individuali dei giocatori. Le serie cadette e le coppe nazionali restano
+    # fuori dalla selezione principale finché la copertura dati non sarà migliore.
     ("Serie A", "Italy", "Serie A", "serie-a", "soccer_italy_serie_a"),
-    ("Serie B", "Italy", "Serie B", "serie-b", ""),
     ("Premier League", "England", "Premier League", "premier-league", "soccer_epl"),
-    ("Championship", "England", "Championship", "championship", ""),
-    ("FA Cup", "England", "FA Cup", "fa-cup", ""),
-    ("La Liga", "Spain", "La Liga", "la-liga", "soccer_spain_la_liga"),
-    ("Copa del Rey", "Spain", "Copa del Rey", "copa-del-rey", ""),
     ("Bundesliga", "Germany", "Bundesliga", "bundesliga", "soccer_germany_bundesliga"),
-    ("2. Bundesliga", "Germany", "2. Bundesliga", "2-bundesliga", ""),
-    ("DFB Pokal", "Germany", "DFB Pokal", "dfb-pokal", ""),
+    ("La Liga", "Spain", "La Liga", "la-liga", "soccer_spain_la_liga"),
     ("Ligue 1", "France", "Ligue 1", "ligue-1", "soccer_france_ligue_one"),
-    ("Coupe de France", "France", "Coupe de France", "coupe-de-france", ""),
-    ("Eredivisie", "Netherlands", "Eredivisie", "eredivisie", ""),
     ("Primeira Liga", "Portugal", "Primeira Liga", "primeira-liga", ""),
+    ("Jupiler Pro League", "Belgium", "Jupiler Pro League", "jupiler-pro-league", ""),
+    ("Eredivisie", "Netherlands", "Eredivisie", "eredivisie", ""),
     ("Champions League", "Europe", "UEFA Champions League", "champions-league", "soccer_uefa_champs_league"),
-    ("Europa League", "Europe", "UEFA Europa League", "europa-league", "soccer_uefa_europa_league"),
-    ("Conference League", "Europe", "UEFA Europa Conference League", "conference-league", "soccer_uefa_europa_conference_league"),
-    ("Coppa Italia", "Italy", "Coppa Italia", "coppa-italia", ""),
 ]
 
 
