@@ -389,6 +389,19 @@ SPORTAPI_BASE = "https://sportapi.pro/api/v1"
 HL_BASE = "https://soccer.highlightly.net"
 
 
+
+
+def _record_diag(msg: str) -> None:
+    try:
+        logs = st.session_state.get("qr_diag_logs")
+        if not isinstance(logs, list):
+            logs = []
+        if msg and msg not in logs and len(logs) < 80:
+            logs.append(msg)
+            st.session_state["qr_diag_logs"] = logs
+    except Exception:
+        pass
+
 class APIError(Exception):
     pass
 
@@ -413,9 +426,13 @@ def sportapi_get(path: str, params_json: str = "{}", api_key: str = "", sync_tic
                 return payload
             if isinstance(payload, list):
                 return {"data": payload}
-        raise APIError(f"SportAPI HTTP {resp.status_code} su {clean_path}: {resp.text[:140]}")
+        err_msg = f"SportAPI HTTP {resp.status_code} su {clean_path}: {resp.text[:140]}"
+        _record_diag(err_msg)
+        raise APIError(err_msg)
     except requests.RequestException as exc:
-        raise APIError(f"Errore rete SportAPI su {clean_path}: {exc}") from exc
+        err_msg = f"Errore rete SportAPI su {clean_path}: {exc}"
+        _record_diag(err_msg)
+        raise APIError(err_msg) from exc
 
 
 @st.cache_data(ttl=60, show_spinner=False)
@@ -439,9 +456,13 @@ def hl_get(path: str, params_json: str = "{}", api_key: str = "", rapid_key: str
                 return payload
             if isinstance(payload, list):
                 return {"data": payload}
-        raise APIError(f"Highlightly HTTP {resp.status_code} su {clean_path}: {resp.text[:140]}")
+        err_msg = f"Highlightly HTTP {resp.status_code} su {clean_path}: {resp.text[:140]}"
+        _record_diag(err_msg)
+        raise APIError(err_msg)
     except requests.RequestException as exc:
-        raise APIError(f"Errore rete Highlightly su {clean_path}: {exc}") from exc
+        err_msg = f"Errore rete Highlightly su {clean_path}: {exc}"
+        _record_diag(err_msg)
+        raise APIError(err_msg) from exc
 
 
 def extract_rows(payload: Any) -> list:
@@ -449,14 +470,23 @@ def extract_rows(payload: Any) -> list:
         return payload
     if not isinstance(payload, dict):
         return []
-    for k in ("data", "matches", "fixtures", "items", "results", "players", "teams", "leagues", "standings", "lineups", "events"):
+    for k in ("data", "matches", "fixtures", "items", "results", "players", "teams", "leagues", "standings", "table", "rows", "lineups", "events"):
         v = payload.get(k)
         if isinstance(v, list):
             return v
         if isinstance(v, dict):
-            for sk in ("data", "items", "list", "matches", "standings", "players"):
+            for sk in ("data", "items", "list", "matches", "standings", "table", "rows", "players"):
                 if isinstance(v.get(sk), list):
                     return v[sk]
+    if isinstance(payload.get("groups"), list):
+        merged_g = []
+        for grp in payload["groups"]:
+            if isinstance(grp, dict):
+                for gk in ("standings", "table", "rows", "items"):
+                    if isinstance(grp.get(gk), list):
+                        merged_g.extend(grp[gk])
+        if merged_g:
+            return merged_g
     return []
 
 
@@ -555,24 +585,57 @@ def get_side_info(match: dict, side: str) -> tuple[str, str]:
     )
 
 
+def _ts_to_dt(val: Any) -> Optional[datetime]:
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        if isinstance(val, (int, float)):
+            num = float(val)
+        else:
+            s = str(val).strip()
+            if not s or not re.fullmatch(r"\d{10,13}(?:\.\d+)?", s):
+                return None
+            num = float(s)
+        if num > 1e11:
+            num = num / 1000.0
+        if num <= 0:
+            return None
+        return datetime.fromtimestamp(num, tz=ROME_TZ)
+    except Exception:
+        return None
+
+
 def get_m_date(match: dict) -> str:
     if not isinstance(match, dict):
         return ""
     for k in ("start_time", "date", "startDate", "timestamp", "utcDate", "matchDate", "commence_time"):
-        if match.get(k):
-            return str(match[k])[:10]
+        raw = match.get(k)
+        if raw is None or str(raw).strip() == "":
+            continue
+        dt_obj = _ts_to_dt(raw)
+        if dt_obj is not None:
+            return dt_obj.date().isoformat()
+        s = str(raw).strip()
+        if len(s) >= 10 and s[4] == "-" and s[7] == "-":
+            return s[:10]
     return ""
 
 
 def get_m_time(match: dict) -> str:
     if not isinstance(match, dict):
         return "-"
-    for k in ("start_time", "date", "startDate", "commence_time"):
-        raw = str(match.get(k) or "")
-        if "T" in raw:
-            return raw.split("T")[1][:5]
-        if " " in raw and len(raw.split(" ")[1]) >= 5:
-            return raw.split(" ")[1][:5]
+    for k in ("start_time", "date", "startDate", "timestamp", "utcDate", "commence_time"):
+        raw = match.get(k)
+        if raw is None or str(raw).strip() == "":
+            continue
+        dt_obj = _ts_to_dt(raw)
+        if dt_obj is not None:
+            return dt_obj.strftime("%H:%M")
+        s = str(raw).strip()
+        if "T" in s:
+            return s.split("T")[1][:5]
+        if " " in s and len(s.split(" ")[1]) >= 5:
+            return s.split(" ")[1][:5]
     return "-"
 
 
@@ -2628,6 +2691,18 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
             st.dataframe(df_as[present_a], width="stretch", hide_index=True)
         else:
             st.info("Statistiche giocatori non disponibili per l'ospite.")
+
+
+with st.expander("🛠️ Diagnostica API & Dati", expanded=False):
+    _dlogs = st.session_state.get("qr_diag_logs") or []
+    st.write(f"Lega risolta: `{lg_info.get('name')}` · ID: `{lg_id}` · Slug: `{lg_slug}` · Stagione: `{lg_season}` ({lg_season_label})")
+    st.write(f"Partite totali raccolte: `{len(all_matches)}` · Partite concluse: `{len(played_matches_all)}` · Righe classifica: `{len(safe_standings)}` · Fonte classifica: `{standings_source}`")
+    if _dlogs:
+        st.warning("Messaggi/Avvisi rilevati durante le chiamate API:")
+        for _dl in _dlogs:
+            st.code(_dl, language="text")
+    else:
+        st.success("Nessun errore HTTP o di rete registrato nelle chiamate API.")
 
 st.markdown("</div>", unsafe_allow_html=True)
 
