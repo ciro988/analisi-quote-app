@@ -1250,7 +1250,13 @@ def api_football_fixture_odds(fixture_id: int, api_key: str = "", cache_buster: 
 
 def build_bet_builder_candidates(match_meta: Dict[str, Any], odds_rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """One conservative, market-implied candidate per match and bookmaker."""
-    allowed_market_terms = ("match winner", "1x2", "goals over/under", "over/under", "both teams score", "double chance")
+    allowed_market_terms = (
+        "match winner", "1x2", "goals over/under", "over/under",
+        "both teams score", "double chance",
+        "player shots", "player shots on target", "shots on target",
+        "total shots player", "player total shots", "player to have",
+        "player props", "player cards", "player to be booked",
+    )
     grouped: Dict[Tuple[str, str], List[Dict[str, Any]]] = {}
     for row in odds_rows:
         bookmaker = str(row.get("Bookmaker") or "").strip()
@@ -1258,11 +1264,23 @@ def build_bet_builder_candidates(match_meta: Dict[str, Any], odds_rows: List[Dic
         outcome = str(row.get("Esito") or "").strip()
         odd = to_num(row.get("Quota"))
         market_norm = norm_text(market)
+        combined_norm = norm_text(f"{market} {outcome}")
         if not bookmaker or not market or not outcome or odd <= 1.01:
             continue
-        if not any(term in market_norm for term in allowed_market_terms):
+        is_player_market = any(term in combined_norm for term in (
+            "player shots", "player shots on target", "shots on target",
+            "total shots player", "player total shots", "player props",
+            "player cards", "player to be booked",
+        ))
+        is_team_market = any(term in market_norm for term in (
+            "match winner", "1x2", "goals over/under", "over/under",
+            "both teams score", "double chance",
+        ))
+        if not (is_team_market or is_player_market):
             continue
-        grouped.setdefault((bookmaker, market), []).append({"outcome": outcome, "odd": odd})
+        grouped.setdefault((bookmaker, market), []).append({
+            "outcome": outcome, "odd": odd, "is_player_market": is_player_market,
+        })
     candidates: List[Dict[str, Any]] = []
     for (bookmaker, market), outcomes in grouped.items():
         if len(outcomes) < 2:
@@ -1276,6 +1294,7 @@ def build_bet_builder_candidates(match_meta: Dict[str, Any], odds_rows: List[Dic
                 **match_meta,
                 "Bookmaker": bookmaker,
                 "Mercato": market,
+                "Categoria": "Giocatore" if item["is_player_market"] else "Squadra",
                 "Selezione": item["outcome"],
                 "Quota": item["odd"],
                 "Probabilità implicita stimata %": round(raw_prob / total * 100.0, 1),
@@ -3155,7 +3174,13 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
 
 elif selected_section == "Generatore Scommessa":
     st.subheader("🧮 Generatore Scommessa — puntata e vincita desiderata")
-    st.caption("Usa solo quote reali restituite da API-Football. La probabilità è stimata dalle quote del bookmaker, depurando il margine all'interno di ciascun mercato.")
+    st.caption("Obiettivo principale: mercati giocatore, soprattutto tiri in porta. Sono utilizzate esclusivamente quote realmente restituite dal provider: se API-Football non pubblica player props per quella partita, l'app lo segnala senza inventare mercati.")
+    market_preference = st.radio(
+        "Tipo di selezioni",
+        options=["Priorità tiri in porta giocatori", "Solo mercati giocatore", "Tutti i mercati disponibili"],
+        horizontal=True,
+        key="qr_builder_market_preference",
+    )
     in1, in2 = st.columns(2)
     with in1:
         bet_stake = st.number_input("Quanto vuoi puntare (€)", min_value=1.0, max_value=1000.0, value=5.0, step=1.0, key="qr_builder_stake")
@@ -3196,12 +3221,27 @@ elif selected_section == "Generatore Scommessa":
             default_book = max(available_books, key=lambda book: book_counts[book])
             chosen_book = st.selectbox("Bookmaker da usare", options=available_books, index=available_books.index(default_book), key="qr_builder_book")
             filtered_candidates = [row for row in builder_candidates if row.get("Bookmaker") == chosen_book]
+            player_terms = ("player shots", "shots on target", "tiri in porta", "player total shots", "total shots player")
+            def _is_shots_on_target_pick(row: Dict[str, Any]) -> bool:
+                label = norm_text(f"{row.get('Mercato', '')} {row.get('Selezione', '')}")
+                return any(term in label for term in player_terms)
+            if market_preference == "Priorità tiri in porta giocatori":
+                player_shots = [row for row in filtered_candidates if _is_shots_on_target_pick(row)]
+                # Se il provider non pubblica player props, non sostituiamo silenziosamente
+                # il mercato richiesto con 1X2: lasciamo scegliere all'utente.
+                if player_shots:
+                    filtered_candidates = player_shots
+                else:
+                    st.warning("Nessuna quota reale sui tiri in porta dei giocatori è stata restituita per le partite controllate. Non sostituiamo questo mercato con 1X2.")
+                    filtered_candidates = []
+            elif market_preference == "Solo mercati giocatore":
+                filtered_candidates = [row for row in filtered_candidates if row.get("Categoria") == "Giocatore"]
             result = generate_bet_combination(filtered_candidates, float(bet_stake), float(desired_profit), max_legs=4)
             st.caption(f"Partite con quote controllate: {checked_matches} · Partite con quote utilizzabili per {chosen_book}: {book_counts.get(chosen_book, 0)}.")
             if result:
                 st.success(f"Schedina trovata su {result['Bookmaker']}")
                 st.dataframe(pd.DataFrame([
-                    {"Data": leg["Data"], "Partita": leg["Partita"], "Mercato": leg["Mercato"], "Giocata": leg["Selezione"], "Quota": round(float(leg["Quota"]), 2), "Prob. implicita selezione %": leg["Probabilità implicita stimata %"]}
+                    {"Data": leg["Data"], "Partita": leg["Partita"], "Categoria": leg.get("Categoria", "Squadra"), "Mercato": leg["Mercato"], "Giocata": leg["Selezione"], "Quota": round(float(leg["Quota"]), 2), "Prob. implicita selezione %": leg["Probabilità implicita stimata %"]}
                     for leg in result["Selezioni"]
                 ]), width="stretch", hide_index=True)
                 m1, m2, m3 = st.columns(3)
