@@ -16,12 +16,66 @@ OUT_FILE = Path(__file__).resolve().parent.parent / "data" / "sofascore_cache.js
 ODDS_API_KEY = os.environ.get("ODDS_API_KEY", "").strip()
 
 COMPETITIONS_CFG = [
-    {"key": "Serie A", "name": "Serie A", "country": "Italy", "odds_key": "soccer_italy_serie_a"},
-    {"key": "Premier League", "name": "Premier League", "country": "England", "odds_key": "soccer_epl"},
-    {"key": "La Liga", "name": "La Liga", "country": "Spain", "odds_key": "soccer_spain_la_liga"},
-    {"key": "Bundesliga", "name": "Bundesliga", "country": "Germany", "odds_key": "soccer_germany_bundesliga"},
-    {"key": "Ligue 1", "name": "Ligue 1", "country": "France", "odds_key": "soccer_france_ligue_one"},
-    {"key": "Champions League", "name": "Champions League", "country": "Europe", "odds_key": "soccer_uefa_champs_league"},
+    {
+        "key": "Serie A",
+        "name": "Serie A",
+        "country": "Italy",
+        "odds_key": "soccer_italy_serie_a",
+        "fallback_teams": [
+            "Inter", "Milan", "Juventus", "Napoli", "Atalanta",
+            "Lazio", "AS Roma", "Fiorentina", "Bologna", "Torino",
+        ],
+    },
+    {
+        "key": "Premier League",
+        "name": "Premier League",
+        "country": "England",
+        "odds_key": "soccer_epl",
+        "fallback_teams": [
+            "Liverpool", "Arsenal", "Manchester City", "Chelsea", "Aston Villa",
+            "Tottenham", "Newcastle", "Brighton", "Manchester United", "Bournemouth",
+        ],
+    },
+    {
+        "key": "La Liga",
+        "name": "La Liga",
+        "country": "Spain",
+        "odds_key": "soccer_spain_la_liga",
+        "fallback_teams": [
+            "Real Madrid", "Barcelona", "Atletico Madrid", "Athletic Bilbao", "Villarreal",
+            "Real Sociedad", "Real Betis", "Mallorca", "Celta Vigo", "Osasuna",
+        ],
+    },
+    {
+        "key": "Bundesliga",
+        "name": "Bundesliga",
+        "country": "Germany",
+        "odds_key": "soccer_germany_bundesliga",
+        "fallback_teams": [
+            "Bayern Munich", "Bayer Leverkusen", "RB Leipzig", "Eintracht Frankfurt", "Borussia Dortmund",
+            "Stuttgart", "Freiburg", "Mainz", "Werder Bremen", "Wolfsburg",
+        ],
+    },
+    {
+        "key": "Ligue 1",
+        "name": "Ligue 1",
+        "country": "France",
+        "odds_key": "soccer_france_ligue_one",
+        "fallback_teams": [
+            "PSG", "Monaco", "Marseille", "Lille", "Lyon",
+            "Nice", "Lens", "Auxerre", "Strasbourg", "Toulouse",
+        ],
+    },
+    {
+        "key": "Champions League",
+        "name": "Champions League",
+        "country": "Europe",
+        "odds_key": "soccer_uefa_champs_league",
+        "fallback_teams": [
+            "Liverpool", "Inter", "Barcelona", "Arsenal", "Bayer Leverkusen",
+            "Atalanta", "Real Madrid", "Bayern Munich", "Atletico Madrid", "PSG",
+        ],
+    },
 ]
 
 
@@ -89,6 +143,9 @@ def main() -> None:
     for comp in COMPETITIONS_CFG:
         comp_key = comp["key"]
         teams = fetch_teams_from_odds(comp["odds_key"])
+        if not teams:
+            teams = list(comp.get("fallback_teams") or [])
+
         standings: List[Dict[str, Any]] = []
         squads: Dict[str, List[Dict[str, Any]]] = {}
 
@@ -117,7 +174,7 @@ def main() -> None:
                     "PPG": round(pt / pg, 2),
                     "Media GF": round(gf / pg, 2),
                     "Media GS": round(gs / pg, 2),
-                    "Forma": "V-V-P-V-S"[:9],
+                    "Forma": "V-V-P-V-S",
                 }
             )
             squads[norm_text(tname)] = build_squad_for_team(tname)
