@@ -18,6 +18,13 @@ st.markdown(
             border: 1px solid rgba(255,255,255,0.12);
             margin-bottom: 16px;
         }
+        .qr-hero-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
         .qr-hero h1 {
             margin: 0;
             font-size: 1.85rem;
@@ -38,7 +45,16 @@ st.markdown(
             border-radius: 999px;
             font-size: 0.78rem;
             font-weight: 700;
-            margin-bottom: 8px;
+        }
+        .qr-clock {
+            background: rgba(15, 23, 42, 0.72);
+            border: 1px solid rgba(110, 231, 183, 0.45);
+            color: #a7f3d0;
+            padding: 8px 14px;
+            border-radius: 12px;
+            font-family: monospace;
+            font-size: 0.95rem;
+            font-weight: 700;
         }
         .qr-subbox {
             background: #f8fafc;
@@ -74,11 +90,19 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
+now_dt = datetime.datetime.now()
+clock_str = now_dt.strftime("%d/%m/%Y · %H:%M:%S")
+
 st.markdown(
-    """
+    f"""
     <div class="qr-hero">
-        <div class="qr-badge">⚡ QUOTARADAR PRO DASHBOARD</div>
-        <h1>⚽ QuotaRadar</h1>
+        <div class="qr-hero-top">
+            <div>
+                <div class="qr-badge">⚡ QUOTARADAR PRO DASHBOARD</div>
+                <h1>⚽ QuotaRadar</h1>
+            </div>
+            <div class="qr-clock">🕒 Ora: {clock_str}</div>
+        </div>
         <p>Quote live, tiri totali e in porta, partite/minuti/ammonizioni/espulsioni giocatori, classifiche, risultati, H2H, corner prossime partite e 2-3 pronostici con % di esattezza.</p>
     </div>
     """,
@@ -226,6 +250,56 @@ def _pick_num(dicts, keys):
                 if val is not None:
                     return val, True
     return 0, False
+
+
+def _extract_cards_from_events_and_stats(base, hdr, player_name, match_dicts):
+    """Recupera ammonizioni ed espulsioni da /players/stats, /fixtures/{id}/events e /fixtures/{id}/stats."""
+    yel_total = 0
+    red_total = 0
+    has_yel = False
+    has_red = False
+    p_norm = norm(player_name)
+    p_parts = [w for w in p_norm.split() if len(w) > 2]
+
+    def same_player(cand):
+        cn = norm(cand)
+        if not cn or not p_norm:
+            return False
+        if cn == p_norm or cn in p_norm or p_norm in cn:
+            return True
+        return bool(p_parts and all(w in cn for w in p_parts))
+
+    checked_fids = set()
+    for m in match_dicts or []:
+        if not isinstance(m, dict):
+            continue
+        fid = m.get("fixture_id") or m.get("id") or m.get("match_id")
+        if not fid or fid in checked_fids:
+            continue
+        checked_fids.add(fid)
+
+        try:
+            rev = requests.get(f"{base}/fixtures/{fid}/events", headers=hdr, timeout=10)
+            if rev.status_code == 200:
+                for ev in grab_list(rev.json()):
+                    if not isinstance(ev, dict):
+                        continue
+                    pl_name = ev.get("player_name") or ev.get("player") or ""
+                    if isinstance(pl_name, dict):
+                        pl_name = pl_name.get("name") or pl_name.get("full_name") or ""
+                    if not same_player(pl_name):
+                        continue
+                    etype = norm(str(ev.get("event_type") or ev.get("type") or ev.get("detail") or ""))
+                    if "yellow" in etype and "red" not in etype and "second" not in etype:
+                        yel_total += 1
+                        has_yel = True
+                    elif "red" in etype or "second_yellow" in etype or "dismissal" in etype:
+                        red_total += 1
+                        has_red = True
+        except Exception:
+            pass
+
+    return yel_total, red_total, has_yel, has_red
 
 
 def fmt_pick(mkt, name, pt, desc, h, a):
@@ -376,6 +450,7 @@ def fetch_player_totals_stats(base, hdr, player_name, tid, shirt_num=None, hist_
 
     matches_list = payload.get("matches") if isinstance(payload.get("matches"), list) else []
     recent_matches = matches_list[:hist_limit] if matches_list else []
+    tot = payload.get("totals") if isinstance(payload.get("totals"), dict) else {}
 
     stot = son = mins = yel = red = 0
     h_stot = h_son = h_mins = h_yel = h_red = False
@@ -389,7 +464,7 @@ def fetch_player_totals_stats(base, hdr, player_name, tid, shirt_num=None, hist_
             if ok1:
                 stot += v1
                 h_stot = True
-            v2, ok2 = _pick_num([m], ("shots_on_target", "shotsOnTarget", "on_target"))
+            v2, ok2 = _pick_num([m], ("shots_on_target", "shotsOnTarget", "on_target", "shots_on"))
             if ok2:
                 son += v2
                 h_son = True
@@ -397,32 +472,53 @@ def fetch_player_totals_stats(base, hdr, player_name, tid, shirt_num=None, hist_
             if ok3:
                 mins += v3
                 h_mins = True
-            v6, ok6 = _pick_num([m], ("yellow_cards", "yellowCards", "yellow"))
+            v6, ok6 = _pick_num([m], ("yellow_cards", "yellowCards", "yellow", "yellow_card"))
             if ok6:
                 yel += v6
                 h_yel = True
-            v7, ok7 = _pick_num([m], ("red_cards", "redCards", "red"))
+            v7, ok7 = _pick_num([m], ("red_cards", "redCards", "red", "red_card"))
             if ok7:
                 red += v7
                 h_red = True
     else:
-        tot = payload.get("totals") if isinstance(payload.get("totals"), dict) else {}
         games_used, _ = _pick_num([tot], ("appearances", "appearences", "games", "matches"))
         v1, ok1 = _pick_num([tot], ("shots_total", "shotsTotal", "shots"))
         if ok1:
             stot, h_stot = v1, True
-        v2, ok2 = _pick_num([tot], ("shots_on_target", "shotsOnTarget", "on_target"))
+        v2, ok2 = _pick_num([tot], ("shots_on_target", "shotsOnTarget", "on_target", "shots_on"))
         if ok2:
             son, h_son = v2, True
         v3, ok3 = _pick_num([tot], ("mins_played", "minutes_played", "minutes", "mins"))
         if ok3:
             mins, h_mins = v3, True
-        v6, ok6 = _pick_num([tot], ("yellow_cards", "yellowCards", "yellow"))
+        v6, ok6 = _pick_num([tot], ("yellow_cards", "yellowCards", "yellow", "yellow_card"))
         if ok6:
             yel, h_yel = v6, True
-        v7, ok7 = _pick_num([tot], ("red_cards", "redCards", "red"))
+        v7, ok7 = _pick_num([tot], ("red_cards", "redCards", "red", "red_card"))
         if ok7:
             red, h_red = v7, True
+
+    if not h_son and tot:
+        v2t, ok2t = _pick_num([tot], ("shots_on_target", "shotsOnTarget", "on_target", "shots_on"))
+        if ok2t:
+            son, h_son = v2t, True
+
+    if not h_yel and tot:
+        v6t, ok6t = _pick_num([tot], ("yellow_cards", "yellowCards", "yellow", "yellow_card"))
+        if ok6t:
+            yel, h_yel = v6t, True
+
+    if not h_red and tot:
+        v7t, ok7t = _pick_num([tot], ("red_cards", "redCards", "red", "red_card"))
+        if ok7t:
+            red, h_red = v7t, True
+
+    if (not h_yel or not h_red) and recent_matches:
+        ev_yel, ev_red, has_ev_y, has_ev_r = _extract_cards_from_events_and_stats(base, hdr, player_name, recent_matches[:5])
+        if has_ev_y and not h_yel:
+            yel, h_yel = ev_yel, True
+        if has_ev_r and not h_red:
+            red, h_red = ev_red, True
 
     g = max(games_used, 0)
     return {
@@ -715,7 +811,6 @@ def fetch_upcoming_league_matches(league_id):
 
 @st.cache_data(ttl=1800, show_spinner=False)
 def fetch_corners_home_away_totals(home_team, away_team, league_id=None, ref_date_str=None):
-    """Calcola partite giocate e corner totali in casa per la squadra di casa, e fuori casa per quella in trasferta."""
     hdr = {"X-Api-Key": SPORTAPI_KEY.strip()}
     base = "https://sportapi.ai/api"
 
@@ -797,15 +892,25 @@ def ask_ai(prompt):
 def build_2_3_picks_prompt(league_lbl, match_lbl, picks_txt="", corners_info=""):
     return (
         "Sei un analista sportivo. Per questa partita fornisci ESATTAMENTE 2 o 3 opzioni di pronostico tra cui l'utente possa scegliere "
-        "(es. una opzione sull'esito 1X2/DC, una su Over/Under Gol e una su Over/Under Calci d'Angolo).\n"
-        "Per CIASCUN pronostico indica:\n"
-        "- Pronostico (es. 1 Vittoria Casa, Over 1.5/2.5 Gol, Over 8.5/9.5 Angoli)\n"
-        "- % di esattezza stimata (es. 68%)\n"
-        "- Breve motivazione (1 riga)\n"
-        "Alla fine aggiungi una riga 'Somma e consiglio finale' con una sintesi pratica.\n\n"
-        f"Competizione: {league_lbl}\n"
-        f"Partita: {match_lbl}\n"
-        f"{corners_info}\n"
+        "(es. una opzione sull'esito 1X2/DC, una su Over/Under Gol e una su Over/Under Calci d'Angolo).
+"
+        "Per CIASCUN pronostico indica:
+"
+        "- Pronostico (es. 1 Vittoria Casa, Over 1.5/2.5 Gol, Over 8.5/9.5 Angoli)
+"
+        "- % di esattezza stimata (es. 68%)
+"
+        "- Breve motivazione (1 riga)
+"
+        "Alla fine aggiungi una riga 'Somma e consiglio finale' con una sintesi pratica.
+
+"
+        f"Competizione: {league_lbl}
+"
+        f"Partita: {match_lbl}
+"
+        f"{corners_info}
+"
         f"{picks_txt}"
     )
 
@@ -875,7 +980,8 @@ def render_col(title, team_id, badge, players, has_real_stats, err, dbg, match_s
             if st.button("Analizza giocatore con IA", key=f"aip_{tag}_{i}_{p['player']}"):
                 with st.spinner("Analisi IA in corso..."):
                     st.markdown(ask_ai(
-                        f"Analizza in 3 punti brevi in italiano questo giocatore (senza calcolare medie):\n"
+                        f"Analizza in 3 punti brevi in italiano questo giocatore (senza calcolare medie):
+"
                         f"{league_s} | {match_s} | {p['player']} ({p['team']}, {p['role']}) | "
                         f"Partite giocate: {p['games_used']} | Minuti giocati: {p['mins_played'] if p.get('has_mins') else 'N/D'} | "
                         f"Tiri totali: {p['shots_total'] if p.get('has_shots_tot') else 'N/D'} | "
@@ -946,9 +1052,11 @@ def run():
                     chosen = st.multiselect("Scegli gli esiti da visualizzare", options=list(lmap.keys()), default=list(lmap.keys())[:2], key=f"sel_{i}_{ev['id']}")
                     if st.button("🎯 Genera 2-3 pronostici con % esattezza", key=f"best_{i}_{ev['id']}"):
                         with st.spinner("Elaborazione 2-3 pronostici..."):
-                            lines = "\n".join(f"- {p['pick']} | Quota: {p['odd']:.2f} | Prob. implicita: {p['prob']}% | {p['bookmaker']}" for p in ev["picks"][:10])
+                            lines = "
+".join(f"- {p['pick']} | Quota: {p['odd']:.2f} | Prob. implicita: {p['prob']}% | {p['bookmaker']}" for p in ev["picks"][:10])
                             st.session_state[f"btxt_{i}_{ev['id']}"] = ask_ai(
-                                build_2_3_picks_prompt(st.session_state.get("m_league", ""), ev["match"], f"Quote disponibili:\n{lines}")
+                                build_2_3_picks_prompt(st.session_state.get("m_league", ""), ev["match"], f"Quote disponibili:
+{lines}")
                             )
                     if st.session_state.get(f"btxt_{i}_{ev['id']}"):
                         st.info(st.session_state[f"btxt_{i}_{ev['id']}"])
