@@ -17,7 +17,7 @@ from groq import Groq
 # 1. CONFIGURAZIONE PAGINA & STILE QUOTARADAR
 # ==============================================================================
 st.set_page_config(
-    page_title="QuotaRadar — Menù Eventi Voce per Voce, Giocatori & IA",
+    page_title="QuotaRadar — Classifica Aggiornata, Menù Eventi, Giocatori & IA",
     page_icon="⚽",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -93,6 +93,30 @@ st.markdown(
             padding: 14px 16px;
             margin-top: 10px;
         }
+        /* Menù a tendina più grandi, leggibili e senza cursore di scrittura */
+        div[data-testid="stSelectbox"] label {
+            font-size: 0.96rem !important;
+            font-weight: 800 !important;
+            color: #0f172a !important;
+        }
+        div[data-testid="stSelectbox"] > div > div {
+            min-height: 52px !important;
+            height: 52px !important;
+            padding: 6px 14px !important;
+            font-size: 1.02rem !important;
+            font-weight: 700 !important;
+            border-radius: 12px !important;
+            border: 1.5px solid #94a3b8 !important;
+            background-color: #ffffff !important;
+            cursor: pointer !important;
+        }
+        div[data-testid="stSelectbox"] input {
+            caret-color: transparent !important;
+            color: transparent !important;
+            cursor: pointer !important;
+            user-select: none !important;
+            -webkit-user-select: none !important;
+        }
         div[data-testid="stMetric"] {
             background: #ffffff !important;
             border: 1px solid #cbd5e1 !important;
@@ -110,6 +134,7 @@ st.markdown(
             border: none !important;
             border-radius: 8px !important;
             font-weight: 700 !important;
+            min-height: 44px !important;
         }
         .stButton > button:hover {
             background-color: #7f1d1d !important;
@@ -152,7 +177,7 @@ def render_banner() -> None:
                 <div>
                     <div class="qr-badge">⚡ QUOTARADAR 3-API · HIGHLIGHTLY + THE ODDS API + GROQ IA</div>
                     <h1 class="qr-title">⚽ QuotaRadar</h1>
-                    <p class="qr-sub">Menù a tendina voce per voce su tutti gli eventi, percentuale pronostico IA su rendimento stagionale, statistiche complete giocatori e quota indicativa.</p>
+                    <p class="qr-sub">Classifica aggiornata, menù a tendina voce per voce su tutti gli eventi, percentuale pronostico IA su rendimento stagionale, statistiche complete giocatori e quota indicativa.</p>
                 </div>
                 <div id="qr-live-clock" style="background:rgba(2,6,23,0.72); border:1px solid rgba(110,231,183,0.45); color:#ecfdf5; padding:8px 16px; border-radius:999px; font-family:monospace; font-weight:800; font-size:0.94rem;">
                     🕒 Ora: {now_str}
@@ -323,7 +348,7 @@ class HLAPIError(Exception):
     pass
 
 
-@st.cache_data(ttl=180, show_spinner=False)
+@st.cache_data(ttl=120, show_spinner=False)
 def hl_get(path: str, params_json: str = "{}", api_key: str = "") -> dict:
     if not api_key:
         raise HLAPIError("Chiave Highlightly non configurata nei Secrets.")
@@ -360,13 +385,15 @@ def extract_rows(payload: Any) -> list:
     return []
 
 
-@st.cache_data(ttl=1800, show_spinner=False)
+@st.cache_data(ttl=900, show_spinner=False)
 def resolve_league(country: str, league_name: str, api_key: str) -> dict:
+    now_yr = datetime.now(ROME_TZ).year
     fallback = {
         "id": None,
         "name": league_name or "Serie A",
         "country": country or "Italy",
-        "season": datetime.now(ROME_TZ).year,
+        "season": now_yr,
+        "seasons": [now_yr, now_yr - 1],
     }
     if not api_key:
         return fallback
@@ -382,22 +409,23 @@ def resolve_league(country: str, league_name: str, api_key: str) -> dict:
             res = hl_get("/leagues", json.dumps({"limit": 100, "leagueName": league_name}), api_key)
             rows = extract_rows(res)
         item = rows[0] if rows else {}
-        seasons = item.get("seasons") or []
-        latest_yr = datetime.now(ROME_TZ).year
-        yrs = []
-        for s in seasons if isinstance(seasons, list) else []:
+        seasons_raw = item.get("seasons") or []
+        yrs: List[int] = []
+        for s in seasons_raw if isinstance(seasons_raw, list) else []:
             raw_s = s.get("season") if isinstance(s, dict) else s
             try:
                 yrs.append(int(str(raw_s)[:4]))
             except Exception:
                 pass
-        if yrs:
-            latest_yr = max(yrs)
+        yrs = sorted(set(yrs), reverse=True)
+        if not yrs:
+            yrs = [now_yr, now_yr - 1]
         return {
             "id": item.get("id"),
             "name": item.get("name") or league_name or "Serie A",
             "country": (item.get("country") or {}).get("name", country) if isinstance(item.get("country"), dict) else (country or "Internazionale"),
-            "season": latest_yr,
+            "season": yrs[0],
+            "seasons": yrs,
         }
     except Exception:
         return fallback
@@ -472,7 +500,7 @@ def load_odds_api(sport_key: str, odds_key: str) -> list[dict]:
     return []
 
 
-@st.cache_data(ttl=300, show_spinner=False)
+@st.cache_data(ttl=180, show_spinner=False)
 def load_matches_merged(league_id: int | None, season: int, odds_events: list[dict], api_key: str) -> list[dict]:
     collected: dict[str, dict] = {}
     today_dt = datetime.now(ROME_TZ).date()
@@ -523,37 +551,90 @@ def load_matches_merged(league_id: int | None, season: int, odds_events: list[di
     return list(collected.values())
 
 
-@st.cache_data(ttl=300, show_spinner=False)
-def load_standings_hl(league_id: int | None, season: int, api_key: str) -> List[Dict[str, Any]]:
+@st.cache_data(ttl=120, show_spinner=False)
+def load_standings_hl(league_id: int | None, seasons: List[int], api_key: str) -> Tuple[List[Dict[str, Any]], int]:
+    """
+    Carica la classifica aggiornata del campionato selezionato.
+    Sceglie il gruppo principale (con più squadre / partite giocate) e ordina per Pt, DR, GF.
+    """
     if not api_key or not league_id:
-        return []
-    for s_try in dict.fromkeys([season, season - 1, datetime.now(ROME_TZ).year]):
+        return [], datetime.now(ROME_TZ).year
+
+    candidate_seasons = list(dict.fromkeys([s for s in (seasons or []) if s] + [datetime.now(ROME_TZ).year, datetime.now(ROME_TZ).year - 1]))
+
+    for s_try in candidate_seasons:
         try:
             st_res = hl_get("/standings", json.dumps({"leagueId": league_id, "season": s_try}), api_key)
-            groups = st_res.get("groups") or extract_rows(st_res)
-            out: List[Dict[str, Any]] = []
+            groups = st_res.get("groups") if isinstance(st_res, dict) else None
+            if not isinstance(groups, list) or not groups:
+                rows_flat = extract_rows(st_res)
+                groups = [{"name": "Classifica", "standings": rows_flat}] if rows_flat else []
+
+            best_group_rows: List[Dict[str, Any]] = []
+            best_score_tuple = (-1, -1)
+
             for g in groups:
-                for r in g.get("standings") or []:
-                    t_obj = r.get("team") if isinstance(r.get("team"), dict) else {}
+                if not isinstance(g, dict):
+                    continue
+                g_name = norm_text(str(g.get("name") or g.get("groupName") or ""))
+                # Esclude eventuali tabelle puramente casa/trasferta se esiste la tabella generale
+                if any(tok in g_name for tok in ("home only", "away only", "solo casa", "solo trasferta")):
+                    continue
+                g_list = g.get("standings") or g.get("rows") or g.get("items") or []
+                if not isinstance(g_list, list) or not g_list:
+                    continue
+                tot_pg_sum = 0
+                for r in g_list:
                     tot = r.get("total") if isinstance(r.get("total"), dict) else r
-                    out.append(
-                        {
-                            "Pos": int(to_num(r.get("position"))) or len(out) + 1,
-                            "Squadra": t_obj.get("name") or "-",
-                            "PG": int(to_num(tot.get("games"))),
-                            "V": int(to_num(tot.get("wins"))),
-                            "P": int(to_num(tot.get("draws"))),
-                            "S": int(to_num(tot.get("loses"))),
-                            "GF": int(to_num(tot.get("scoredGoals"))),
-                            "GS": int(to_num(tot.get("receivedGoals"))),
-                            "Pt": int(to_num(r.get("points"))),
-                        }
-                    )
-            if out:
-                return out
+                    tot_pg_sum += int(to_num(tot.get("games") or tot.get("played") or r.get("played")))
+                rank_key = (len(g_list), tot_pg_sum)
+                if rank_key > best_score_tuple:
+                    best_score_tuple = rank_key
+                    best_group_rows = g_list
+
+            parsed_rows: List[Dict[str, Any]] = []
+            for r in best_group_rows:
+                if not isinstance(r, dict):
+                    continue
+                t_obj = r.get("team") if isinstance(r.get("team"), dict) else {}
+                tot = r.get("total") if isinstance(r.get("total"), dict) else r
+                pg = int(to_num(tot.get("games") if tot.get("games") is not None else (tot.get("played") if tot.get("played") is not None else r.get("played"))))
+                v = int(to_num(tot.get("wins") if tot.get("wins") is not None else r.get("wins")))
+                p = int(to_num(tot.get("draws") if tot.get("draws") is not None else r.get("draws")))
+                s = int(to_num(tot.get("loses") if tot.get("loses") is not None else (tot.get("losses") if tot.get("losses") is not None else r.get("losses"))))
+                gf = int(to_num(tot.get("scoredGoals") if tot.get("scoredGoals") is not None else (tot.get("goalsFor") if tot.get("goalsFor") is not None else r.get("goalsFor"))))
+                gs = int(to_num(tot.get("receivedGoals") if tot.get("receivedGoals") is not None else (tot.get("goalsAgainst") if tot.get("goalsAgainst") is not None else r.get("goalsAgainst"))))
+                pts_raw = r.get("points") if r.get("points") is not None else tot.get("points")
+                pts = int(to_num(pts_raw)) if pts_raw is not None else (v * 3 + p)
+                dr = gf - gs
+
+                parsed_rows.append(
+                    {
+                        "Pos": 0,
+                        "Squadra": str(t_obj.get("name") or r.get("teamName") or "-"),
+                        "PG": pg,
+                        "V": v,
+                        "P": p,
+                        "S": s,
+                        "GF": gf,
+                        "GS": gs,
+                        "DR": dr,
+                        "Pt": pts,
+                        "_api_pos": int(to_num(r.get("position") or r.get("rank"))) or 999,
+                    }
+                )
+
+            if parsed_rows:
+                # Ordina per Punti, Differenza Reti, Gol Fatti, e come tie-breaker posizione API
+                parsed_rows.sort(key=lambda x: (-x["Pt"], -x["DR"], -x["GF"], x["_api_pos"]))
+                for idx_r, item_r in enumerate(parsed_rows, start=1):
+                    item_r["Pos"] = idx_r
+                    item_r.pop("_api_pos", None)
+                return parsed_rows, s_try
         except Exception:
             pass
-    return []
+
+    return [], datetime.now(ROME_TZ).year
 
 
 @st.cache_data(ttl=900, show_spinner=False)
@@ -673,7 +754,7 @@ def _collect_players_from_box_block(
             acc["Fuorigioco"] += offsides
 
 
-@st.cache_data(ttl=300, show_spinner=False)
+@st.cache_data(ttl=180, show_spinner=False)
 def get_previous_matches_and_player_logs(
     team_id: str,
     team_name_lbl: str,
@@ -836,7 +917,7 @@ def get_previous_matches_and_player_logs(
 
 
 # ==============================================================================
-# 8. MOTORE PRONOSTICI SU RENDIMENTO STAGIONALE + IA PER VOCE SELEZIONATA
+# 8. MOTORE PRONOSTICI SU CLASSIFICA AGGIORNATA & RENDIMENTO CAMPIONATO
 # ==============================================================================
 def compute_season_market_pick(
     market_name: str,
@@ -858,6 +939,10 @@ def compute_season_market_pick(
     gs_h_season = to_num(h_stand.get("GS"))
     gf_a_season = to_num(a_stand.get("GF"))
     gs_a_season = to_num(a_stand.get("GS"))
+    pt_h_season = to_num(h_stand.get("Pt"))
+    pt_a_season = to_num(a_stand.get("Pt"))
+    pos_h = int(to_num(h_stand.get("Pos"))) or 0
+    pos_a = int(to_num(a_stand.get("Pos"))) or 0
 
     if gf_h_season == 0 and h_prev:
         for m in h_prev:
@@ -877,6 +962,8 @@ def compute_season_market_pick(
     avg_gs_h = gs_h_season / pg_h
     avg_gf_a = gf_a_season / pg_a
     avg_gs_a = gs_a_season / pg_a
+    ppg_h = pt_h_season / pg_h if pt_h_season > 0 else (avg_gf_h * 0.9)
+    ppg_a = pt_a_season / pg_a if pt_a_season > 0 else (avg_gf_a * 0.9)
     exp_goals = avg_gf_h + avg_gf_a
 
     n_ph = max(1.0, float(len(h_prev)))
@@ -885,11 +972,10 @@ def compute_season_market_pick(
     avg_shots_a = sum(to_num(x.get("Tiri")) for x in a_prev) / n_pa if a_prev else 11.0
     avg_sot_h = sum(to_num(x.get("In Porta")) for x in h_prev) / n_ph if h_prev else 4.0
     avg_sot_a = sum(to_num(x.get("In Porta")) for x in a_prev) / n_pa if a_prev else 3.5
-    avg_cards_h = sum(to_num(x.get("Ammonizioni")) + to_num(x.get("Espulsioni")) for x in h_prev) / n_ph if h_prev else 1.8
     avg_cards_a = sum(to_num(x.get("Ammonizioni")) + to_num(x.get("Espulsioni")) for x in a_prev) / n_pa if a_prev else 1.8
 
-    pow_h = max(0.3, avg_gf_h + avg_gs_a + 0.25)
-    pow_a = max(0.3, avg_gf_a + avg_gs_h)
+    pow_h = max(0.35, (avg_gf_h + avg_gs_a) * 0.65 + ppg_h * 0.55 + 0.25)
+    pow_a = max(0.35, (avg_gf_a + avg_gs_h) * 0.65 + ppg_a * 0.55)
     pow_x = max(0.45, 1.35 - abs(pow_h - pow_a) * 0.35)
     tot_pow = pow_h + pow_x + pow_a
 
@@ -902,9 +988,11 @@ def compute_season_market_pick(
     t_pg_h = max(1.0, to_num(top_h.get("PG")))
     t_pg_a = max(1.0, to_num(top_a.get("PG")))
 
+    pos_h_lbl = f"#{pos_h}" if pos_h > 0 else "N/D"
+    pos_a_lbl = f"#{pos_a}" if pos_a > 0 else "N/D"
     ref_stagione = (
-        f"Rendimento campionato: {hn} ({int(pg_h)} PG, {int(gf_h_season)} GF / {int(gs_h_season)} GS, media {avg_gf_h:.2f} gol/PG) "
-        f"vs {an} ({int(pg_a)} PG, {int(gf_a_season)} GF / {int(gs_a_season)} GS, media {avg_gf_a:.2f} gol/PG)."
+        f"Classifica & campionato: {hn} ({pos_h_lbl}, {int(pt_h_season)} pt, {int(pg_h)} PG, {int(gf_h_season)} GF / {int(gs_h_season)} GS, media {avg_gf_h:.2f} gol/PG) "
+        f"vs {an} ({pos_a_lbl}, {int(pt_a_season)} pt, {int(pg_a)} PG, {int(gf_a_season)} GF / {int(gs_a_season)} GS, media {avg_gf_a:.2f} gol/PG)."
     )
 
     m = market_name
@@ -913,7 +1001,7 @@ def compute_season_market_pick(
         pick = f"1 ({hn})" if p1 >= p2 else f"2 ({an})"
         prob = max(p1, p2)
     elif m == "Esito 1° Tempo 1X2":
-        pick = f"X 1° Tempo" if px >= max(p1 * 0.85, p2 * 0.85) else (f"1 1° Tempo ({hn})" if p1 >= p2 else f"2 1° Tempo ({an})")
+        pick = "X 1° Tempo" if px >= max(p1 * 0.85, p2 * 0.85) else (f"1 1° Tempo ({hn})" if p1 >= p2 else f"2 1° Tempo ({an})")
         prob = round(min(72.0, max(28.0, max(p1, p2) * 0.78)), 1)
     elif m == "Esito 2° Tempo 1X2":
         pick = f"1 2° Tempo ({hn})" if p1 >= p2 else f"2 2° Tempo ({an})"
@@ -1181,8 +1269,8 @@ def ask_groq_on_selected_event(prompt: str, groq_key: str) -> str:
                     "role": "system",
                     "content": (
                         "Sei un analista sportivo di precisione. Rispondi in italiano in modo chiaro, diretto e numerico. "
-                        "Valuta la voce/evento selezionato prendendo come riferimento tutto quello che le squadre e i giocatori "
-                        "hanno fatto durante il campionato. Indica sempre la scelta IA, la % di probabilità stimata, "
+                        "Valuta la voce/evento selezionato prendendo come riferimento la classifica aggiornata e tutto ciò che le squadre "
+                        "e i giocatori hanno fatto durante il campionato. Indica sempre la scelta IA, la % di probabilità stimata, "
                         "la quota indicativa e una sintesi statistica concreta."
                     ),
                 },
@@ -1197,7 +1285,7 @@ def ask_groq_on_selected_event(prompt: str, groq_key: str) -> str:
 
 
 # ==============================================================================
-# 9. INTERFACCIA PRINCIPALE (SENZA METEO, SENZA MOSTRARE KEY)
+# 9. INTERFACCIA PRINCIPALE (CAMBIO MENÙ ISTANTANEO, CLASSIFICA AGGIORNATA)
 # ==============================================================================
 with st.sidebar:
     st.title("⚙️ Stato Servizi")
@@ -1209,20 +1297,18 @@ with st.sidebar:
 render_banner()
 
 st.markdown('<div class="qr-box"><div class="qr-box-title">🎛️ Campionato, Partita & Menù Evento Voce per Voce</div>', unsafe_allow_html=True)
-c1, c2, c3 = st.columns([1.2, 2.0, 2.2])
+c1, c2, c3 = st.columns([1.2, 2.0, 2.4])
 with c1:
-    sel_comp = st.selectbox("Campionato", options=[x[0] for x in COMPETITIONS], index=0)
-    if st.button("🔄 Aggiorna", use_container_width=True):
-        st.cache_data.clear()
-        st.rerun()
+    sel_comp = st.selectbox("Campionato", options=[x[0] for x in COMPETITIONS], index=0, key="sb_comp")
 
 _, t_country, t_league, odds_key = next(x for x in COMPETITIONS if x[0] == sel_comp)
 lg_info = resolve_league(t_country, t_league, HIGHLIGHTLY_API_KEY)
 lg_id = lg_info.get("id")
 lg_season = lg_info.get("season") or datetime.now(ROME_TZ).year
+lg_seasons = lg_info.get("seasons") or [lg_season]
 odds_events = load_odds_api(odds_key, ODDS_API_KEY)
 all_matches = load_matches_merged(lg_id, lg_season, odds_events, HIGHLIGHTLY_API_KEY)
-standings_rows = load_standings_hl(lg_id, lg_season, HIGHLIGHTLY_API_KEY)
+standings_rows, standings_season = load_standings_hl(lg_id, lg_seasons, HIGHLIGHTLY_API_KEY)
 
 today_iso = datetime.now(ROME_TZ).date().isoformat()
 upcoming = sorted(
@@ -1243,15 +1329,15 @@ m_map = {
         get_side_info(m, "away")[1],
         get_m_date(m),
     )
-    for m in pool[:30]
+    for m in pool[:35]
     if get_side_info(m, "home")[0] or get_side_info(m, "away")[0]
 }
 
 with c2:
-    chosen_key = st.selectbox("Partita in programma", options=list(m_map.keys()))
+    chosen_key = st.selectbox("Partita in programma", options=list(m_map.keys()), key="sb_match")
 
 with c3:
-    selected_menu_item = st.selectbox("Menù Eventi & Mercati (voce per voce)", options=ALL_MENU_ITEMS, index=0)
+    selected_menu_item = st.selectbox("Menù Eventi & Mercati (voce per voce)", options=ALL_MENU_ITEMS, index=0, key="sb_menu_item")
 
 st.markdown("</div>", unsafe_allow_html=True)
 
@@ -1279,7 +1365,7 @@ pick_info = compute_season_market_pick(
     selected_menu_item, hn, an, h_prev, a_prev, h_logs, a_logs, h_squad, a_squad, h_stand, a_stand
 )
 
-st.markdown('<div class="qr-box"><div class="qr-box-title">🎯 Pronostico IA per Evento Selezionato (Riferimento Campionato)</div>', unsafe_allow_html=True)
+st.markdown('<div class="qr-box"><div class="qr-box-title">🎯 Pronostico IA per Evento Selezionato (Riferimento Classifica & Campionato)</div>', unsafe_allow_html=True)
 pm1, pm2, pm3 = st.columns([2.2, 1.0, 1.0])
 pm1.metric("Scelta IA — " + selected_menu_item, pick_info["Pronostico IA"])
 pm2.metric("Probabilità Pronostico IA", f"{pick_info['Probabilità IA %']}%")
@@ -1288,7 +1374,7 @@ pm3.metric("Quota Indicativa", f"{pick_info['Quota Indicativa']:.2f}")
 st.markdown(
     f"""
     <div class="qr-pick-card">
-        <strong>Riferimento campionato:</strong> {pick_info["Riferimento Stagionale"]}<br>
+        <strong>Riferimento classifica & campionato:</strong> {pick_info["Riferimento Stagionale"]}<br>
         <strong>Dettaglio giocatori estratti:</strong> {hn} ({len(h_squad)} in rosa / {len(h_logs)} log match) · {an} ({len(a_squad)} in rosa / {len(a_logs)} log match)
     </div>
     """,
@@ -1297,14 +1383,14 @@ st.markdown(
 
 if st.button("🧠 Approfondisci con IA su Questo Evento"):
     prompt = (
-        f"Campionato: {lg_info.get('name')} (Stagione {lg_season}). Partita: {hn} vs {an} ({m_date}).\n"
+        f"Campionato: {lg_info.get('name')} (Stagione {standings_season}). Partita: {hn} vs {an} ({m_date}).\n"
         f"Evento selezionato: {selected_menu_item}\n"
         f"Pronostico calcolato: {pick_info['Pronostico IA']} | Probabilità: {pick_info['Probabilità IA %']}% | Quota indicativa: {pick_info['Quota Indicativa']:.2f}\n"
         f"Classifica/Rendimento {hn}: {h_stand if h_stand else 'N/D'} | Ultimi match: {h_prev[:5]}\n"
         f"Classifica/Rendimento {an}: {a_stand if a_stand else 'N/D'} | Ultimi match: {a_prev[:5]}\n"
         f"Giocatori {hn}: {h_squad[:12]}\n"
         f"Giocatori {an}: {a_squad[:12]}\n"
-        "Spiega in modo preciso perché l'IA sceglie questo pronostico e questa percentuale sulla base di tutto ciò che le squadre hanno fatto in campionato."
+        "Spiega in modo preciso perché l'IA sceglie questo pronostico e questa percentuale sulla base della classifica aggiornata e di tutto ciò che le squadre hanno fatto in campionato."
     )
     with st.spinner("Analisi IA in corso..."):
         ai_detail = ask_groq_on_selected_event(prompt, GROQ_API_KEY)
@@ -1312,15 +1398,28 @@ if st.button("🧠 Approfondisci con IA su Questo Evento"):
 st.markdown("</div>", unsafe_allow_html=True)
 
 # ==============================================================================
-# GIOCATORI CON NOMI & STATISTICHE + RISULTATI PRECEDENTI
+# CLASSIFICA AGGIORNATA + GIOCATORI CON NOMI & STATISTICHE + RISULTATI PRECEDENTI
 # ==============================================================================
-tab_squad, tab_logs, tab_prev = st.tabs(
+tab_stand, tab_squad, tab_logs, tab_prev = st.tabs(
     [
+        "🏆 Classifica Aggiornata",
         "👥 Giocatori in Rosa (Nomi & Statistiche)",
         "🎯 Statistiche Giocatori nei Match Giocati",
         "📜 Risultati Precedenti Squadre",
     ]
 )
+
+with tab_stand:
+    st.markdown(
+        f'<div class="qr-box"><div class="qr-box-title">🏆 Classifica Aggiornata — {lg_info.get("name")} (Stagione {standings_season})</div>',
+        unsafe_allow_html=True,
+    )
+    if standings_rows:
+        df_st = pd.DataFrame(standings_rows)
+        st.dataframe(df_st, use_container_width=True, hide_index=True)
+    else:
+        st.info("Classifica non disponibile per questo campionato.")
+    st.markdown("</div>", unsafe_allow_html=True)
 
 with tab_squad:
     st.markdown('<div class="qr-box"><div class="qr-box-title">👥 Giocatori con Nomi e Statistiche Complete in Rosa</div>', unsafe_allow_html=True)
