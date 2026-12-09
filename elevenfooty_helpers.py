@@ -188,6 +188,12 @@ def get_player_market_rows(competition: str, release: dict[str, Any], lookback: 
                 "Tiri affrontati": "shots_faced", "Contrasti": "tackles",
                 "Intercetti": "interceptions", "Respinte": "clearances",
                 "Tiri respinti": "blocked_shots",
+                "Passaggi tentati": "passes", "Passaggi completati": "passes_accurate",
+                "Duelli vinti": "duels_won", "Duelli aerei vinti": "aerial_duels_won",
+                "Cross": "crosses", "Dribbling riusciti": "dribbles_successful",
+                "Palle perse": "dispossessions", "Palle recuperate": "recoveries",
+                "Rigori segnati": "penalties_scored", "Rigori sbagliati": "penalties_missed",
+                "Rigori parati": "penalties_saved",
             }
             minutes = [float(r["minutes_played"] or 0) for r in history]
             avg_minutes = sum(minutes) / len(minutes)
@@ -196,10 +202,33 @@ def get_player_market_rows(competition: str, release: dict[str, Any], lookback: 
                 if len(values) < 5:
                     continue
                 avg = sum(values) / len(values)
-                thresholds = sorted(
-                    {0.5, 1.5, 2.5, 3.5} if label in ("Tiri totali", "Tiri in porta", "Tiri affrontati")
-                    else ({0.5, 1.5} if label in ("Gol", "Assist", "Parate", "Passaggi chiave", "Contrasti") else {0.5})
-                )
+                threshold_map = {
+                    "Tiri totali": {0.5, 1.5, 2.5, 3.5},
+                    "Tiri in porta": {0.5, 1.5, 2.5, 3.5},
+                    "Tiri affrontati": {0.5, 1.5, 2.5, 3.5, 4.5},
+                    "Gol": {0.5, 1.5}, "Assist": {0.5, 1.5},
+                    "Ammonizioni": {0.5, 1.5}, "Espulsioni": {0.5, 1.5},
+                    "Falli commessi": {0.5, 1.5, 2.5, 3.5},
+                    "Falli subiti": {0.5, 1.5, 2.5, 3.5},
+                    "Passaggi chiave": {0.5, 1.5, 2.5},
+                    "Parate": {0.5, 1.5, 2.5, 3.5, 4.5},
+                    "Gol subiti": {0.5, 1.5, 2.5},
+                    "Contrasti": {0.5, 1.5, 2.5, 3.5},
+                    "Intercetti": {0.5, 1.5, 2.5, 3.5},
+                    "Respinte": {0.5, 1.5, 2.5, 3.5, 4.5},
+                    "Tiri respinti": {0.5, 1.5, 2.5},
+                    "Fuorigioco": {0.5, 1.5},
+                    "Passaggi tentati": {9.5, 19.5, 29.5, 39.5},
+                    "Passaggi completati": {9.5, 19.5, 29.5, 39.5},
+                    "Duelli vinti": {0.5, 1.5, 2.5, 3.5},
+                    "Duelli aerei vinti": {0.5, 1.5, 2.5, 3.5},
+                    "Cross": {0.5, 1.5, 2.5, 3.5},
+                    "Dribbling riusciti": {0.5, 1.5, 2.5, 3.5},
+                    "Palle perse": {4.5, 9.5, 14.5, 19.5},
+                    "Palle recuperate": {0.5, 1.5, 2.5, 3.5},
+                    "Rigori segnati": {0.5}, "Rigori sbagliati": {0.5}, "Rigori parati": {0.5},
+                }
+                thresholds = sorted(threshold_map.get(label, {0.5}))
                 for line in thresholds:
                     hits = sum(v > line for v in values)
                     n = len(values)
