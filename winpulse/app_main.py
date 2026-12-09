@@ -490,6 +490,7 @@ try:
                             "Doppia chance" if market_key in {"1X","X2","12"} else
                             "Totale gol 1.5" if market_key in {"Over 1.5","Under 1.5"} else
                             "Totale gol 2.5" if market_key in {"Over 2.5","Under 2.5"} else
+                            "Totale gol 3.5" if market_key in {"Over 3.5","Under 3.5"} else
                             "Entrambe le squadre segnano" if market_key in {"Goal","No Goal"} else
                             market_key
                         )
