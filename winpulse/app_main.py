@@ -175,6 +175,76 @@ try:
                         st.dataframe(h2h[["Data","home","Risultato","away"]].rename(columns={"home":"Casa","away":"Trasferta"}),use_container_width=True,hide_index=True)
                 else:
                     st.info("I dati disponibili non consentono di ricostruire i precedenti diretti.")
+
+                st.markdown("---")
+                st.markdown("### 🎯 Analisi probabilistica dei mercati")
+                st.caption("Ogni percentuale è una stima statistica basata sullo storico disponibile, non una certezza. I mercati senza campione sufficiente restano non disponibili.")
+                home_row_dict=home_row.iloc[0].to_dict() if not home_row.empty else {}
+                away_row_dict=away_row.iloc[0].to_dict() if not away_row.empty else {}
+                played_for_model=[]
+                if {"home","away","ft_home","ft_away","date"}.issubset(rframe.columns):
+                    for match in rframe[rframe["ft_home"].notna() & rframe["ft_away"].notna()].to_dict("records"):
+                        played_for_model.append({
+                            "date":str(match.get("date") or ""),
+                            "home":match.get("home"),"away":match.get("away"),
+                            "home_goals":match.get("ft_home"),"away_goals":match.get("ft_away"),
+                        })
+                goal_model=estimate_match_intelligence(home_name,away_name,home_row_dict,away_row_dict,played_for_model)
+                if goal_model.get("available"):
+                    st.markdown("#### Esito finale e gol")
+                    g1,g2,g3=st.columns(3)
+                    for col,key,label in [(g1,"1","Vittoria "+home_name),(g2,"X","Pareggio"),(g3,"2","Vittoria "+away_name)]:
+                        col.metric(label,f"{goal_model['markets'][key]:.1f}%")
+                    dc1,dc2,dc3=st.columns(3)
+                    for col,key,label in [(dc1,"1X","1X"),(dc2,"X2","X2"),(dc3,"12","12")]:
+                        col.metric(label,f"{goal_model['markets'][key]:.1f}%")
+                    goal_rows=[{"Mercato":k,"Probabilità stimata":f"{v:.1f}%","Quota equa teorica":f"{100/v:.2f}" if v>0 else "N/D"} for k,v in goal_model["markets"].items()]
+                    st.dataframe(pd.DataFrame(goal_rows),use_container_width=True,hide_index=True)
+                    st.caption(f"Gol attesi: {home_name} {goal_model['lambda_home']:.2f} · {away_name} {goal_model['lambda_away']:.2f} · Totale {goal_model['expected_goals']:.2f}. Campione casa/trasferta: {goal_model['home_profile']['recent_count']} / {goal_model['away_profile']['recent_count']} · affidabilità {goal_model['reliability']}.")
+                    with st.expander("Perché il modello stima queste probabilità?"):
+                        st.write(f"{home_name}: media recente in casa {goal_model['home_profile']['recent_gf'] if goal_model['home_profile']['recent_gf'] is not None else 'N/D'} gol fatti e {goal_model['home_profile']['recent_ga'] if goal_model['home_profile']['recent_ga'] is not None else 'N/D'} subiti.")
+                        st.write(f"{away_name}: media recente in trasferta {goal_model['away_profile']['recent_gf'] if goal_model['away_profile']['recent_gf'] is not None else 'N/D'} gol fatti e {goal_model['away_profile']['recent_ga'] if goal_model['away_profile']['recent_ga'] is not None else 'N/D'} subiti.")
+                        st.write("Il modello combina rendimento specifico casa/trasferta, medie stagionali e ultime partite ponderate con una distribuzione di Poisson.")
+                else:
+                    st.warning("Mercati 1X2 e gol non stimati: "+str(goal_model.get("reason") or "dati insufficienti"))
+
+                st.markdown("#### Corner, tiri, tiri in porta e cartellini")
+                try:
+                    with st.spinner("Analisi statistiche avanzate della partita…"):
+                        market_release,market_rows=load_team_bundle(competition)
+                    from .match_markets import analyze_match_team_markets
+                    advanced_markets=analyze_match_team_markets(home_name,away_name,market_rows)
+                    if not market_release.get("fresh"):
+                        st.warning(f"Dataset statistiche avanzate non recente: {market_release.get('tag')} · {market_release.get('age_days')} giorni.")
+                    market_groups=advanced_markets["availability"]
+                    available_groups=[name for name,info in market_groups.items() if info.get("available")]
+                    if available_groups:
+                        selected_market_group=st.selectbox("Sezione statistica",available_groups,key="match_market_group")
+                        group_info=market_groups[selected_market_group]
+                        x1,x2,x3=st.columns(3)
+                        x1.metric(f"{home_name} · media a favore",group_info["home_for_avg"])
+                        x2.metric(f"{away_name} · media a favore",group_info["away_for_avg"])
+                        x3.metric("Totale atteso",group_info["expected_total"])
+                        filtered=[item for item in advanced_markets["markets"] if selected_market_group in item["Mercato"]]
+                        if filtered:
+                            st.dataframe(pd.DataFrame([{
+                                "Mercato":item["Mercato"],"Media prevista":item["Previsione"],
+                                "Probabilità stimata":f"{item['Probabilità %']:.1f}%",
+                                "Campione":item["Campione"],
+                            } for item in filtered]),use_container_width=True,hide_index=True)
+                            with st.expander("Spiegazione del calcolo"):
+                                for item in filtered:
+                                    st.markdown(f"**{item['Mercato']} · {item['Probabilità %']:.1f}%**")
+                                    st.write(item["Motivazione"])
+                        st.caption("Le medie distinguono rendimento della squadra nella propria sede e statistica concessa dall'avversaria. Le percentuali derivano da un modello di Poisson e non da quote bookmaker.")
+                    else:
+                        st.info("Corner, tiri e cartellini non sono disponibili con un campione verificabile sufficiente per questa partita. Non vengono inventati.")
+                        for name,info in market_groups.items():
+                            st.caption(f"{name}: {info.get('reason','Dati non pubblicati')}")
+                except DatasetError as data_error:
+                    st.warning(f"Statistiche avanzate non disponibili: {data_error}")
+                except Exception as data_error:
+                    st.warning(f"Non è stato possibile completare l'analisi dei mercati avanzati ({type(data_error).__name__}).")
         if not rframe.empty:
             done=rframe[rframe.get("played",pd.Series(False,index=rframe.index)).fillna(False)].copy()
             st.markdown("#### Ultimi risultati")
