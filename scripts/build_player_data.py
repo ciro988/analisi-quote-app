@@ -176,10 +176,36 @@ def main():
         for name, asset in COMPS.items():
             try:
                 data = build_competition(name, asset, assets, folder)
+                previous_path = output_dir / ({
+                    "Serie A":"serie-a", "Premier League":"premier-league", "Bundesliga":"bundesliga",
+                    "La Liga":"la-liga", "Ligue 1":"ligue-1", "Champions League":"champions-league",
+                    "Europa League":"europa-league", "Conference League":"conference-league"
+                }[name] + ".json")
+                if not data.get("available") or not data.get("players"):
+                    if previous_path.exists():
+                        previous = json.loads(previous_path.read_text(encoding="utf-8"))
+                        if previous.get("available") and previous.get("players"):
+                            data = previous
+                            data["stale"] = True
+                            data["refreshWarning"] = data.get("reason") or "Refresh non riuscito: mantenuta l'ultima copia valida."
                 print(name, len(data.get("players", [])), "giocatori")
             except Exception as exc:
                 print("ERRORE", name, type(exc).__name__, str(exc)[:180])
-                data = {"available": False, "players": [], "reason": "Dati giocatori non disponibili per questa release."}
+                slug_previous = {
+                    "Serie A":"serie-a", "Premier League":"premier-league", "Bundesliga":"bundesliga",
+                    "La Liga":"la-liga", "Ligue 1":"ligue-1", "Champions League":"champions-league",
+                    "Europa League":"europa-league", "Conference League":"conference-league"
+                }[name]
+                previous_path = output_dir / (slug_previous + ".json")
+                if previous_path.exists():
+                    try:
+                        data = json.loads(previous_path.read_text(encoding="utf-8"))
+                        data["stale"] = True
+                        data["refreshWarning"] = "Refresh fallito: mantenuta l'ultima copia valida."
+                    except Exception:
+                        data = {"available": False, "players": [], "reason": "Dati giocatori non disponibili."}
+                else:
+                    data = {"available": False, "players": [], "reason": "Dati giocatori non disponibili per questa release."}
             slug = {
                 "Serie A":"serie-a", "Premier League":"premier-league", "Bundesliga":"bundesliga",
                 "La Liga":"la-liga", "Ligue 1":"ligue-1", "Champions League":"champions-league",
@@ -190,7 +216,7 @@ def main():
             index["competitions"][name] = {
                 "file": filename, "available": data.get("available", False),
                 "season": data.get("season"), "playerCount": len(data.get("players", [])),
-                "matchesWithStats": data.get("matchesWithStats", 0), "reason": data.get("reason"),
+                "matchesWithStats": data.get("matchesWithStats", 0), "reason": data.get("reason"), "stale": bool(data.get("stale", False)),
             }
     Path("site/data/players/index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     # Remove the previous monolithic 37 MB feed: the browser now downloads only the selected competition.
