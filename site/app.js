@@ -184,7 +184,7 @@ function renderPlayers(c){
  state.playerPage=Math.max(0,Math.min(state.playerPage||0,pageCount-1));
  const pagePlayers=players.slice(state.playerPage*pageSize,(state.playerPage+1)*pageSize);
  const metricNames=[...new Set(players.flatMap(p=>Object.keys(p.stagione||{})))].sort((a,b)=>a.localeCompare(b,"it"));
- const featured=["Gol","Assist","Tiri","Tiri in porta","Ammonizioni","Espulsioni","Falli commessi","Falli subiti","Passaggi chiave","Parate","Fuorigioco","Gol subiti","Tiri affrontati","Tentativi","Tentativi in porta","Tentativi respinti","Tentativi fuori","Pali e traverse","Tiri in area","Tiri da fuori","Colpi di testa","Rigori calciati","Rigori segnati","Rigori procurati","Rigori causati","Calci d'angolo concessi","Grandi occasioni"];
+ const featured=["Gol","Assist","Tiri","Tiri in porta","Ammonizioni","Espulsioni","Falli commessi","Falli subiti","Passaggi chiave","Contrasti","Intercetti","Respinte","Tiri respinti","Passaggi tentati","Passaggi completati","Duelli vinti","Duelli aerei vinti","Cross","Dribbling riusciti","Palle perse","Palle recuperate","Parate","Fuorigioco","Gol subiti","Tiri affrontati","Tentativi","Tentativi in porta","Tentativi respinti","Tentativi fuori","Pali e traverse","Tiri in area","Tiri da fuori","Colpi di testa","Rigori calciati","Rigori segnati","Rigori sbagliati","Rigori parati","Rigori procurati","Rigori causati","Calci d'angolo concessi","Grandi occasioni"];
  let lastPlayerTeam="";const cards=pagePlayers.map(p=>{
   const initials=p.nome.split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();
   const metrics=featured.filter(k=>p.stagione?.[k]).map(k=>{
@@ -372,7 +372,7 @@ function renderGuide(c){c.innerHTML='<div class="section-head"><div><h2>Guida de
 async function runPlayerMarketAnalysis(selectedCompetitions,box){
  box.innerHTML='<div class="empty">Caricamento statistiche giocatori…</div>';
  const index=await fetch('./data/players/index.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Indice giocatori non disponibile');return r.json()});
- const metrics=['Gol','Assist','Tiri','Tiri in porta','Passaggi chiave','Ammonizioni','Espulsioni','Falli commessi','Falli subiti','Fuorigioco','Rigori calciati','Rigori segnati','Colpi di testa','Tiri in area','Tiri da fuori','Tentativi','Tentativi in porta','Tentativi respinti','Tentativi fuori','Pali e traverse','Parate','Gol subiti','Tiri affrontati','Autogol','Rigori procurati','Rigori causati','Calci d\'angolo concessi'];
+ const metrics=['Gol','Assist','Tiri','Tiri in porta','Passaggi chiave','Ammonizioni','Espulsioni','Falli commessi','Falli subiti','Contrasti','Intercetti','Respinte','Tiri respinti','Passaggi tentati','Passaggi completati','Duelli vinti','Duelli aerei vinti','Cross','Dribbling riusciti','Palle perse','Palle recuperate','Fuorigioco','Rigori calciati','Rigori segnati','Rigori sbagliati','Rigori parati','Colpi di testa','Tiri in area','Tiri da fuori','Tentativi','Tentativi in porta','Tentativi respinti','Tentativi fuori','Pali e traverse','Parate','Gol subiti','Tiri affrontati','Autogol','Rigori procurati','Rigori causati',"Calci d'angolo concessi"];
  const sections=[];
  for(const competition of selectedCompetitions){
   const meta=index.competitions&&index.competitions[competition];
