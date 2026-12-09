@@ -290,11 +290,18 @@ try:
                     role_label=str(role_value) if pd.notna(role_value) else "Ruolo N/D"
                     shirt_label=f" · Maglia {int(shirt_value)}" if pd.notna(shirt_value) else ""
                     st.markdown(f"##### {profile['Giocatore']} · {selected_team} · {role_label}{shirt_label}")
-                    metric_fields=[("Presenze","Presenze"),("Minuti","Minuti"),("Gol","Gol"),("Assist","Assist")]
-                    profile_cols=st.columns(4)
-                    for col,(label,field) in zip(profile_cols,metric_fields):
-                        value=profile.get(field)
-                        col.metric(label,"N/D" if pd.isna(value) else (int(value) if float(value).is_integer() else value))
+                    metric_fields=[
+                        ("Presenze","Presenze"),("Titolare","Titolare"),("Subentrato","Subentrato"),("Minuti","Minuti"),
+                        ("Minuti medi","Minuti medi"),("Gol","Gol"),("Gol ogni 90'","Gol/90"),("Assist","Assist"),
+                        ("Assist ogni 90'","Assist/90"),("Tiri","Tiri"),("Tiri in porta","Tiri in porta"),
+                        ("Ammonizioni","Ammonizioni"),("Espulsioni","Espulsioni"),("Falli commessi","Falli commessi"),
+                        ("Falli subiti","Falli subiti"),("Passaggi chiave","Passaggi chiave"),
+                    ]
+                    for offset in range(0,len(metric_fields),4):
+                        profile_cols=st.columns(4)
+                        for col,(label,field) in zip(profile_cols,metric_fields[offset:offset+4]):
+                            value=profile.get(field)
+                            col.metric(label,"N/D" if pd.isna(value) else (int(value) if float(value).is_integer() else value))
                     pid=str(profile["ID fonte"])
                     appearances=[row for row in player_history_rows if str(row.get("player_id"))==pid and str(row.get("team") or "")==selected_team]
                     history_frame=pd.DataFrame(appearances)
