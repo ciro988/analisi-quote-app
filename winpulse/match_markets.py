@@ -46,6 +46,14 @@ def analyze_match_team_markets(home: str, away: str, rows: list[dict[str, Any]],
         "shots_on_target": ("Tiri in porta", [5.5, 6.5, 7.5, 8.5, 9.5]),
         "yellow_cards": ("Ammonizioni", [2.5, 3.5, 4.5, 5.5]),
         "fouls": ("Falli", [19.5, 21.5, 23.5, 25.5, 27.5]),
+        "shots_off_target": ("Tiri fuori", [7.5, 9.5, 11.5, 13.5]),
+        "offsides": ("Fuorigioco", [1.5, 2.5, 3.5, 4.5]),
+        "red_cards": ("Espulsioni", [0.5, 1.5]),
+        "tackles": ("Contrasti", [25.5, 30.5, 35.5, 40.5]),
+        "interceptions": ("Intercetti", [7.5, 9.5, 11.5, 13.5]),
+        "saves": ("Parate", [5.5, 6.5, 7.5, 8.5]),
+        "clearances": ("Respinte difensive", [20.5, 25.5, 30.5, 35.5]),
+        "blocked_shots": ("Tiri respinti", [1.5, 2.5, 3.5, 4.5]),
     }
     output: list[dict[str, Any]] = []
     availability: dict[str, Any] = {}
