@@ -95,7 +95,8 @@ def build_competition(name, asset, assets, folder):
         event_columns = {r["name"] for r in con.execute("PRAGMA table_info(player_match_event_counts)")}
         rows = con.execute("""
             SELECT s.*, p.name AS player_name, p.usual_position_group,
-                   t.name AS team_name, m.local_date, m.kickoff_utc
+                   t.name AS team_name, m.local_date, m.kickoff_utc,
+                   m.home_team_id, m.away_team_id
             FROM player_match_statistics s
             JOIN matches m ON m.match_id=s.match_id
             JOIN seasons se ON se.season_id=m.season_id
@@ -136,6 +137,8 @@ def build_competition(name, asset, assets, folder):
                 "minutiMedia": round(sum(minutes) / len(minutes), 1) if minutes else None,
                 "ultimaPresenza": last.get("local_date"),
                 "stagione": summarize(history, mapping),
+                "casa": summarize([x for x in history if x.get("team_id") == x.get("home_team_id")], mapping),
+                "trasferta": summarize([x for x in history if x.get("team_id") == x.get("away_team_id")], mapping),
                 "ultime5": summarize(history[-5:], mapping),
                 "ultime10": summarize(history[-10:], mapping),
                 "foto": None,
