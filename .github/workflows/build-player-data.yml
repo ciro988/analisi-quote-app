@@ -27,6 +27,8 @@ jobs:
         run: python scripts/build_player_data.py
       - name: Build historical match archive
         run: python scripts/build_match_archive.py
+      - name: Validate player feed quality
+        run: python scripts/validate_player_data.py
       - name: Commit refreshed player data
         run: |
           git config user.name "github-actions[bot]"
