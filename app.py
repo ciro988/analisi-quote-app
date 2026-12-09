@@ -2498,6 +2498,10 @@ def _empty_team_standing_row(tname: str, tid: str = "") -> Dict[str, Any]:
         "Trasf (V-P-S)": "0-0-0",
         "GF/GS Trasf": "0/0",
         "Pt Trasf": 0,
+        # Contatori usati da compute_match_derived_team_stats.
+        # Manteniamo anche le etichette italiane già mostrate nell'interfaccia.
+        "Clean Sheet": 0,
+        "Over 2.5": 0,
         "Partite senza subire gol": 0,
         "Oltre 2,5 gol": 0,
         "Goal (GG)": 0,
