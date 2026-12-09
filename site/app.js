@@ -223,10 +223,13 @@ function renderFixturePlayerStats(match){
   const box=document.querySelector("#fixturePlayerStats");if(!box||state.page!=="analysis"||state.selected?.home!==home||state.selected?.away!==away)return;
   const players=(data.players||[]).filter(p=>p.squadra===home||p.squadra===away);
   const metric=(p,key,scope="stagione")=>{const x=p[scope]?.[key];return x&&Number.isFinite(Number(x.media))?Number(x.media).toFixed(2):"N/D"};
-  const sorted=players.slice().sort((a,b)=>(Number(b.stagione?.Gol?.totale??0)-Number(a.stagione?.Gol?.totale??0))||(Number(b.stagione?.['Tiri in porta']?.totale??0)-Number(a.stagione?.['Tiri in porta']?.totale??0)));
-  const rows=sorted.slice(0,40).map(p=>[esc(p.nome),esc(p.squadra),esc(ruoloItaliano(p.ruolo)),p.presenze??"N/D",p.minuti??"N/D",p.minutiMedia==null?"N/D":Number(p.minutiMedia).toFixed(1),metric(p,"Gol"),metric(p,"Assist"),metric(p,"Tiri"),metric(p,"Tiri in porta"),metric(p,"Passaggi chiave"),metric(p,"Ammonizioni"),metric(p,"Espulsioni"),metric(p,"Falli commessi"),metric(p,"Parate"),metric(p,"Rigori segnati"),metric(p,"Fuorigioco"),metric(p,"Gol","ultime5"),metric(p,"Tiri in porta","ultime5")]);
+  const teamPanel=(team)=>{
+   const list=players.filter(p=>p.squadra===team).sort((a,b)=>(Number(b.stagione?.Gol?.totale??0)-Number(a.stagione?.Gol?.totale??0))||(Number(b.stagione?.['Tiri in porta']?.totale??0)-Number(a.stagione?.['Tiri in porta']?.totale??0)));
+   const rows=list.map(p=>[esc(p.nome),esc(ruoloItaliano(p.ruolo)),p.presenze??"N/D",metric(p,"Gol"),metric(p,"Tiri"),metric(p,"Tiri in porta"),metric(p,"Ammonizioni")]);
+   return '<section class="fixture-player-team"><h4>'+esc(team)+' <span>'+list.length+' giocatori</span></h4>'+(rows.length?table(["GIOCATORE","RUOLO","PRES.","GOL/PRES.","TIRI/PRES.","IN PORTA/PRES.","GIALLO/PRES."],rows):'<div class="empty">Nessun giocatore disponibile per questa squadra.</div>')+'</section>';
+  };
   const stale=index.fresh===false?'<div class="notice warn">Feed storico: release '+esc(index.release||"N/D")+'. Queste medie non certificano convocazione o titolarità.</div>':'';
-  box.innerHTML='<h3>Statistiche giocatori delle due squadre</h3><p class="small-note">Rendimento individuale stagionale e ultime 5 presenze: non è una formazione prevista e non genera pronostici individuali senza titolarità verificata.</p>'+stale+(rows.length?table(["GIOCATORE","SQUADRA","RUOLO","PRES.","MINUTI","MIN/PRES.","GOL/PRES.","ASSIST/PRES.","TIRI/PRES.","IN PORTA/PRES.","PASS. CHIAVE/PRES.","GIALLO/PRES.","ROSSI/PRES.","FALLI/PRES.","PARATE/PRES.","RIGORI SEG./PRES.","FUORIGIOCO/PRES.","GOL ULT.5","IN PORTA ULT.5"],rows):'<div class="empty">Nessun giocatore associato con corrispondenza esatta del nome squadra nel feed.</div>')+'<p class="small-note">Fonte: 11footy · licenza CC BY-NC 4.0, uso non commerciale.</p>';
+  box.innerHTML='<h3>Statistiche giocatori delle due squadre</h3><p class="small-note">Elenco separato per squadra. Medie individuali per presenza; non indica convocazione o titolarità.</p>'+stale+'<div class="fixture-player-columns">'+teamPanel(home)+teamPanel(away)+'</div><p class="small-note">Fonte: 11footy · licenza CC BY-NC 4.0, uso non commerciale.</p>';
  }).catch(error=>{const box=document.querySelector("#fixturePlayerStats");if(box)box.innerHTML='<h3>Statistiche giocatori</h3><div class="empty">'+esc(error.message)+'</div>'});
  return '<div class="panel" id="fixturePlayerStats"><h3>Statistiche giocatori delle due squadre</h3><div class="empty">Caricamento statistiche individuali…</div></div>';
 }
@@ -271,7 +274,16 @@ function renderMarketAnalysis(r){
   const lines=[["0 gol",0,0],["1 gol",1,1],["Multigol 1–2",1,2],["Multigol 1–3",1,3],["Multigol 2–4",2,4],["2–3 gol",2,3],["4+ gol",4,99]];
   extra='<div class="panel"><h3>Distribuzione dei gol segnati</h3><div class="table-wrap"><table><thead><tr><th>SQUADRA</th>'+lines.map(x=>'<th>'+x[0]+'</th>').join("")+'</tr></thead><tbody><tr><td>'+esc(r.home)+' · in casa</td>'+lines.map(x=>'<td>'+(rangeRate(homeRows,s.home,x[1],x[2])===null?"N/D":rangeRate(homeRows,s.home,x[1],x[2]).toFixed(1)+"%")+'</td>').join("")+'</tr><tr><td>'+esc(r.away)+' · in trasferta</td>'+lines.map(x=>'<td>'+(rangeRate(awayRows,s.away,x[1],x[2])===null?"N/D":rangeRate(awayRows,s.away,x[1],x[2]).toFixed(1)+"%")+'</td>').join("")+'</tr></tbody></table></div><p class="small-note">Percentuali calcolate solo sulle gare con il dato effettivamente pubblicato.</p></div>';
  }
- return '<div class="section-head"><div><h2>'+s.label+'</h2><p>Medie storiche della squadra di casa nelle gare casalinghe e della squadra ospite in trasferta.</p></div></div><div class="grid">'+box(esc(r.home)+' · CASA',hs)+box(esc(r.away)+' · TRASFERTA',as)+'</div>'+extra;
+ const averageCard=(name,summary)=>'<div class="card"><div class="metric-label">'+name+'</div><div class="metric-value">'+fmt(summary.avg)+'</div><div class="metric-foot">Media per gara · campione '+summary.n+'</div><div class="metric-foot">Ultime 5: '+fmt(summary.recent)+'</div></div>';
+ const eventRows='<div class="panel"><h3>Medie angoli e tiri delle due squadre</h3><p class="small-note">Statistiche storiche: squadra casa nelle gare casalinghe e squadra ospite nelle trasferte. Mostriamo solo i valori presenti nella fonte.</p><div class="grid">'+
+  averageCard(esc(r.home)+' · Corner in casa',statSummary(homeRows,"home_corners"))+
+  averageCard(esc(r.away)+' · Corner in trasferta',statSummary(awayRows,"away_corners"))+
+  averageCard(esc(r.home)+' · Tiri in casa',statSummary(homeRows,"home_shots"))+
+  averageCard(esc(r.away)+' · Tiri in trasferta',statSummary(awayRows,"away_shots"))+
+  averageCard(esc(r.home)+' · Tiri in porta casa',statSummary(homeRows,"home_target"))+
+  averageCard(esc(r.away)+' · Tiri in porta trasferta',statSummary(awayRows,"away_target"))+
+  '</div></div>';
+ return '<div class="section-head"><div><h2>'+s.label+'</h2><p>Medie storiche della squadra di casa nelle gare casalinghe e della squadra ospite in trasferta.</p></div></div><div class="grid">'+box(esc(r.home)+' · CASA',hs)+box(esc(r.away)+' · TRASFERTA',as)+'</div>'+eventRows+extra;
 }
 
 
