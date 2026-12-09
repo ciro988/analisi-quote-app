@@ -263,7 +263,8 @@ def get_player_match_history(competition: str, release: dict[str, Any]) -> list[
                       pms.key_passes, pms.fouls_committed, pms.fouls_suffered,
                       pms.yellow_cards, pms.red_cards, pms.saves,
                       pms.goals_conceded, pms.shots_faced, pms.offsides,
-                      pms.appeared, mp.started, mp.on_bench, mp.shirt_number,
+                      CASE WHEN COALESCE(pms.appeared,0)=1 OR COALESCE(pms.minutes_played,mp.minutes_played,0)>0 THEN 1 ELSE 0 END AS appeared,
+                      mp.started, mp.on_bench, mp.shirt_number,
                       mp.position_code, mp.position_group, mp.minutes_played AS lineup_minutes
                FROM match_players mp
                JOIN matches m ON m.match_id=mp.match_id
@@ -274,7 +275,6 @@ def get_player_match_history(competition: str, release: dict[str, Any]) -> list[
                LEFT JOIN teams t ON t.team_id=mp.team_id
                LEFT JOIN playerdb.players p ON p.player_id=mp.player_id
                WHERE s.season=? AND m.status IN ('played','awarded')
-                 AND (COALESCE(pms.appeared,0)=1 OR COALESCE(mp.minutes_played,0)>0)
                ORDER BY COALESCE(m.kickoff_utc,m.local_date), mp.player_id""",
             (season,),
         ).fetchall()
