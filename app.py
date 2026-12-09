@@ -2227,11 +2227,28 @@ def load_matches_merged(
         an_m, _ = get_side_info(m, "away")
         if not hn_m and not an_m:
             return
-        mid = str(m.get("id") or f"{m_dt}_{norm_text(hn_m)}_{norm_text(an_m)}")
-        if mid in collected and not m.get("_is_seed"):
-            collected[mid] = m
-        elif mid not in collected:
-            collected[mid] = m
+        # Deduplica tra provider usando la chiave sportiva stabile:
+        # data + squadra casa + squadra ospite. Gli ID dei provider diversi
+        # non identificano la stessa partita con lo stesso valore.
+        mid = f"{m_dt}_{norm_text(hn_m)}_{norm_text(an_m)}"
+        existing = collected.get(mid)
+        if existing is None:
+            collected[mid] = dict(m)
+        else:
+            merged = dict(existing)
+            for field, value in m.items():
+                if value not in (None, "", "-", [], {}):
+                    merged[field] = value
+            # Non perdere l'ID fixture ufficiale già acquisito da API-Football.
+            for field in ("_api_football_fixture_id", "fixture_id"):
+                if existing.get(field) and not merged.get(field):
+                    merged[field] = existing[field]
+            # Preferisci il risultato verificato a un segnaposto senza punteggio.
+            if get_m_score(existing) not in ("", "-", "N/D") and get_m_score(m) in ("", "-", "N/D"):
+                for field in ("score", "result", "goals"):
+                    if existing.get(field) not in (None, "", "-"):
+                        merged[field] = existing[field]
+            collected[mid] = merged
 
     if sportapi_key and not skip_sportapi:
         sportapi_failed = False
