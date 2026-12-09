@@ -23,6 +23,17 @@ METRICS = {
     "Intercetti": "interceptions",
     "Respinte": "clearances",
     "Tiri respinti": "blocked_shots",
+    "Passaggi tentati": "passes",
+    "Passaggi completati": "passes_accurate",
+    "Duelli vinti": "duels_won",
+    "Duelli aerei vinti": "aerial_duels_won",
+    "Cross": "crosses",
+    "Dribbling riusciti": "dribbles_successful",
+    "Palle perse": "dispossessions",
+    "Palle recuperate": "recoveries",
+    "Rigori segnati": "penalties_scored",
+    "Rigori sbagliati": "penalties_missed",
+    "Rigori parati": "penalties_saved",
 }
 
 
@@ -33,7 +44,10 @@ def summarize_player_history(rows: list[dict[str, Any]]) -> pd.DataFrame:
                "Gol", "Gol/90", "Assist", "Assist/90", "Tiri", "Tiri in porta",
                "Ammonizioni", "Espulsioni", "Falli commessi", "Falli subiti",
                "Passaggi chiave", "Parate", "Fuorigioco", "Gol subiti", "Tiri affrontati",
-               "Contrasti", "Intercetti", "Respinte", "Tiri respinti"]
+               "Contrasti", "Intercetti", "Respinte", "Tiri respinti", "Passaggi tentati",
+               "Passaggi completati", "Duelli vinti", "Duelli aerei vinti", "Cross",
+               "Dribbling riusciti", "Palle perse", "Palle recuperate", "Rigori segnati",
+               "Rigori sbagliati", "Rigori parati"]
     if not rows:
         return pd.DataFrame(columns=columns)
     frame = pd.DataFrame(rows).copy()
