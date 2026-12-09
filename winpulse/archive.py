@@ -16,6 +16,9 @@ def evaluate_leg(leg: dict[str, Any], results: pd.DataFrame) -> dict[str, Any]:
     if not required.issubset(results.columns):
         return {"status": "Da verificare", "result": None}
     matches = results[(results["home"].astype(str) == home) & (results["away"].astype(str) == away)].copy()
+    competition = str(leg.get("competition") or "").strip()
+    if competition and "competition" in matches.columns:
+        matches = matches[matches["competition"].astype(str) == competition]
     if date_value and "date" in matches:
         dates = pd.to_datetime(matches["date"], errors="coerce", utc=True).dt.strftime("%Y-%m-%d")
         same_day = matches[dates == date_value]
