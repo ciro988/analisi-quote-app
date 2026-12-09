@@ -45,3 +45,23 @@ FOOTBALL_CHARTS_API_KEY = "your_key_here"
 
 ## Brand
 WINPULSE — Football Intelligence. Piattaforma di analisi calcistica con dati verificabili, statistiche di squadra e giocatori e copertura dei principali campionati europei. Le informazioni statistiche non costituiscono garanzie di risultato né consigli di scommessa.
+
+
+## WINPULSE v2 rebuild
+
+La nuova interfaccia è disponibile nel ramo `winpulse-rebuild` e si avvia con `streamlit run app.py`.
+
+### Funzioni attualmente implementate nel ramo v2
+- Classifiche ricalcolate dai risultati conclusi della fonte CSV pubblica Open Matchday.
+- Calendario delle partite per gli otto campionati/coppie di coppe configurati.
+- Statistiche squadra con rendimento casa/trasferta e forma recente.
+- Modello Poisson con attacco/difesa separati casa/trasferta; richiede almeno tre gare nel contesto casa/trasferta usato.
+- Statistiche individuali aggregate dalle presenze effettive del dataset 11footy, quando la release pubblicata contiene la competizione.
+- Analisi empirica dei mercati individuali solo con almeno cinque osservazioni valide.
+- Schedina manuale da almeno due eventi, con quote inserite dall'utente, quota totale, ritorno lordo e profitto netto teorici.
+
+### Dati giocatori e licenza
+La sezione giocatori utilizza il progetto [11footy Dataset](https://github.com/fm-devlab/11footy-dataset), con attribuzione e condizioni CC BY-NC 4.0. Il dataset è destinato a usi non commerciali; i dati possono essere più vecchi della stagione in corso. L'app mostra la release e la sua età e non etichetta dati vecchi come aggiornati. Se la fonte non fornisce statistiche per la competizione richiesta, la sezione resta indisponibile invece di inventare valori.
+
+### Quote e schedina
+La schedina manuale non recupera quote dai bookmaker: l'utente inserisce la quota visualizzata dal proprio bookmaker. WINPULSE calcola solo il prodotto delle quote e gli importi teorici. Un collegamento a quote automatiche richiede una fonte con copertura, accesso e condizioni d'uso verificabili.
