@@ -3755,6 +3755,7 @@ module_labels = {
     "Analisi Giocatori della Partita: Tiri & Cartellini": "🎯 Analisi giocatori",
     "Generatore Pronostici IA": "🤖 Pronostici IA",
     "Generatore Scommessa": "🧾 Schedina",
+    "WINPULSE · Archivio Giocatori & Mercati": "📈 Archivio giocatori",
 }
 for module_index, module_name in enumerate(STAT_SECTIONS):
     with module_cols[module_index % 4]:
