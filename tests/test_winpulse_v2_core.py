@@ -1,7 +1,8 @@
 import unittest
 import pandas as pd
 from winpulse.data_sources import standings_from_results, team_form
-from winpulse.model import estimate\nfrom advanced_prediction_engine import estimate_first_half_intelligence
+from winpulse.model import estimate
+from advanced_prediction_engine import estimate_first_half_intelligence
 
 class WinpulseV2CoreTests(unittest.TestCase):
     def setUp(self):
