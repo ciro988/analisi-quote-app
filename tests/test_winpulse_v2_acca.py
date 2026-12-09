@@ -45,7 +45,7 @@ class AutomaticAccumulatorTests(unittest.TestCase):
         self.assertEqual(len(ticket["legs"]), 3)
         self.assertAlmostEqual(ticket["total_odds"], (1/0.8)*(1/0.75)*(1/0.7), places=2)
         self.assertAlmostEqual(ticket["combined_probability"], 42.0, places=1)
-        self.assertAlmostEqual(ticket["gross_return"], round(10*ticket["total_odds"], 2), places=2)
+        self.assertEqual(ticket["gross_return"], round(10*(1/0.8)*(1/0.75)*(1/0.7), 2))
 
     def test_empty_fixture_sources_return_no_suggestions(self):
         result = build_auto_candidates([{
