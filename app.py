@@ -3459,20 +3459,24 @@ with st.sidebar:
     st.caption("Navigazione")
     current_section = st.session_state.get("sb_stat_section", "Classifica Aggiornata")
     section_groups = [
-        ("🏆 Classifiche", "wp_nav_classifica", [("Classifica Aggiornata", "Classifica Aggiornata")]),
+        # Gli identificativi devono coincidere ESATTAMENTE con i rami
+        # selected_section che renderizzano i moduli più sotto.
+        ("🏆 Classifiche", "wp_nav_classifica", [
+            ("Classifica Aggiornata", "Classifica Aggiornata"),
+        ]),
         ("⚽ Campionati", "wp_nav_campionati", [
-            ("Prossime Partite", "Partite in programma"),
-            ("Statistiche Squadre Casa/Trasferta", "Statistiche squadre"),
-            ("Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri", "Statistiche giocatori"),
-            ("Analisi Giocatori della Partita: Tiri & Cartellini", "Analisi giocatori"),
+            ("Partite in programma", "Prossime Partite"),
+            ("Statistiche squadre", "Statistiche Squadre Casa/Trasferta"),
+            ("Statistiche giocatori", "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri"),
+            ("Analisi giocatori", "Analisi Giocatori della Partita: Tiri & Cartellini"),
         ]),
         ("🤖 Pronostici IA", "wp_nav_pronostici", [
-            ("Generatore Pronostici IA", "Generatore IA"),
-            ("Generatore Scommessa", "Schedina manuale"),
+            ("Generatore IA", "Generatore Pronostici IA"),
+            ("Schedina manuale", "Generatore Scommessa"),
         ]),
         ("📚 Altre sezioni", "wp_nav_extra", [
-            ("WINPULSE · Archivio Giocatori & Mercati", "Archivio giocatori"),
-            ("WINPULSE · Fonti dati gratuite", "Fonti dati"),
+            ("Archivio giocatori", "WINPULSE · Archivio Giocatori & Mercati"),
+            ("Fonti dati", "WINPULSE · Fonti dati gratuite"),
         ]),
     ]
     for group_title, widget_key, group_items in section_groups:
