@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Build a compact, attributable player-statistics feed from 11footy SQLite releases.
 
+Refreshes each competition independently to keep mobile downloads small.
+
 11footy is CC BY-NC 4.0: non-commercial use only, with attribution.
 Unknown values remain null; averages use only rows where the metric is known.
 """
