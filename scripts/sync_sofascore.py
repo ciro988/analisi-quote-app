@@ -245,7 +245,7 @@ def fetch_squads_from_goal(league_id: int, standings: List[Dict[str, Any]]) -> D
             if p_row:
                 parsed_list.append(p_row)
         if parsed_list:
-            parsed_list.sort(key=lambda r: (r["Gol"], r["Assist"], r["Minuti"], r["PG"]), reverse=True)
+            parsed_list.sort(key=lambda r: tuple(-1 if r.get(k) is None else r.get(k) for k in ("Gol", "Assist", "Minuti", "PG")), reverse=True)
             squads_by_team_id[tid] = parsed_list
 
     scorers_payload = goal_get(f"/leagues/{league_id}/top-scorers")
@@ -257,7 +257,7 @@ def fetch_squads_from_goal(league_id: int, standings: List[Dict[str, Any]]) -> D
             existing_names = {norm_text(x["Giocatore"]) for x in squads_by_team_id[tid]}
             if norm_text(s_row["Giocatore"]) not in existing_names:
                 squads_by_team_id[tid].append(s_row)
-                squads_by_team_id[tid].sort(key=lambda r: (r["Gol"], r["Assist"], r["Minuti"], r["PG"]), reverse=True)
+                squads_by_team_id[tid].sort(key=lambda r: tuple(-1 if r.get(k) is None else r.get(k) for k in ("Gol", "Assist", "Minuti", "PG")), reverse=True)
 
     result: Dict[str, List[Dict[str, Any]]] = {}
     for row in standings:
