@@ -152,11 +152,8 @@ def get_player_market_rows(competition: str, release: dict[str, Any], lookback: 
     try:
         season = _available_season(conn)
         rows = conn.execute(
-            """SELECT pms.player_id, p.name AS player, t.name AS team,
-                      m.match_id, m.local_date, m.kickoff_utc,
-                      pms.minutes_played, pms.appeared, pms.shots,
-                      pms.shots_on_target, pms.goals, pms.assists,
-                      pms.yellow_cards, pms.red_cards
+            """SELECT pms.*, p.name AS player, t.name AS team,
+                      m.local_date, m.kickoff_utc, s.season AS season
                FROM player_match_statistics pms
                JOIN matches m ON m.match_id=pms.match_id
                JOIN seasons s ON s.season_id=m.season_id
