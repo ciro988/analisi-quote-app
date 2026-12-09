@@ -4,7 +4,7 @@ import pathlib
 import unittest
 
 
-APP_PATH = pathlib.Path(__file__).with_name("app.py")
+APP_PATH = pathlib.Path(__file__).resolve().parent.parent / "app.py"
 
 
 class NavigationMappingTests(unittest.TestCase):
