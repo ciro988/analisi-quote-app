@@ -25,8 +25,8 @@ def load_standings_functions():
         "get_m_date": lambda row: row.get("date", ""),
         "get_m_score": lambda row: row.get("score", ""),
         "parse_score_tuple": lambda value: (
-            tuple(map(int, re.findall(r"\\d+", str(value))[:2]))
-            if len(re.findall(r"\\d+", str(value))) >= 2 else None
+            tuple(map(int, re.findall(r"\d+", str(value))[:2]))
+            if len(re.findall(r"\d+", str(value))) >= 2 else None
         ),
         "get_side_info": lambda row, side: (
             row.get("home" if side == "home" else "away", ""), ""
