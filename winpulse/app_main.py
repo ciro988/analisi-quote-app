@@ -436,10 +436,28 @@ try:
             scan=build_auto_candidates(all_bundles,min_probability=float(threshold))
         try:
             from zoneinfo import ZoneInfo
-            today=datetime.now(ZoneInfo("Europe/Rome")).date().isoformat()
+            local_now=datetime.now(ZoneInfo("Europe/Rome"))
         except Exception:
-            today=datetime.now().date().isoformat()
+            local_now=datetime.now().astimezone()
+        today=local_now.date().isoformat()
         candidates=scan["candidates"]
+        def is_future_event(item):
+            event_date=str(item.get("Data") or "")
+            if not event_date:
+                return False
+            if event_date > today:
+                return True
+            if event_date < today:
+                return False
+            event_time=str(item.get("Ora") or "").strip()
+            if not event_time or event_time.lower() in {"nan","none","n/d"}:
+                return True
+            try:
+                kickoff=datetime.strptime(event_time[:5],"%H:%M").time()
+                return kickoff >= local_now.time().replace(second=0,microsecond=0,tzinfo=None)
+            except ValueError:
+                return True
+        candidates=[row for row in candidates if is_future_event(row)]
         if today_only:
             candidates=[row for row in candidates if row.get("Data")==today]
         a,b,c=st.columns(3)
