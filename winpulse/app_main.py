@@ -485,9 +485,18 @@ try:
                         st.markdown(f"**{idx+1}. {item['Partita']} · {item['Mercato']}**")
                         st.caption(f"Probabilità modello: {item['Probabilità modello %']}% · Quota equa teorica: {item['Quota equa teorica']}")
                         odds=st.text_input("Quota reale del bookmaker",placeholder="Inserisci la quota che visualizzi",key=f"wp_auto_odds_{idx}")
+                        market_key=item["Mercato"]
+                        archive_market=(
+                            "Doppia chance" if market_key in {"1X","X2","12"} else
+                            "Totale gol 1.5" if market_key in {"Over 1.5","Under 1.5"} else
+                            "Totale gol 2.5" if market_key in {"Over 2.5","Under 2.5"} else
+                            "Entrambe le squadre segnano" if market_key in {"Goal","No Goal"} else
+                            market_key
+                        )
                         auto_legs.append({
-                            "event":item["Evento"],"market":item["Mercato"],
-                            "selection":item["Mercato"],"odds":odds,
+                            "event":item["Evento"],"market":archive_market,
+                            "selection":market_key,"odds":odds,
+                            "competition":item["Competizione"],
                             "home":item["Partita"].split(" - ")[0],
                             "away":item["Partita"].split(" - ",1)[1] if " - " in item["Partita"] else "",
                             "fixture_date":item["Data"],
@@ -603,6 +612,17 @@ try:
         st.markdown("### Archivio schedine e verifica degli esiti")
         st.caption("Le schedine sono conservate nella sessione corrente. Esporta il file JSON per conservarle e ricaricarle in seguito; gli esiti vengono verificati solo contro risultati finali presenti nella fonte pubblica.")
         archive=st.session_state.setdefault("wp_ticket_archive",[])
+        archive_results=rframe
+        if any(ticket.get("competition")=="Multi-campionato" for ticket in archive):
+            bundles_for_archive,_=load_all_competitions()
+            archive_frames=[]
+            for bundle in bundles_for_archive:
+                frame=bundle["results"].copy()
+                if not frame.empty:
+                    frame["competition"]=bundle["competition"]
+                    archive_frames.append(frame)
+            if archive_frames:
+                archive_results=pd.concat(archive_frames,ignore_index=True)
         upload=st.file_uploader("Importa un archivio WINPULSE (.json)",type=["json"],key="wp_archive_upload")
         if upload is not None and st.button("Importa schedine",key="wp_archive_import"):
             try:
@@ -624,7 +644,7 @@ try:
             )
             summary_rows=[]
             for index,ticket in enumerate(archive,1):
-                evaluation=evaluate_ticket(ticket,rframe)
+                evaluation=evaluate_ticket(ticket,archive_results)
                 summary_rows.append({
                     "N.":index,
                     "Data salvataggio":str(ticket.get("created_at",""))[:19].replace("T"," "),
