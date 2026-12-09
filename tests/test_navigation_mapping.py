@@ -22,6 +22,11 @@ class NavigationMappingTests(unittest.TestCase):
                 for comparator in node.comparators:
                     if isinstance(comparator, ast.Constant) and isinstance(comparator.value, str):
                         renderer_sections.add(comparator.value)
+                    elif isinstance(comparator, (ast.Tuple, ast.List, ast.Set)):
+                        renderer_sections.update(
+                            item.value for item in comparator.elts
+                            if isinstance(item, ast.Constant) and isinstance(item.value, str)
+                        )
 
         self.assertIsNotNone(menu_sections, "sections assignment not found")
         menu_targets = set(menu_sections)
