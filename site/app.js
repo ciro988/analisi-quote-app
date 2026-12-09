@@ -306,7 +306,7 @@ function todayUTC(){return new Date().toISOString().slice(0,10)}
 function readAutoHistory(){try{const data=JSON.parse(localStorage.getItem("winpulse-auto-history")||"[]");return Array.isArray(data)?data:[]}catch{return []}}
 function saveAutoHistory(){
  const picks=state.autoCandidates||[];if(!picks.length)return;
- const item={id:Date.now(),savedAt:new Date().toISOString(),stake:Number($("#autoStake")?.value||0),target:Number($("#autoTarget")?.value||0),competitions:[...new Set(picks.map(x=>x.r._competition))],picks:picks.map(x=>({home:x.r.home,away:x.r.away,date:x.r.date,competition:x.r._competition,market:x.market,prob:Number(x.prob),sample:x.sample}))};
+ const item={id:Date.now(),savedAt:new Date().toISOString(),stake:Number($("#autoStake")?.value||0),target:Number($("#autoTarget")?.value||0),competitions:[...new Set(picks.map(x=>x.r._competition))],picks:picks.map(x=>({home:x.r.home,away:x.r.away,date:x.r.date,competition:x.r._competition,market:x.market,prob:Number(x.prob),sample:x.sample,odd:x.odd||null,model:["1","X","2","1X","X2","12","Over 1.5","Over 2.5","Over 3.5","Goal","No Goal","1T 1","1T X","1T 2","1T 1X","1T X2","1T 12","1T Over 0.5","1T Over 1.5","1T Over 2.5","1T Goal","1T No Goal"].includes(x.market)?"Poisson":"frequenza storica smussata"}))};
  const history=readAutoHistory();history.unshift(item);localStorage.setItem("winpulse-auto-history",JSON.stringify(history.slice(0,50)));
  const box=$("#autoHistoryNotice");if(box)box.textContent="Analisi salvata su questo dispositivo.";
 }
