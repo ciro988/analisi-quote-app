@@ -80,6 +80,17 @@ elif section=="📊 Statistiche squadre":
         row=table[table["Squadra"]==team].iloc[0]; form=team_form(rframe,team)
         a,b,c,d=st.columns(4); a.metric("Posizione",int(row["Pos"])); b.metric("Punti",int(row["Pt"])); c.metric("Gol fatti",int(row["GF"])); d.metric("Gol subiti",int(row["GS"]))
         st.markdown(f"**Forma ultime {form['matches']} partite:** {form['form']}")
+        home_rows=rframe[(rframe["home"]==team) & rframe["ft_home"].notna() & rframe["ft_away"].notna()] if {"home","ft_home","ft_away"}.issubset(rframe.columns) else pd.DataFrame()
+        away_rows=rframe[(rframe["away"]==team) & rframe["ft_home"].notna() & rframe["ft_away"].notna()] if {"away","ft_home","ft_away"}.issubset(rframe.columns) else pd.DataFrame()
+        st.markdown("#### Rendimento distinto casa / trasferta")
+        h1,h2,h3=st.columns(3)
+        h1.metric("Gol fatti in casa",int(home_rows["ft_home"].sum()) if not home_rows.empty else "N/D")
+        h2.metric("Gol subiti in casa",int(home_rows["ft_away"].sum()) if not home_rows.empty else "N/D")
+        h3.metric("Partite in casa",len(home_rows))
+        a1,a2,a3=st.columns(3)
+        a1.metric("Gol fatti in trasferta",int(away_rows["ft_away"].sum()) if not away_rows.empty else "N/D")
+        a2.metric("Gol subiti in trasferta",int(away_rows["ft_home"].sum()) if not away_rows.empty else "N/D")
+        a3.metric("Partite in trasferta",len(away_rows))
         st.dataframe(table[table["Squadra"]==team],use_container_width=True,hide_index=True)
 elif section in ("👤 Statistiche giocatori","🧠 Analisi giocatori"):
     st.markdown("### Dati individuali verificati · stagione più recente pubblicata")
@@ -124,7 +135,7 @@ elif section=="🎯 Pronostici IA":
     else:
         names=table["Squadra"].tolist(); home=st.selectbox("Squadra casa",names,key="model_home"); away=st.selectbox("Squadra trasferta",[x for x in names if x!=home],key="model_away")
         if st.button("Calcola analisi",type="primary"):
-            model=estimate(home,away,table)
+            model=estimate(home,away,table,rframe)
             if not model["available"]: st.warning(model["reason"])
             else:
                 st.info(model["method"])
