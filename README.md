@@ -1,67 +1,51 @@
-# QuoteRadar
+# WINPULSE — Football Intelligence
 
-QuoteRadar is a Streamlit football analysis app. The goal is to compare available match, team and player data and present a small shortlist of evidence-based selections.
+WINPULSE è una piattaforma gratuita di analisi calcistica. Questa versione viene sviluppata sul ramo `winpulse-rebuild`, separatamente dall'applicazione precedente.
 
-## Current prediction engine
-
-- Full-time 1X2, goal totals and both-teams-to-score estimates use an independent Poisson model.
-- Team scoring and conceding rates come from the selected competition's season standings.
-- The model requires at least five played matches for both teams and actual goals-for/goals-against values.
-- The automatic shortlist shows at most four distinct matches and only selections above its configured probability threshold.
-- Markets that need unavailable event-level/player-level inputs are marked as unavailable; they are not assigned invented percentages.
-- The displayed probability is a model estimate, not a guarantee or a historically calibrated win rate. "Fair odds" are the inverse of that estimate and are not bookmaker odds.
-
-## Data providers
-
-Configure the required API keys in the Streamlit deployment secrets. The app can use API-Football, SportAPI, Highlightly and The Odds API depending on which keys are configured. Never commit API keys to this repository.
-
-## Run locally
+## Avvio
 
 ```bash
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 streamlit run app.py
 ```
 
-## Tests
+## Funzioni presenti
+
+- **Classifiche:** ricalcolate dai risultati conclusi disponibili nella fonte CSV.
+- **Campionati:** calendario e risultati per Serie A, Premier League, Bundesliga, La Liga, Ligue 1, Champions League, Europa League e Conference League.
+- **Statistiche squadre:** rendimento casa/trasferta e forma recente.
+- **Statistiche giocatori:** aggregazione delle presenze e delle statistiche individuali effettivamente pubblicate dal dataset.
+- **Analisi giocatori:** mercati empirici soltanto quando è disponibile un campione minimo; nessun dato mancante viene trasformato in zero.
+- **Pronostici:** modello Poisson illustrativo con rendimento casa/trasferta; non è una previsione calibrata e non garantisce esiti.
+- **Schedina manuale:** da 2 a 10 eventi; le quote sono inserite dall'utente e i calcoli restituiscono importi teorici.
+
+## Fonti e limiti dei dati
+
+### Calendari e risultati
+Fonte pubblica [Open Matchday](https://github.com/oladeeayo/open-matchday). I file sono letti direttamente dal repository pubblico; copertura e aggiornamento dipendono dalla pubblicazione della fonte.
+
+### Statistiche individuali
+Fonte [11footy Dataset](https://github.com/fm-devlab/11footy-dataset), distribuita con licenza CC BY-NC 4.0. È richiesto l'uso non commerciale e l'attribuzione. La release utilizzata e la sua data vengono mostrate nell'app; se i dati sono vecchi, l'app lo segnala. Non tutte le competizioni o stagioni hanno necessariamente copertura individuale.
+
+### Quote
+La schedina non finge di leggere quote live dai bookmaker: l'utente inserisce le quote realmente visualizzate dal proprio operatore. Quote teoriche del modello e quote bookmaker sono concetti distinti.
+
+## Pubblicazione di una seconda app Streamlit
+
+Per provare la nuova versione senza modificare quella esistente, creare una nuova app su [Streamlit Community Cloud](https://share.streamlit.io/), scegliendo:
+
+- Repository: `ciro988/analisi-quote-app`
+- Branch: `winpulse-rebuild`
+- Main file path: `app.py`
+- URL suggerito: `winpulse-test` (se disponibile)
+
+La vecchia app sul ramo `main` resta separata. Dopo il primo deploy, i commit sul ramo `winpulse-rebuild` aggiornano la nuova app.
+
+## Test
 
 ```bash
-python -m unittest discover -s tests -v
-python -m py_compile app.py prediction_engine.py scripts/sync_sofascore.py
+python -m unittest discover -s tests -p 'test_winpulse_v2*.py' -v
+python -m compileall -q app.py winpulse tests
 ```
 
-
-## Alternative data provider: Football Charts
-
-Set `FOOTBALL_CHARTS_API_KEY` in Streamlit Secrets to enable the fallback provider for supported competitions. The app currently maps Serie A, Serie B, Premier League, Championship, La Liga, Bundesliga, 2. Bundesliga, Ligue 1, Eredivisie and Primeira Liga.
-
-The provider supplies CSV endpoints for current-season tables, fixtures and results. The app caches responses for 15 minutes and normalizes season labels (for example `2026/27` to `2026-2027`). A free key is intended for private/personal projects and requires attribution; check the provider's current terms before making this app public or sharing access. Without a key, requests use the provider's lower anonymous daily limit.
-
-Add the secret in Streamlit as:
-
-```toml
-FOOTBALL_CHARTS_API_KEY = "your_key_here"
-```
-
-
-## Brand
-WINPULSE — Football Intelligence. Piattaforma di analisi calcistica con dati verificabili, statistiche di squadra e giocatori e copertura dei principali campionati europei. Le informazioni statistiche non costituiscono garanzie di risultato né consigli di scommessa.
-
-
-## WINPULSE v2 rebuild
-
-La nuova interfaccia è disponibile nel ramo `winpulse-rebuild` e si avvia con `streamlit run app.py`.
-
-### Funzioni attualmente implementate nel ramo v2
-- Classifiche ricalcolate dai risultati conclusi della fonte CSV pubblica Open Matchday.
-- Calendario delle partite per gli otto campionati/coppie di coppe configurati.
-- Statistiche squadra con rendimento casa/trasferta e forma recente.
-- Modello Poisson con attacco/difesa separati casa/trasferta; richiede almeno tre gare nel contesto casa/trasferta usato.
-- Statistiche individuali aggregate dalle presenze effettive del dataset 11footy, quando la release pubblicata contiene la competizione.
-- Analisi empirica dei mercati individuali solo con almeno cinque osservazioni valide.
-- Schedina manuale da almeno due eventi, con quote inserite dall'utente, quota totale, ritorno lordo e profitto netto teorici.
-
-### Dati giocatori e licenza
-La sezione giocatori utilizza il progetto [11footy Dataset](https://github.com/fm-devlab/11footy-dataset), con attribuzione e condizioni CC BY-NC 4.0. Il dataset è destinato a usi non commerciali; i dati possono essere più vecchi della stagione in corso. L'app mostra la release e la sua età e non etichetta dati vecchi come aggiornati. Se la fonte non fornisce statistiche per la competizione richiesta, la sezione resta indisponibile invece di inventare valori.
-
-### Quote e schedina
-La schedina manuale non recupera quote dai bookmaker: l'utente inserisce la quota visualizzata dal proprio bookmaker. WINPULSE calcola solo il prodotto delle quote e gli importi teorici. Un collegamento a quote automatiche richiede una fonte con copertura, accesso e condizioni d'uso verificabili.
+WINPULSE è gratuita e non richiede registrazione. Le statistiche sono strumenti informativi: nessuna analisi garantisce una vincita. Gioca responsabilmente.
