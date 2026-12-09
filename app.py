@@ -21,7 +21,7 @@ from bigballsdata_helpers import fetch_team_player_stats
 from api_ninjas_helpers import fetch_matches as fetch_api_ninjas_matches, fetch_standings as fetch_api_ninjas_standings
 from openfootball_helpers import COMPETITIONS as OPENFOOTBALL_COMPETITIONS, fetch_competition as fetch_openfootball_competition
 from free_football_sources import SOURCE_CATALOG as FREE_FOOTBALL_SOURCE_CATALOG, COMPETITIONS as FREE_DATA_COMPETITIONS, fetch_competition_bundle as fetch_free_data_bundle, fetch_build_summary as fetch_free_data_summary, competition_freshness as free_data_freshness
-from elevenfooty_helpers import COMPETITION_ASSETS as ELEVENFOOTY_COMPETITIONS, latest_release as elevenfooty_latest_release, get_player_market_rows as elevenfooty_player_rows, get_team_market_rows as elevenfooty_team_rows
+from elevenfooty_helpers import COMPETITION_ASSETS as ELEVENFOOTY_COMPETITIONS, latest_release as elevenfooty_latest_release, get_player_market_rows as elevenfooty_player_rows, get_team_market_rows as elevenfooty_team_rows, get_player_season_rows as elevenfooty_player_season_rows
 import elevenfooty_helpers
 # Import opzionale: alcune release del modulo dati potrebbero non esporre lo storico giocatori.
 elevenfooty_player_history = getattr(elevenfooty_helpers, "get_player_match_history", None)
@@ -4690,6 +4690,56 @@ elif selected_section == "Statistiche Squadre Casa/Trasferta":
 elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri":
     st.subheader("👥 Statistiche giocatori · Rendimento stagionale")
     st.caption("Statistiche individuali ufficiali restituite dai provider. Le celle non disponibili restano N/D: nessun dato viene stimato o inventato.")
+
+    with st.expander("📚 Statistiche stagionali da dataset pubblico 11footy", expanded=True):
+        st.caption("Dati stagionali aggregati: presenze, titolarità, minuti, gol, assist, tiri, cartellini e altre metriche disponibili. Aggiornamento legato alle release, non live.")
+        @st.cache_data(ttl=10800, show_spinner=False)
+        def _wp_player_season_release():
+            return elevenfooty_latest_release()
+        @st.cache_data(ttl=10800, show_spinner=False)
+        def _wp_player_season_rows_cached(competition_name: str, release_tag: str):
+            return elevenfooty_player_season_rows(competition_name, _wp_player_season_release())
+        try:
+            player_release = _wp_player_season_release()
+            st.write(f"Release {player_release.get('tag')} · pubblicata {str(player_release.get('published_at') or '')[:10]} · età {player_release.get('age_days')} giorni.")
+            st.markdown(f"[Fonte 11footy e licenza CC BY-NC 4.0]({player_release.get('html_url')})")
+            if not player_release.get("fresh"):
+                st.warning("Release più vecchia di 8 giorni: dati consultabili come storico, non per pronostici correnti.")
+            selected_player_comps = st.multiselect("Campionati e coppe da caricare", options=list(ELEVENFOOTY_COMPETITIONS.keys()), default=["Serie A"], key="wp_player_season_competitions")
+            if st.button("⬇️ Carica statistiche giocatori selezionate", key="wp_player_season_load", disabled=not bool(selected_player_comps), use_container_width=True):
+                season_rows, season_errors = {}, []
+                progress = st.progress(0, text="Preparazione dati giocatori…")
+                for idx, comp_name in enumerate(selected_player_comps):
+                    try:
+                        season_rows[comp_name] = _wp_player_season_rows_cached(comp_name, str(player_release.get("tag") or "latest"))
+                    except Exception as exc:
+                        season_errors.append(f"{comp_name}: {exc}")
+                    progress.progress((idx + 1) / len(selected_player_comps), text=f"Caricamento {comp_name}")
+                progress.empty()
+                st.session_state["wp_player_season_rows"] = season_rows
+                st.session_state["wp_player_season_errors"] = season_errors
+            for load_error in st.session_state.get("wp_player_season_errors") or []:
+                st.warning(load_error)
+            season_rows_by_comp = st.session_state.get("wp_player_season_rows") or {}
+            if season_rows_by_comp:
+                visible_comp = st.selectbox("Competizione da visualizzare", options=list(season_rows_by_comp.keys()), key="wp_player_season_view_comp")
+                rows = season_rows_by_comp.get(visible_comp) or []
+                if rows:
+                    frame = pd.DataFrame(rows)
+                    columns = {"player_name":"Giocatore","team_name":"Squadra","position":"Ruolo","appearances":"Presenze","starts":"Titolare","minutes":"Minuti","goals":"Gol","assists":"Assist","shots":"Tiri","shots_on_target":"Tiri in porta","key_passes":"Passaggi chiave","yellow_cards":"Gialli","red_cards":"Rossi","fouls_committed":"Falli commessi","fouls_suffered":"Falli subiti","saves":"Parate","goals_conceded":"Gol subiti","attempts":"Tentativi","attempts_on_target":"Tentativi in porta","penalties_taken":"Rigori calciati","penalties_scored":"Rigori segnati"}
+                    search_player = st.text_input("Cerca giocatore o squadra", key="wp_player_season_search")
+                    if search_player:
+                        q = search_player.casefold()
+                        mask = frame["player_name"].fillna("").astype(str).str.casefold().str.contains(q, regex=False) | frame["team_name"].fillna("").astype(str).str.casefold().str.contains(q, regex=False)
+                        frame = frame[mask]
+                    shown = [col for col in columns if col in frame.columns]
+                    st.dataframe(frame[shown].rename(columns=columns), width="stretch", hide_index=True)
+                    st.caption(f"{len(frame)} giocatori mostrati · stagione {rows[0].get('source_season', 'N/D')} · fonte 11footy.")
+                else:
+                    st.info("Nessuna statistica individuale restituita per questa competizione.")
+            st.caption("Licenza CC BY-NC 4.0: uso non commerciale con attribuzione. Per un eventuale servizio commerciale servirà un'autorizzazione o una fonte con licenza commerciale.")
+        except Exception as source_exc:
+            st.warning(f"Fonte stagionale 11footy temporaneamente non disponibile: {source_exc}")
 
     # Database stagionale multi-competizione sincronizzato da GitHub Actions.
     # Il file è opzionale: la pagina partita continua a funzionare anche senza API key.
