@@ -19,7 +19,7 @@ from odds_helpers import odds_api_double_chance_candidates, build_double_chance_
 from bigballsdata_helpers import fetch_team_player_stats
 from api_ninjas_helpers import fetch_matches as fetch_api_ninjas_matches, fetch_standings as fetch_api_ninjas_standings
 from openfootball_helpers import COMPETITIONS as OPENFOOTBALL_COMPETITIONS, fetch_competition as fetch_openfootball_competition
-from free_football_sources import SOURCE_CATALOG as FREE_FOOTBALL_SOURCE_CATALOG, COMPETITIONS as FREE_DATA_COMPETITIONS, fetch_competition_bundle as fetch_free_data_bundle
+from free_football_sources import SOURCE_CATALOG as FREE_FOOTBALL_SOURCE_CATALOG, COMPETITIONS as FREE_DATA_COMPETITIONS, fetch_competition_bundle as fetch_free_data_bundle, fetch_build_summary as fetch_free_data_summary, competition_freshness as free_data_freshness
 from elevenfooty_helpers import COMPETITION_ASSETS as ELEVENFOOTY_COMPETITIONS, latest_release as elevenfooty_latest_release, get_player_market_rows as elevenfooty_player_rows, get_team_market_rows as elevenfooty_team_rows
 from elevenfooty_helpers import get_player_match_history as elevenfooty_player_history
 from advanced_prediction_engine import estimate_match_intelligence, compare_bookmaker_prices
@@ -4069,6 +4069,10 @@ elif selected_section == "WINPULSE · Fonti dati gratuite":
         # I DataFrame vengono conservati nella cache Streamlit per 3 ore.
         return bundle
 
+    @st.cache_data(ttl=10800, show_spinner=False)
+    def _wp_free_summary_cached():
+        return fetch_free_data_summary()
+
     free_data_refresh = st.button(
         "↻ Aggiorna tutte le fonti selezionate",
         key="wp_free_data_refresh",
@@ -4084,10 +4088,17 @@ elif selected_section == "WINPULSE · Fonti dati gratuite":
     if selected_free_competitions and st.session_state.get("wp_free_data_signature") != free_load_signature:
         free_bundles = {}
         free_errors = []
+        try:
+            source_summary = _wp_free_summary_cached()
+        except Exception as summary_exc:
+            source_summary = {}
+            free_errors.append(f"Riepilogo aggiornamenti: {summary_exc}")
         progress = st.progress(0, text="Lettura dei CSV pubblici 2026/27…")
         for idx, competition_name in enumerate(selected_free_competitions):
             try:
-                free_bundles[competition_name] = _wp_free_bundle_cached(competition_name)
+                bundle = _wp_free_bundle_cached(competition_name)
+                bundle.update(free_data_freshness(source_summary, competition_name))
+                free_bundles[competition_name] = bundle
             except Exception as free_exc:
                 free_errors.append(f"{competition_name}: {free_exc}")
             progress.progress((idx + 1) / len(selected_free_competitions), text=f"Fonte: {competition_name}")
@@ -4124,7 +4135,10 @@ elif selected_section == "WINPULSE · Fonti dati gratuite":
                 "Partite con statistiche": bundle.get("stat_rows", 0),
                 "Copertura statistiche %": bundle.get("stats_coverage_pct", 0),
                 "Prossime partite": fixtures_info.get("rows", 0),
+                "Ultima partita nel dataset": bundle.get("source_latest_date") or "N/D",
+                "Dataset generato UTC": bundle.get("source_generated_utc") or "N/D",
                 "Ultima lettura UTC": bundle.get("retrieved_at_utc", "N/D"),
+                "Avvisi fonte": " · ".join(bundle.get("source_warnings") or []) or "Nessuno",
             })
             if result_frame is not None and not result_frame.empty:
                 visible = result_frame.copy()
