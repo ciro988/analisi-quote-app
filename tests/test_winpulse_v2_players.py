@@ -26,5 +26,45 @@ class PlayerDataTests(unittest.TestCase):
         self.assertTrue(player_market_frame([]).empty)
 
 
+class PlayerLineupFallbackTests(unittest.TestCase):
+    def test_verified_lineup_player_is_returned_when_match_stats_are_missing(self):
+        import sqlite3
+        from unittest.mock import patch
+        from elevenfooty_helpers import get_player_match_history
+
+        conn = sqlite3.connect(":memory:")
+        conn.row_factory = sqlite3.Row
+        conn.execute("ATTACH DATABASE ':memory:' AS playerdb")
+        conn.executescript("""
+            CREATE TABLE seasons (season_id INTEGER, season INTEGER);
+            CREATE TABLE matches (match_id INTEGER, season_id INTEGER, status TEXT,
+                                  local_date TEXT, kickoff_utc TEXT);
+            CREATE TABLE match_players (match_id INTEGER, team_id INTEGER, player_id INTEGER,
+                started INTEGER, on_bench INTEGER, shirt_number INTEGER, position_code TEXT,
+                position_group TEXT, minutes_played INTEGER);
+            CREATE TABLE player_match_statistics (match_id INTEGER, team_id INTEGER,
+                player_id INTEGER, minutes_played INTEGER, goals INTEGER, assists INTEGER,
+                shots INTEGER, shots_on_target INTEGER, key_passes INTEGER,
+                fouls_committed INTEGER, fouls_suffered INTEGER, yellow_cards INTEGER,
+                red_cards INTEGER, saves INTEGER, goals_conceded INTEGER, shots_faced INTEGER,
+                offsides INTEGER, appeared INTEGER);
+            CREATE TABLE teams (team_id INTEGER, name TEXT);
+            CREATE TABLE playerdb.players (player_id INTEGER, name TEXT);
+            INSERT INTO seasons VALUES (1, 2026);
+            INSERT INTO matches VALUES (10, 1, 'played', '2026-10-01', '2026-10-01T18:00:00Z');
+            INSERT INTO match_players VALUES (10, 2, 99, 1, 0, 7, 'FW', 'Forward', 90);
+            INSERT INTO teams VALUES (2, 'Squadra Test');
+            INSERT INTO playerdb.players VALUES (99, 'Attaccante Test');
+        """)
+        with patch("elevenfooty_helpers.connect_competition", return_value=conn):
+            rows = get_player_match_history("Serie A", {"tag": "test"})
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["player"], "Attaccante Test")
+        self.assertEqual(rows[0]["team"], "Squadra Test")
+        self.assertEqual(rows[0]["minutes_played"], 90)
+        self.assertEqual(rows[0]["position_group"], "Forward")
+        self.assertIsNone(rows[0]["goals"])
+
+
 if __name__ == "__main__":
     unittest.main()
