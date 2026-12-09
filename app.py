@@ -3340,12 +3340,13 @@ with st.sidebar:
                 key=widget_key, label_visibility="collapsed",
                 on_change=_wp_nav_change, args=(widget_key,),
             )
-    st.divider()
-    st.subheader("🏟️ Seleziona campionato")
-    sel_comp = st.selectbox(
-        "Campionato / Coppa Europea", options=[x[0] for x in COMPETITIONS],
-        index=None, placeholder="Scegli un campionato…", key="sb_comp",
-    )
+            if widget_key == "wp_nav_campionati":
+                st.selectbox(
+                    "Seleziona campionato / coppa",
+                    options=[x[0] for x in COMPETITIONS],
+                    index=None, placeholder="Scegli una competizione…", key="sb_comp",
+                )
+    sel_comp = st.session_state.get("sb_comp")
     st.divider()
     st.title("⚙️ Stato Servizi")
     st.caption(f"Stagione attiva: **{cur_lbl_init}** (dal {cur_start_init})")
