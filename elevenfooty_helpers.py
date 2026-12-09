@@ -244,26 +244,69 @@ def fair_odds(probability_pct: float) -> float | None:
 
 
 def get_player_match_history(competition: str, release: dict[str, Any]) -> list[dict[str, Any]]:
-    """Return one verified player row per completed match in the selected season."""
+    """Return verified player appearances, preferring the lineup table.
+
+    Some releases publish match_players (line-ups and minutes) even when a
+    player_match_statistics row is absent. Starting from match_players keeps
+    those real players visible; individual metrics remain NULL when unknown.
+    """
     conn = connect_competition(competition, release)
     try:
         season = _available_season(conn)
+        if season is None:
+            return []
         rows = conn.execute(
-            """SELECT pms.*, p.name AS player, t.name AS team,
-                      m.local_date, m.kickoff_utc, s.season AS season
-               FROM player_match_statistics pms
-               JOIN matches m ON m.match_id=pms.match_id
+            """SELECT mp.player_id, p.name AS player, t.name AS team,
+                      m.match_id, m.local_date, m.kickoff_utc,
+                      COALESCE(pms.minutes_played, mp.minutes_played) AS minutes_played,
+                      pms.goals, pms.assists, pms.shots, pms.shots_on_target,
+                      pms.key_passes, pms.fouls_committed, pms.fouls_suffered,
+                      pms.yellow_cards, pms.red_cards, pms.saves,
+                      pms.goals_conceded, pms.shots_faced, pms.offsides,
+                      pms.appeared, mp.started, mp.on_bench, mp.shirt_number,
+                      mp.position_code, mp.position_group, mp.minutes_played AS lineup_minutes
+               FROM match_players mp
+               JOIN matches m ON m.match_id=mp.match_id
                JOIN seasons s ON s.season_id=m.season_id
-               LEFT JOIN teams t ON t.team_id=pms.team_id
-               LEFT JOIN playerdb.players p ON p.player_id=pms.player_id
-               WHERE s.season=? AND COALESCE(pms.appeared,0)=1
-               ORDER BY COALESCE(m.kickoff_utc,m.local_date), pms.player_id""",
+               LEFT JOIN player_match_statistics pms
+                 ON pms.match_id=mp.match_id AND pms.team_id=mp.team_id
+                AND pms.player_id=mp.player_id
+               LEFT JOIN teams t ON t.team_id=mp.team_id
+               LEFT JOIN playerdb.players p ON p.player_id=mp.player_id
+               WHERE s.season=? AND m.status IN ('played','awarded')
+                 AND (COALESCE(pms.appeared,0)=1 OR COALESCE(mp.minutes_played,0)>0)
+               ORDER BY COALESCE(m.kickoff_utc,m.local_date), mp.player_id""",
             (season,),
         ).fetchall()
+
+        # Older/partial releases may contain player statistics but no line-up
+        # rows. Keep that valid source path as a fallback.
+        if not rows:
+            rows = conn.execute(
+                """SELECT pms.player_id, p.name AS player, t.name AS team,
+                          m.match_id, m.local_date, m.kickoff_utc,
+                          pms.minutes_played, pms.goals, pms.assists, pms.shots,
+                          pms.shots_on_target, pms.key_passes, pms.fouls_committed,
+                          pms.fouls_suffered, pms.yellow_cards, pms.red_cards,
+                          pms.saves, pms.goals_conceded, pms.shots_faced,
+                          pms.offsides, pms.appeared,
+                          NULL AS started, NULL AS on_bench, NULL AS shirt_number,
+                          NULL AS position_code, NULL AS position_group,
+                          NULL AS lineup_minutes
+                   FROM player_match_statistics pms
+                   JOIN matches m ON m.match_id=pms.match_id
+                   JOIN seasons s ON s.season_id=m.season_id
+                   LEFT JOIN teams t ON t.team_id=pms.team_id
+                   LEFT JOIN playerdb.players p ON p.player_id=pms.player_id
+                   WHERE s.season=? AND COALESCE(pms.appeared,0)=1
+                   ORDER BY COALESCE(m.kickoff_utc,m.local_date), pms.player_id""",
+                (season,),
+            ).fetchall()
+
         output = []
         for raw in rows:
             row = dict(raw)
-            if not row.get("player_id") or not row.get("match_id"):
+            if not row.get("player_id") or not row.get("match_id") or not row.get("player") or not row.get("team"):
                 continue
             row["competition"] = competition
             row["season"] = season
