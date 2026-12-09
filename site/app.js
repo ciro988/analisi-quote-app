@@ -12,8 +12,11 @@ async function loadCompetition(){setNotice("Lettura calendario e risultati della
 function setNotice(t,w=false){const n=$("#notice");n.textContent=t;n.className="notice"+(w?" warn":"")}
 function makeTable(rows){const t={};for(const r of rows){const h=r.home,a=r.away,hg=num(r.ft_home),ag=num(r.ft_away);if(!h||!a||hg===null||ag===null)continue;for(const team of [h,a])t[team]??={team,PG:0,V:0,N:0,P:0,GF:0,GS:0,Pt:0};const x=t[h],y=t[a];x.PG++;y.PG++;x.GF+=hg;x.GS+=ag;y.GF+=ag;y.GS+=hg;if(hg>ag){x.V++;y.P++;x.Pt+=3}else if(hg<ag){y.V++;x.P++;y.Pt+=3}else{x.N++;y.N++;x.Pt++;y.Pt++}}return Object.values(t).map(x=>({...x,DR:x.GF-x.GS})).sort((a,b)=>b.Pt-a.Pt||b.DR-a.DR||b.GF-a.GF||a.team.localeCompare(b.team))}
 function dateKey(value){const d=new Date(value);return Number.isNaN(d.getTime())?String(value??"").slice(0,10):d.toISOString().slice(0,10)}
-function populateMatches(){const playedKeys=new Set(state.results.map(r=>[dateKey(r.date),String(r.home||"").trim().toLocaleLowerCase(),String(r.away||"").trim().toLocaleLowerCase()].join("|")));const today=new Date().toISOString().slice(0,10);const rows=state.fixtures.filter(r=>{const k=[dateKey(r.date),String(r.home||"").trim().toLocaleLowerCase(),String(r.away||"").trim().toLocaleLowerCase()].join("|");return dateKey(r.date)>=today&&!playedKeys.has(k)}).map(r=>({...r,_played:false})).sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));const s=$("#matchSelect");s.innerHTML='<option value="">Seleziona una partita</option>'+rows.map((r,i)=>`<option value="${i}">${fmtDate(r.date)} · ${r.home} – ${r.away}</option>`).join("");s.dataset.rows=JSON.stringify(rows);state.allMatches=rows}
-function matchOptions(){return state.allMatches||[]}
+function romeClock(){const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());return Object.fromEntries(parts.filter(p=>p.type!=="literal").map(p=>[p.type,p.value]))}
+function fixtureKickoffPassed(r){const now=romeClock(),day=dateKey(r.date);if(day<now.year+"-"+now.month+"-"+now.day)return true;if(day>now.year+"-"+now.month+"-"+now.day)return false;const raw=String(r.time||r.kickoff||r.start_time||r.startTime||"").trim();const match=raw.match(/(?:^|T|\\s)([01]?\\d|2[0-3])[:.]([0-5]\\d)/);if(!match)return true;const kickoff=Number(match[1])*60+Number(match[2]),current=Number(now.hour)*60+Number(now.minute);return current>=kickoff}
+function isFutureFixture(r){return !played(r)&&!fixtureKickoffPassed(r)}
+function populateMatches(){const playedKeys=new Set(state.results.map(r=>[dateKey(r.date),String(r.home||"").trim().toLocaleLowerCase(),String(r.away||"").trim().toLocaleLowerCase()].join("|")));const today=new Date().toISOString().slice(0,10);const rows=state.fixtures.filter(r=>{const k=[dateKey(r.date),String(r.home||"").trim().toLocaleLowerCase(),String(r.away||"").trim().toLocaleLowerCase()].join("|");return dateKey(r.date)>=today&&!playedKeys.has(k)&&isFutureFixture(r)}).map(r=>({...r,_played:false})).sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));const s=$("#matchSelect");s.innerHTML='<option value="">Seleziona una partita</option>'+rows.map((r,i)=>`<option value="${i}">${fmtDate(r.date)} · ${r.home} – ${r.away}</option>`).join("");s.dataset.rows=JSON.stringify(rows);state.allMatches=rows}
+function matchOptions(){return (state.allMatches||[]).filter(isFutureFixture)}
 function poisson(l,k){return Math.exp(-l)*Math.pow(l,k)/fact(k)}function fact(n){let a=1;for(let i=2;i<=n;i++)a*=i;return a}
 function estimate(home,away,history=state.results){
  const hm=history.filter(r=>r.home===home&&played(r)),am=history.filter(r=>r.away===away&&played(r));
@@ -301,7 +304,7 @@ function renderEvents(c){
  }
  if(state.eventsAllError){c.innerHTML='<div class="empty">Calendari non disponibili: '+esc(state.eventsAllError)+'</div>';return}
  if(!state.eventsAll){c.innerHTML='<div class="empty">Caricamento calendario…</div>';return}
- const rows=state.eventsAll.filter(r=>{const d=(new Date(dateKey(r.date)+"T00:00:00Z")-new Date(todayUTC()))/86400000;return d>=0&&d<=3});
+ const rows=state.eventsAll.filter(r=>{const d=(new Date(dateKey(r.date)+"T00:00:00Z")-new Date(todayUTC()))/86400000;return d>=0&&d<=3&&isFutureFixture(r)});
  c.innerHTML='<div class="section-head"><div><h2>Tutti gli eventi · prossimi 3 giorni</h2><p>Calendari aggregati di tutti gli 8 campionati e coppe disponibili.</p></div><span class="tag">'+rows.length+' EVENTI</span></div><div class="fixture-list">'+(rows.map((r,i)=>'<label class="fixture event-choice"><span><input type="checkbox" data-event="'+i+'"> <b>'+esc(r.home)+' – '+esc(r.away)+'</b><small>'+esc(r._competition)+' · '+fmtDate(r.date)+' · '+(r.time||"Orario N/D")+'</small></span><span class="tag">Analisi dati</span></label>').join("")||'<div class="empty">Nessun evento pubblicato nei prossimi tre giorni.</div>')+'</div><div class="actions" style="margin-top:14px"><button class="primary" id="evaluateEvents">Valuta eventi selezionati</button><button class="secondary" id="selectAllEvents">Seleziona tutti</button></div><div id="eventEvaluation" class="panel" style="margin-top:14px">Seleziona gli eventi e avvia l’analisi.</div>';
  state.visibleEvents=rows;
 }
@@ -404,7 +407,7 @@ async function getAllUpcomingForAuto(){
   const playedKeys=new Set(results.filter(played).map(r=>[dateKey(r.date),String(r.home||"").trim().toLowerCase(),String(r.away||"").trim().toLowerCase()].join("|")));
   for(const r of fixtures){
    const key=[dateKey(r.date),String(r.home||"").trim().toLowerCase(),String(r.away||"").trim().toLowerCase()].join("|");
-   if(dateKey(r.date)>=today&&!playedKeys.has(key))all.push({...r,_competition:competition,_played:false});
+   if(dateKey(r.date)>=today&&!playedKeys.has(key)&&isFutureFixture(r))all.push({...r,_competition:competition,_played:false});
   }
  }
  return all.sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));
@@ -427,7 +430,7 @@ async function runAuto(){
   if(!privateToken)throw Error("Inserisci il token privato WINPULSE configurato su Cloudflare per interrogare il feed quote.");
   try{await refreshSisalQuotesForGenerator(privateToken);quoteRefreshMessage="Fonte: odss-api · bookmaker ADM italiani · prezzi attribuiti al singolo operatore."}
   catch(error){throw Error("Quote non disponibili: "+error.message)}
-  const today=new Date(todayUTC()+"T00:00:00Z"),rows=(await getAllUpcomingForAuto()).filter(x=>{const d=new Date(dateKey(x.date)+"T00:00:00Z");const delta=(d-today)/86400000;return selectedCompetitions.includes(x._competition)&&delta>=0&&delta<=3}),optionsByMatch=[];
+  const today=new Date(todayUTC()+"T00:00:00Z"),rows=(await getAllUpcomingForAuto()).filter(x=>{const d=new Date(dateKey(x.date)+"T00:00:00Z");const delta=(d-today)/86400000;return selectedCompetitions.includes(x._competition)&&delta>=0&&delta<=3&&isFutureFixture(x)}),optionsByMatch=[];
   for(const competition of selectedCompetitions){
    const slug=COMPS[competition];
    const results=await (async()=>{const key=competition+":results";if(state.cache[key])return state.cache[key];const response=await fetch(`${ROOT}/${slug}/results_2627.csv`,{cache:"no-store"});if(!response.ok)return [];const data=csv(await response.text());state.cache[key]=data;return data})().catch(()=>[]);
