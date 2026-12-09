@@ -4163,7 +4163,7 @@ elif selected_section == "WINPULSE · Fonti dati gratuite":
     st.dataframe(pd.DataFrame(FREE_FOOTBALL_SOURCE_CATALOG), width="stretch", hide_index=True)
     st.markdown(
         "- **OpenPlay:** archivio eventi e prestazioni individuali fino al 2025/26, con tiri, xG, formazioni e cartellini. [Repository e documentazione](https://github.com/nlbair/openplay). Attribuzione CC BY 4.0.\n"
-        "- **StatsBomb Open Data:** eventi e formazioni per competizioni selezionate, con accordo di attribuzione specifico. [Archivio](https://github.com/statsbomb/open-data).\n"
+        "- **StatsBomb Open Data:** eventi e formazioni per competizioni selezionate, con accordo di attribuzione specifico. [Archivio](https://github.com/hudl/open-data).\n"
         "- **OpenFootball:** calendari e risultati in formato JSON pubblico. [Archivio](https://github.com/openfootball/football.json).\n"
         "- **Open Matchday:** dati squadra 2026/27, non fornisce statistiche individuali, xG, formazioni o infortuni."
     )
