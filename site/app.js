@@ -137,10 +137,10 @@ async function getAllUpcomingForAuto(){
 }
 async function runAuto(){
  const category=$("#autoCategory").value,max=Number($("#autoMax").value),stake=Number($("#autoStake").value),target=Number($("#autoTarget").value),box=$("#autoResults");
- const button=$("#runAuto");button.disabled=true;button.textContent="Analisi di tutti i campionati…";
+ const button=$("#runAuto"),savedResults=state.results;button.disabled=true;button.textContent="Analisi di tutti i campionati…";
  if(category==="players"||category==="cards"){box.innerHTML='<div class="empty">Non genero pronostici in questa categoria finché non abbiamo statistiche evento e quote aggiornate verificabili.</div>';button.disabled=false;button.textContent="Analizza e genera proposta";return}
  try{
-  const rows=await getAllUpcomingForAuto(),savedResults=state.results,candidates=[];
+  const rows=await getAllUpcomingForAuto(),candidates=[];
   for(const competition of Object.keys(COMPS)){
    const slug=COMPS[competition];
    const results=await (async()=>{const key=competition+":results";if(state.cache[key])return state.cache[key];const response=await fetch(`${ROOT}/${slug}/results_2627.csv`,{cache:"no-store"});if(!response.ok)return [];const data=csv(await response.text());state.cache[key]=data;return data})().catch(()=>[]);
@@ -157,8 +157,8 @@ async function runAuto(){
   if(!selected.length){box.innerHTML='<div class="empty">Nessuna proposta: campione insufficiente o nessuna partita futura analizzabile nei campionati disponibili.</div>';return}
   const needed=stake>0&&target>0?target/stake:null;
   box.innerHTML='<div class="section-head"><div><h2>Proposte da tutte le competizioni</h2><p>'+selected.length+' partite selezionate · '+Object.keys(COMPS).length+' campionati e coppe analizzati</p></div></div><div class="panel"><p>Quota teorica richiesta per l’obiettivo: '+(needed?needed.toFixed(2):"N/D")+'. Non è una quota bookmaker.</p><div class="fixture-list">'+selected.map((x,i)=>'<div class="fixture"><div><b>'+esc(x.r.home)+' – '+esc(x.r.away)+'</b><small>'+esc(x.r._competition)+' · '+fmtDate(x.r.date)+' · '+esc(x.market)+'</small></div><div><b>'+x.prob.toFixed(1)+'%</b><small>stima modello</small></div><button class="secondary auto-add" data-index="'+i+'">Aggiungi</button></div>').join("")+'</div><p class="small-note">Una sola proposta per partita per evitare doppioni di mercati sullo stesso incontro. Le percentuali sono stime Poisson non calibrate; la probabilità della multipla non è calcolata.</p></div>';
- }catch(error){state.results=state.results;box.innerHTML='<div class="empty">Analisi interrotta: '+esc(error.message)+'. Riprova quando la fonte sarà disponibile.</div>'}
- finally{button.disabled=false;button.textContent="Analizza e genera proposta"}
+ }catch(error){box.innerHTML='<div class="empty">Analisi interrotta: '+esc(error.message)+'. Riprova quando la fonte sarà disponibile.</div>'}
+ finally{state.results=savedResults;button.disabled=false;button.textContent="Analizza e genera proposta"}
 }
 
 function renderMatchArchive(c){
