@@ -3844,7 +3844,8 @@ st.markdown(
         <strong>Pronostico:</strong> {pick_info["Pronostico IA"]} — <strong>{prob_display}</strong> (Quota equa teorica: <strong>{odds_display}</strong>)<br>
         <strong>Modello e dati ({standings_source}):</strong> {pick_info["Riferimento Stagionale"]}<br>
         <strong>Giocatori disponibili:</strong> {hn} ({len(h_squad)} in rosa / {len(h_logs)} log match) · {an} ({len(a_squad)} in rosa / {len(a_logs)} log match)
-        <br><strong>Fonte giocatori:</strong> {bbs_home_status if BIGBALLSDATA_API_KEY else "BigBallsData non configurato"} · {bbs_away_status if BIGBALLSDATA_API_KEY else "BigBallsData non configurato"}
+        <br><strong>BigBallsData:</strong> {"chiave configurata" if BIGBALLSDATA_API_KEY else "chiave assente nei Secrets Streamlit"}
+        <br><strong>Risposta fonte giocatori:</strong> {bbs_home_status} · {bbs_away_status}
     </div>
     """,
     unsafe_allow_html=True,
