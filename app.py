@@ -3817,13 +3817,13 @@ st.caption(
 if selected_section == "WINPULSE · Archivio Giocatori & Mercati":
     st.subheader("🧠 WINPULSE · Archivio giocatori e mercati")
     st.caption("Statistiche storiche individuali e di squadra. Medie e frequenze non sono quote bookmaker e non garantiscono esiti.")
-    @st.cache_data(ttl=21600, show_spinner=False)
+    @st.cache_data(ttl=10800, show_spinner=False)
     def _wp_11footy_release():
         return elevenfooty_latest_release()
-    @st.cache_data(ttl=21600, show_spinner=False)
+    @st.cache_data(ttl=10800, show_spinner=False)
     def _wp_11footy_players(competition_name: str, release_tag: str):
         return elevenfooty_player_rows(competition_name, _wp_11footy_release(), lookback=10)
-    @st.cache_data(ttl=21600, show_spinner=False)
+    @st.cache_data(ttl=10800, show_spinner=False)
     def _wp_11footy_teams(competition_name: str, release_tag: str):
         return elevenfooty_team_rows(competition_name, _wp_11footy_release())
     try:
@@ -3835,20 +3835,25 @@ if selected_section == "WINPULSE · Archivio Giocatori & Mercati":
             st.warning("Dataset più vecchio di 8 giorni: consultabile come storico, ma non usato per pronostici attuali.")
         else:
             st.success("Release recente. Le proposte restano limitate ai mercati con dati sufficienti.")
-        st.caption("Controllo automatico della release ogni 6 ore. La fonte viene aggiornata dal suo gestore dopo i turni: il controllo non può anticipare la pubblicazione.")
-        selected_data_competitions = st.multiselect("Campionati e coppe da analizzare", options=list(ELEVENFOOTY_COMPETITIONS.keys()), default=["Serie A"], key="wp_11footy_competitions")
-        if st.button("📥 Carica statistiche giocatori e squadre", key="wp_11footy_load", use_container_width=True, disabled=not selected_data_competitions):
+        st.caption("WINPULSE ricontrolla automaticamente la fonte ogni 3 ore e ricarica i dati quando esce una nuova release. La fonte pubblica i nuovi dati dopo i turni: il controllo non può anticipare il gestore.")
+        selected_data_competitions = st.multiselect("Competizioni incluse nell'archivio", options=list(ELEVENFOOTY_COMPETITIONS.keys()), default=list(ELEVENFOOTY_COMPETITIONS.keys()), key="wp_11footy_competitions")
+        load_signature = (release_info.get("tag"), tuple(selected_data_competitions))
+        if selected_data_competitions and st.session_state.get("wp_11footy_load_signature") != load_signature:
             player_data, team_data, errors = {}, {}, []
-            with st.spinner("Scaricamento e lettura archivi statistici… la prima apertura può richiedere qualche minuto."):
-                for competition_name in selected_data_competitions:
+            with st.spinner("WINPULSE sta aggiornando automaticamente l'archivio di campionati e coppe selezionati… la prima lettura può richiedere qualche minuto."):
+                progress = st.progress(0, text="Preparazione archivio…")
+                for index, competition_name in enumerate(selected_data_competitions):
                     try:
                         player_data[competition_name] = _wp_11footy_players(competition_name, release_info["tag"])
                         team_data[competition_name] = _wp_11footy_teams(competition_name, release_info["tag"])
                     except Exception as exc:
                         errors.append(f"{competition_name}: {exc}")
+                    progress.progress((index + 1) / len(selected_data_competitions), text=f"Archivio: {competition_name}")
+                progress.empty()
             st.session_state["wp_11footy_player_data"] = player_data
             st.session_state["wp_11footy_team_data"] = team_data
             st.session_state["wp_11footy_data_errors"] = errors
+            st.session_state["wp_11footy_load_signature"] = load_signature
         player_data = st.session_state.get("wp_11footy_player_data") or {}
         team_data = st.session_state.get("wp_11footy_team_data") or {}
         for error in st.session_state.get("wp_11footy_data_errors") or []:
@@ -3884,7 +3889,7 @@ if selected_section == "WINPULSE · Archivio Giocatori & Mercati":
                 st.markdown("Storico risultati e statistiche squadre")
                 st.dataframe(pd.DataFrame(team_rows), width="stretch", hide_index=True)
         else:
-            st.info("Seleziona le competizioni e premi Carica statistiche.")
+            st.info("Seleziona le competizioni: WINPULSE carica automaticamente i relativi archivi.")
         legs = st.session_state.get("wp_multi_market_legs") or []
         st.markdown("### 🧾 Schedina multi-mercato")
         if legs:
