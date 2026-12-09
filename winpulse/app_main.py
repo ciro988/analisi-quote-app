@@ -1,5 +1,6 @@
 from __future__ import annotations
 from datetime import datetime, timezone
+import json
 import streamlit as st
 import pandas as pd
 from .data_sources import COMPETITIONS, SourceError, fetch_csv, standings_from_results, team_form
@@ -7,6 +8,7 @@ from .model import estimate
 from .player_data import summarize_player_history, player_market_frame
 from .ticket import calculate_ticket
 from .team_data import team_match_frame, summarize_team_matches, split_team_matches
+from .archive import evaluate_ticket
 from elevenfooty_helpers import latest_release, get_player_match_history, get_player_market_rows, get_team_market_rows, DatasetError
 
 st.set_page_config(page_title="WINPULSE · Football Intelligence",page_icon="⚽",layout="wide",initial_sidebar_state="expanded")
@@ -331,7 +333,7 @@ elif section=="🧾 Schedina manuale":
             time_label=str(fixture.get("time") or "").strip()
             label=f"{date_label} {time_label} · {home} - {away}".strip()
             if home and away and label not in fixture_lookup:
-                fixture_labels.append(label); fixture_lookup[label]=label
+                fixture_labels.append(label); fixture_lookup[label]=fixture.to_dict()
         if not fixture_labels:
             st.warning("La fonte non ha fornito partite selezionabili.")
         else:
@@ -357,7 +359,15 @@ elif section=="🧾 Schedina manuale":
                     if market:
                         selection=st.selectbox("Esito",market_selections[market],index=None,placeholder="Seleziona l'esito…",key=f"wp_ticket_selection_{idx}")
                     odds=st.text_input("Quota bookmaker",placeholder="Es. 1,85 · inserisci la quota reale",key=f"wp_ticket_odds_{idx}")
-                    ticket_legs.append({"event":event,"market":market,"selection":selection,"odds":odds})
+                    fixture_data=fixture_lookup.get(event,{}) if event else {}
+                    fixture_date=pd.to_datetime(fixture_data.get("date"),errors="coerce",utc=True)
+                    fixture_date=fixture_date.strftime("%Y-%m-%d") if pd.notna(fixture_date) else ""
+                    ticket_legs.append({
+                        "event":event,"market":market,"selection":selection,"odds":odds,
+                        "home":str(fixture_data.get("home") or ""),
+                        "away":str(fixture_data.get("away") or ""),
+                        "fixture_date":fixture_date,
+                    })
             left,right=st.columns(2)
             if left.button("＋ Aggiungi evento",disabled=count>=10,use_container_width=True):
                 st.session_state.wp_ticket_count=min(10,count+1); st.rerun()
@@ -373,6 +383,12 @@ elif section=="🧾 Schedina manuale":
             result=st.session_state.get("wp_ticket_result")
             if result:
                 st.markdown("#### Riepilogo schedina")
+                if st.button("Salva schedina nell'archivio",type="secondary",use_container_width=True):
+                    saved=dict(result)
+                    saved["competition"]=competition
+                    saved["created_at"]=datetime.now(timezone.utc).isoformat()
+                    st.session_state.setdefault("wp_ticket_archive",[]).append(saved)
+                    st.success("Schedina salvata nell'archivio della sessione. Puoi esportarla in JSON per conservarla.")
                 a,b,c=st.columns(3)
                 a.metric("Quota totale",f"{result['total_odds']:.2f}")
                 b.metric("Vincita lorda potenziale",f"€ {result['gross_return']:.2f}")
@@ -381,6 +397,63 @@ elif section=="🧾 Schedina manuale":
                 st.dataframe(pd.DataFrame([{"Evento":x["event"],"Mercato":x["market"],"Esito":x["selection"],"Quota":x["odds"]} for x in result["legs"]]),use_container_width=True,hide_index=True)
                 st.warning("Una multipla perde se anche una sola selezione è errata. Gioca responsabilmente: nessun calcolo garantisce una vincita.")
 elif section=="🗂️ Archivio":
-    st.info("Archivio storico in costruzione. In questa versione non vengono presentati dati storici non verificati.")
+    st.markdown("### Archivio schedine e verifica degli esiti")
+    st.caption("Le schedine sono conservate nella sessione corrente. Esporta il file JSON per conservarle e ricaricarle in seguito; gli esiti vengono verificati solo contro risultati finali presenti nella fonte pubblica.")
+    archive=st.session_state.setdefault("wp_ticket_archive",[])
+    upload=st.file_uploader("Importa un archivio WINPULSE (.json)",type=["json"],key="wp_archive_upload")
+    if upload is not None and st.button("Importa schedine",key="wp_archive_import"):
+        try:
+            imported=json.loads(upload.getvalue().decode("utf-8"))
+            if not isinstance(imported,list) or any(not isinstance(item,dict) or not isinstance(item.get("legs"),list) for item in imported):
+                raise ValueError("Formato archivio non valido.")
+            st.session_state.wp_ticket_archive=imported
+            archive=st.session_state.wp_ticket_archive
+            st.success(f"Importate {len(archive)} schedine.")
+        except (UnicodeDecodeError,json.JSONDecodeError,ValueError) as exc:
+            st.error(f"Impossibile importare il file: {exc}")
+    if archive:
+        st.download_button(
+            "Esporta archivio JSON",
+            data=json.dumps(archive,ensure_ascii=False,indent=2).encode("utf-8"),
+            file_name="winpulse_archivio_schedine.json",
+            mime="application/json",
+            use_container_width=True,
+        )
+        summary_rows=[]
+        for index,ticket in enumerate(archive,1):
+            evaluation=evaluate_ticket(ticket,rframe)
+            summary_rows.append({
+                "N.":index,
+                "Data salvataggio":str(ticket.get("created_at",""))[:19].replace("T"," "),
+                "Competizione":ticket.get("competition","N/D"),
+                "Eventi":ticket.get("events",len(ticket.get("legs",[]))),
+                "Quota totale":ticket.get("total_odds","N/D"),
+                "Puntata €":ticket.get("stake","N/D"),
+                "Stato":evaluation["status"],
+            })
+        st.dataframe(pd.DataFrame(summary_rows),use_container_width=True,hide_index=True)
+        for index,ticket in enumerate(archive,1):
+            evaluation=evaluate_ticket(ticket,rframe)
+            with st.expander(f"Schedina {index} · {evaluation['status']}"):
+                st.caption(f"Salvata: {ticket.get('created_at','N/D')} · Competizione: {ticket.get('competition','N/D')}")
+                leg_rows=[]
+                for leg,checked in zip(ticket.get("legs",[]),evaluation["legs"]):
+                    leg_rows.append({
+                        "Partita":leg.get("event","N/D"),
+                        "Mercato":leg.get("market","N/D"),
+                        "Esito":leg.get("selection","N/D"),
+                        "Quota":leg.get("odds","N/D"),
+                        "Risultato fonte":checked.get("result") or "N/D",
+                        "Verifica":checked["status"],
+                    })
+                st.dataframe(pd.DataFrame(leg_rows),use_container_width=True,hide_index=True)
+                if evaluation["status"]=="Vinta":
+                    st.success(f"Tutte le selezioni risultano vincenti secondo i risultati pubblicati. Vincita lorda teorica: € {float(ticket.get('gross_return',0)):.2f}.")
+                elif evaluation["status"]=="Persa":
+                    st.error("Almeno una selezione risulta errata: schedina persa.")
+                else:
+                    st.info("Esiti non ancora tutti verificabili: nessun risultato viene dedotto o inventato.")
+    else:
+        st.info("Nessuna schedina salvata. Crea una multipla nella sezione Schedina manuale e salvala nell'archivio.")
 
 st.divider(); st.caption("WINPULSE · Gratuito per tutti · Fonti e copertura dichiarate · Nessuna previsione garantisce una vincita.")
