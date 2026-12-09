@@ -4690,6 +4690,66 @@ elif selected_section == "Statistiche Squadre Casa/Trasferta":
 elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri":
     st.subheader("👥 Statistiche giocatori · Rendimento stagionale")
     st.caption("Statistiche individuali ufficiali restituite dai provider. Le celle non disponibili restano N/D: nessun dato viene stimato o inventato.")
+
+    # Database stagionale multi-competizione sincronizzato da GitHub Actions.
+    # Il file è opzionale: la pagina partita continua a funzionare anche senza API key.
+    with st.expander("🌍 Database stagionale completo dei giocatori", expanded=True):
+        player_db_path = os.path.join(os.path.dirname(__file__), "data", "player_stats_api_football.json")
+        player_db = {}
+        try:
+            if os.path.exists(player_db_path):
+                with open(player_db_path, "r", encoding="utf-8") as db_file:
+                    player_db = json.load(db_file)
+        except (OSError, json.JSONDecodeError) as exc:
+            st.warning(f"Database giocatori non leggibile: {type(exc).__name__}")
+
+        db_competitions = player_db.get("competitions") or {}
+        if db_competitions:
+            db_comp_names = list(db_competitions.keys())
+            db_comp = st.selectbox("Competizione del database", ["Tutte"] + db_comp_names, key="wp_player_db_comp")
+            db_query = st.text_input("Cerca in tutto il database", placeholder="Nome giocatore o squadra…", key="wp_player_db_search")
+            db_rows = []
+            selected_comps = db_comp_names if db_comp == "Tutte" else [db_comp]
+            for comp_name in selected_comps:
+                comp_payload = db_competitions.get(comp_name) or {}
+                for player_row in comp_payload.get("players") or []:
+                    row = dict(player_row)
+                    row["competizione"] = comp_name
+                    db_rows.append(row)
+
+            if db_query:
+                q = db_query.casefold()
+                db_rows = [r for r in db_rows if q in str(r.get("player_name") or "").casefold()
+                           or q in str(r.get("team_name") or "").casefold()]
+
+            if db_rows:
+                db_frame = pd.DataFrame(db_rows)
+                display_map = {
+                    "player_name": "Giocatore", "team_name": "Squadra", "competition": "Competizione",
+                    "position": "Ruolo", "appearances": "PG", "lineups": "Titolare",
+                    "minutes": "Minuti", "rating": "Voto", "goals": "Gol", "assists": "Assist",
+                    "shots_total": "Tiri totali", "shots_on_target": "Tiri in porta",
+                    "yellow_cards": "Gialli", "red_cards": "Rossi",
+                    "fouls_committed": "Falli commessi", "fouls_drawn": "Falli subiti",
+                    "passes_total": "Passaggi", "key_passes": "Passaggi chiave",
+                    "passes_accuracy": "Precisione passaggi", "tackles_total": "Contrasti",
+                    "interceptions": "Intercetti", "duels_total": "Duelli",
+                    "duels_won": "Duelli vinti", "dribbles_attempts": "Dribbling tentati",
+                    "dribbles_success": "Dribbling riusciti", "penalties_scored": "Rigori segnati",
+                    "penalties_missed": "Rigori sbagliati", "saves": "Parate",
+                }
+                visible_db_cols = [c for c in display_map if c in db_frame.columns]
+                st.dataframe(db_frame[visible_db_cols].rename(columns=display_map), width="stretch", hide_index=True)
+                st.caption(f"{len(db_rows)} righe giocatore mostrate · stagione {player_db.get('season', 'N/D')} · aggiornamento {player_db.get('generated_at_utc', 'N/D')}")
+            else:
+                st.info("Nessun giocatore trovato nei filtri selezionati.")
+            for comp_name in selected_comps:
+                coverage = (db_competitions.get(comp_name) or {}).get("coverage") or {}
+                if coverage.get("limited_to_free_plan_pages"):
+                    st.caption(f"{comp_name}: copertura parziale API gratuita, {coverage.get('pages_read')}/{coverage.get('pages_total')} pagine. Non equivale alla rosa completa.")
+        else:
+            st.info("Database non ancora popolato. Aggiungi il secret API_FOOTBALL_KEY alle GitHub Actions e avvia il workflow «Sync player season statistics».")
+
     if BIGBALLSDATA_API_KEY:
         st.info(f"Nuova fonte BigBallsData · Casa: {bbs_home_status} · Ospite: {bbs_away_status}")
     else:
