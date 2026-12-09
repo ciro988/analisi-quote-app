@@ -4,6 +4,8 @@ import streamlit as st
 import pandas as pd
 from .data_sources import COMPETITIONS, SourceError, fetch_csv, standings_from_results, team_form
 from .model import estimate
+from .player_data import summarize_player_history, player_market_frame
+from elevenfooty_helpers import latest_release, get_player_match_history, get_player_market_rows, DatasetError
 
 st.set_page_config(page_title="WINPULSE · Football Intelligence",page_icon="⚽",layout="wide",initial_sidebar_state="expanded")
 st.markdown("""<style>
@@ -22,6 +24,13 @@ small,.muted{color:#60748a}
 def load_bundle(competition:str):
     results=fetch_csv(competition,"results"); fixtures=fetch_csv(competition,"fixtures")
     return results,fixtures,standings_from_results(results["data"])
+
+@st.cache_data(ttl=21600,show_spinner=False)
+def load_player_bundle(competition:str):
+    release=latest_release()
+    history=get_player_match_history(competition,release)
+    markets=get_player_market_rows(competition,release)
+    return release,summarize_player_history(history),player_market_frame(markets)
 
 st.sidebar.markdown("# ⚽ WINPULSE")
 st.sidebar.caption("FOOTBALL INTELLIGENCE · VERSIONE 2")
@@ -72,8 +81,42 @@ elif section=="📊 Statistiche squadre":
         st.markdown(f"**Forma ultime {form['matches']} partite:** {form['form']}")
         st.dataframe(table[table["Squadra"]==team],use_container_width=True,hide_index=True)
 elif section in ("👤 Statistiche giocatori","🧠 Analisi giocatori"):
-    st.warning("Statistiche individuali della stagione corrente non sono ancora disponibili in una fonte aperta verificata per questa competizione.")
-    st.write("Non mostriamo rose, tiri in porta, minuti, assist o presenze presunti. Questa sezione sarà attivata solo quando avremo una fonte stabile con copertura e condizioni di riutilizzo verificabili.")
+    st.markdown("### Dati individuali verificati · stagione più recente pubblicata")
+    try:
+        with st.spinner("Lettura archivio giocatori e statistiche individuali…"):
+            release,players,player_markets=load_player_bundle(competition)
+        age=float(release.get("age_days",0))
+        if not release.get("fresh"):
+            st.warning(f"Archivio non aggiornato: release {release.get('tag')} pubblicata {age:.1f} giorni fa. I dati sono mostrati con la loro data reale, non come aggiornati.")
+        else:
+            st.success(f"Archivio verificato · release {release.get('tag')} · pubblicata {age:.1f} giorni fa.")
+        st.caption("Fonte: 11footy Dataset · licenza CC BY-NC 4.0 · uso non commerciale e attribuzione. La stagione mostrata è quella effettivamente presente nell'archivio.")
+        if players.empty:
+            st.warning("La fonte non contiene presenze individuali utilizzabili per questa competizione e stagione.")
+        else:
+            teams=sorted(players["Squadra"].dropna().astype(str).unique().tolist())
+            selected_team=st.selectbox("Seleziona squadra",teams,key="player_team")
+            team_players=players[players["Squadra"]==selected_team].copy()
+            st.markdown(f"#### {selected_team} · {len(team_players)} giocatori con almeno una presenza registrata")
+            st.dataframe(team_players,use_container_width=True,hide_index=True)
+            st.caption("I totali sono aggregati dalle righe partita della fonte. Le celle prive di dato restano vuote.")
+            if section=="🧠 Analisi giocatori":
+                st.markdown("#### Mercati individuali · campione minimo 5 partite")
+                if player_markets.empty:
+                    st.info("Nessuna stima individuale disponibile: la fonte non fornisce ancora almeno 5 osservazioni valide per i mercati supportati.")
+                else:
+                    team_markets=player_markets[player_markets["Squadra"]==selected_team].copy()
+                    if team_markets.empty:
+                        st.info("Nessun mercato individuale con campione sufficiente per questa squadra.")
+                    else:
+                        market_names=sorted(team_markets["Mercato"].dropna().unique().tolist())
+                        selected_market=st.selectbox("Mercato giocatore",market_names,key="player_market")
+                        shown=team_markets[team_markets["Mercato"]==selected_market].sort_values("Probabilità empirica %",ascending=False)
+                        st.dataframe(shown,use_container_width=True,hide_index=True)
+                        st.caption("Probabilità empirica smussata sulle ultime partite disponibili; non è una previsione calibrata né una quota bookmaker.")
+    except DatasetError as exc:
+        st.error(f"Statistiche giocatori non disponibili: {exc}")
+        st.info("Non vengono sostituiti con rose o statistiche inventate. Riprova quando la fonte pubblica una release accessibile.")
 elif section=="🎯 Pronostici IA":
     st.markdown("### Motore statistico WINPULSE")
     if table.empty: st.warning("Pronostici sospesi: classifica non disponibile.")
