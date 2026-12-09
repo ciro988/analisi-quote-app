@@ -20,6 +20,10 @@ jobs:
           python-version: "3.11"
       - name: Compile application modules
         run: python -m compileall -q .
+      - name: Install source-reader test dependencies
+        run: python -m pip install pandas requests
+      - name: Test free football source reader
+        run: python -m unittest -v test_free_football_sources.py
       - name: Smoke test statistical engine and archive
         run: |
           python - <<'PY'

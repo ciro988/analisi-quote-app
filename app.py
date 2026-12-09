@@ -19,6 +19,7 @@ from odds_helpers import odds_api_double_chance_candidates, build_double_chance_
 from bigballsdata_helpers import fetch_team_player_stats
 from api_ninjas_helpers import fetch_matches as fetch_api_ninjas_matches, fetch_standings as fetch_api_ninjas_standings
 from openfootball_helpers import COMPETITIONS as OPENFOOTBALL_COMPETITIONS, fetch_competition as fetch_openfootball_competition
+from free_football_sources import SOURCE_CATALOG as FREE_FOOTBALL_SOURCE_CATALOG, COMPETITIONS as FREE_DATA_COMPETITIONS, fetch_competition_bundle as fetch_free_data_bundle, fetch_build_summary as fetch_free_data_summary, competition_freshness as free_data_freshness
 from elevenfooty_helpers import COMPETITION_ASSETS as ELEVENFOOTY_COMPETITIONS, latest_release as elevenfooty_latest_release, get_player_market_rows as elevenfooty_player_rows, get_team_market_rows as elevenfooty_team_rows
 from elevenfooty_helpers import get_player_match_history as elevenfooty_player_history
 from advanced_prediction_engine import estimate_match_intelligence, compare_bookmaker_prices
@@ -934,6 +935,7 @@ STAT_SECTIONS: List[str] = [
     "Statistiche Squadre Casa/Trasferta",
     "Classifica Aggiornata",
     "WINPULSE · Archivio Giocatori & Mercati",
+    "WINPULSE · Fonti dati gratuite",
 ]
 
 # Le competizioni senza chiave quote dedicata restano comunque consultabili tramite
@@ -3890,6 +3892,7 @@ module_labels = {
     "Generatore Pronostici IA": "🤖 Pronostici IA",
     "Generatore Scommessa": "🧾 Schedina",
     "WINPULSE · Archivio Giocatori & Mercati": "📈 Archivio giocatori",
+    "WINPULSE · Fonti dati gratuite": "🌐 Fonti gratuite",
 }
 for module_index, module_name in enumerate(STAT_SECTIONS):
     with module_cols[module_index % 4]:
@@ -4044,6 +4047,141 @@ if selected_section == "WINPULSE · Archivio Giocatori & Mercati":
     except Exception as exc:
         st.error(f"Archivio statistico non disponibile: {exc}")
 
+
+
+elif selected_section == "WINPULSE · Fonti dati gratuite":
+    st.subheader("🌐 WINPULSE · Centro fonti dati gratuite")
+    st.caption("Fonti pubbliche selezionate, controlli di copertura e dati pre-partita. Nessun servizio a pagamento. Nessun punteggio live.")
+    st.info("La raccolta automatica usa fonti che pubblicano file o endpoint accessibili. Le pagine con accesso automatizzato non autorizzato non vengono aggirate. Ogni dato mancante resta N/D e ogni fonte conserva la propria data e licenza.")
+
+    st.markdown("### 📡 Dati 2026/27 · Open Matchday")
+    st.write("CSV pubblici aggiornati quotidianamente dal progetto sorgente. La copertura delle statistiche varia molto tra competizioni: il pannello mostra quante partite concluse hanno almeno una statistica disponibile.")
+    selected_free_competitions = st.multiselect(
+        "Competizioni da leggere",
+        options=list(FREE_DATA_COMPETITIONS.keys()),
+        default=list(FREE_DATA_COMPETITIONS.keys()),
+        key="wp_free_data_competitions",
+    )
+
+    @st.cache_data(ttl=10800, show_spinner=False)
+    def _wp_free_bundle_cached(competition_name: str):
+        bundle = fetch_free_data_bundle(competition_name)
+        # I DataFrame vengono conservati nella cache Streamlit per 3 ore.
+        return bundle
+
+    @st.cache_data(ttl=10800, show_spinner=False)
+    def _wp_free_summary_cached():
+        return fetch_free_data_summary()
+
+    free_data_refresh = st.button(
+        "↻ Aggiorna tutte le fonti selezionate",
+        key="wp_free_data_refresh",
+        use_container_width=True,
+        disabled=not bool(selected_free_competitions),
+    )
+    if free_data_refresh:
+        _wp_free_bundle_cached.clear()
+        st.session_state.pop("wp_free_data_loaded", None)
+        st.session_state.pop("wp_free_data_signature", None)
+
+    free_load_signature = tuple(selected_free_competitions)
+    if selected_free_competitions and st.session_state.get("wp_free_data_signature") != free_load_signature:
+        free_bundles = {}
+        free_errors = []
+        try:
+            source_summary = _wp_free_summary_cached()
+        except Exception as summary_exc:
+            source_summary = {}
+            free_errors.append(f"Riepilogo aggiornamenti: {summary_exc}")
+        progress = st.progress(0, text="Lettura dei CSV pubblici 2026/27…")
+        for idx, competition_name in enumerate(selected_free_competitions):
+            try:
+                bundle = _wp_free_bundle_cached(competition_name)
+                bundle.update(free_data_freshness(source_summary, competition_name))
+                free_bundles[competition_name] = bundle
+            except Exception as free_exc:
+                free_errors.append(f"{competition_name}: {free_exc}")
+            progress.progress((idx + 1) / len(selected_free_competitions), text=f"Fonte: {competition_name}")
+        progress.empty()
+        st.session_state["wp_free_data_loaded"] = free_bundles
+        st.session_state["wp_free_data_errors"] = free_errors
+        st.session_state["wp_free_data_signature"] = free_load_signature
+
+    free_bundles = st.session_state.get("wp_free_data_loaded") or {}
+    for free_error in st.session_state.get("wp_free_data_errors") or []:
+        st.warning(free_error)
+
+    if free_bundles:
+        total_finished = sum(int(b.get("completed_matches") or 0) for b in free_bundles.values())
+        total_upcoming = sum(int(b.get("fixtures", {}).get("rows") or 0) for b in free_bundles.values())
+        total_stats = sum(int(b.get("stat_rows") or 0) for b in free_bundles.values())
+        fm1, fm2, fm3 = st.columns(3)
+        fm1.metric("Partite concluse lette", total_finished)
+        fm2.metric("Prossime partite", total_upcoming)
+        fm3.metric("Partite con statistiche", total_stats)
+
+        coverage_rows = []
+        all_result_frames = []
+        all_fixture_frames = []
+        for competition_name, bundle in free_bundles.items():
+            results_info = bundle.get("results") or {}
+            fixtures_info = bundle.get("fixtures") or {}
+            result_frame = results_info.get("data")
+            fixture_frame = fixtures_info.get("data")
+            coverage_rows.append({
+                "Competizione": competition_name,
+                "Risultati": results_info.get("status", "errore"),
+                "Partite concluse": bundle.get("completed_matches", 0),
+                "Partite con statistiche": bundle.get("stat_rows", 0),
+                "Copertura statistiche %": bundle.get("stats_coverage_pct", 0),
+                "Prossime partite": fixtures_info.get("rows", 0),
+                "Ultima partita nel dataset": bundle.get("source_latest_date") or "N/D",
+                "Dataset generato UTC": bundle.get("source_generated_utc") or "N/D",
+                "Ultima lettura UTC": bundle.get("retrieved_at_utc", "N/D"),
+                "Avvisi fonte": " · ".join(bundle.get("source_warnings") or []) or "Nessuno",
+            })
+            if result_frame is not None and not result_frame.empty:
+                visible = result_frame.copy()
+                visible.insert(0, "Competizione", competition_name)
+                all_result_frames.append(visible)
+            if fixture_frame is not None and not fixture_frame.empty:
+                visible_fixtures = fixture_frame.copy()
+                visible_fixtures.insert(0, "Competizione", competition_name)
+                all_fixture_frames.append(visible_fixtures)
+
+        st.markdown("#### Stato e copertura per competizione")
+        st.dataframe(pd.DataFrame(coverage_rows), width="stretch", hide_index=True)
+        if all_fixture_frames:
+            st.markdown("#### Calendario delle prossime partite")
+            fixtures_view = pd.concat(all_fixture_frames, ignore_index=True)
+            fixture_cols = [c for c in ["Competizione", "date", "time", "home", "away", "gw"] if c in fixtures_view.columns]
+            st.dataframe(fixtures_view[fixture_cols].sort_values(["date", "time"], na_position="last"), width="stretch", hide_index=True)
+        if all_result_frames:
+            st.markdown("#### Risultati e statistiche di squadra")
+            results_view = pd.concat(all_result_frames, ignore_index=True)
+            result_cols = [
+                c for c in [
+                    "Competizione", "date", "home", "away", "ft_home", "ft_away",
+                    "home_shots", "away_shots", "home_target", "away_target",
+                    "home_corners", "away_corners", "home_yellow", "away_yellow",
+                    "home_red", "away_red", "home_fouls", "away_fouls", "goal_minutes", "source",
+                ] if c in results_view.columns
+            ]
+            st.dataframe(results_view[result_cols].sort_values(["date"], ascending=False), width="stretch", hide_index=True)
+        st.caption("Fonte dati: open-matchday. CSV della stagione 2026/27; aggiornamento dichiarato giornaliero. I campi vuoti sono dati non forniti, non valori pari a zero.")
+        st.markdown("[Apri repository e documentazione Open Matchday](https://github.com/oladeeayo/open-matchday)")
+
+    st.divider()
+    st.markdown("### 🗂️ Registro delle fonti gratuite")
+    st.caption("Fonti individuate per coprire mercati e periodi diversi. 'Storico' non significa dato aggiornato alla giornata odierna.")
+    st.dataframe(pd.DataFrame(FREE_FOOTBALL_SOURCE_CATALOG), width="stretch", hide_index=True)
+    st.markdown(
+        "- **OpenPlay:** archivio eventi e prestazioni individuali fino al 2025/26, con tiri, xG, formazioni e cartellini. [Repository e documentazione](https://github.com/nlbair/openplay). Attribuzione CC BY 4.0.\n"
+        "- **StatsBomb Open Data:** eventi e formazioni per competizioni selezionate, con accordo di attribuzione specifico. [Archivio](https://github.com/hudl/open-data).\n"
+        "- **OpenFootball:** calendari e risultati in formato JSON pubblico. [Archivio](https://github.com/openfootball/football.json).\n"
+        "- **Open Matchday:** dati squadra 2026/27, non fornisce statistiche individuali, xG, formazioni o infortuni."
+    )
+    st.warning("Limite importante: nessuna fonte gratuita verificata fornisce da sola tutti i dati e tutte le competizioni. Open Matchday non contiene statistiche dei singoli calciatori; OpenPlay è storico e non include la stagione 2026/27. WINPULSE non userà dati vecchi come se fossero attuali.")
 
 elif selected_section == "Classifica Aggiornata":
     st.subheader(f"🏆 Classifica Aggiornata — {lg_info.get('name')} ({standings_season})")
