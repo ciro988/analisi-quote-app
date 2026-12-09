@@ -237,6 +237,48 @@ def get_team_market_rows(competition: str, release: dict[str, Any]) -> list[dict
         conn.close()
 
 
+def get_player_season_rows(competition: str, release: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return season-to-date player totals from the selected competition database."""
+    conn = connect_competition(competition, release)
+    try:
+        season = _available_season(conn)
+        if season is None:
+            raise DatasetError("Nessuna stagione presente nel database.")
+        rows = conn.execute(
+            """SELECT p.player_id, p.name AS player_name,
+                      t.name AS team_name, p.usual_position_group AS position,
+                      s.season AS season,
+                      pst.appearances, pst.starts, pst.minutes,
+                      pst.goals, pst.assists, pst.own_goals,
+                      pst.shots, pst.shots_on_target, pst.key_passes,
+                      pst.fouls_committed, pst.fouls_suffered,
+                      pst.yellow_cards, pst.red_cards, pst.saves,
+                      pst.goals_conceded, pst.attempts,
+                      pst.attempts_on_target, pst.penalties_taken,
+                      pst.penalties_scored
+               FROM player_season_totals pst
+               JOIN seasons s ON s.season_id=pst.season_id
+               LEFT JOIN playerdb.players p ON p.player_id=pst.player_id
+               LEFT JOIN teams t ON t.team_id=pst.team_id
+               WHERE s.season=? AND p.name IS NOT NULL
+               ORDER BY COALESCE(pst.goals,0) DESC,
+                        COALESCE(pst.assists,0) DESC, p.name""",
+            (season,),
+        ).fetchall()
+        output = []
+        for raw in rows:
+            item = dict(raw)
+            item["competition"] = competition
+            item["source_season"] = season
+            item["source"] = "11footy"
+            output.append(item)
+        return output
+    except sqlite3.OperationalError as exc:
+        raise DatasetError(f"Tabella statistiche stagionali non disponibile ({type(exc).__name__}).") from None
+    finally:
+        conn.close()
+
+
 def fair_odds(probability_pct: float) -> float | None:
     p = float(probability_pct) / 100
     return round(1 / p, 2) if 0 < p <= 1 else None
