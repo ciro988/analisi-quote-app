@@ -127,7 +127,7 @@ def fetch_competition_bundle(competition: str, session: Any = requests) -> dict[
     fixture_df = fixtures["data"]
     stat_columns = [
         c for c in result_df.columns
-        if c.endswith(("_shots", "_sot", "_fouls", "_corners", "_yellow", "_red"))
+        if c.endswith(("_shots", "_target", "_fouls", "_corners", "_yellow", "_red"))
     ]
     completed = result_df[result_df.get("played", pd.Series(dtype=bool)).fillna(False)] if not result_df.empty else result_df
     stat_rows = int(completed[stat_columns].notna().any(axis=1).sum()) if stat_columns and not completed.empty else 0
