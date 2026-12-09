@@ -293,15 +293,17 @@ def main() -> None:
         if lid is not None:
             used_league_ids[lid] = comp_key
 
-        standings: List[Dict[str, Any]] =
+        standings: List[Dict[str, Any]] = []
         if lid is not None:
             standings = fetch_standings_from_goal(lid)
+        fresh_standings = bool(standings)
 
         if not standings and prev_comp.get("standings"):
             standings = prev_comp["standings"]
 
         squads: Dict[str, List[Dict[str, Any]]] = {}
-        if lid is not None and standings:
+        # Non interrogare le rose usando ID di squadra eventualmente sintetici di vecchie cache.
+        if lid is not None and fresh_standings:
             squads = fetch_squads_from_goal(lid, standings)
         if not squads and isinstance(prev_comp.get("squads"), dict):
             squads = prev_comp["squads"]
