@@ -5,6 +5,7 @@ import pandas as pd
 from .data_sources import COMPETITIONS, SourceError, fetch_csv, standings_from_results, team_form
 from .model import estimate
 from .player_data import summarize_player_history, player_market_frame
+from .ticket import calculate_ticket
 from elevenfooty_helpers import latest_release, get_player_match_history, get_player_market_rows, DatasetError
 
 st.set_page_config(page_title="WINPULSE · Football Intelligence",page_icon="⚽",layout="wide",initial_sidebar_state="expanded")
@@ -131,7 +132,70 @@ elif section=="🎯 Pronostici IA":
                 st.dataframe(pd.DataFrame([{"Mercato":k,"Probabilità modello %":v,"Quota equa teorica":round(100/v,2) if v else None} for k,v in model["markets"].items()]),use_container_width=True,hide_index=True)
                 st.caption(f"Campione: {home} {model['sample']['home']} gare · {away} {model['sample']['away']} gare. Stima Poisson indicativa, non calibrata e non garanzia di esito.")
 elif section=="🧾 Schedina manuale":
-    st.info("La schedina multipla sarà collegata ai mercati e alle quote realmente disponibili. In questa prima base non inventiamo quote: inserimento quote e calcolo vincita saranno attivati nel modulo successivo.")
+    st.markdown("### Costruisci la tua schedina multipla")
+    st.caption("Seleziona almeno due partite e inserisci le quote effettivamente offerte dal bookmaker. WINPULSE non inventa né simula quote.")
+    if fframe.empty:
+        st.warning("Nessuna partita in programma disponibile per questa competizione.")
+    else:
+        fixtures_view=fframe.copy()
+        fixture_labels=[]
+        fixture_lookup={}
+        for _,fixture in fixtures_view.iterrows():
+            home=str(fixture.get("home") or "").strip(); away=str(fixture.get("away") or "").strip()
+            date_value=fixture.get("date")
+            date_label=date_value.strftime("%d/%m/%Y") if pd.notna(date_value) else "Data N/D"
+            time_label=str(fixture.get("time") or "").strip()
+            label=f"{date_label} {time_label} · {home} - {away}".strip()
+            if home and away and label not in fixture_lookup:
+                fixture_labels.append(label); fixture_lookup[label]=label
+        if not fixture_labels:
+            st.warning("La fonte non ha fornito partite selezionabili.")
+        else:
+            if "wp_ticket_count" not in st.session_state:
+                st.session_state.wp_ticket_count=2
+            count=int(st.session_state.wp_ticket_count)
+            st.caption(f"Eventi nella schedina: {count} · massimo 10")
+            market_options=["Esito finale 1X2","Doppia chance","Totale gol 1.5","Totale gol 2.5","Entrambe le squadre segnano"]
+            market_selections={
+                "Esito finale 1X2":["1","X","2"],
+                "Doppia chance":["1X","X2","12"],
+                "Totale gol 1.5":["Over 1.5","Under 1.5"],
+                "Totale gol 2.5":["Over 2.5","Under 2.5"],
+                "Entrambe le squadre segnano":["Goal","No Goal"],
+            }
+            ticket_legs=[]
+            for idx in range(count):
+                with st.container(border=True):
+                    st.markdown(f"**Evento {idx+1}**")
+                    event=st.selectbox("Partita",fixture_labels,index=None,placeholder="Seleziona una partita…",key=f"wp_ticket_event_{idx}")
+                    market=st.selectbox("Mercato",market_options,index=None,placeholder="Seleziona un mercato…",key=f"wp_ticket_market_{idx}")
+                    selection=None
+                    if market:
+                        selection=st.selectbox("Esito",market_selections[market],index=None,placeholder="Seleziona l'esito…",key=f"wp_ticket_selection_{idx}")
+                    odds=st.text_input("Quota bookmaker",placeholder="Es. 1,85 · inserisci la quota reale",key=f"wp_ticket_odds_{idx}")
+                    ticket_legs.append({"event":event,"market":market,"selection":selection,"odds":odds})
+            left,right=st.columns(2)
+            if left.button("＋ Aggiungi evento",disabled=count>=10,use_container_width=True):
+                st.session_state.wp_ticket_count=min(10,count+1); st.rerun()
+            if right.button("− Rimuovi ultimo",disabled=count<=2,use_container_width=True):
+                st.session_state.wp_ticket_count=max(2,count-1); st.rerun()
+            stake_text=st.text_input("Importo puntata (€)","10",key="wp_ticket_stake")
+            if st.button("Calcola quota e vincita potenziale",type="primary",use_container_width=True):
+                try:
+                    result=calculate_ticket(ticket_legs,stake_text)
+                    st.session_state.wp_ticket_result=result
+                except ValueError as exc:
+                    st.error(str(exc))
+            result=st.session_state.get("wp_ticket_result")
+            if result:
+                st.markdown("#### Riepilogo schedina")
+                a,b,c=st.columns(3)
+                a.metric("Quota totale",f"{result['total_odds']:.2f}")
+                b.metric("Vincita lorda potenziale",f"€ {result['gross_return']:.2f}")
+                c.metric("Profitto netto potenziale",f"€ {result['net_profit']:.2f}")
+                st.caption(f"Puntata: € {result['stake']:.2f} · Eventi: {result['events']}. Importi teorici, subordinati alla correttezza delle quote inserite e all'esito di tutti gli eventi.")
+                st.dataframe(pd.DataFrame([{"Evento":x["event"],"Mercato":x["market"],"Esito":x["selection"],"Quota":x["odds"]} for x in result["legs"]]),use_container_width=True,hide_index=True)
+                st.warning("Una multipla perde se anche una sola selezione è errata. Gioca responsabilmente: nessun calcolo garantisce una vincita.")
 elif section=="🗂️ Archivio":
     st.info("Archivio storico in costruzione. In questa versione non vengono presentati dati storici non verificati.")
 
