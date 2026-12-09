@@ -113,13 +113,30 @@ def main():
         for slug,asset in COMPS.items():
             try:
                 data=build(slug,asset,assets,folder,tag)
+                previous_path = outdir / (slug + ".json")
+                if not data.get("available") or not data.get("matches"):
+                    if previous_path.exists():
+                        previous = json.loads(previous_path.read_text(encoding="utf-8"))
+                        if previous.get("available") and previous.get("matches"):
+                            data = previous
+                            data["stale"] = True
+                            data["refreshWarning"] = data.get("reason") or "Refresh non riuscito: mantenuta l'ultima copia valida."
                 print(slug, data.get("matchCount",0), "partite archiviate")
             except Exception as exc:
                 print("ERRORE",slug,type(exc).__name__,str(exc)[:180])
-                data={"available":False,"reason":"Archivio partite non disponibile in questa release.","matches":[]}
+                previous_path = outdir / (slug + ".json")
+                if previous_path.exists():
+                    try:
+                        data = json.loads(previous_path.read_text(encoding="utf-8"))
+                        data["stale"] = True
+                        data["refreshWarning"] = "Refresh fallito: mantenuta l'ultima copia valida."
+                    except Exception:
+                        data={"available":False,"reason":"Archivio partite non disponibile.","matches":[]}
+                else:
+                    data={"available":False,"reason":"Archivio partite non disponibile in questa release.","matches":[]}
             filename=slug+".json"
             (outdir/filename).write_text(json.dumps(data,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
-            index["competitions"][slug]={"file":filename,"available":data.get("available",False),"season":data.get("season"),"matchCount":data.get("matchCount",0),"reason":data.get("reason")}
+            index["competitions"][slug]={"file":filename,"available":data.get("available",False),"season":data.get("season"),"matchCount":data.get("matchCount",len(data.get("matches",[]))),"reason":data.get("reason"),"stale":bool(data.get("stale",False))}
     (outdir/"index.json").write_text(json.dumps(index,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
     print("Archivio partite generato:",tag)
 if __name__=="__main__": main()
