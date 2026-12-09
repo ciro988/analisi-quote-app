@@ -21,3 +21,8 @@
 .player-pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:16px 0}
 .player-pagination .small-note{flex:1;text-align:center;min-width:150px}
 @media(max-width:520px){.player-pagination{gap:8px}.player-pagination button{flex:1;min-width:110px}.player-pagination .small-note{order:3;flex-basis:100%}}
+
+
+/* Player list: two columns grouped by club/team. */
+.player-two-columns{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}.player-team-heading{grid-column:1/-1;padding:10px 13px;margin:8px 0 -3px;border-left:3px solid var(--teal);border-radius:7px;background:#e8f4f5;color:#16485a;font-size:12px;font-weight:800;letter-spacing:.02em}.player-two-columns .player-card{margin:0;min-width:0}
+@media(max-width:720px){.player-two-columns{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.player-two-columns .player-card{padding:10px}.player-two-columns .player-head{align-items:flex-start;gap:8px}.player-two-columns .player-avatar{width:38px;height:38px;flex-basis:38px;font-size:13px}.player-two-columns .player-identity b{font-size:12px}.player-two-columns .player-identity span,.player-two-columns .player-identity small{font-size:9px}.player-two-columns .player-stat{padding:7px}.player-two-columns .player-stat b{font-size:14px}.player-two-columns .player-stat span,.player-two-columns .player-stat small{font-size:8px}.player-two-columns .player-details summary{font-size:10px}}
