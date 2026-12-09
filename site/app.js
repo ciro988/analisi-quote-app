@@ -88,7 +88,7 @@ function dataFreshnessPanel(){
  const p=state.dataStatus?.players,m=state.dataStatus?.matches;
  if(!p&&!m)return '<div class="notice">Verifica aggiornamento archivi statistici…</div>';
  const date=x=>x?.publishedAt?new Date(x.publishedAt).toLocaleDateString("it-IT",{day:"2-digit",month:"long",year:"numeric",timeZone:"UTC"}):"N/D";
- const age=x=>Number.isFinite(Number(x?.ageDays))?Number(x.ageDays):null;
+ const age=x=>x?.ageDays!==null&&x?.ageDays!==undefined&&Number.isFinite(Number(x.ageDays))?Number(x.ageDays):null;
  const days=age(p),fresh=days!==null&&days<=8;
  const label=days===null?"Età non disponibile":days<=8?"Aggiornato":"Archivio da aggiornare";
  return '<div class="panel data-status-panel"><div class="section-head"><div><h3>Stato e aggiornamento dei dati</h3><p>Controllo della data effettiva di pubblicazione delle fonti statistiche.</p></div><span class="tag">'+label+'</span></div><div class="grid"><div class="card"><div class="metric-label">STATISTICHE GIOCATORI</div><div class="metric-value" style="font-size:18px">'+(p?.release||"N/D")+'</div><div class="metric-foot">Pubblicazione: '+date(p)+' · '+(days===null?"età N/D":days.toFixed(1)+" giorni")+'</div></div><div class="card"><div class="metric-label">ARCHIVIO PARTITE</div><div class="metric-value" style="font-size:18px">'+(m?.release||"N/D")+'</div><div class="metric-foot">Pubblicazione: '+date(m)+'</div></div></div><p class="small-note">'+(fresh?"La release giocatori rientra nella soglia di 8 giorni.":"Attenzione: la release giocatori non è recente secondo la soglia interna di 8 giorni. Il refresh automatico non può creare dati nuovi se il fornitore non pubblica una nuova release.")+' Fonte 11footy · licenza CC BY-NC 4.0, uso non commerciale.</p></div>';
