@@ -170,7 +170,7 @@ def estimate_first_half_intelligence(home: str, away: str, played_matches: list[
         if hh is not None and ha is not None:
             return hh, ha
         raw = str(row.get("ht_result") or "").strip()
-        match = re.fullmatch(r"\\s*(\\d+)\\s*[-:]\\s*(\\d+)\\s*", raw)
+        match = re.fullmatch(r"\s*(\d+)\s*[-:]\s*(\d+)\s*", raw)
         if match:
             return float(match.group(1)), float(match.group(2))
         return None
