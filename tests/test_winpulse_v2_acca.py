@@ -1,6 +1,6 @@
 import unittest
 import pandas as pd
-from winpulse.acca import build_auto_candidates
+from winpulse.acca import build_auto_candidates, build_suggested_ticket
 
 
 class AutomaticAccumulatorTests(unittest.TestCase):
@@ -31,6 +31,21 @@ class AutomaticAccumulatorTests(unittest.TestCase):
         self.assertGreaterEqual(len(result["candidates"]), 1)
         self.assertIn("Spiegazione", result["candidates"][0])
         self.assertIn("Serie A", [x["Competizione"] for x in result["candidates"]])
+
+    def test_ready_ticket_is_built_without_user_entered_odds(self):
+        candidates = [
+            {"Competizione":"Serie A","Data":"2026-12-09","Partita":"A - B",
+             "Mercato":"1X","Probabilità modello %":80.0},
+            {"Competizione":"Premier League","Data":"2026-12-09","Partita":"C - D",
+             "Mercato":"Over 1.5","Probabilità modello %":75.0},
+            {"Competizione":"La Liga","Data":"2026-12-09","Partita":"E - F",
+             "Mercato":"Goal","Probabilità modello %":70.0},
+        ]
+        ticket = build_suggested_ticket(candidates, max_events=3, stake=10)
+        self.assertEqual(len(ticket["legs"]), 3)
+        self.assertAlmostEqual(ticket["total_odds"], (1/0.8)*(1/0.75)*(1/0.7), places=2)
+        self.assertAlmostEqual(ticket["combined_probability"], 42.0, places=1)
+        self.assertEqual(ticket["gross_return"], round(10*ticket["total_odds"], 2))
 
     def test_empty_fixture_sources_return_no_suggestions(self):
         result = build_auto_candidates([{
