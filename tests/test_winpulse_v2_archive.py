@@ -27,6 +27,19 @@ class ArchiveTests(unittest.TestCase):
         frame.loc[0, "ft_home"] = None
         self.assertEqual(evaluate_leg(leg, frame)["status"], "In attesa")
 
+    def test_multi_competition_leg_uses_its_own_competition(self):
+        frame = self.results.copy()
+        frame["competition"] = ["Serie A", "Premier League"]
+        frame = pd.concat([frame, pd.DataFrame([{
+            "date": pd.Timestamp("2026-09-01", tz="UTC"), "home": "Alpha", "away": "Beta",
+            "ft_home": 0, "ft_away": 2, "competition": "Champions League"
+        }])], ignore_index=True)
+        leg = {
+            "home": "Alpha", "away": "Beta", "fixture_date": "2026-09-01",
+            "competition": "Champions League", "market": "Doppia chance", "selection": "X2"
+        }
+        self.assertEqual(evaluate_leg(leg, frame)["status"], "Vinta")
+
     def test_ticket_loses_if_one_leg_loses(self):
         ticket = {"legs": [
             {"home": "Alpha", "away": "Beta", "fixture_date": "2026-09-01", "market": "Esito finale 1X2", "selection": "1"},
