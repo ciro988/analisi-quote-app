@@ -20,31 +20,73 @@ function table(headers,rows){return `<div class="table-wrap"><table><thead><tr>$
 function fixtureCard(r,i){return `<div class="fixture" data-fixture="${i}"><div><strong>${r.home} <span style="color:#91a1ad">vs</span> ${r.away}</strong><small>${fmtDate(r.date)} · ${r.time||"Orario N/D"}</small></div><div class="score">${r._played?num(r.ft_home)+" – "+num(r.ft_away):"›"}</div></div>`}
 function esc(v){return String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
 function metricValue(p,label,scope="stagione"){const m=p&&p[scope]&&p[scope][label];return m&&Number.isFinite(Number(m.media))?Number(m.media).toFixed(2):"N/D"}
+function photoKey(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()}
+function loadOnePlayerPhoto(img){
+ const name=img.dataset.playerPhoto;if(!name||img.dataset.photoState)return;
+ const key=photoKey(name);img.dataset.photoState="loading";
+ if(state.playerPhotoCache[key]){img.src=state.playerPhotoCache[key];img.hidden=false;return}
+ fetch("https://en.wikipedia.org/api/rest_v1/page/summary/"+encodeURIComponent(name),{headers:{Accept:"application/json"}})
+ .then(r=>{if(!r.ok)throw Error("foto non trovata");return r.json()})
+ .then(data=>{
+  const exact=photoKey(data.title)===key;
+  const src=data.thumbnail&&data.thumbnail.source;
+  if(!exact||data.type==="disambiguation"||!src||!src.startsWith("https://"))throw Error("nessuna foto verificata");
+  state.playerPhotoCache[key]=src;img.src=src;img.hidden=false;img.dataset.photoState="loaded";
+  const holder=img.closest(".player-avatar");if(holder)holder.classList.add("has-photo");
+ })
+ .catch(()=>{img.dataset.photoState="missing"});
+}
+function observePlayerPhotos(){
+ const imgs=[...document.querySelectorAll("img[data-player-photo]:not([data-observed])")];
+ if(!imgs.length)return;
+ if(!("IntersectionObserver" in window)){imgs.slice(0,30).forEach(loadOnePlayerPhoto);return}
+ const observer=new IntersectionObserver(entries=>{
+  entries.forEach(entry=>{if(entry.isIntersecting){loadOnePlayerPhoto(entry.target);observer.unobserve(entry.target)}})
+ },{rootMargin:"180px"});
+ imgs.forEach(img=>{img.dataset.observed="1";observer.observe(img)});
+}
 function renderPlayers(c){
- const slugs={"Serie A":"serie-a","Premier League":"premier-league","Bundesliga":"bundesliga","La Liga":"la-liga","Ligue 1":"ligue-1","Champions League":"champions-league","Europa League":"europa-league","Conference League":"conference-league"};
- const key=state.competition, data=state.playerFeeds[key];
- if(!data){
-  c.innerHTML='<div class="section-head"><div><h2>Statistiche giocatori</h2><p>Medie individuali ricavate dalle presenze registrate.</p></div></div><div class="empty">Caricamento statistiche giocatori di '+esc(key)+'…</div>';
-  if(!state.playerLoading[key]){state.playerLoading[key]=true;fetch("./data/players/"+slugs[key]+".json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Feed non ancora pubblicato");return r.json()}).then(v=>{state.playerFeeds[key]=v}).catch(err=>{state.playerFeeds[key]={error:err.message}}).finally(()=>{state.playerLoading[key]=false;if(state.page==="players")render()})}
+ if(!state.playerFeed){
+  c.innerHTML='<div class="section-head"><div><h2>Statistiche giocatori</h2><p>Medie stagionali e rendimento recente, basati sulle presenze pubblicate.</p></div></div><div class="empty">Caricamento indice giocatori…</div>';
+  if(!state.playerLoading){state.playerLoading=true;fetch("./data/players/index.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Indice non disponibile");return r.json()}).then(data=>{state.playerFeed=data;state.playerFeedError=null}).catch(err=>{state.playerFeedError=err.message}).finally(()=>{state.playerLoading=false;if(state.page==="players")render()})}
   return;
  }
- if(data.error){c.innerHTML='<div class="section-head"><div><h2>Statistiche giocatori</h2><p>Feed automatico 11footy</p></div></div><div class="empty">Archivio giocatori temporaneamente non disponibile. Riprova con Aggiorna.</div>';return}
- const all=data.players||[];
+ if(state.playerFeedError){c.innerHTML='<div class="section-head"><div><h2>Statistiche giocatori</h2></div></div><div class="empty">Archivio giocatori non disponibile. Riprova con Aggiorna.</div>';return}
+ const entry=state.playerFeed.competitions&&state.playerFeed.competitions[state.competition];
+ if(!entry){c.innerHTML='<div class="empty">Competizione non presente nell’archivio giocatori.</div>';return}
+ if(!state.playerData||state.playerData.competition!==state.competition){
+  c.innerHTML='<div class="section-head"><div><h2>Statistiche giocatori · '+esc(state.competition)+'</h2></div></div><div class="empty">Caricamento '+esc(entry.playerCount||0)+' schede giocatore…</div>';
+  if(!state.playerLoading){state.playerLoading=true;fetch("./data/players/"+encodeURIComponent(entry.file),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Dati competizione non disponibili");return r.json()}).then(data=>{state.playerData={competition:state.competition,...data};state.playerDataError=null}).catch(err=>{state.playerDataError=err.message}).finally(()=>{state.playerLoading=false;if(state.page==="players")render()})}
+  return;
+ }
+ if(state.playerDataError){c.innerHTML='<div class="empty">Dati giocatori non disponibili per questa competizione. Riprova con Aggiorna.</div>';return}
+ const comp=state.playerData,all=comp.players||[];
  const teams=[...new Set(all.map(p=>p.squadra).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
+ const roles=[...new Set(all.map(p=>p.ruolo).filter(Boolean))].sort((a,b)=>a.localeCompare(b));
  const q=(document.querySelector("#playerSearch")?.value||"").trim().toLocaleLowerCase("it");
  const team=document.querySelector("#playerTeam")?.value||"";
+ const role=document.querySelector("#playerRole")?.value||"";
  const sort=document.querySelector("#playerSort")?.value||"Gol";
- const players=all.filter(p=>(!q||p.nome.toLocaleLowerCase("it").includes(q)||p.squadra.toLocaleLowerCase("it").includes(q))&&(!team||p.squadra===team)).sort((a,b)=>((b.stagione?.[sort]?.totale??0)-(a.stagione?.[sort]?.totale??0))||b.presenze-a.presenze);
- const metricNames=["Gol","Assist","Autogol","Tiri","Tiri in porta","Ammonizioni","Espulsioni","Falli commessi","Falli subiti","Passaggi chiave","Parate","Gol subiti","Tiri affrontati","Fuorigioco","Tentativi","Tentativi in porta","Tentativi respinti","Tentativi fuori","Tiri in area","Tiri da fuori","Grandi occasioni","Rigori segnati","Rigori procurati","Contrasti","Intercetti","Respinte","Cross","Dribbling riusciti","Palle recuperate","Palle perse"];
+ const players=all.filter(p=>(!q||p.nome.toLocaleLowerCase("it").includes(q)||p.squadra.toLocaleLowerCase("it").includes(q))&&(!team||p.squadra===team)&&(!role||p.ruolo===role)).sort((a,b)=>{
+  const av=a.stagione?.[sort]?.media, bv=b.stagione?.[sort]?.media;
+  return (Number(bv??-1)-Number(av??-1))||(b.stagione?.[sort]?.campione??0)-(a.stagione?.[sort]?.campione??0)||b.presenze-a.presenze;
+ });
+ const metricNames=[...new Set(players.flatMap(p=>Object.keys(p.stagione||{})))].sort((a,b)=>a.localeCompare(b,"it"));
+ const featured=["Gol","Assist","Tiri","Tiri in porta","Ammonizioni","Espulsioni","Falli commessi","Falli subiti","Passaggi chiave","Parate"];
  const cards=players.map(p=>{
   const initials=p.nome.split(/\s+/).slice(0,2).map(x=>x[0]||"").join("").toUpperCase();
-  const featured=["Gol","Assist","Tiri","Tiri in porta","Ammonizioni","Falli commessi","Passaggi chiave","Parate"];
-  const metrics=featured.filter(k=>p.stagione?.[k]).map(k=>'<div class="player-stat"><span>'+esc(k)+'</span><b>'+metricValue(p,k)+'</b><small>media / presenza</small></div>').join("");
-  const allMetrics=metricNames.filter(k=>p.stagione?.[k]).map(k=>'<div class="player-detail-row"><span>'+esc(k)+'</span><b>'+metricValue(p,k)+'</b><small>totale '+esc(p.stagione[k].totale)+' · campione '+esc(p.stagione[k].campione)+'</small></div>').join("");
-  const last=metricNames.filter(k=>p.ultime5?.[k]).map(k=>esc(k)+" "+metricValue(p,k,"ultime5")).join(" · ");
-  return '<article class="player-card"><div class="player-head"><div class="player-avatar">'+esc(initials)+'</div><div class="player-identity"><b>'+esc(p.nome)+'</b><span>'+esc(p.squadra)+' · '+esc(p.ruolo)+'</span><small>'+esc(p.presenze)+' presenze · '+(p.minutiMedia==null?"N/D":esc(p.minutiMedia)+" min medi")+'</small></div></div><div class="player-metrics">'+metrics+'</div><details class="player-details"><summary>Tutte le statistiche e medie ultime 5</summary><div class="player-detail-grid">'+allMetrics+'</div><p class="small-note">Media ultime 5 presenze: '+(last||"Dati insufficienti")+'</p></details></article>'
+  const metrics=featured.filter(k=>p.stagione?.[k]).map(k=>{
+   const m=p.stagione[k];return '<div class="player-stat"><span>'+esc(k)+'</span><b>'+Number(m.media).toFixed(2)+'</b><small>media/presenza · '+esc(m.totale)+' totali</small></div>'
+  }).join("");
+  const allMetrics=metricNames.filter(k=>p.stagione?.[k]).map(k=>{
+   const season=p.stagione[k],last5=p.ultime5?.[k],last10=p.ultime10?.[k];
+   return '<div class="player-detail-row"><span>'+esc(k)+'</span><b>'+Number(season.media).toFixed(2)+' media stagionale</b><small>Ultime 5: '+(last5?Number(last5.media).toFixed(2)+' ('+last5.campione+')':"N/D")+' · Ultime 10: '+(last10?Number(last10.media).toFixed(2)+' ('+last10.campione+')':"N/D")+'<br>Totale: '+esc(season.totale)+' · Campione: '+esc(season.campione)+'</small></div>'
+  }).join("");
+  return '<article class="player-card"><div class="player-head"><div class="player-avatar"><span>'+esc(initials)+'</span><img alt="Foto di '+esc(p.nome)+'" data-player-photo="'+esc(p.nome)+'" hidden></div><div class="player-identity"><b>'+esc(p.nome)+'</b><span>'+esc(p.squadra)+' · '+esc(p.ruolo)+'</span><small>'+esc(p.presenze)+' presenze · '+(p.minutiMedia==null?"N/D":esc(p.minutiMedia)+" min medi")+' · ultima: '+esc(p.ultimaPresenza||"N/D")+'</small></div></div><div class="player-metrics">'+metrics+'</div><details class="player-details"><summary>Tutte le statistiche · medie stagione / ultime 5 / ultime 10</summary><div class="player-detail-grid">'+allMetrics+'</div></details></article>'
  }).join("");
- c.innerHTML='<div class="section-head"><div><h2>Statistiche giocatori · '+esc(state.competition)+'</h2><p>Medie per presenza, totali stagionali e ultime 5 gare. Solo dati pubblicati.</p></div><span class="tag">'+all.length+' GIOCATORI</span></div><div class="player-controls"><input id="playerSearch" type="search" placeholder="Cerca giocatore o squadra" value="'+esc(q)+'"><select id="playerTeam"><option value="">Tutte le squadre</option>'+teams.map(t=>'<option value="'+esc(t)+'" '+(team===t?"selected":"")+'>'+esc(t)+'</option>').join("")+'</select><select id="playerSort">'+["Gol","Assist","Tiri","Tiri in porta","Ammonizioni","Falli commessi","Passaggi chiave"].map(k=>'<option value="'+esc(k)+'" '+(sort===k?"selected":"")+'>'+esc(k)+'</option>').join("")+'</select></div>'+(!data.available?'<div class="empty">'+esc(data.reason||"Statistiche non pubblicate per questa competizione.")+'</div>':cards||'<div class="empty">Nessun giocatore trovato con questi filtri.</div>')+'<p class="small-note">Fonte: 11footy · release '+esc(data.release||"N/D")+' · stagione '+esc(data.season||"N/D")+'. Le foto ufficiali non sono incluse nel dataset: mostriamo iniziali per evitare immagini attribuite al giocatore sbagliato. N/D indica dati non pubblicati.</p>';
+ const stale=state.playerFeed.fresh===false?'<div class="notice warn">Attenzione: l’ultima release 11footy disponibile risale al '+esc(state.playerFeed.publishedAt||"data non indicata")+' ('+esc(state.playerFeed.ageDays??"?")+' giorni). Le medie sono storiche e non vanno considerate aggiornate al giorno di oggi.</div>':'';
+ c.innerHTML='<div class="section-head"><div><h2>Statistiche giocatori · '+esc(state.competition)+'</h2><p>Medie per presenza, totali stagionali e rendimento ultime 5 e 10 presenze. Ordinamento per media.</p></div><span class="tag">'+all.length+' GIOCATORI</span></div>'+stale+'<div class="player-controls"><input id="playerSearch" type="search" placeholder="Cerca giocatore o squadra" value="'+esc(q)+'"><select id="playerTeam"><option value="">Tutte le squadre</option>'+teams.map(t=>'<option value="'+esc(t)+'" '+(team===t?"selected":"")+'>'+esc(t)+'</option>').join("")+'</select><select id="playerRole"><option value="">Tutti i ruoli</option>'+roles.map(t=>'<option value="'+esc(t)+'" '+(role===t?"selected":"")+'>'+esc(t)+'</option>').join("")+'</select><select id="playerSort">'+featured.map(k=>'<option value="'+esc(k)+'" '+(sort===k?"selected":"")+'>'+esc(k)+' · media</option>').join("")+'</select></div>'+(!comp.available?'<div class="empty">'+esc(comp.reason||"Statistiche non pubblicate.")+'</div>':cards||'<div class="empty">Nessun giocatore trovato con questi filtri.</div>')+'<p class="small-note">Fonte: 11footy · release '+esc(state.playerFeed.release||"N/D")+'. Le foto vengono mostrate solo se Wikipedia restituisce una pagina con titolo corrispondente esattamente al nome del giocatore; altrimenti restano le iniziali. Attribuzione dati: 11footy (licenza CC BY-NC 4.0, uso non commerciale).</p>';
+ observePlayerPhotos();
 }
 function render(){const c=$("#content");if(!c)return;const matches=matchOptions();if(state.page==="home"){const upcoming=matches.filter(x=>!x._played).slice(0,8);c.innerHTML=`<div class="section-head"><div><h2>Quadro generale</h2><p>Situazione della competizione selezionata</p></div><span class="tag">STAGIONE 2026/27</span></div><div class="grid"><div class="card"><div class="metric-label">SQUADRE IN CLASSIFICA</div><div class="metric-value">${state.table.length||"N/D"}</div><div class="metric-foot">Calcolate dai risultati conclusi</div></div><div class="card"><div class="metric-label">PARTITE CONCLUSE</div><div class="metric-value">${state.results.length}</div><div class="metric-foot">Risultati presenti nella fonte</div></div><div class="card"><div class="metric-label">CALENDARIO PUBBLICATO</div><div class="metric-value">${state.fixtures.length}</div><div class="metric-foot">Righe calendario disponibili</div></div><div class="card"><div class="metric-label">FONTI DATI</div><div class="metric-value">2</div><div class="metric-foot">Open Matchday · 11footy</div></div></div><div class="split"><div><div class="section-head"><div><h2>Prossime partite</h2><p>Seleziona un evento per aprire l'analisi</p></div></div><div class="fixture-list">${upcoming.length?upcoming.map(r=>fixtureCard(r,matches.indexOf(r))).join(""):'<div class="empty">Nessuna partita futura pubblicata per questa competizione.</div>'}</div></div><div><div class="section-head"><div><h2>Prime posizioni</h2><p>Classifica ricalcolata dai risultati reali</p></div></div><div class="panel">${table(["#","SQUADRA","PG","PT"],state.table.slice(0,7).map((r,i)=>[`<b class="rank">${i+1}</b>`,r.team,r.PG,r.Pt]))}</div></div></div>`}
 else if(state.page==="leagues"){c.innerHTML=`<div class="section-head"><div><h2>Campionati e coppe</h2><p>Seleziona una competizione dal menu in alto per consultare calendario e risultati.</p></div></div><div class="grid">${Object.keys(COMPS).map((n,i)=>`<button class="card league-card" data-comp="${n}" style="text-align:left;cursor:pointer"><div class="metric-label">COMPETIZIONE 0${i+1}</div><div class="metric-value" style="font-size:18px">${n}</div><div class="metric-foot">Apri calendario e classifica →</div></button>`).join("")}</div><div class="section-head"><div><h2>Partite pubblicate</h2><p>${state.competition}</p></div></div><div class="fixture-list">${matches.slice(0,30).map(fixtureCard).join("")||'<div class="empty">Nessuna partita pubblicata.</div>'}</div>`}
@@ -56,6 +98,6 @@ else if(state.page==="builder"){c.innerHTML=`<div class="section-head"><div><h2>
 else if(state.page==="archive"){c.innerHTML=`<div class="section-head"><div><h2>Archivio analisi</h2><p>Questa versione web non conserva ancora lo storico su un server.</p></div></div><div class="empty">L'archivio persistente richiede il database backend. Per ora le selezioni della schedina restano nella sessione corrente. Non dichiariamo uno storico salvato se non è stato effettivamente registrato.</div>`}
 }
 function selectFixture(i){const r=matchOptions()[Number(i)];if(!r)return;state.selected=r;setPage("analysis")}
-document.addEventListener("input",e=>{if(e.target.id==="playerSearch"&&state.page==="players"){const v=e.target.value;render();const n=document.querySelector("#playerSearch");if(n){n.focus();n.value=v;n.setSelectionRange(v.length,v.length)}}});document.addEventListener("change",e=>{if(["playerTeam","playerSort"].includes(e.target.id)&&state.page==="players")render()});
+document.addEventListener("input",e=>{if(e.target.id==="playerSearch"&&state.page==="players"){const v=e.target.value;render();const n=document.querySelector("#playerSearch");if(n){n.focus();n.value=v;n.setSelectionRange(v.length,v.length)}}});document.addEventListener("change",e=>{if(["playerTeam","playerRole","playerSort"].includes(e.target.id)&&state.page==="players")render()});
 document.addEventListener("click",e=>{const nav=e.target.closest("[data-page]");if(nav){e.preventDefault();setPage(nav.dataset.page);return}const comp=e.target.closest("[data-comp]");if(comp){$("#competition").value=comp.dataset.comp;state.competition=comp.dataset.comp;loadCompetition();setPage("leagues");return}const fx=e.target.closest("[data-fixture]");if(fx){selectFixture(fx.dataset.fixture);return}const add=e.target.closest(".add-market");if(add&&state.selected){state.ticket.push({home:state.selected.home,away:state.selected.away,market:add.dataset.market,prob:Number(add.dataset.prob),odd:""});setPage("builder");return}const rm=e.target.closest(".remove-ticket");if(rm){state.ticket.splice(Number(rm.dataset.remove),1);render();return}if(e.target.id==="calcTicket"){let product=1,valid=true;document.querySelectorAll("[data-odd]").forEach(inp=>{const n=Number(inp.value);state.ticket[Number(inp.dataset.odd)].odd=n;if(!Number.isFinite(n)||n<=1)valid=false;else product*=n});const summary=$("#ticketSummary");summary.textContent=valid&&state.ticket.length?`Quota totale teorica: ${product.toFixed(2)} · Ritorno lordo su €10: €${(product*10).toFixed(2)}`:"Inserisci una quota valida (> 1.00) per ogni evento.";return}});
-$("#competition").innerHTML=Object.keys(COMPS).map(n=>`<option>${n}</option>`).join("");$("#competition").addEventListener("change",e=>{state.competition=e.target.value;state.selected=null;loadCompetition()});$("#matchSelect").addEventListener("change",e=>{if(e.target.value!=="")selectFixture(e.target.value)});$("#refresh").addEventListener("click",()=>{state.cache={};loadCompetition()});$("#mobileMenu").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));loadCompetition();
+$("#competition").innerHTML=Object.keys(COMPS).map(n=>`<option>${n}</option>`).join("");$("#competition").addEventListener("change",e=>{state.competition=e.target.value;state.selected=null;loadCompetition()});$("#matchSelect").addEventListener("change",e=>{if(e.target.value!=="")selectFixture(e.target.value)});$("#refresh").addEventListener("click",()=>{state.cache={};state.playerFeed=null;state.playerData=null;state.playerFeedError=null;state.playerDataError=null;loadCompetition();if(state.page==="players")render()});$("#mobileMenu").addEventListener("click",()=>$("#sidebar").classList.toggle("open"));loadCompetition();
