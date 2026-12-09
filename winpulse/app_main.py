@@ -39,6 +39,8 @@ SECTIONS = [
     "🧠 Bolla automatica", "🧾 Schedina manuale", "🗂️ Archivio",
 ]
 
+sections = {label: label for label in SECTIONS}
+
 @st.cache_data(ttl=900, show_spinner=False)
 def load_competition(name: str):
     results = fetch_csv(name, "results")
@@ -132,7 +134,7 @@ def show_match_analysis(home, away, table, results_frame):
 
 st.sidebar.markdown("# ⚽ WINPULSE")
 st.sidebar.caption("FOOTBALL INTELLIGENCE · RICOSTRUZIONE STABILE")
-section = st.sidebar.radio("NAVIGAZIONE", SECTIONS, label_visibility="collapsed", key="wp_nav_rebuilt")
+section = st.sidebar.radio("NAVIGAZIONE", list(sections), label_visibility="collapsed", key="wp_nav_rebuilt")
 competition = st.sidebar.selectbox("COMPETIZIONE", list(COMPETITIONS), key="wp_competition_rebuilt")
 st.sidebar.divider()
 st.sidebar.caption("Fonti pubbliche: Open Matchday e dataset 11footy.")
