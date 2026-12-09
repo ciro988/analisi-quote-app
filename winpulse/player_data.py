@@ -17,7 +17,7 @@ METRICS = {
 
 def summarize_player_history(rows: list[dict[str, Any]]) -> pd.DataFrame:
     """Aggrega le presenze individuali della stagione senza trasformare null in zero."""
-    columns = ["ID fonte", "Giocatore", "Squadra", "Presenze", "Minuti", "Gol", "Assist",
+    columns = ["ID fonte", "Giocatore", "Squadra", "Ruolo", "Numero maglia", "Presenze", "Minuti", "Gol", "Assist",
                "Tiri", "Tiri in porta", "Ammonizioni", "Espulsioni"]
     if not rows:
         return pd.DataFrame(columns=columns)
@@ -36,7 +36,9 @@ def summarize_player_history(rows: list[dict[str, Any]]) -> pd.DataFrame:
             "ID fonte": str(group.iloc[0]["player_id"]),
             "Giocatore": str(group.iloc[0]["player"]),
             "Squadra": str(group.iloc[0]["team"]),
-            "Presenze": int(len(group)),
+            "Ruolo": next((str(v) for v in group.get("position_group", pd.Series(dtype=object)).dropna() if str(v).strip()), None),
+            "Numero maglia": next((int(v) for v in group.get("shirt_number", pd.Series(dtype=object)).dropna() if str(v).strip()), None),
+            "Presenze": int(pd.to_numeric(group["appeared"], errors="coerce").fillna(0).clip(lower=0).sum()) if "appeared" in group.columns else int(len(group)),
         }
         for label, field in METRICS.items():
             if field not in group.columns:
