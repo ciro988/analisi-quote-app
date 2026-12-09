@@ -39,7 +39,17 @@ SECTIONS = [
     "🧠 Bolla automatica", "🧾 Schedina manuale", "🗂️ Archivio",
 ]
 
-sections = {label: label for label in SECTIONS}
+sections = {
+    "🏆 Classifiche": "Classifiche",
+    "🌍 Campionati": "Campionati",
+    "📊 Statistiche squadre": "Statistiche squadre",
+    "👤 Statistiche giocatori": "Statistiche giocatori",
+    "🧠 Analisi giocatori": "Analisi giocatori",
+    "🎯 Pronostici IA": "Pronostici IA",
+    "🧠 Bolla automatica": "Bolla automatica",
+    "🧾 Schedina manuale": "Schedina manuale",
+    "🗂️ Archivio": "Archivio",
+}
 
 @st.cache_data(ttl=900, show_spinner=False)
 def load_competition(name: str):
