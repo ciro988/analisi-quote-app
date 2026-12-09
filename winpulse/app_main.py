@@ -31,7 +31,7 @@ def load_player_bundle(competition:str):
     release=latest_release()
     history=get_player_match_history(competition,release)
     markets=get_player_market_rows(competition,release)
-    return release,summarize_player_history(history),player_market_frame(markets)
+    return release,summarize_player_history(history),player_market_frame(markets),history
 
 st.sidebar.markdown("# ⚽ WINPULSE")
 st.sidebar.caption("FOOTBALL INTELLIGENCE · VERSIONE 2")
@@ -174,7 +174,7 @@ elif section in ("👤 Statistiche giocatori","🧠 Analisi giocatori"):
     st.markdown("### Dati individuali verificati · stagione più recente pubblicata")
     try:
         with st.spinner("Lettura archivio giocatori e statistiche individuali…"):
-            release,players,player_markets=load_player_bundle(competition)
+            release,players,player_markets,player_history_rows=load_player_bundle(competition)
         age=float(release.get("age_days",0))
         if not release.get("fresh"):
             st.warning(f"Archivio non aggiornato: release {release.get('tag')} pubblicata {age:.1f} giorni fa. I dati sono mostrati con la loro data reale, non come aggiornati.")
@@ -188,8 +188,46 @@ elif section in ("👤 Statistiche giocatori","🧠 Analisi giocatori"):
             selected_team=st.selectbox("Seleziona squadra",teams,key="player_team")
             team_players=players[players["Squadra"]==selected_team].copy()
             st.markdown(f"#### {selected_team} · {len(team_players)} giocatori con almeno una presenza registrata")
-            st.dataframe(team_players,use_container_width=True,hide_index=True)
+            st.dataframe(team_players.drop(columns=["ID fonte"],errors="ignore"),use_container_width=True,hide_index=True)
             st.caption("I totali sono aggregati dalle righe partita della fonte. Le celle prive di dato restano vuote.")
+
+            st.markdown("#### Scheda individuale del calciatore")
+            player_labels=[]
+            player_lookup={}
+            for _,player_row in team_players.iterrows():
+                player_label=f"{player_row['Giocatore']} · ID {player_row['ID fonte']}"
+                player_labels.append(player_label)
+                player_lookup[player_label]=player_row
+            selected_player=st.selectbox(
+                "Seleziona un calciatore",
+                player_labels,index=None,placeholder="Scegli un giocatore per vedere il dettaglio…",
+                key="player_profile_selection"
+            )
+            if selected_player:
+                profile=player_lookup[selected_player]
+                st.markdown(f"##### {profile['Giocatore']} · {selected_team}")
+                metric_fields=[("Presenze","Presenze"),("Minuti","Minuti"),("Gol","Gol"),("Assist","Assist")]
+                profile_cols=st.columns(4)
+                for col,(label,field) in zip(profile_cols,metric_fields):
+                    value=profile.get(field)
+                    col.metric(label,"N/D" if pd.isna(value) else (int(value) if float(value).is_integer() else value))
+                pid=str(profile["ID fonte"])
+                appearances=[row for row in player_history_rows if str(row.get("player_id"))==pid and str(row.get("team") or "")==selected_team]
+                history_frame=pd.DataFrame(appearances)
+                if history_frame.empty:
+                    st.info("La fonte non ha pubblicato il dettaglio partita per questo calciatore.")
+                else:
+                    if "local_date" in history_frame:
+                        history_frame=history_frame.sort_values("local_date",ascending=False,na_position="last").head(10)
+                    detail_columns={
+                        "local_date":"Data","minutes_played":"Minuti","goals":"Gol","assists":"Assist",
+                        "shots":"Tiri","shots_on_target":"Tiri in porta","yellow_cards":"Ammonizioni","red_cards":"Espulsioni"
+                    }
+                    visible=[field for field in detail_columns if field in history_frame.columns]
+                    detail=history_frame[visible].rename(columns={field:detail_columns[field] for field in visible})
+                    st.markdown("**Ultime 10 presenze disponibili**")
+                    st.dataframe(detail,use_container_width=True,hide_index=True)
+                    st.caption("Dettaglio basato sulle presenze registrate nella fonte. Le statistiche non pubblicate restano vuote.")
             if section=="🧠 Analisi giocatori":
                 st.markdown("#### Mercati individuali · campione minimo 5 partite")
                 if player_markets.empty:
