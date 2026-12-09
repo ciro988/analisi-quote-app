@@ -22,14 +22,24 @@ jobs:
           test -s site/index.html
           test -s site/styles.css
           test -s site/app.js
+          test -s site/manifest.webmanifest
+          test -s site/sw.js
+          test -s site/icon.svg
           node --check site/app.js
+          node --check site/sw.js
           python - <<'PY'
           from pathlib import Path
           html = Path("site/index.html").read_text()
           js = Path("site/app.js").read_text()
           css = Path("site/styles.css").read_text()
+          import json
+          manifest = json.loads(Path("site/manifest.webmanifest").read_text())
           assert 'src="./app.js"' in html
           assert 'href="./styles.css"' in html
+          assert 'href="./manifest.webmanifest"' in html
+          assert manifest["display"] == "standalone"
+          assert Path("site/icon.svg").exists()
+          assert "navigator.serviceWorker.register" in js
           assert "const COMPS=" in js
           assert "@media(max-width:720px)" in css
           assert 'data/players/index.json' in js
