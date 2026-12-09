@@ -1,7 +1,7 @@
 import unittest
 import pandas as pd
 from winpulse.data_sources import standings_from_results, team_form
-from winpulse.model import estimate
+from winpulse.model import estimate\nfrom advanced_prediction_engine import estimate_first_half_intelligence
 
 class WinpulseV2CoreTests(unittest.TestCase):
     def setUp(self):
@@ -22,6 +22,22 @@ class WinpulseV2CoreTests(unittest.TestCase):
         table=standings_from_results(self.matches)
         result=estimate("Alpha","Beta",table,self.matches)
         self.assertTrue(result["available"]); self.assertIn("1X",result["markets"])
+    def test_first_half_markets_use_halftime_scores_and_require_sample(self):
+        rows=[]
+        for i in range(6):
+            rows.append({"home":"Alpha","away":f"Rival {i}","ht_home":1 if i%2==0 else 0,"ht_away":0})
+            rows.append({"home":f"Rival {i}","away":"Beta","ht_home":0,"ht_away":1 if i%2==0 else 0})
+        result=estimate_first_half_intelligence("Alpha","Beta",rows)
+        self.assertTrue(result["available"])
+        self.assertIn("Over 0.5 primo tempo",result["markets"])
+        self.assertIn("1X primo tempo",result["markets"])
+        self.assertAlmostEqual(result["markets"]["Over 0.5 primo tempo"]+result["markets"]["Under 0.5 primo tempo"],100.0,places=1)
+
+    def test_first_half_without_halftime_scores_is_unavailable(self):
+        result=estimate_first_half_intelligence("Alpha","Beta",[])
+        self.assertFalse(result["available"])
+        self.assertIn("insufficienti",result["reason"])
+
     def test_empty_standings_never_create_prediction(self):
         self.assertFalse(estimate("Alpha","Beta",pd.DataFrame())["available"])
 
