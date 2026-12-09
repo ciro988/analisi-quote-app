@@ -3776,7 +3776,7 @@ st.caption(
 )
 
 
-elif selected_section == "WINPULSE · Archivio Giocatori & Mercati":
+if selected_section == "WINPULSE · Archivio Giocatori & Mercati":
     st.subheader("🧠 WINPULSE · Archivio giocatori e mercati")
     st.caption("Statistiche storiche individuali e di squadra. Medie e frequenze non sono quote bookmaker e non garantiscono esiti.")
     @st.cache_data(ttl=21600, show_spinner=False)
@@ -3870,7 +3870,7 @@ elif selected_section == "WINPULSE · Archivio Giocatori & Mercati":
         st.error(f"Archivio statistico non disponibile: {exc}")
 
 
-if selected_section == "Classifica Aggiornata":
+elif selected_section == "Classifica Aggiornata":
     st.subheader(f"🏆 Classifica Aggiornata — {lg_info.get('name')} ({standings_season})")
     if safe_standings:
         df_display = format_standings_display_df(safe_standings, hn, an)
