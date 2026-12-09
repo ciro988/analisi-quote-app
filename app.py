@@ -17,6 +17,7 @@ from groq import Groq
 from prediction_engine import market_recommendation, shortlist_matches
 from odds_helpers import odds_api_double_chance_candidates, build_double_chance_accumulator, odds_api_match_outcome_candidates, calculate_manual_accumulator, odds_api_ai_candidates, generate_targeted_accumulator
 from bigballsdata_helpers import fetch_team_player_stats
+from api_ninjas_helpers import fetch_matches as fetch_api_ninjas_matches, fetch_standings as fetch_api_ninjas_standings
 
 # ==============================================================================
 # 1. CONFIGURAZIONE PAGINA & STILE QUOTARADAR
@@ -693,6 +694,7 @@ RAPIDAPI_KEY = get_secret("RAPIDAPI_KEY")
 API_FOOTBALL_KEY = get_secret("API_FOOTBALL_KEY")
 FOOTBALL_CHARTS_API_KEY = get_secret("FOOTBALL_CHARTS_API_KEY")
 BIGBALLSDATA_API_KEY = get_secret("BIGBALLSDATA_API_KEY")
+API_NINJAS_KEY = get_secret("API_NINJAS_KEY")
 
 
 @st.cache_data(ttl=21600, show_spinner=False)
@@ -894,19 +896,32 @@ STAT_SECTIONS: List[str] = [
 # Le competizioni senza chiave quote dedicata restano comunque consultabili tramite
 # API-Football (se il piano dell'utente copre la competizione).
 COMPETITIONS = [
-    # Focus sulle prime divisioni europee: priorità ai mercati e alle statistiche
-    # individuali dei giocatori. Le serie cadette e le coppe nazionali restano
-    # fuori dalla selezione principale finché la copertura dati non sarà migliore.
+    # Perimetro WINPULSE: cinque grandi campionati, coppe nazionali principali
+    # e tre competizioni UEFA. Le chiavi quote restano vuote dove non sono
+    # state verificate: non si simulano mercati bookmaker inesistenti.
     ("Serie A", "Italy", "Serie A", "serie-a", "soccer_italy_serie_a"),
     ("Premier League", "England", "Premier League", "premier-league", "soccer_epl"),
-    ("Bundesliga", "Germany", "Bundesliga", "bundesliga", "soccer_germany_bundesliga"),
     ("La Liga", "Spain", "La Liga", "la-liga", "soccer_spain_la_liga"),
+    ("Bundesliga", "Germany", "Bundesliga", "bundesliga", "soccer_germany_bundesliga"),
     ("Ligue 1", "France", "Ligue 1", "ligue-1", "soccer_france_ligue_one"),
-    ("Primeira Liga", "Portugal", "Primeira Liga", "primeira-liga", ""),
-    ("Jupiler Pro League", "Belgium", "Jupiler Pro League", "jupiler-pro-league", ""),
-    ("Eredivisie", "Netherlands", "Eredivisie", "eredivisie", ""),
     ("Champions League", "Europe", "UEFA Champions League", "champions-league", "soccer_uefa_champs_league"),
+    ("Europa League", "Europe", "UEFA Europa League", "europa-league", ""),
+    ("Conference League", "Europe", "UEFA Conference League", "conference-league", ""),
+    ("Coppa Italia", "Italy", "Coppa Italia", "coppa-italia", ""),
+    ("FA Cup", "England", "FA Cup", "fa-cup", ""),
+    ("Copa del Rey", "Spain", "Copa del Rey", "copa-del-rey", ""),
+    ("DFB-Pokal", "Germany", "DFB-Pokal", "dfb-pokal", ""),
+    ("Coupe de France", "France", "Coupe de France", "coupe-de-france", ""),
 ]
+
+API_NINJAS_LEAGUES = {
+    "Serie A": "seriea", "Premier League": "epl", "La Liga": "laliga",
+    "Bundesliga": "bundesliga", "Ligue 1": "ligue1",
+    "Champions League": "ucl", "Europa League": "uel",
+    "Conference League": "uecl", "Coppa Italia": "coppaitalia",
+    "FA Cup": "facup", "Copa del Rey": "copadelrey",
+    "DFB-Pokal": "dfbpokal", "Coupe de France": "coupedefrance",
+}
 
 
 # ==============================================================================
@@ -1958,6 +1973,8 @@ def load_matches_merged(
     football_charts_code: str = "",
     api_football_key: str = "",
     api_country: str = "",
+    api_ninjas_key: str = "",
+    api_ninjas_league: str = "",
 ) -> list[dict]:
     collected: dict[str, dict] = {}
     today_dt = datetime.now(ROME_TZ).date()
@@ -2043,6 +2060,43 @@ def load_matches_merged(
                     _add_if_current_season(m)
             except Exception:
                 pass
+
+    # API Ninjas: fonte aggiuntiva con copertura dichiarata dei campionati
+    # principali e delle coppe. Il piano gratuito non espone il punteggio live:
+    # le partite in corso vengono mostrate senza inventare il risultato.
+    if api_ninjas_key and api_ninjas_league:
+        try:
+            ninja_rows = fetch_api_ninjas_matches(
+                api_ninjas_league, api_ninjas_key, season=int(season),
+                season_start_iso=season_start_iso,
+            )
+            for row in ninja_rows:
+                home_obj = row.get("home_team") if isinstance(row.get("home_team"), dict) else {}
+                away_obj = row.get("away_team") if isinstance(row.get("away_team"), dict) else {}
+                home = str(home_obj.get("name") or "").strip()
+                away = str(away_obj.get("name") or "").strip()
+                kickoff = str(row.get("start_time") or row.get("date") or "")
+                status_raw = str(row.get("status") or "").lower()
+                hg, ag = row.get("home_score"), row.get("away_score")
+                has_score = hg is not None and ag is not None and status_raw == "final"
+                status_map = {
+                    "scheduled": "Programmata", "in_progress": "In corso",
+                    "final": "Conclusa", "postponed": "Rinviata",
+                    "canceled": "Annullata", "suspended": "Sospesa",
+                    "delayed": "Ritardata",
+                }
+                normalized = {
+                    "id": str(row.get("game_id") or ""),
+                    "start_time": kickoff,
+                    "home_team": {"name": home, "id": str(home_obj.get("team_id") or "")},
+                    "away_team": {"name": away, "id": str(away_obj.get("team_id") or "")},
+                    "score": f"{int(hg)}-{int(ag)}" if has_score else "-",
+                    "status": status_map.get(status_raw, status_raw.title() or "Programmata"),
+                    "_source": "API Ninjas",
+                }
+                _add_if_current_season(normalized)
+        except Exception as exc:
+            _record_diag(f"API Ninjas partite {league_name}: {type(exc).__name__}.")
 
     # Current-season fixtures/results fallback from Football Charts.
     if football_charts_code:
@@ -2586,6 +2640,8 @@ def load_standings_sportapi(
     api_league_name: str = "",
     football_charts_key: str = "",
     football_charts_code: str = "",
+    api_ninjas_key: str = "",
+    api_ninjas_league: str = "",
 ) -> Tuple[List[Dict[str, Any]], str, str]:
     cur_yr, active_lbl, _ = get_current_season_bounds(datetime.now(ROME_TZ))
     target_yr = int(season or cur_yr)
@@ -2597,6 +2653,39 @@ def load_standings_sportapi(
     except Exception:
         fb_matches = []
     derived_from_matches = compute_match_derived_team_stats(fb_matches)
+
+    if api_ninjas_key and api_ninjas_league:
+        try:
+            ninja_rows = fetch_api_ninjas_standings(api_ninjas_league, api_ninjas_key, season=target_yr)
+            parsed_ninja: List[Dict[str, Any]] = []
+            for item in ninja_rows:
+                team_obj = item.get("team") if isinstance(item.get("team"), dict) else {}
+                team_name = str(team_obj.get("name") or "").strip()
+                if not team_name:
+                    continue
+                pg = item.get("games_played")
+                wins, draws, losses = item.get("wins"), item.get("draws"), item.get("losses")
+                gf, ga = item.get("goals_for"), item.get("goals_against")
+                points, gd = item.get("points"), item.get("goal_difference")
+                if any(v is None for v in (pg, wins, draws, losses, gf, ga, points)):
+                    continue
+                parsed_ninja.append({
+                    "Pos": int(item.get("league_rank") or item.get("group_rank") or 0),
+                    "team_id": str(team_obj.get("team_id") or ""),
+                    "Squadra": team_name, "PG": int(pg), "V": int(wins),
+                    "P": int(draws), "S": int(losses), "GF": int(gf),
+                    "GS": int(ga), "DR": int(gd if gd is not None else int(gf) - int(ga)),
+                    "Pt": int(points),
+                })
+            if parsed_ninja:
+                parsed_ninja.sort(key=lambda x: (x["Pos"] or 999, -x["Pt"], -x["DR"], x["Squadra"]))
+                for idx, row in enumerate(parsed_ninja, 1):
+                    if not row["Pos"]:
+                        row["Pos"] = idx
+                    _enrich_standings_row_metrics(row, derived_from_matches)
+                return parsed_ninja, target_lbl, f"API Ninjas classifiche ({target_lbl})"
+        except Exception as exc:
+            _record_diag(f"API Ninjas classifica {api_league_name}: {type(exc).__name__}.")
 
     if football_charts_code:
         fc_rows = football_charts_csv(football_charts_code, "table", target_lbl, football_charts_key, sync_tick)
@@ -3277,6 +3366,8 @@ all_matches = load_matches_merged(
     football_charts_code=football_charts_league_code(t_country, t_league),
     api_football_key=API_FOOTBALL_KEY,
     api_country=t_country,
+    api_ninjas_key=API_NINJAS_KEY,
+    api_ninjas_league=API_NINJAS_LEAGUES.get(sel_comp, ""),
 )
 skip_sa = _is_sportapi_unauthorized_blocked()
 
@@ -3314,6 +3405,8 @@ try:
         api_league_name=t_league,
         football_charts_key=FOOTBALL_CHARTS_API_KEY,
         football_charts_code=football_charts_league_code(t_country, t_league),
+        api_ninjas_key=API_NINJAS_KEY,
+        api_ninjas_league=API_NINJAS_LEAGUES.get(sel_comp, ""),
     )
     if isinstance(loaded_rows, list):
         standings_rows = loaded_rows
