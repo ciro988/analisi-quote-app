@@ -320,40 +320,75 @@ def generate_targeted_accumulator(
     candidates: List[Dict[str, Any]], stake: float, target_amount: float,
     target_type: str = "Profitto netto", risk_mode: str = "Bilanciata", max_legs: int = 4,
 ) -> Dict[str, Any] | None:
-    """Find a same-bookmaker combo meeting the requested gross or net target."""
+    """Build a bounded accumulator from at most one selection per match."""
     if stake <= 0 or target_amount <= 0 or not candidates:
         return None
     target_odds = target_amount / stake if target_type == "Vincita lorda" else (stake + target_amount) / stake
+    max_legs = max(1, min(int(max_legs or 1), 30))
     by_book: Dict[str, Dict[str, List[Dict[str, Any]]]] = {}
     for row in candidates:
-        book, match = str(row.get("Bookmaker") or "").strip(), str(row.get("Partita") or "").strip()
+        book = str(row.get("Bookmaker") or "").strip()
+        match = str(row.get("Partita") or "").strip()
         try:
-            odd, prob = float(row.get("Quota")), float(row.get("Probabilità implicita stimata %"))
+            odd = float(row.get("Quota"))
+            prob = float(row.get("Probabilità implicita stimata %"))
         except (TypeError, ValueError):
             continue
         if book and match and odd > 1.01 and 0 < prob < 100:
             by_book.setdefault(book, {}).setdefault(match, []).append(row)
+
     options = []
     for book, match_map in by_book.items():
-        match_items = [(match, sorted(items, key=lambda row: float(row.get("Probabilità implicita stimata %", 0)), reverse=True)[:5]) for match, items in list(match_map.items())[:10]]
-        for count in range(1, min(max_legs, len(match_items)) + 1):
-            for selected_matches in itertools.combinations(match_items, count):
-                for picks in itertools.product(*(items for _, items in selected_matches)):
-                    combined_odds = 1.0
-                    probability = 1.0
-                    for leg in picks:
-                        combined_odds *= float(leg["Quota"])
-                        probability *= float(leg["Probabilità implicita stimata %"]) / 100.0
-                    if combined_odds < target_odds:
-                        continue
-                    gross = round(stake * combined_odds, 2)
-                    options.append({
-                        "Bookmaker": book, "Selezioni": list(picks), "Numero eventi": len(picks),
-                        "Quota complessiva": round(combined_odds, 2), "Puntata": round(stake, 2),
-                        "Vincita lorda potenziale": gross, "Profitto netto potenziale": round(gross - stake, 2),
-                        "Probabilità indicativa %": round(probability * 100.0, 3),
-                        "_excess": combined_odds - target_odds,
-                    })
+        match_choices = []
+        for match, rows in match_map.items():
+            valid = [row for row in rows if float(row.get("Quota", 0) or 0) > 1.01]
+            if not valid:
+                continue
+            if risk_mode == "Prudente":
+                chosen = max(valid, key=lambda row: (float(row.get("Probabilità implicita stimata %", 0)), -float(row.get("Quota", 1))))
+            elif risk_mode == "Ambiziosa":
+                chosen = max(valid, key=lambda row: (float(row.get("Quota", 1)), float(row.get("Probabilità implicita stimata %", 0))))
+            else:
+                chosen = max(
+                    valid,
+                    key=lambda row: (
+                        float(row.get("Probabilità implicita stimata %", 0)) * max(0.01, __import__("math").log(float(row.get("Quota", 1)))),
+                        float(row.get("Probabilità implicita stimata %", 0)),
+                    ),
+                )
+            match_choices.append(chosen)
+
+        if risk_mode == "Prudente":
+            match_choices.sort(key=lambda row: float(row.get("Probabilità implicita stimata %", 0)), reverse=True)
+        elif risk_mode == "Ambiziosa":
+            match_choices.sort(key=lambda row: float(row.get("Quota", 1)), reverse=True)
+        else:
+            match_choices.sort(
+                key=lambda row: (
+                    float(row.get("Probabilità implicita stimata %", 0))
+                    * max(0.01, __import__("math").log(float(row.get("Quota", 1)))),
+                ),
+                reverse=True,
+            )
+
+        selected = []
+        combined_odds = 1.0
+        probability = 1.0
+        for leg in match_choices[:max_legs]:
+            selected.append(leg)
+            combined_odds *= float(leg["Quota"])
+            probability *= float(leg["Probabilità implicita stimata %"]) / 100.0
+            if combined_odds >= target_odds:
+                gross = round(stake * combined_odds, 2)
+                options.append({
+                    "Bookmaker": book, "Selezioni": list(selected), "Numero eventi": len(selected),
+                    "Quota complessiva": round(combined_odds, 2), "Puntata": round(stake, 2),
+                    "Vincita lorda potenziale": gross, "Profitto netto potenziale": round(gross - stake, 2),
+                    "Probabilità indicativa %": round(probability * 100.0, 3),
+                    "_excess": combined_odds - target_odds,
+                })
+                break
+
     if not options:
         return None
     if risk_mode == "Ambiziosa":

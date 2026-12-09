@@ -3294,7 +3294,60 @@ standings_rows: List[Dict[str, Any]] = []
 standings_season: str = cur_lbl_init
 standings_source: str = "Non disponibile"
 
+def _wp_set_section(section_name: str) -> None:
+    st.session_state["sb_stat_section"] = section_name
+
+def _wp_nav_change(widget_key: str) -> None:
+    chosen = st.session_state.get(widget_key)
+    if chosen:
+        st.session_state["sb_stat_section"] = chosen
+        for other_key in ("wp_nav_classifica", "wp_nav_campionati", "wp_nav_pronostici", "wp_nav_extra"):
+            if other_key != widget_key:
+                st.session_state[other_key] = None
+
+if "sb_stat_section" not in st.session_state:
+    st.session_state["sb_stat_section"] = "Classifica Aggiornata"
+
 with st.sidebar:
+    st.title("⚽ WINPULSE")
+    st.caption("Navigazione")
+    current_section = st.session_state.get("sb_stat_section", "Classifica Aggiornata")
+    section_groups = [
+        ("🏆 Classifiche", "wp_nav_classifica", [("Classifica Aggiornata", "Classifica Aggiornata")]),
+        ("⚽ Campionati", "wp_nav_campionati", [
+            ("Prossime Partite", "Partite in programma"),
+            ("Statistiche Squadre Casa/Trasferta", "Statistiche squadre"),
+            ("Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri", "Statistiche giocatori"),
+            ("Analisi Giocatori della Partita: Tiri & Cartellini", "Analisi giocatori"),
+        ]),
+        ("🤖 Pronostici IA", "wp_nav_pronostici", [
+            ("Generatore Pronostici IA", "Generatore IA"),
+            ("Generatore Scommessa", "Schedina manuale"),
+        ]),
+        ("📚 Altre sezioni", "wp_nav_extra", [
+            ("WINPULSE · Archivio Giocatori & Mercati", "Archivio giocatori"),
+            ("WINPULSE · Fonti dati gratuite", "Fonti dati"),
+        ]),
+    ]
+    for group_title, widget_key, group_items in section_groups:
+        values = [item[0] for item in group_items]
+        labels = {item[0]: item[1] for item in group_items}
+        with st.expander(group_title + "  ＋", expanded=current_section in values):
+            st.radio(
+                "Apri sezione", options=values,
+                index=values.index(current_section) if current_section in values else None,
+                format_func=lambda value, mapping=labels: mapping[value],
+                key=widget_key, label_visibility="collapsed",
+                on_change=_wp_nav_change, args=(widget_key,),
+            )
+            if widget_key == "wp_nav_campionati":
+                st.selectbox(
+                    "Seleziona campionato / coppa",
+                    options=[x[0] for x in COMPETITIONS],
+                    index=None, placeholder="Scegli una competizione…", key="sb_comp",
+                )
+    sel_comp = st.session_state.get("sb_comp")
+    st.divider()
     st.title("⚙️ Stato Servizi")
     st.caption(f"Stagione attiva: **{cur_lbl_init}** (dal {cur_start_init})")
     st.caption("Le chiavi API sono lette solo dai Secrets.")
@@ -3438,41 +3491,15 @@ st.markdown(
     unsafe_allow_html=True,
 )
 
-# Navigazione sempre disponibile: i moduli restano visibili anche se l'utente
-# non ha ancora scelto partita o mercato. In quel caso si usa un contesto
-# provvisorio interno, senza preselezionare i menu visibili.
+# La navigazione principale è nel menu laterale sinistro.
 st.markdown("### 🏟️ WINPULSE · Centro sportivo")
-st.caption("Scegli una sezione: i pulsanti restano sempre disponibili e aprono il relativo modulo.")
-if "sb_stat_section" not in st.session_state:
-    st.session_state["sb_stat_section"] = "Classifica Aggiornata"
+st.caption("Apri una categoria dal menu a sinistra e seleziona il campionato da analizzare.")
 
-def _wp_set_section(section_name: str) -> None:
-    st.session_state["sb_stat_section"] = section_name
-
-st.markdown('<div class="wp-home-nav">', unsafe_allow_html=True)
-nav_cols = st.columns(4)
-nav_targets = [
-    ("🏠 HOME", "Classifica Aggiornata"),
-    ("⚽ PARTITE", "Prossime Partite"),
-    ("📊 STATISTICHE", "Statistiche Squadre Casa/Trasferta"),
-    ("🧾 SCHEDINA", "Generatore Scommessa"),
-]
-for nav_col, (nav_label, nav_target) in zip(nav_cols, nav_targets):
-    with nav_col:
-        st.button(
-            nav_label, key="wp_nav_" + nav_target, use_container_width=True,
-            on_click=_wp_set_section, args=(nav_target,),
-        )
-st.markdown('</div>', unsafe_allow_html=True)
-
-st.markdown('<div class="qr-box"><div class="qr-box-title">🎛️ Campionato, Partita & Menù Evento Voce per Voce</div>', unsafe_allow_html=True)
-c1, c2, c3 = st.columns([1.2, 2.0, 2.4])
-with c1:
-    sel_comp = st.selectbox("Campionato / Coppa Europea", options=[x[0] for x in COMPETITIONS], index=None, placeholder="Seleziona un campionato…", key="sb_comp")
+st.markdown('<div class="qr-box"><div class="qr-box-title">🎛️ Partita & Mercato</div>', unsafe_allow_html=True)
+c1, c2 = st.columns([2.0, 2.4])
 
 if not sel_comp:
-    st.info("Seleziona un campionato per caricare partite, quote e statistiche. I tasti Home, Partite, Statistiche e Schedina restano disponibili qui sopra.")
-    st.caption(f"Sezione selezionata: {st.session_state.get('sb_stat_section', 'Classifica Aggiornata')}. Dopo aver scelto il campionato si aprirà il relativo modulo.")
+    st.info("Apri «Classifiche» o «Campionati» nel menu a sinistra e seleziona una competizione.")
     st.stop()
 
 sync_tick_val = int(st.session_state.get("qr_sync_tick", 0))
@@ -3592,10 +3619,10 @@ m_map = {
     if get_side_info(m, "home")[0] or get_side_info(m, "away")[0]
 }
 
-with c2:
+with c1:
     chosen_key = st.selectbox("Partita in programma", options=list(m_map.keys()), index=None, placeholder="Seleziona una partita…", key="sb_match")
 
-with c3:
+with c2:
     selected_menu_item = st.selectbox("Mercato da analizzare", options=ALL_MENU_ITEMS, index=None, placeholder="Seleziona un mercato…", format_func=market_menu_label, key="sb_menu_item")
 
 st.markdown("</div>", unsafe_allow_html=True)
@@ -3884,32 +3911,7 @@ if deep_ai_clicked:
     st.markdown(ai_detail)
 st.markdown("</div>", unsafe_allow_html=True)
 
-# ==============================================================================
-# MENÙ A TENDINA PER SCEGLIERE UNA SEZIONE STATISTICA SEPARATA ALLA VOLTA
-# ==============================================================================
-st.markdown('<div class="qr-box"><div class="qr-box-title">📊 Centro Analisi · Navigazione rapida</div><div style="color:#52677f;font-size:.88rem;margin-bottom:.6rem">Tocca un modulo per aprirlo. La navigazione resta disponibile anche dopo aver scelto il campionato.</div>', unsafe_allow_html=True)
-module_cols = st.columns(4)
-module_labels = {
-    "Classifica Aggiornata": "🏆 Classifica",
-    "Prossime Partite": "⚽ Prossime partite",
-    "Statistiche Squadre Casa/Trasferta": "📊 Statistiche squadre",
-    "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri": "👥 Giocatori",
-    "Analisi Giocatori della Partita: Tiri & Cartellini": "🎯 Analisi giocatori",
-    "Generatore Pronostici IA": "🤖 Pronostici IA",
-    "Generatore Scommessa": "🧾 Schedina",
-    "WINPULSE · Archivio Giocatori & Mercati": "📈 Archivio giocatori",
-    "WINPULSE · Fonti dati gratuite": "🌐 Fonti gratuite",
-}
-for module_index, module_name in enumerate(STAT_SECTIONS):
-    with module_cols[module_index % 4]:
-        st.button(
-            module_labels.get(module_name, module_name),
-            key=f"wp_module_{module_index}",
-            use_container_width=True,
-            type="primary" if st.session_state.get("sb_stat_section") == module_name else "secondary",
-            on_click=_wp_set_section,
-            args=(module_name,),
-        )
+# La sezione attiva viene impostata dal menu laterale a categorie espandibili.
 selected_section = st.session_state.get("sb_stat_section", "Classifica Aggiornata")
 st.markdown(
     f'<div class="qr-status-pill">● DATI · Ultimo aggiornamento: {st.session_state["qr_last_update_ts"]} · Sync #{st.session_state["qr_update_step_count"]} · Fonte classifica: {standings_source}</div>',
@@ -4292,6 +4294,60 @@ elif selected_section == "Prossime Partite":
         )
     if upcoming_rows:
         st.dataframe(pd.DataFrame(upcoming_rows), width="stretch", hide_index=True)
+        st.markdown(f"### 🔎 Scheda partita selezionata · {hn} vs {an}")
+        st.caption("Seleziona la partita nel menu «Partita in programma» qui sopra: qui trovi classifica, rendimento delle squadre e dati dei giocatori.")
+        tab_rank, tab_teams, tab_players = st.tabs(["🏆 Classifica", "📊 Statistiche squadre", "👥 Giocatori"])
+        with tab_rank:
+            if safe_standings:
+                st.dataframe(format_standings_display_df(safe_standings, hn, an), width="stretch", hide_index=True)
+                if h_stand or a_stand:
+                    st.dataframe(pd.DataFrame([
+                        {"Voce": "Posizione", hn: h_stand.get("Pos", "N/D"), an: a_stand.get("Pos", "N/D")},
+                        {"Voce": "Punti", hn: h_stand.get("Pt", "N/D"), an: a_stand.get("Pt", "N/D")},
+                        {"Voce": "Partite giocate", hn: h_stand.get("PG", "N/D"), an: a_stand.get("PG", "N/D")},
+                        {"Voce": "Gol fatti", hn: h_stand.get("GF", "N/D"), an: a_stand.get("GF", "N/D")},
+                        {"Voce": "Gol subiti", hn: h_stand.get("GS", "N/D"), an: a_stand.get("GS", "N/D")},
+                        {"Voce": "Forma", hn: h_stand.get("Forma", "N/D"), an: a_stand.get("Forma", "N/D")},
+                    ]), width="stretch", hide_index=True)
+            else:
+                st.info("Classifica non disponibile per questa competizione.")
+        with tab_teams:
+            team_detail_rows = []
+            for team_name, venue in ((hn, h_venue), (an, a_venue)):
+                team_detail_rows.append({
+                    "Squadra": team_name,
+                    "PG casa": venue.get("Casa_PG", "N/D"),
+                    "V-P-S casa": f"{venue.get('Casa_V', 0)}-{venue.get('Casa_P', 0)}-{venue.get('Casa_S', 0)}",
+                    "Media gol casa": venue.get("Casa_MediaGF", "N/D"),
+                    "Media gol subiti casa": venue.get("Casa_MediaGS", "N/D"),
+                    "PG trasferta": venue.get("Trasf_PG", "N/D"),
+                    "V-P-S trasferta": f"{venue.get('Trasf_V', 0)}-{venue.get('Trasf_P', 0)}-{venue.get('Trasf_S', 0)}",
+                    "Media gol trasferta": venue.get("Trasf_MediaGF", "N/D"),
+                    "Media gol subiti trasferta": venue.get("Trasf_MediaGS", "N/D"),
+                })
+            st.dataframe(pd.DataFrame(team_detail_rows), width="stretch", hide_index=True)
+            team_form_a, team_form_b = st.columns(2)
+            with team_form_a:
+                st.markdown(f"**Ultime partite · {hn}**")
+                if h_prev:
+                    st.dataframe(pd.DataFrame(h_prev), width="stretch", hide_index=True)
+                else:
+                    st.caption("Storico non disponibile.")
+            with team_form_b:
+                st.markdown(f"**Ultime partite · {an}**")
+                if a_prev:
+                    st.dataframe(pd.DataFrame(a_prev), width="stretch", hide_index=True)
+                else:
+                    st.caption("Storico non disponibile.")
+        with tab_players:
+            for team_name, players in ((hn, h_squad), (an, a_squad)):
+                st.markdown(f"**{team_name}**")
+                if players:
+                    player_view = pd.DataFrame(players)
+                    preferred = [col for col in ["Giocatore", "Ruolo", "PG", "Minuti", "Tiri Porta", "Gol", "Assist", "Gialli", "Rossi"] if col in player_view.columns]
+                    st.dataframe(player_view[preferred] if preferred else player_view, width="stretch", hide_index=True)
+                else:
+                    st.info(f"Statistiche giocatori non restituite per {team_name}.")
     else:
         st.info("Nessuna prossima partita disponibile al momento.")
 
@@ -4387,7 +4443,6 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
             def per_appearance(value):
                 return round(to_num(value) / appearances, 2) if appearances > 0 and value is not None else None
             row["Minuti medi/partita"] = per_appearance(row.get("Minuti"))
-            row["Media tiri totali/partita"] = per_appearance(row.get("Tiri Tot."))
             row["Media tiri in porta/partita"] = per_appearance(row.get("Tiri Porta"))
             row["Media gol/partita"] = per_appearance(row.get("Gol"))
             row["Media assist/partita"] = per_appearance(row.get("Assist"))
@@ -4397,12 +4452,10 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
     total_players = len(all_player_rows)
     total_appearances = sum(int(to_num(row.get("PG"))) for row in all_player_rows)
     total_goals = sum(int(to_num(row.get("Gol"))) for row in all_player_rows)
-    total_shots = sum(int(to_num(row.get("Tiri Tot."))) for row in all_player_rows)
-    k1, k2, k3, k4 = st.columns(4)
+    k1, k2, k3 = st.columns(3)
     k1.metric("Giocatori rilevati", total_players)
     k2.metric("Presenze sommate", total_appearances)
     k3.metric("Gol", total_goals)
-    k4.metric("Tiri totali", total_shots)
 
     if not all_player_rows:
         st.warning("Nessun dato individuale restituito per le due squadre. Verifica ID squadra, stagione e copertura API nella Diagnostica.")
@@ -4416,7 +4469,7 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
             and (team_filter == "Tutte" or row.get("Squadra") == team_filter)
         ]
         p_cols = ["Giocatore", "Squadra", "Ruolo", "PG", "Ammonizioni", "Minuti",
-                  "Minuti medi/partita", "Media tiri totali/partita", "Media tiri in porta/partita",
+                  "Minuti medi/partita", "Media tiri in porta/partita",
                   "Gol", "Media gol/partita", "Assist", "Media assist/partita",
                   "Rossi", "Falli Fatti", "Falli Subiti", "Contrasti", "Passaggi", "Gol Subiti GK", "Parate"]
         visible_cols = [col for col in p_cols if any(col in row for row in filtered_players)]
@@ -4448,9 +4501,9 @@ elif selected_section == "Generatore Pronostici IA":
     with g2:
         ai_target_type = st.selectbox("L'obiettivo indica", ["Profitto netto", "Vincita lorda"], key="qr_ai_target_type")
         ai_risk_mode = st.selectbox("Profilo di ricerca", ["Prudente", "Bilanciata", "Ambiziosa"], index=1, key="qr_ai_risk_mode")
-    ai_max_legs = st.select_slider("Numero massimo di eventi", options=[2, 3, 4], value=4, key="qr_ai_max_legs")
+    ai_max_legs = st.slider("Numero massimo di eventi", min_value=1, max_value=30, value=6, step=1, key="qr_ai_max_legs")
     st.caption("Prudente privilegia probabilità più alte; Bilanciata cerca un compromesso; Ambiziosa accetta quote più elevate. Nessuna modalità rende sicura una schedina.")
-    st.info("La ricerca copre le competizioni per cui è configurato un codice quote The Odds API. La ricerca usa 1X2, Totali Over/Under e handicap quando disponibili; i mercati aggiuntivi vengono richiesti solo per la partita selezionata.")
+    st.info("La ricerca copre le competizioni per cui sono disponibili quote reali. Puoi impostare fino a 30 eventi; il generatore non inventa partite o quote.")
     if st.button("🔎 Analizza campionati e genera proposta", key="qr_ai_generate", use_container_width=True):
         all_ai_candidates = []
         checked_competitions = []
@@ -4599,7 +4652,9 @@ elif selected_section == "Generatore Scommessa":
             st.caption(f"Probabilità implicita indicativa: {selected_candidate['Probabilità implicita stimata %']:.2f}% · Quota: {selected_candidate['Quota']:.2f}")
             if st.button("➕ Aggiungi alla schedina", key="qr_manual_add", use_container_width=True):
                 current_legs = list(st.session_state.get("qr_manual_legs", []))
-                if any(row.get("ID partita") == chosen_match_id for row in current_legs):
+                if len(current_legs) >= 30:
+                    st.warning("La schedina può contenere al massimo 30 eventi.")
+                elif any(row.get("ID partita") == chosen_match_id for row in current_legs):
                     st.warning("Hai già inserito una selezione per questa partita. Rimuovila prima di cambiarla.")
                 elif current_legs and any(row.get("Bookmaker") != chosen_book for row in current_legs):
                     st.warning("Tutte le quote della schedina devono provenire dallo stesso bookmaker.")
@@ -4643,7 +4698,7 @@ elif selected_section == "Generatore Scommessa":
                 st.text_area("Riepilogo della schedina", value=copy_text, height=130, key="qr_manual_copy")
                 st.warning("La vincita è soltanto potenziale. La probabilità indicativa moltiplica le probabilità implicite normalizzate dei singoli eventi e non considera tutte le dipendenze tra esiti. Nessuna combinazione garantisce una vincita.")
         else:
-            st.info("La schedina è vuota: scegli una partita, seleziona l'esito e premi «Aggiungi alla schedina». Puoi aggiungere tutti gli eventi disponibili, uno per partita.")
+            st.info("La schedina è vuota: scegli una partita, seleziona l'esito e premi «Aggiungi alla schedina». Puoi aggiungere fino a 30 eventi, uno per partita.")
 
 elif selected_section == "Analisi Giocatori della Partita: Tiri & Cartellini":
     st.subheader(f"🎯 Giocatori da osservare — {hn} vs {an}")
