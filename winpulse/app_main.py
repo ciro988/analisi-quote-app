@@ -9,6 +9,7 @@ from .player_data import summarize_player_history, player_market_frame
 from .ticket import calculate_ticket
 from .team_data import team_match_frame, summarize_team_matches, split_team_matches
 from .archive import evaluate_ticket
+from advanced_prediction_engine import estimate_match_intelligence
 from elevenfooty_helpers import latest_release, get_player_match_history, get_player_market_rows, get_team_market_rows, DatasetError
 
 st.set_page_config(page_title="WINPULSE · Football Intelligence",page_icon="⚽",layout="wide",initial_sidebar_state="expanded")
@@ -305,18 +306,93 @@ elif section in ("👤 Statistiche giocatori","🧠 Analisi giocatori"):
         st.error(f"Statistiche giocatori non disponibili: {exc}")
         st.info("Non vengono sostituiti con rose o statistiche inventate. Riprova quando la fonte pubblica una release accessibile.")
 elif section=="🎯 Pronostici IA":
-    st.markdown("### Motore statistico WINPULSE")
-    if table.empty: st.warning("Pronostici sospesi: classifica non disponibile.")
+    st.markdown("### Motore statistico WINPULSE · analisi incrociata")
+    st.caption("Il motore incrocia rendimento casa/trasferta, medie stagionali e forma recente ponderata. Usa esclusivamente risultati conclusi presenti nella fonte selezionata.")
+    if table.empty:
+        st.warning("Pronostici sospesi: classifica non disponibile.")
     else:
-        names=table["Squadra"].tolist(); home=st.selectbox("Squadra casa",names,key="model_home"); away=st.selectbox("Squadra trasferta",[x for x in names if x!=home],key="model_away")
-        if st.button("Calcola analisi",type="primary"):
-            model=estimate(home,away,table,rframe)
-            if not model["available"]: st.warning(model["reason"])
+        names=table["Squadra"].tolist()
+        c_home,c_away=st.columns(2)
+        home=c_home.selectbox("Squadra casa",names,key="model_home")
+        away=c_away.selectbox("Squadra trasferta",[x for x in names if x!=home],key="model_away")
+        if st.button("Analizza partita",type="primary",use_container_width=True):
+            standings_lookup={str(row["Squadra"]):row.to_dict() for _,row in table.iterrows()}
+            played=[]
+            for row in rframe.to_dict("records"):
+                if pd.isna(row.get("ft_home")) or pd.isna(row.get("ft_away")):
+                    continue
+                played.append({
+                    "date":row.get("date"),
+                    "home":row.get("home"),
+                    "away":row.get("away"),
+                    "home_goals":row.get("ft_home"),
+                    "away_goals":row.get("ft_away"),
+                })
+            analysis=estimate_match_intelligence(
+                home,away,standings_lookup.get(home,{}),standings_lookup.get(away,{}),played
+            )
+            st.session_state["wp_match_intelligence"]={
+                "home":home,"away":away,"analysis":analysis
+            }
+        saved=st.session_state.get("wp_match_intelligence")
+        if saved and saved.get("home")==home and saved.get("away")==away:
+            analysis=saved["analysis"]
+            hp=analysis.get("home_profile",{})
+            ap=analysis.get("away_profile",{})
+            st.markdown(f"#### {home} — {away}")
+            p1,p2=st.columns(2)
+            with p1:
+                st.markdown(f"**{home} · rendimento in casa**")
+                st.metric("Partite casa nel campione",hp.get("recent_count",0))
+                st.metric("Media gol fatti (campione)", "N/D" if hp.get("recent_gf") is None else round(hp["recent_gf"],2))
+                st.metric("Media gol subiti (campione)", "N/D" if hp.get("recent_ga") is None else round(hp["recent_ga"],2))
+            with p2:
+                st.markdown(f"**{away} · rendimento in trasferta**")
+                st.metric("Partite trasferta nel campione",ap.get("recent_count",0))
+                st.metric("Media gol fatti (campione)", "N/D" if ap.get("recent_gf") is None else round(ap["recent_gf"],2))
+                st.metric("Media gol subiti (campione)", "N/D" if ap.get("recent_ga") is None else round(ap["recent_ga"],2))
+            if not analysis.get("available"):
+                st.warning(analysis.get("reason","Dati insufficienti per elaborare una stima."))
+                st.info("Le percentuali vengono mostrate soltanto quando sono disponibili almeno 5 partite concluse in casa per la squadra ospitante e 5 in trasferta per quella ospite.")
             else:
-                st.info(model["method"])
-                x,y=st.columns(2); x.metric("Gol attesi casa (stima)",model["home_lambda"]); y.metric("Gol attesi trasferta (stima)",model["away_lambda"])
-                st.dataframe(pd.DataFrame([{"Mercato":k,"Probabilità modello %":v,"Quota equa teorica":round(100/v,2) if v else None} for k,v in model["markets"].items()]),use_container_width=True,hide_index=True)
-                st.caption(f"Campione: {home} {model['sample']['home']} gare · {away} {model['sample']['away']} gare. Stima Poisson indicativa, non calibrata e non garanzia di esito.")
+                st.success(f"Stima elaborata · affidabilità del campione: {analysis['reliability']} · {analysis['sample_matches']} gare per ciascun profilo.")
+                g1,g2,g3=st.columns(3)
+                g1.metric("Gol attesi casa",analysis["lambda_home"])
+                g2.metric("Gol attesi trasferta",analysis["lambda_away"])
+                g3.metric("Totale gol attesi",analysis["expected_goals"])
+                st.markdown("##### Probabilità dei mercati · modello WINPULSE")
+                market_frame=pd.DataFrame([
+                    {"Mercato":market,"Probabilità modello %":probability,
+                     "Quota equa teorica":round(100/probability,2) if probability>0 else None}
+                    for market,probability in analysis["markets"].items()
+                ])
+                st.dataframe(market_frame,use_container_width=True,hide_index=True)
+                st.markdown("##### Confronto con una quota bookmaker")
+                st.caption("Inserisci manualmente una quota reale che stai visualizzando. Non vengono interrogati bookmaker né inventate quote.")
+                market_choice=st.selectbox("Mercato da confrontare",list(analysis["markets"]),key="wp_value_market")
+                odds_text=st.text_input("Quota effettivamente offerta",placeholder="Es. 1,85",key="wp_value_odds")
+                if odds_text.strip():
+                    try:
+                        offered=float(odds_text.replace(",","."))
+                        if offered<=1 or offered>1000:
+                            raise ValueError
+                        model_probability=float(analysis["markets"][market_choice])/100
+                        implied=1/offered
+                        expected=(model_probability*offered-1)*100
+                        v1,v2,v3=st.columns(3)
+                        v1.metric("Quota equa modello",round(1/model_probability,2) if model_probability>0 else "N/D")
+                        v2.metric("Probabilità implicita quota",f"{implied*100:.1f}%")
+                        v3.metric("Valore atteso teorico",f"{expected:+.1f}%")
+                        st.caption("Il valore atteso è un confronto matematico fra probabilità del modello e quota inserita, non una garanzia. Non corregge il margine del bookmaker perché viene inserita una sola quota.")
+                    except ValueError:
+                        st.error("Inserisci una quota numerica valida, maggiore di 1 e non superiore a 1000.")
+                st.markdown("##### Controlli e dati non disponibili")
+                for limitation in analysis.get("limitations",[]):
+                    st.write(f"• {limitation}")
+                st.warning("Infortuni, squalifiche e formazioni ufficiali non vengono inventati: se non sono presenti in una fonte verificabile, restano esclusi dal calcolo.")
+                st.caption(f"Metodo: {analysis['method']} Campione verificato: {home} {hp['recent_count']} gare in casa · {away} {ap['recent_count']} gare in trasferta.")
+        else:
+            st.info("Seleziona le due squadre e premi «Analizza partita» per calcolare il confronto.")
 elif section=="🧾 Schedina manuale":
     st.markdown("### Costruisci la tua schedina multipla")
     st.caption("Seleziona almeno due partite e inserisci le quote effettivamente offerte dal bookmaker. WINPULSE non inventa né simula quote.")
