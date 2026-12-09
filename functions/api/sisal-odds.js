@@ -30,15 +30,14 @@ export async function onRequestGet({ request, env }) {
     const catalog = await catalogResponse.json().catch(() => ({}));
     if (!catalogResponse.ok) return json({ error: catalog.error || "Impossibile leggere l'elenco bookmaker." }, catalogResponse.status);
     const books = Array.isArray(catalog.bookmakers) ? catalog.bookmakers : [];
-    const sisal = books.find(b => /sisal/i.test(String(b.key || "") + " " + String(b.name || "")));
-    if (!sisal) return json({ error: "Sisal non risulta nell'elenco dei bookmaker attivi del feed. Nessuna quota è stata simulata." }, 424);
+    const playable = books.filter(b => b.playable_it === true && !b.is_exchange);
+    if (!playable.length) return json({ error: "Nessun bookmaker ADM attivo disponibile nel feed." }, 424);
 
     const query = new URLSearchParams({
       sport: "calcio",
-      bookmakers: sisal.key,
       state: "prematch",
       limit: "5000",
-      content: "all",
+      content: "match",
       playable_it: "true"
     });
     const league = url.searchParams.get("league");
@@ -47,10 +46,18 @@ export async function onRequestGet({ request, env }) {
     const oddsResponse = await fetch(API + "/odds?" + query.toString(), { headers: auth });
     const payload = await oddsResponse.json().catch(() => ({}));
     if (!oddsResponse.ok) return json({ error: payload.error || "Il fornitore non ha restituito le quote." }, oddsResponse.status);
+    const odds = Array.isArray(payload.odds) ? payload.odds : [];
+    const bookmakerKeys = new Set(playable.map(b => b.key));
+    const filteredOdds = odds.map(row => ({
+      ...row,
+      bookmakers: (row.bookmakers || []).filter(book => bookmakerKeys.has(book.key))
+    })).filter(row => row.bookmakers.length);
     return json({
       ...payload,
+      odds: filteredOdds,
       provider: "odss-api",
-      bookmaker: sisal.key,
+      bookmakerCount: playable.length,
+      bookmakers: playable.map(b => ({ key: b.key, name: b.name || b.title, country: b.country, playable_it: true })),
       quotaRemaining: oddsResponse.headers.get("X-Quota-Remaining"),
       quotaLimit: oddsResponse.headers.get("X-Quota-Limit"),
       mock: false
