@@ -188,11 +188,11 @@ def get_player_market_rows(competition: str, release: dict[str, Any], lookback: 
             minutes = [float(r["minutes_played"] or 0) for r in history]
             avg_minutes = sum(minutes) / len(minutes)
             for label, field in metrics.items():
-                values = [float(r[field]) for r in history if r[field] is not None]
+                values = [float(r[field]) for r in history if r.get(field) is not None]
                 if len(values) < 5:
                     continue
                 avg = sum(values) / len(values)
-                thresholds = sorted({0.5, 1.5, 2.5, 3.5} if label in ("Tiri totali", "Tiri in porta") else ({0.5, 1.5} if label in ("Gol", "Assist") else {0.5})
+                thresholds = sorted({0.5, 1.5, 2.5, 3.5} if label in ("Tiri totali", "Tiri in porta") else ({0.5, 1.5} if label in ("Gol", "Assist") else {0.5}))
                 for line in thresholds:
                     hits = sum(v > line for v in values)
                     n = len(values)
