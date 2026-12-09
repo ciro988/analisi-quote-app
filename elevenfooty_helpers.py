@@ -212,30 +212,44 @@ def get_player_market_rows(competition: str, release: dict[str, Any], lookback: 
 
 
 def get_team_market_rows(competition: str, release: dict[str, Any]) -> list[dict[str, Any]]:
+    """Legge statistiche squadra pubblicate, mantenendo NULL i campi assenti."""
     conn = connect_competition(competition, release)
     try:
         season = _available_season(conn)
-        rows = conn.execute(
-            """SELECT m.match_id,m.local_date,m.home_goals,m.away_goals,
-                      h.name AS home_team,a.name AS away_team,
-                      sh.corners AS home_corners,sa.corners AS away_corners,
-                      sh.layer AS home_layer,sa.layer AS away_layer
-               FROM matches m JOIN seasons s ON s.season_id=m.season_id
-               LEFT JOIN teams h ON h.team_id=m.home_team_id
-               LEFT JOIN teams a ON a.team_id=m.away_team_id
-               LEFT JOIN match_team_statistics sh ON sh.match_id=m.match_id AND sh.team_id=m.home_team_id
-                 AND (sh.layer='report' OR (sh.layer='feed' AND NOT EXISTS
-                   (SELECT 1 FROM match_team_statistics sr WHERE sr.match_id=sh.match_id AND sr.team_id=sh.team_id AND sr.layer='report')))
-               LEFT JOIN match_team_statistics sa ON sa.match_id=m.match_id AND sa.team_id=m.away_team_id
-                 AND (sa.layer='report' OR (sa.layer='feed' AND NOT EXISTS
-                   (SELECT 1 FROM match_team_statistics sr WHERE sr.match_id=sa.match_id AND sr.team_id=sa.team_id AND sr.layer='report')))
-               WHERE s.season=? ORDER BY COALESCE(m.kickoff_utc,m.local_date)""",
-            (season,),
-        ).fetchall()
-        return [dict(r) for r in rows]
+        if season is None:
+            return []
+        available = {str(row["name"]) for row in conn.execute("PRAGMA table_info(match_team_statistics)")}
+        # Whitelist di metriche calcistiche note: vengono selezionate solo se esistono davvero
+        # nella tabella della release. Non vengono creati valori sostitutivi.
+        candidates = (
+            "corners", "shots", "shots_on_target", "shots_off_target",
+            "fouls", "offsides", "yellow_cards", "red_cards",
+            "possession", "passes", "passes_accurate", "tackles",
+            "interceptions", "saves", "clearances", "blocked_shots",
+        )
+        metric_columns = [name for name in candidates if name in available]
+        selections = [
+            "m.match_id", "m.local_date", "m.home_goals", "m.away_goals",
+            "h.name AS home_team", "a.name AS away_team",
+        ]
+        for name in metric_columns:
+            selections.append(f'sh."{name}" AS "home_{name}"')
+            selections.append(f'sa."{name}" AS "away_{name}"')
+        query = f"""SELECT {", ".join(selections)}
+            FROM matches m JOIN seasons s ON s.season_id=m.season_id
+            LEFT JOIN teams h ON h.team_id=m.home_team_id
+            LEFT JOIN teams a ON a.team_id=m.away_team_id
+            LEFT JOIN match_team_statistics sh ON sh.match_id=m.match_id AND sh.team_id=m.home_team_id
+              AND (sh.layer='report' OR (sh.layer='feed' AND NOT EXISTS
+                (SELECT 1 FROM match_team_statistics sr WHERE sr.match_id=sh.match_id AND sr.team_id=sh.team_id AND sr.layer='report')))
+            LEFT JOIN match_team_statistics sa ON sa.match_id=m.match_id AND sa.team_id=m.away_team_id
+              AND (sa.layer='report' OR (sa.layer='feed' AND NOT EXISTS
+                (SELECT 1 FROM match_team_statistics sr WHERE sr.match_id=sa.match_id AND sr.team_id=sa.team_id AND sr.layer='report')))
+            WHERE s.season=? AND m.status IN ('played','awarded')
+            ORDER BY COALESCE(m.kickoff_utc,m.local_date)"""
+        return [dict(row) for row in conn.execute(query, (season,)).fetchall()]
     finally:
         conn.close()
-
 
 def fair_odds(probability_pct: float) -> float | None:
     p = float(probability_pct) / 100
