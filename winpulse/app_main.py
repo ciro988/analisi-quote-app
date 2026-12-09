@@ -247,7 +247,7 @@ elif section in ("👤 Statistiche giocatori","🧠 Analisi giocatori"):
             teams=sorted(players["Squadra"].dropna().astype(str).unique().tolist())
             selected_team=st.selectbox("Seleziona squadra",teams,key="player_team")
             team_players=players[players["Squadra"]==selected_team].copy()
-            st.markdown(f"#### {selected_team} · {len(team_players)} giocatori con almeno una presenza registrata")
+            st.markdown(f"#### {selected_team} · {len(team_players)} giocatori rilevati nelle formazioni")
             st.dataframe(team_players.drop(columns=["ID fonte"],errors="ignore"),use_container_width=True,hide_index=True)
             st.caption("I totali sono aggregati dalle righe partita della fonte. Le celle prive di dato restano vuote.")
 
@@ -265,7 +265,11 @@ elif section in ("👤 Statistiche giocatori","🧠 Analisi giocatori"):
             )
             if selected_player:
                 profile=player_lookup[selected_player]
-                st.markdown(f"##### {profile['Giocatore']} · {selected_team}")
+                role_value=profile.get("Ruolo")
+                shirt_value=profile.get("Numero maglia")
+                role_label=str(role_value) if pd.notna(role_value) else "Ruolo N/D"
+                shirt_label=f" · Maglia {int(shirt_value)}" if pd.notna(shirt_value) else ""
+                st.markdown(f"##### {profile['Giocatore']} · {selected_team} · {role_label}{shirt_label}")
                 metric_fields=[("Presenze","Presenze"),("Minuti","Minuti"),("Gol","Gol"),("Assist","Assist")]
                 profile_cols=st.columns(4)
                 for col,(label,field) in zip(profile_cols,metric_fields):
@@ -280,7 +284,9 @@ elif section in ("👤 Statistiche giocatori","🧠 Analisi giocatori"):
                     if "local_date" in history_frame:
                         history_frame=history_frame.sort_values("local_date",ascending=False,na_position="last").head(10)
                     detail_columns={
-                        "local_date":"Data","minutes_played":"Minuti","goals":"Gol","assists":"Assist",
+                        "local_date":"Data","position_group":"Ruolo","shirt_number":"Maglia",
+                        "started":"Titolare","on_bench":"In panchina","appeared":"Presenza",
+                        "minutes_played":"Minuti","goals":"Gol","assists":"Assist",
                         "shots":"Tiri","shots_on_target":"Tiri in porta","yellow_cards":"Ammonizioni","red_cards":"Espulsioni"
                     }
                     visible=[field for field in detail_columns if field in history_frame.columns]
