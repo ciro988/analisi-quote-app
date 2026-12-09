@@ -114,6 +114,31 @@ def fetch_team_player_stats(team_name: str, api_key: str, season: int) -> tuple[
             })
     if rows:
         return rows, f"BigBallsData · {len(rows)} giocatori con statistiche della stagione {season}/{str(season + 1)[-2:]}."
+
+    # La directory giocatori e le statistiche stagionali sono due coperture distinte.
+    # Non nascondere la rosa reale quando il provider non ha ancora pubblicato i numeri
+    # della stagione richiesta: i campi statistici restano esplicitamente null.
+    roster_rows: list[dict[str, Any]] = []
+    for player in players:
+        if not isinstance(player, dict):
+            continue
+        player_name = str(player.get("name") or "").strip()
+        if not player_name:
+            continue
+        roster_rows.append({
+            "Giocatore": player_name,
+            "Ruolo": player.get("position") or "N/D",
+            "PG": None, "Minuti": None, "Gol": None, "Assist": None,
+            "Tiri Tot.": None, "Tiri Porta": None, "Gialli": None,
+            "Rossi": None, "Falli Fatti": None, "Falli Subiti": None,
+            "Contrasti": None, "Passaggi": None, "Gol Subiti GK": None,
+            "Parate": None, "Voto": None, "Passaggi chiave": None,
+            "Fonte dati": "BigBallsData · rosa",
+            "Stagione dati": None,
+        })
+    if roster_rows:
+        detail = errors[0] if errors else "Statistiche della stagione richiesta non ancora pubblicate."
+        return roster_rows, f"BigBallsData · {len(roster_rows)} nominativi trovati; statistiche non disponibili: {detail}"
     if errors:
         return [], errors[0]
-    return [], f"BigBallsData ha trovato {len(players)} giocatori per {team_name}, ma non ha restituito statistiche per la stagione {season}/{str(season + 1)[-2:]}."
+    return [], f"BigBallsData ha trovato {len(players)} record, ma nessun nominativo utilizzabile per {team_name}."
