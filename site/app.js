@@ -103,7 +103,7 @@ function renderMarketAnalysis(r){
  const box=(name,x)=>'<div class="card"><div class="metric-label">'+name+'</div><div class="metric-value">'+fmt(x.avg)+'</div><div class="metric-foot">Media per gara · campione '+x.n+'</div><div class="metric-foot">Ultime 5: '+fmt(x.recent)+'</div></div>';
  let extra="";
  if(["fulltime","firsthalf","multigol_home","multigol_away"].includes(state.analysisMarket||"fulltime")){
-  const lines=[["0 gol",0,0],["1 gol",1,1],["2–3 gol",2,3],["4+ gol",4,99]];
+  const lines=[["0 gol",0,0],["1 gol",1,1],["Multigol 1–2",1,2],["Multigol 1–3",1,3],["Multigol 2–4",2,4],["2–3 gol",2,3],["4+ gol",4,99]];
   extra='<div class="panel"><h3>Distribuzione dei gol segnati</h3><div class="table-wrap"><table><thead><tr><th>SQUADRA</th>'+lines.map(x=>'<th>'+x[0]+'</th>').join("")+'</tr></thead><tbody><tr><td>'+esc(r.home)+' · in casa</td>'+lines.map(x=>'<td>'+(rangeRate(homeRows,s.home,x[1],x[2])===null?"N/D":rangeRate(homeRows,s.home,x[1],x[2]).toFixed(1)+"%")+'</td>').join("")+'</tr><tr><td>'+esc(r.away)+' · in trasferta</td>'+lines.map(x=>'<td>'+(rangeRate(awayRows,s.away,x[1],x[2])===null?"N/D":rangeRate(awayRows,s.away,x[1],x[2]).toFixed(1)+"%")+'</td>').join("")+'</tr></tbody></table></div><p class="small-note">Percentuali calcolate solo sulle gare con il dato effettivamente pubblicato.</p></div>';
  }
  return '<div class="section-head"><div><h2>'+s.label+'</h2><p>Medie storiche della squadra di casa nelle gare casalinghe e della squadra ospite in trasferta.</p></div></div><div class="grid">'+box(esc(r.home)+' · CASA',hs)+box(esc(r.away)+' · TRASFERTA',as)+'</div>'+extra;
