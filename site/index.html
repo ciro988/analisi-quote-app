@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#071827">
+  <title>WINPULSE — Football Intelligence</title>
+  <meta name="description" content="Analisi calcistica basata su dati pubblici verificabili.">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar" id="sidebar">
+      <a class="brand" href="#" data-page="home"><span class="brand-ball">⚽</span><span>WINPULSE<small>FOOTBALL INTELLIGENCE</small></span></a>
+      <div class="side-label">MENU PRINCIPALE</div>
+      <nav id="navigation">
+        <button class="nav-item active" data-page="home">⌂ <span>Panoramica</span></button>
+        <button class="nav-item" data-page="leagues">🏆 <span>Campionati</span></button>
+        <button class="nav-item" data-page="standings">📊 <span>Classifiche</span></button>
+        <button class="nav-item" data-page="teams">🛡 <span>Statistiche squadre</span></button>
+        <button class="nav-item" data-page="players">👤 <span>Statistiche giocatori</span></button>
+        <button class="nav-item" data-page="analysis">🧠 <span>Analisi partita</span></button>
+        <button class="nav-item" data-page="builder">🎟 <span>Schedina</span></button>
+        <button class="nav-item" data-page="archive">🗃 <span>Archivio</span></button>
+      </nav>
+      <div class="side-bottom"><span class="live-dot"></span> Fonti pubbliche<br><small>Open Matchday · 11footy</small><p>Le statistiche mancanti sono indicate come N/D. Nessuna previsione garantisce un risultato.</p></div>
+    </aside>
+    <main class="main">
+      <header class="topbar"><button class="mobile-menu" id="mobileMenu" aria-label="Apri menu">☰</button><div class="crumb" id="crumb">PANORAMICA</div><div class="top-actions"><span class="status"><i></i> SISTEMA DATI</span><button class="refresh" id="refresh">↻ Aggiorna</button></div></header>
+      <section class="hero"><div><div class="eyebrow">FOOTBALL DATA & MATCH INTELLIGENCE</div><h1>Leggi la partita.<br><em>Prima che inizi.</em></h1><p>Dati verificabili, modelli statistici e mercati analizzati senza inventare informazioni.</p></div><div class="hero-mark">⚽<small>WP / 01</small></div></section>
+      <section class="toolbar"><div><label for="competition">COMPETIZIONE</label><select id="competition"></select></div><div><label for="matchSelect">PARTITA SELEZIONATA</label><select id="matchSelect"><option value="">Seleziona una partita</option></select></div><div class="updated" id="updated">Caricamento fonti…</div></section>
+      <div id="notice" class="notice" role="status">Connessione alle fonti pubbliche…</div>
+      <section id="content" class="content" aria-live="polite"></section>
+      <footer>WINPULSE · Analisi statistiche indicative · Fonti e copertura dichiarate · Nessuna previsione garantisce vincite.</footer>
+    </main>
+  </div>
+  <script src="./app.js" defer></script>
+</body>
+</html>
