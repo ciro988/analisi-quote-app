@@ -4,6 +4,7 @@ from free_football_sources import (
     COMPETITIONS,
     normalize_csv_text,
     source_file_url,
+    OpenMatchdayError,
 )
 
 
@@ -29,7 +30,7 @@ class FreeFootballSourcesTests(unittest.TestCase):
     def test_source_url_is_scoped_to_known_competitions_and_file_types(self):
         url = source_file_url("Serie A", "results")
         self.assertIn("ITA_1_serie-a/results_2627.csv", url)
-        with self.assertRaises(ValueError):
+        with self.assertRaises(OpenMatchdayError):
             source_file_url("Serie B", "results")
         with self.assertRaises(ValueError):
             source_file_url("Serie A", "live")
