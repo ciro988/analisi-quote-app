@@ -1,0 +1,68 @@
+"""Normalizzazione dei dati individuali verificati dal dataset 11footy."""
+from __future__ import annotations
+
+from typing import Any
+import pandas as pd
+
+METRICS = {
+    "Gol": "goals",
+    "Assist": "assists",
+    "Tiri": "shots",
+    "Tiri in porta": "shots_on_target",
+    "Minuti": "minutes_played",
+    "Ammonizioni": "yellow_cards",
+    "Espulsioni": "red_cards",
+}
+
+
+def summarize_player_history(rows: list[dict[str, Any]]) -> pd.DataFrame:
+    """Aggrega le presenze individuali della stagione senza trasformare null in zero."""
+    columns = ["Giocatore", "Squadra", "Presenze", "Minuti", "Gol", "Assist",
+               "Tiri", "Tiri in porta", "Ammonizioni", "Espulsioni"]
+    if not rows:
+        return pd.DataFrame(columns=columns)
+    frame = pd.DataFrame(rows).copy()
+    if not {"player_id", "player", "team"}.issubset(frame.columns):
+        return pd.DataFrame(columns=columns)
+    frame = frame[frame["player"].notna() & frame["team"].notna()].copy()
+    if frame.empty:
+        return pd.DataFrame(columns=columns)
+    frame["player"] = frame["player"].astype(str).str.strip()
+    frame["team"] = frame["team"].astype(str).str.strip()
+    frame = frame[(frame["player"] != "") & (frame["team"] != "")]
+    output = []
+    for _, group in frame.groupby(["player_id", "player", "team"], dropna=False):
+        item: dict[str, Any] = {
+            "Giocatore": str(group.iloc[0]["player"]),
+            "Squadra": str(group.iloc[0]["team"]),
+            "Presenze": int(len(group)),
+        }
+        for label, field in METRICS.items():
+            if field not in group.columns:
+                continue
+            values = pd.to_numeric(group[field], errors="coerce").dropna()
+            # Se il provider non ha pubblicato il dato, resta N/D e non diventa zero.
+            item[label] = round(float(values.sum()), 1) if not values.empty else None
+        output.append(item)
+    result = pd.DataFrame(output)
+    for col in columns:
+        if col not in result.columns:
+            result[col] = None
+    return result[columns].sort_values(
+        ["Gol", "Assist", "Minuti", "Giocatore"],
+        ascending=[False, False, False, True],
+        na_position="last",
+    ).reset_index(drop=True)
+
+
+def player_market_frame(rows: list[dict[str, Any]]) -> pd.DataFrame:
+    """Restituisce esclusivamente stime empiriche già calcolate su almeno 5 gare."""
+    columns = ["Giocatore", "Squadra", "Mercato", "Linea", "Media ultime partite",
+               "Superata", "Campione", "Probabilità empirica %", "Minuti medi"]
+    if not rows:
+        return pd.DataFrame(columns=columns)
+    frame = pd.DataFrame(rows)
+    available = [column for column in columns if column in frame.columns]
+    if not available:
+        return pd.DataFrame(columns=columns)
+    return frame[available].copy()
