@@ -221,10 +221,12 @@ try:
                     if available_groups:
                         selected_market_group=st.selectbox("Sezione statistica",available_groups,key="match_market_group")
                         group_info=market_groups[selected_market_group]
-                        x1,x2,x3=st.columns(3)
+                        x1,x2,x3,x4=st.columns(4)
                         x1.metric(f"{home_name} · media a favore",group_info["home_for_avg"])
-                        x2.metric(f"{away_name} · media a favore",group_info["away_for_avg"])
-                        x3.metric("Totale atteso",group_info["expected_total"])
+                        x2.metric(f"{home_name} · attesa",group_info["expected_home"])
+                        x3.metric(f"{away_name} · media a favore",group_info["away_for_avg"])
+                        x4.metric(f"{away_name} · attesa",group_info["expected_away"])
+                        st.caption(f"Totale partita atteso: {group_info['expected_total']:.2f} · medie concesse: {home_name} {group_info['home_conceded_avg']:.2f}, {away_name} {group_info['away_conceded_avg']:.2f}.")
                         filtered=[item for item in advanced_markets["markets"] if selected_market_group in item["Mercato"]]
                         if filtered:
                             st.dataframe(pd.DataFrame([{
