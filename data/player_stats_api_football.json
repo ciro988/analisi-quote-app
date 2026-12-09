@@ -1,0 +1,18 @@
+{
+  "provider": "API-Football",
+  "season": 2026,
+  "generated_at_utc": "2026-12-09T14:49:08.209449+00:00",
+  "request_count": 0,
+  "plan_note": "Il piano gratuito API-Football limita a 100 richieste/giorno e alle prime 3 pagine dell'endpoint players.",
+  "errors": {
+    "Serie A": "Risposta API non valida su /players: {'plan': 'Free plans do not have access to this season, try from 2022 to 2024.'}",
+    "Premier League": "Risposta API non valida su /players: {'plan': 'Free plans do not have access to this season, try from 2022 to 2024.'}",
+    "La Liga": "Risposta API non valida su /players: {'plan': 'Free plans do not have access to this season, try from 2022 to 2024.'}",
+    "Bundesliga": "Risposta API non valida su /players: {'plan': 'Free plans do not have access to this season, try from 2022 to 2024.'}",
+    "Ligue 1": "Risposta API non valida su /players: {'plan': 'Free plans do not have access to this season, try from 2022 to 2024.'}",
+    "Champions League": "Risposta API non valida su /players: {'plan': 'Free plans do not have access to this season, try from 2022 to 2024.'}",
+    "Europa League": "Risposta API non valida su /players: {'plan': 'Free plans do not have access to this season, try from 2022 to 2024.'}",
+    "Conference League": "Risposta API non valida su /players: {'plan': 'Free plans do not have access to this season, try from 2022 to 2024.'}"
+  },
+  "competitions": {}
+}
