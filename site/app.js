@@ -34,8 +34,19 @@ function estimate(home,away,history=state.results){
  if(htHome.length>=3&&htAway.length>=3){
   const priorH=avg(history,"ht_home")??.5,priorA=avg(history,"ht_away")??.5;
   const lh1=(htHome.reduce((x,y)=>x+y,0)+k*priorH)/(htHome.length+k),la1=(htAway.reduce((x,y)=>x+y,0)+k*priorA)/(htAway.length+k);
-  let zero=1,one=0;for(let i=0;i<10;i++)for(let j=0;j<10;j++){const p=poisson(lh1,i)*poisson(la1,j);if(i+j===0)zero-=p;if(i+j===1)one+=p}
-  markets.push(["1T Over 0.5",100*(1-zero)],["1T Over 1.5",100*(1-zero-one)]);marketSamples["1T Over 0.5"]=Math.min(htHome.length,htAway.length);marketSamples["1T Over 1.5"]=Math.min(htHome.length,htAway.length);
+  let h1=0,hx=0,h2=0,hgg=0,hO05=0,hO15=0,hO25=0,hmass=0;
+  for(let i=0;i<10;i++)for(let j=0;j<10;j++){
+   const p=poisson(lh1,i)*poisson(la1,j);hmass+=p;
+   if(i>j)h1+=p;else if(i===j)hx+=p;else h2+=p;
+   if(i>0&&j>0)hgg+=p;if(i+j>=1)hO05+=p;if(i+j>=2)hO15+=p;if(i+j>=3)hO25+=p;
+  }
+  const norm=100/hmass,firstHalf=[
+   ["1T 1",h1*norm],["1T X",hx*norm],["1T 2",h2*norm],
+   ["1T 1X",(h1+hx)*norm],["1T X2",(hx+h2)*norm],["1T 12",(h1+h2)*norm],
+   ["1T Over 0.5",hO05*norm],["1T Over 1.5",hO15*norm],["1T Over 2.5",hO25*norm],
+   ["1T Goal",hgg*norm],["1T No Goal",(hmass-hgg)*norm]
+  ];
+  markets.push(...firstHalf);for(const [name] of firstHalf)marketSamples[name]=Math.min(htHome.length,htAway.length);
  }
  const metricDefs=[
   {label:"Over 7.5 corner",keys:["home_corners","away_corners"],threshold:8},
@@ -275,7 +286,7 @@ async function runAuto(){
    state.results=results.filter(played);
    for(const r of rows.filter(x=>x._competition===competition)){
     const model=estimate(r.home,r.away);if(!model.ok)continue;
-    const allowed=category==="result"?["1","X","2","1X","X2","12"]:category==="goals"?["Over 1.5","Over 2.5","Over 3.5","Goal","No Goal"]:category==="firsthalf"?["1T Over 0.5","1T Over 1.5"]:category==="corners"?model.markets.filter(x=>x[0].includes("corner")).map(x=>x[0]):category==="shots"?model.markets.filter(x=>x[0].includes("tiri")).map(x=>x[0]):category==="cards"?model.markets.filter(x=>x[0].includes("ammonizioni")).map(x=>x[0]):category==="discipline"?model.markets.filter(x=>x[0].includes("falli")).map(x=>x[0]):null;
+    const allowed=category==="result"?["1","X","2","1X","X2","12"]:category==="goals"?["Over 1.5","Over 2.5","Over 3.5","Goal","No Goal"]:category==="firsthalf"?["1T 1","1T X","1T 2","1T 1X","1T X2","1T 12","1T Over 0.5","1T Over 1.5","1T Over 2.5","1T Goal","1T No Goal"]:category==="corners"?model.markets.filter(x=>x[0].includes("corner")).map(x=>x[0]):category==="shots"?model.markets.filter(x=>x[0].includes("tiri")).map(x=>x[0]):category==="cards"?model.markets.filter(x=>x[0].includes("ammonizioni")).map(x=>x[0]):category==="discipline"?model.markets.filter(x=>x[0].includes("falli")).map(x=>x[0]):null;
     const markets=model.markets.filter(([market])=>!allowed||allowed.includes(market)).sort((a,b)=>b[1]-a[1]);
     if(markets.length){const [market,prob]=markets[0];candidates.push({r,market,prob,sample:model.marketSamples?.[market]??Math.min(...model.sample)})}
    }
@@ -284,7 +295,7 @@ async function runAuto(){
   candidates.sort((a,b)=>b.prob-a.prob);const selected=candidates.slice(0,max);state.autoCandidates=selected;
   if(!selected.length){box.innerHTML='<div class="empty">Nessuna proposta: campione insufficiente o nessuna partita futura analizzabile nei campionati disponibili.</div>';return}
   const needed=stake>0&&target>0?target/stake:null;
-  box.innerHTML='<div class="section-head"><div><h2>Proposte da tutte le competizioni</h2><p>'+selected.length+' partite selezionate · '+Object.keys(COMPS).length+' campionati e coppe analizzati</p></div></div><div class="panel"><p>Quota teorica richiesta per l’obiettivo: '+(needed?needed.toFixed(2):"N/D")+'. Non è una quota bookmaker.</p><div class="fixture-list">'+selected.map((x,i)=>'<div class="fixture"><div><b>'+esc(x.r.home)+' – '+esc(x.r.away)+'</b><small>'+esc(x.r._competition)+' · '+fmtDate(x.r.date)+' · '+esc(x.market)+' · campione '+x.sample+'</small></div><div><b>'+x.prob.toFixed(1)+'%</b><small>'+(["1","X","2","1X","X2","12","Over 1.5","Over 2.5","Over 3.5","Goal","No Goal","1T Over 0.5","1T Over 1.5"].includes(x.market)?"modello Poisson":"frequenza storica smussata")+'</small></div><button class="secondary auto-add" data-index="'+i+'">Aggiungi</button></div>').join("")+'</div><p class="small-note">Una sola proposta per partita per evitare doppioni di mercati sullo stesso incontro. Le percentuali 1X2/gol sono stime Poisson non calibrate; corner, tiri, falli e cartellini usano frequenze storiche smussate. La probabilità della multipla non è calcolata.</p></div>';
+  box.innerHTML='<div class="section-head"><div><h2>Proposte da tutte le competizioni</h2><p>'+selected.length+' partite selezionate · '+Object.keys(COMPS).length+' campionati e coppe analizzati</p></div></div><div class="panel"><p>Quota teorica richiesta per l’obiettivo: '+(needed?needed.toFixed(2):"N/D")+'. Non è una quota bookmaker.</p><div class="fixture-list">'+selected.map((x,i)=>'<div class="fixture"><div><b>'+esc(x.r.home)+' – '+esc(x.r.away)+'</b><small>'+esc(x.r._competition)+' · '+fmtDate(x.r.date)+' · '+esc(x.market)+' · campione '+x.sample+'</small></div><div><b>'+x.prob.toFixed(1)+'%</b><small>'+(["1","X","2","1X","X2","12","Over 1.5","Over 2.5","Over 3.5","Goal","No Goal","1T 1","1T X","1T 2","1T 1X","1T X2","1T 12","1T Over 0.5","1T Over 1.5","1T Over 2.5","1T Goal","1T No Goal"].includes(x.market)?"modello Poisson":"frequenza storica smussata")+'</small></div><button class="secondary auto-add" data-index="'+i+'">Aggiungi</button></div>').join("")+'</div><p class="small-note">Una sola proposta per partita per evitare doppioni di mercati sullo stesso incontro. Le percentuali 1X2/gol sono stime Poisson non calibrate; corner, tiri, falli e cartellini usano frequenze storiche smussate. La probabilità della multipla non è calcolata.</p></div>';
  }catch(error){box.innerHTML='<div class="empty">Analisi interrotta: '+esc(error.message)+'. Riprova quando la fonte sarà disponibile.</div>'}
  finally{state.results=savedResults;button.disabled=false;button.textContent="Analizza e genera proposta"}
 }
