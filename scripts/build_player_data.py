@@ -30,6 +30,13 @@ METRICS = {
     "Falli subiti": "fouls_suffered", "Ammonizioni": "yellow_cards",
     "Espulsioni": "red_cards", "Parate": "saves", "Gol subiti": "goals_conceded",
     "Tiri affrontati": "shots_faced", "Fuorigioco": "offsides",
+    "Contrasti": "tackles", "Intercetti": "interceptions", "Respinte": "clearances",
+    "Tiri respinti": "blocked_shots", "Passaggi tentati": "passes",
+    "Passaggi completati": "passes_accurate", "Duelli vinti": "duels_won",
+    "Duelli aerei vinti": "aerial_duels_won", "Cross": "crosses",
+    "Dribbling riusciti": "dribbles_successful", "Palle perse": "dispossessions",
+    "Palle recuperate": "recoveries", "Rigori sbagliati": "penalties_missed",
+    "Rigori parati": "penalties_saved",
 }
 EVENTS = {
     "Tentativi": "attempts", "Tentativi in porta": "attempts_on_target",
