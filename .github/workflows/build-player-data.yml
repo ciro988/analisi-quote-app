@@ -1,5 +1,10 @@
 name: Build WINPULSE player statistics
 on:
+  push:
+    branches: [winpulse-web]
+    paths:
+      - "scripts/build_player_data.py"
+      - ".github/workflows/build-player-data.yml"
   schedule:
     - cron: "25 */6 * * *"
   workflow_dispatch:
