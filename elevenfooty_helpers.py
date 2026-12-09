@@ -16,7 +16,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import requests
 
 RELEASE_API = "https://api.github.com/repos/fm-devlab/11footy-dataset/releases/latest"
 CACHE_DIR = Path(os.environ.get("WINPULSE_DATA_DIR", "/tmp/winpulse_11footy"))
@@ -40,6 +39,7 @@ class DatasetError(RuntimeError):
 
 def _get_json(url: str) -> dict[str, Any]:
     try:
+        import requests
         response = requests.get(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "WINPULSE-football-data-reader/1.0"}, timeout=TIMEOUT)
         response.raise_for_status()
         payload = response.json()
@@ -70,6 +70,10 @@ def latest_release() -> dict[str, Any]:
 
 
 def _download_xz(url: str, destination: Path) -> Path:
+    try:
+        import requests
+    except ImportError:
+        raise DatasetError("Lettore HTTP non disponibile nell'ambiente.") from None
     destination.parent.mkdir(parents=True, exist_ok=True)
     compressed = destination.with_suffix(destination.suffix + ".xz.part")
     try:
