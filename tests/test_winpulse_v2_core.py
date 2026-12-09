@@ -23,6 +23,15 @@ class WinpulseV2CoreTests(unittest.TestCase):
         table=standings_from_results(self.matches)
         result=estimate("Alpha","Beta",table,self.matches)
         self.assertTrue(result["available"]); self.assertIn("1X",result["markets"])
+    def test_first_half_parser_accepts_ht_result_score(self):
+        rows = []
+        for index in range(5):
+            rows.append({"home": "Home FC", "away": f"Other {index}", "ht_result": "1-0"})
+            rows.append({"home": f"Other {index}", "away": "Away FC", "ht_result": "0:1"})
+        result = estimate_first_half_intelligence("Home FC", "Away FC", rows)
+        self.assertTrue(result["available"])
+        self.assertEqual(result["sample"], {"home": 5, "away": 5})
+
     def test_first_half_markets_use_halftime_scores_and_require_sample(self):
         rows=[]
         for i in range(6):
