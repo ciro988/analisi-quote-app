@@ -71,7 +71,7 @@ def extract_items(payload: Any, extra_keys: Tuple[str, ...] = ()) -> List[Dict[s
             if isinstance(v, list):
                 return [x for x in v if isinstance(x, dict)]
             if isinstance(v, dict):
-                for sub_k in ("data", "items", "standings", "rows", "table"):
+                for sub_k in ("data", "items", "standings", "rows", "table", "players", "squad", "roster", "teams", "topScorers"):
                     sub_v = v.get(sub_k)
                     if isinstance(sub_v, list):
                         return [x for x in sub_v if isinstance(x, dict)]
@@ -197,6 +197,13 @@ def normalize_role(pos_val: Any) -> str:
     return s[:1]
 
 
+def optional_int(*values: Any) -> Optional[int]:
+    for value in values:
+        if value is not None and str(value).strip() != "":
+            return int(to_num(value))
+    return None
+
+
 def parse_player_row(entry: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     pl = entry.get("player") if isinstance(entry.get("player"), dict) else entry
     st = entry.get("statistics") if isinstance(entry.get("statistics"), dict) else (
@@ -209,16 +216,16 @@ def parse_player_row(entry: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return {
         "Giocatore": pname,
         "Ruolo": normalize_role(pl.get("position") or entry.get("position") or st.get("position")),
-        "PG": int(to_num(st.get("appearances") or st.get("games") or st.get("matches") or st.get("played"))),
-        "Minuti": int(to_num(st.get("minutesPlayed") or st.get("minutes") or st.get("mins"))),
-        "Gol": int(to_num(st.get("goals") or st.get("scoredGoals") or entry.get("goals"))),
-        "Assist": int(to_num(st.get("assists") or entry.get("assists"))),
-        "Tiri Tot.": int(to_num(st.get("totalShots") or st.get("shots"))),
-        "Tiri Porta": int(to_num(st.get("shotsOnTarget"))),
-        "Gialli": int(to_num(st.get("yellowCards") or st.get("yellow"))),
-        "Rossi": int(to_num(st.get("redCards") or st.get("red"))),
-        "Gol Subiti GK": int(to_num(st.get("goalsConceded") or st.get("receivedGoals"))),
-        "Parate": int(to_num(st.get("saves"))),
+        "PG": optional_int(st.get("appearances"), st.get("games"), st.get("matches"), st.get("played")),
+        "Minuti": optional_int(st.get("minutesPlayed"), st.get("minutes"), st.get("mins")),
+        "Gol": optional_int(st.get("goals"), st.get("scoredGoals"), entry.get("goals")),
+        "Assist": optional_int(st.get("assists"), entry.get("assists")),
+        "Tiri Tot.": optional_int(st.get("totalShots"), st.get("shots")),
+        "Tiri Porta": optional_int(st.get("shotsOnTarget")),
+        "Gialli": optional_int(st.get("yellowCards"), st.get("yellow")),
+        "Rossi": optional_int(st.get("redCards"), st.get("red")),
+        "Gol Subiti GK": optional_int(st.get("goalsConceded"), st.get("receivedGoals")),
+        "Parate": optional_int(st.get("saves")),
     }
 
 
