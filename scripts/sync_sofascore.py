@@ -79,32 +79,30 @@ def extract_items(payload: Any, extra_keys: Tuple[str, ...] = ()) -> List[Dict[s
 
 
 def resolve_league_id(leagues_items: List[Dict[str, Any]], search_names: List[str], country: str) -> Optional[int]:
-    target_norms = {norm_text(n) for n in search_names}
+    # Match rigoroso: evita di associare per errore lo stesso ID a campionati diversi.
+    targets = {norm_text(n) for n in search_names}
     country_norm = norm_text(country)
-
+    candidates: List[Tuple[int, bool]] = []
     for item in leagues_items:
         lname = norm_text(item.get("name") or item.get("leagueName") or item.get("title") or "")
         c_obj = item.get("country") if isinstance(item.get("country"), dict) else {}
-        cname = norm_text(c_obj.get("name") or item.get("countryName") or item.get("country") or "")
-
-        country_ok = (
-            not country_norm
-            or country_norm == "europe"
-            or country_norm in cname
-            or cname in country_norm
-        )
-        if lname in target_norms and country_ok:
-            lid_raw = item.get("id") or item.get("leagueId")
-            if lid_raw is not None:
-                return int(to_num(lid_raw))
-
-    for item in leagues_items:
-        lname = norm_text(item.get("name") or item.get("leagueName") or "")
-        if any(t in lname for t in target_norms):
-            lid_raw = item.get("id") or item.get("leagueId")
-            if lid_raw is not None:
-                return int(to_num(lid_raw))
-
+        raw_country = item.get("country") if isinstance(item.get("country"), str) else ""
+        cname = norm_text(c_obj.get("name") or item.get("countryName") or raw_country)
+        raw_id = item.get("id") or item.get("leagueId") or item.get("apiId")
+        if raw_id is None or not lname or lname not in targets:
+            continue
+        country_ok = country_norm == "europe" or country_norm == cname or country_norm in cname or cname in country_norm
+        candidates.append((int(to_num(raw_id)), country_ok))
+    exact_country = [lid for lid, ok in candidates if ok]
+    if len(exact_country) == 1:
+        return exact_country[0]
+    if len(exact_country) > 1:
+        print(f"ATTENZIONE: più ID corrispondono a {search_names} / {country}: {exact_country}")
+        return None
+    exact_name = list(dict.fromkeys(lid for lid, _ in candidates))
+    if country_norm == "europe" and len(exact_name) == 1:
+        return exact_name[0]
+    print(f"ATTENZIONE: campionato non identificato in modo univoco: {search_names} / {country}")
     return None
 
 
@@ -163,7 +161,7 @@ def fetch_standings_from_goal(league_id: int) -> List[Dict[str, Any]]:
         rows.append(
             {
                 "Pos": int(to_num(item.get("position") or item.get("rank"))) or (idx + 1),
-                "team_id": str(t_obj.get("id") or item.get("teamId") or idx + 1),
+                "team_id": str(t_obj.get("id") or item.get("teamId") or item.get("team_id") or ""),
                 "Squadra": tname,
                 "PG": pg,
                 "V": v,
@@ -229,10 +227,11 @@ def fetch_squads_from_goal(league_id: int, standings: List[Dict[str, Any]]) -> D
 
     for row in standings:
         tid = str(row.get("team_id") or "").strip()
-        if not tid.isdigit():
+        if not tid or tid.lower() in {"none", "null"}:
             continue
-        team_payload = goal_get(f"/teams/{tid}")
-        raw_players = extract_items(team_payload, ("squad", "roster"))
+        # Endpoint ufficiale per la rosa: /teams/:id/players.
+        team_payload = goal_get(f"/teams/{tid}/players")
+        raw_players = extract_items(team_payload, ("squad", "roster", "players"))
         parsed_list: List[Dict[str, Any]] = []
         for p_item in raw_players:
             p_row = parse_player_row(p_item)
@@ -276,12 +275,18 @@ def main() -> None:
     leagues_payload = goal_get("/leagues", params={"limit": 100, "offset": 0}) or goal_get("/leagues")
     leagues_items = extract_items(leagues_payload)
 
+    used_league_ids: Dict[int, str] = {}
     for comp in COMPETITIONS_CFG:
         comp_key = comp["key"]
         prev_comp = competitions_out.get(comp_key) if isinstance(competitions_out.get(comp_key), dict) else {}
         lid = resolve_league_id(leagues_items, comp["search_names"], comp["country"])
+        if lid is not None and lid in used_league_ids:
+            print(f"ERRORE: ID campionato {lid} già assegnato a {used_league_ids[lid]}; salto {comp_key} per evitare dati incrociati.")
+            lid = None
+        if lid is not None:
+            used_league_ids[lid] = comp_key
 
-        standings: List[Dict[str, Any]] = []
+        standings: List[Dict[str, Any]] =
         if lid is not None:
             standings = fetch_standings_from_goal(lid)
 
