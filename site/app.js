@@ -177,7 +177,7 @@ function renderPlayers(c){
  const sort=document.querySelector("#playerSort")?.value||"Gol";
  const players=all.filter(p=>(!q||p.nome.toLocaleLowerCase("it").includes(q)||p.squadra.toLocaleLowerCase("it").includes(q))&&(!team||p.squadra===team)&&(!role||ruoloItaliano(p.ruolo)===role)).sort((a,b)=>{
   const av=a.stagione?.[sort]?.media, bv=b.stagione?.[sort]?.media;
-  return (Number(bv??-1)-Number(av??-1))||(b.stagione?.[sort]?.campione??0)-(a.stagione?.[sort]?.campione??0)||b.presenze-a.presenze;
+  return a.squadra.localeCompare(b.squadra,"it")||(Number(bv??-1)-Number(av??-1))||(b.stagione?.[sort]?.campione??0)-(a.stagione?.[sort]?.campione??0)||b.presenze-a.presenze;
  });
  const pageSize=40,pageCount=Math.max(1,Math.ceil(players.length/pageSize));
  state.playerPage=Math.max(0,Math.min(state.playerPage||0,pageCount-1));
