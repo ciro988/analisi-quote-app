@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main, winpulse-rebuild]
   push:
-    branches: [main]
+    branches: [main, winpulse-rebuild]
   workflow_dispatch:
 
 permissions:
