@@ -41,8 +41,8 @@ def evaluate_leg(leg: dict[str, Any], results: pd.DataFrame) -> dict[str, Any]:
     elif market == "Doppia chance":
         allowed = {"1X": ("1", "X"), "X2": ("X", "2"), "12": ("1", "2")}
         won = outcome in allowed[selection] if selection in allowed else None
-    elif market in {"Totale gol 1.5", "Totale gol 2.5"}:
-        threshold = 1.5 if market.endswith("1.5") else 2.5
+    elif market in {"Totale gol 1.5", "Totale gol 2.5", "Totale gol 3.5"}:
+        threshold = float(market.rsplit(" ", 1)[1])
         over = hg + ag > threshold
         won = over if selection.startswith("Over") else not over if selection.startswith("Under") else None
     elif market == "Entrambe le squadre segnano":
