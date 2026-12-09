@@ -101,9 +101,17 @@ try:
     elif section=="🌍 Campionati":
         st.markdown("### Partite in programma e risultati")
         if not fframe.empty:
-            view=fframe.copy(); view["Data"]=view["date"].dt.strftime("%d/%m/%Y")
+            # Normalizza la data anche se la fonte restituisce stringhe o valori misti.
+            view=fframe.copy()
+            parsed_dates=pd.to_datetime(view.get("date"),errors="coerce",utc=True)
+            view["Data"]=parsed_dates.dt.strftime("%d/%m/%Y").fillna("Data N/D")
             cols=[c for c in ["Data","time","home","away"] if c in view.columns]
-            st.dataframe(view[cols].rename(columns={"time":"Ora","home":"Casa","away":"Trasferta"}),use_container_width=True,hide_index=True)
+            fixture_table=view[cols].rename(columns={"time":"Ora","home":"Casa","away":"Trasferta"}).copy()
+            # Le tabelle delle fonti esterne possono contenere tipi misti/NA:
+            # convertiamo la sola vista UI in testo per evitare errori Arrow nel browser.
+            for column in fixture_table.columns:
+                fixture_table[column]=fixture_table[column].astype("string").fillna("")
+            st.dataframe(fixture_table,use_container_width=True,hide_index=True)
 
             # La selezione di una partita apre un dossier costruito solo dai dati pubblicati.
             st.markdown("### Scheda completa della partita")
