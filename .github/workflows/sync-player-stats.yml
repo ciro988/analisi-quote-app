@@ -1,0 +1,43 @@
+name: Sync player season statistics
+
+on:
+  schedule:
+    - cron: "25 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-player-stats:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: python -m pip install --upgrade pip requests
+
+      - name: Sync player statistics
+        env:
+          API_FOOTBALL_KEY: ${{ secrets.API_FOOTBALL_KEY }}
+          FOOTBALL_SEASON: "2026"
+          API_FOOTBALL_MAX_PAGES: "3"
+        run: python scripts/sync_player_stats_api_football.py
+
+      - name: Commit dataset when changed
+        run: |
+          git config --local user.email "action@github.com"
+          git config --local user.name "GitHub Action"
+          git add data/player_stats_api_football.json
+          if git diff --staged --quiet; then
+            echo "Nessun aggiornamento del database giocatori."
+          else
+            git commit -m "data: sync player season statistics"
+            git push
+          fi
