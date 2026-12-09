@@ -288,7 +288,7 @@ function renderGuide(c){c.innerHTML='<div class="section-head"><div><h2>Guida de
 async function runPlayerMarketAnalysis(selectedCompetitions,box){
  box.innerHTML='<div class="empty">Caricamento statistiche giocatori…</div>';
  const index=await fetch('./data/players/index.json',{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Indice giocatori non disponibile');return r.json()});
- const metrics=['Gol','Tiri in porta','Ammonizioni','Falli commessi'];
+ const metrics=['Gol','Assist','Tiri','Tiri in porta','Passaggi chiave','Ammonizioni','Espulsioni','Falli commessi','Falli subiti','Fuorigioco','Rigori segnati','Colpi di testa','Tiri in area'];
  const sections=[];
  for(const competition of selectedCompetitions){
   const meta=index.competitions&&index.competitions[competition];
