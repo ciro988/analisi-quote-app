@@ -187,7 +187,8 @@ try:
                         played_for_model.append({
                             "date":str(match.get("date") or ""),
                             "home":match.get("home"),"away":match.get("away"),
-                            "home_goals":match.get("ft_home"),"away_goals":match.get("ft_away"),\n                            "ht_home":match.get("ht_home"),"ht_away":match.get("ht_away"),"ht_result":match.get("ht_result"),
+                            "home_goals":match.get("ft_home"),"away_goals":match.get("ft_away"),
+                            "ht_home":match.get("ht_home"),"ht_away":match.get("ht_away"),"ht_result":match.get("ht_result"),
                         })
                 goal_model=estimate_match_intelligence(home_name,away_name,home_row_dict,away_row_dict,played_for_model)
                 if goal_model.get("available"):
