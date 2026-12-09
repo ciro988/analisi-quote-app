@@ -420,6 +420,8 @@ try:
                         ("Assist ogni 90'","Assist/90"),("Tiri","Tiri"),("Tiri in porta","Tiri in porta"),
                         ("Ammonizioni","Ammonizioni"),("Espulsioni","Espulsioni"),("Falli commessi","Falli commessi"),
                         ("Falli subiti","Falli subiti"),("Passaggi chiave","Passaggi chiave"),
+                        ("Parate","Parate"),("Gol subiti","Gol subiti"),("Tiri affrontati","Tiri affrontati"),
+                        ("Contrasti","Contrasti"),("Intercetti","Intercetti"),("Respinte","Respinte"),("Tiri respinti","Tiri respinti"),
                     ]
                     for offset in range(0,len(metric_fields),4):
                         profile_cols=st.columns(4)
@@ -438,7 +440,10 @@ try:
                             "local_date":"Data","position_group":"Ruolo","shirt_number":"Maglia",
                             "started":"Titolare","on_bench":"In panchina","appeared":"Presenza",
                             "minutes_played":"Minuti","goals":"Gol","assists":"Assist",
-                            "shots":"Tiri","shots_on_target":"Tiri in porta","yellow_cards":"Ammonizioni","red_cards":"Espulsioni"
+                            "shots":"Tiri","shots_on_target":"Tiri in porta","yellow_cards":"Ammonizioni","red_cards":"Espulsioni",
+                            "fouls_committed":"Falli commessi","fouls_suffered":"Falli subiti","key_passes":"Passaggi chiave",
+                            "saves":"Parate","goals_conceded":"Gol subiti","shots_faced":"Tiri affrontati",
+                            "tackles":"Contrasti","interceptions":"Intercetti","clearances":"Respinte","blocked_shots":"Tiri respinti","offsides":"Fuorigioco"
                         }
                         visible=[field for field in detail_columns if field in history_frame.columns]
                         detail=history_frame[visible].rename(columns={field:detail_columns[field] for field in visible})
