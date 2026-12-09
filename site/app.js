@@ -301,7 +301,7 @@ async function getAllUpcomingForAuto(){
  }
  return all.sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));
 }
-async function runAuto(){
+async async function runAuto(){
  const category=$("#autoCategory").value,max=Number($("#autoMax").value),stake=Number($("#autoStake").value),target=Number($("#autoTarget").value),box=$("#autoResults");
  const selectedCompetitions=[...document.querySelectorAll("[data-auto-comp]:checked")].map(x=>x.dataset.autoComp);
  if(!selectedCompetitions.length){box.innerHTML='<div class="empty">Seleziona almeno un campionato o una coppa da analizzare.</div>';return}
