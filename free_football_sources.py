@@ -29,6 +29,9 @@ COMPETITIONS = {
 
 # Registro curato: le fonti non sono tutte API né coprono tutte le stagioni.
 # "Uso" distingue dati pronti da integrare da archivi storici o pagine da valutare.
+BUILD_SUMMARY_URL = "https://raw.githubusercontent.com/oladeeayo/open-matchday/master/build_summary.json"
+
+
 SOURCE_CATALOG: list[dict[str, str]] = [
     {"Fonte": "Open Matchday", "Dati": "Calendari, risultati, tiri squadra, tiri in porta, falli, corner, cartellini, goal minutes", "Copertura": "5 grandi leghe + Champions/Europa/Conference", "Aggiornamento": "Giornaliero dichiarato", "Accesso": "CSV pubblico, senza chiave", "Licenza/nota": "Informativo non commerciale; verificare diritti dei provider originari", "Uso": "Integrata"},
     {"Fonte": "OpenPlay", "Dati": "Eventi, tiri con xG, statistiche giocatore per partita, formazioni, cartellini", "Copertura": "5 grandi leghe + UCL/UEL", "Aggiornamento": "Snapshot storico fino al 2025/26", "Accesso": "Parquet / pacchetto Python", "Licenza/nota": "Dati CC BY 4.0, attribuzione Noah Bair", "Uso": "Da integrare per storico"},
@@ -55,6 +58,36 @@ SOURCE_CATALOG: list[dict[str, str]] = [
 
 class OpenMatchdayError(RuntimeError):
     pass
+
+
+def fetch_build_summary(session: Any = requests) -> dict[str, Any]:
+    """Legge data di generazione e ultima partita per campionato dal riepilogo."""
+    try:
+        response = session.get(BUILD_SUMMARY_URL, headers={"User-Agent": "WINPULSE-free-football-data/1.0", "Accept": "application/json"}, timeout=TIMEOUT)
+        response.raise_for_status()
+        payload = response.json()
+    except Exception as exc:
+        raise OpenMatchdayError(f"Riepilogo aggiornamento non disponibile ({type(exc).__name__}).") from None
+    if not isinstance(payload, dict) or not isinstance(payload.get("leagues"), list):
+        raise OpenMatchdayError("Formato del riepilogo sorgente non valido.")
+    return payload
+
+
+def competition_freshness(summary: dict[str, Any], competition: str) -> dict[str, Any]:
+    league_names = {
+        "Premier League": "Premier League", "La Liga": "La Liga", "Serie A": "Serie A",
+        "Bundesliga": "Bundesliga", "Ligue 1": "Ligue 1",
+        "Champions League": "UEFA Champions League", "Europa League": "UEFA Europa League",
+        "Conference League": "UEFA Conference League",
+    }
+    wanted = league_names.get(competition)
+    row = next((item for item in summary.get("leagues", []) if item.get("league") == wanted), {})
+    return {
+        "source_generated_utc": summary.get("generated_utc"),
+        "source_latest_date": row.get("latest"),
+        "source_warnings": row.get("warnings") or [],
+        "source_errors": row.get("errors") or [],
+    }
 
 
 def source_file_url(competition: str, kind: str = "results") -> str:
