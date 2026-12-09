@@ -76,29 +76,33 @@ def analyze_match_team_markets(home: str, away: str, rows: list[dict[str, Any]],
         }
         for line in lines:
             p_over = _poisson_over(expected_total, line)
-            output.append({
-                "Mercato": f"{label} Over {line}",
-                "Previsione": f"Media attesa {expected_total:.2f}",
-                "Probabilità %": round(p_over * 100, 1),
-                "Campione": f"{counts[0]}/{counts[1]}/{counts[2]}/{counts[3]}",
-                "Motivazione": (
-                    f"{home}: media casa { _mean(h_for):.2f} a favore e { _mean(h_against):.2f} concessi; "
-                    f"{away}: media trasferta { _mean(a_for):.2f} a favore e { _mean(a_against):.2f} concessi. "
-                    f"Totale atteso stimato {expected_total:.2f}."
-                ),
-            })
+            rationale = (
+                f"{home}: media casa { _mean(h_for):.2f} a favore e { _mean(h_against):.2f} concessi; "
+                f"{away}: media trasferta { _mean(a_for):.2f} a favore e { _mean(a_against):.2f} concessi. "
+                f"Totale atteso stimato {expected_total:.2f}."
+            )
+            for side, probability in (("Over", p_over), ("Under", 1.0-p_over)):
+                output.append({
+                    "Mercato": f"{label} {side} {line}",
+                    "Previsione": f"Media attesa {expected_total:.2f}",
+                    "Probabilità %": round(probability * 100, 1),
+                    "Campione": f"{counts[0]}/{counts[1]}/{counts[2]}/{counts[3]}",
+                    "Motivazione": rationale,
+                })
         for team, expected, side_counts in (
             (home, expected_home, (len(h_for), len(a_against))),
             (away, expected_away, (len(a_for), len(h_against))),
         ):
             for line in lines[:3]:
-                output.append({
-                    "Mercato": f"{team} {label} Over {line}",
-                    "Previsione": f"Media attesa {expected:.2f}",
-                    "Probabilità %": round(_poisson_over(expected, line) * 100, 1),
-                    "Campione": f"{side_counts[0]}/{side_counts[1]}",
-                    "Motivazione": f"Stima {team} basata sulla media della squadra nella propria sede e sui dati concessi dall'avversaria.",
-                })
+                p_over = _poisson_over(expected, line)
+                for side, probability in (("Over", p_over), ("Under", 1.0-p_over)):
+                    output.append({
+                        "Mercato": f"{team} {label} {side} {line}",
+                        "Previsione": f"Media attesa {expected:.2f}",
+                        "Probabilità %": round(probability * 100, 1),
+                        "Campione": f"{side_counts[0]}/{side_counts[1]}",
+                        "Motivazione": f"Stima {team} basata sulla media della squadra nella propria sede e sui dati concessi dall'avversaria.",
+                    })
     output.sort(key=lambda x: x["Probabilità %"], reverse=True)
     return {"markets": output, "availability": availability,
             "method": "Medie delle ultime 10 partite pertinenti casa/trasferta e distribuzione di Poisson. Percentuali modellistiche, non garanzie."}
