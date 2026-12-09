@@ -22,3 +22,27 @@ jobs:
         run: python -m unittest discover -s tests -p 'test_winpulse_v2*.py' -v
       - name: Compile WINPULSE application
         run: python -m compileall -q app.py winpulse tests
+      - name: Streamlit server startup smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          streamlit run app.py --server.headless true --server.port 8501 > /tmp/winpulse-streamlit.log 2>&1 &
+          app_pid=$!
+          cleanup() {
+            kill "$app_pid" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          for attempt in $(seq 1 40); do
+            if curl --fail --silent http://127.0.0.1:8501/_stcore/health >/dev/null; then
+              echo "Streamlit server health check passed."
+              exit 0
+            fi
+            if ! kill -0 "$app_pid" 2>/dev/null; then
+              cat /tmp/winpulse-streamlit.log
+              exit 1
+            fi
+            sleep 1
+          done
+          cat /tmp/winpulse-streamlit.log
+          echo "Streamlit server did not become healthy within 40 seconds."
+          exit 1
