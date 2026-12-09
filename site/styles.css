@@ -16,3 +16,8 @@
 .player-pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:16px 0}
 .player-pagination .small-note{flex:1;text-align:center;min-width:150px}
 @media(max-width:520px){.player-pagination{gap:8px}.player-pagination button{flex:1;min-width:110px}.player-pagination .small-note{order:3;flex-basis:100%}}
+
+/* Player archive pagination: keep controls usable on narrow mobile screens. */
+.player-pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:16px 0}
+.player-pagination .small-note{flex:1;text-align:center;min-width:150px}
+@media(max-width:520px){.player-pagination{gap:8px}.player-pagination button{flex:1;min-width:110px}.player-pagination .small-note{order:3;flex-basis:100%}}
