@@ -2064,12 +2064,17 @@ def load_matches_merged(
     # API Ninjas: fonte aggiuntiva con copertura dichiarata dei campionati
     # principali e delle coppe. Il piano gratuito non espone il punteggio live:
     # le partite in corso vengono mostrate senza inventare il risultato.
+    _record_diag(
+        f"API Ninjas partite: chiave {'presente' if bool(api_ninjas_key) else 'ASSENTE'} · "
+        f"competizione {api_ninjas_league or 'NON MAPPATA'}."
+    )
     if api_ninjas_key and api_ninjas_league:
         try:
             ninja_rows = fetch_api_ninjas_matches(
                 api_ninjas_league, api_ninjas_key, season=int(season),
                 season_start_iso=season_start_iso,
             )
+            accepted_ninja = 0
             for row in ninja_rows:
                 home_obj = row.get("home_team") if isinstance(row.get("home_team"), dict) else {}
                 away_obj = row.get("away_team") if isinstance(row.get("away_team"), dict) else {}
@@ -2094,9 +2099,16 @@ def load_matches_merged(
                     "status": status_map.get(status_raw, status_raw.title() or "Programmata"),
                     "_source": "API Ninjas",
                 }
+                before_count = len(collected)
                 _add_if_current_season(normalized)
+                if len(collected) > before_count:
+                    accepted_ninja += 1
+            _record_diag(
+                f"API Ninjas partite {api_ninjas_league}: ricevute {len(ninja_rows)} · "
+                f"nuove valide stagione {accepted_ninja}."
+            )
         except Exception as exc:
-            _record_diag(f"API Ninjas partite {league_name}: {type(exc).__name__}.")
+            _record_diag(f"API Ninjas partite {api_ninjas_league}: {str(exc)[:160]}.")
 
     # Current-season fixtures/results fallback from Football Charts.
     if football_charts_code:
@@ -2654,6 +2666,10 @@ def load_standings_sportapi(
         fb_matches = []
     derived_from_matches = compute_match_derived_team_stats(fb_matches)
 
+    _record_diag(
+        f"API Ninjas classifica: chiave {'presente' if bool(api_ninjas_key) else 'ASSENTE'} · "
+        f"competizione {api_ninjas_league or 'NON MAPPATA'} · stagione {target_yr}."
+    )
     if api_ninjas_key and api_ninjas_league:
         try:
             ninja_rows = fetch_api_ninjas_standings(api_ninjas_league, api_ninjas_key, season=target_yr)
@@ -2677,6 +2693,10 @@ def load_standings_sportapi(
                     "GS": int(ga), "DR": int(gd if gd is not None else int(gf) - int(ga)),
                     "Pt": int(points),
                 })
+            _record_diag(
+                f"API Ninjas classifica {api_ninjas_league}: ricevute {len(ninja_rows)} righe · "
+                f"righe utilizzabili {len(parsed_ninja)}."
+            )
             if parsed_ninja:
                 parsed_ninja.sort(key=lambda x: (x["Pos"] or 999, -x["Pt"], -x["DR"], x["Squadra"]))
                 for idx, row in enumerate(parsed_ninja, 1):
@@ -2685,7 +2705,7 @@ def load_standings_sportapi(
                     _enrich_standings_row_metrics(row, derived_from_matches)
                 return parsed_ninja, target_lbl, f"API Ninjas classifiche ({target_lbl})"
         except Exception as exc:
-            _record_diag(f"API Ninjas classifica {api_league_name}: {type(exc).__name__}.")
+            _record_diag(f"API Ninjas classifica {api_ninjas_league}: {str(exc)[:160]}.")
 
     if football_charts_code:
         fc_rows = football_charts_csv(football_charts_code, "table", target_lbl, football_charts_key, sync_tick)
