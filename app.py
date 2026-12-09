@@ -20,6 +20,9 @@ from bigballsdata_helpers import fetch_team_player_stats
 from api_ninjas_helpers import fetch_matches as fetch_api_ninjas_matches, fetch_standings as fetch_api_ninjas_standings
 from openfootball_helpers import COMPETITIONS as OPENFOOTBALL_COMPETITIONS, fetch_competition as fetch_openfootball_competition
 from elevenfooty_helpers import COMPETITION_ASSETS as ELEVENFOOTY_COMPETITIONS, latest_release as elevenfooty_latest_release, get_player_market_rows as elevenfooty_player_rows, get_team_market_rows as elevenfooty_team_rows
+from elevenfooty_helpers import get_player_match_history as elevenfooty_player_history
+from advanced_prediction_engine import estimate_match_intelligence, compare_bookmaker_prices
+from winpulse_archive import save_player_match_rows, save_team_match_rows, counts as winpulse_archive_counts, player_history as winpulse_player_history
 
 # ==============================================================================
 # 1. CONFIGURAZIONE PAGINA & STILE QUOTARADAR
@@ -947,11 +950,6 @@ COMPETITIONS = [
     ("Champions League", "Europe", "UEFA Champions League", "champions-league", "soccer_uefa_champs_league"),
     ("Europa League", "Europe", "UEFA Europa League", "europa-league", ""),
     ("Conference League", "Europe", "UEFA Conference League", "conference-league", ""),
-    ("Coppa Italia", "Italy", "Coppa Italia", "coppa-italia", ""),
-    ("FA Cup", "England", "FA Cup", "fa-cup", ""),
-    ("Copa del Rey", "Spain", "Copa del Rey", "copa-del-rey", ""),
-    ("DFB-Pokal", "Germany", "DFB-Pokal", "dfb-pokal", ""),
-    ("Coupe de France", "France", "Coupe de France", "coupe-de-france", ""),
 ]
 
 API_NINJAS_LEAGUES = {
@@ -3708,6 +3706,105 @@ for fixture in upcoming[:60]:
         shortlist_inputs.append({"home_name": fhn, "away_name": fan, "home_stats": fhs, "away_stats": fas})
 top_recommendations = shortlist_matches(shortlist_inputs, min_probability=65.0, limit=4)
 
+# Motore WINPULSE: forma recente + rendimento casa/trasferta + confronto quote reali.
+model_matches = []
+for _match in played_matches_all:
+    _score = parse_score_tuple(get_m_score(_match))
+    if not _score:
+        continue
+    _home_name, _ = get_side_info(_match, "home")
+    _away_name, _ = get_side_info(_match, "away")
+    if _home_name and _away_name:
+        model_matches.append({
+            "date": get_m_date(_match) or "",
+            "home": _home_name, "away": _away_name,
+            "home_goals": _score[0], "away_goals": _score[1],
+        })
+advanced_model = estimate_match_intelligence(hn, an, h_stand, a_stand, model_matches)
+
+# Gli indisponibili vengono letti solo se il provider restituisce ID fixture e dati.
+verified_injuries = []
+injury_source_status = "Non verificabili: ID partita o copertura provider mancanti."
+if selected_fixture_id and API_FOOTBALL_KEY:
+    try:
+        _injury_payload = api_football_get("injuries", json.dumps({"fixture": selected_fixture_id}), API_FOOTBALL_KEY)
+        for _injury in _injury_payload.get("response") or []:
+            _inj_player = _injury.get("player") or {}
+            _inj_team = _injury.get("team") or {}
+            verified_injuries.append({
+                "Squadra": _inj_team.get("name") or "N/D",
+                "Giocatore": _inj_player.get("name") or "N/D",
+                "Tipo": _inj_player.get("type") or "N/D",
+                "Motivo": _inj_player.get("reason") or "N/D",
+            })
+        injury_source_status = f"API-Football: {len(verified_injuries)} indisponibilità restituite."
+    except Exception as _injury_error:
+        injury_source_status = f"Indisponibili non disponibili dal provider: {str(_injury_error)[:140]}."
+
+matched_odds_event = next((
+    _event for _event in (odds_events or [])
+    if norm_text(_event.get("home_team")) == norm_text(hn)
+    and norm_text(_event.get("away_team")) == norm_text(an)
+), None)
+value_candidates = compare_bookmaker_prices(advanced_model, matched_odds_event)
+most_likely_market = None
+best_value_market = next((row for row in value_candidates if int(row.get("Campione") or 0) >= 5 and float(row.get("Valore atteso teorico %") or -999) > 0), None)
+if advanced_model.get("available"):
+    _market_probs = advanced_model.get("markets") or {}
+    most_likely_market = max(_market_probs.items(), key=lambda item: item[1]) if _market_probs else None
+
+with st.container(border=True):
+    st.markdown("### 🧠 WINPULSE · Motore del miglior pronostico")
+    st.caption("Il modello combina forma recente, rendimento casa/trasferta e medie stagionali. Le quote vengono confrontate soltanto se il bookmaker le restituisce davvero.")
+    if not advanced_model.get("available"):
+        st.warning(advanced_model.get("reason") or "Dati insufficienti: nessun pronostico prodotto.")
+    else:
+        _mc1, _mc2, _mc3 = st.columns(3)
+        _mc1.metric("Gol attesi casa", f"{advanced_model['lambda_home']:.2f}")
+        _mc2.metric("Gol attesi ospite", f"{advanced_model['lambda_away']:.2f}")
+        _mc3.metric("Affidabilità campione", advanced_model["reliability"])
+        _mp1, _mp2 = st.columns(2)
+        if most_likely_market:
+            _mp1.metric("Esito più probabile del modello", f"{most_likely_market[0]} · {most_likely_market[1]:.1f}%")
+            _mp2.metric("Quota equa teorica", f"{100 / most_likely_market[1]:.2f}" if most_likely_market[1] > 0 else "N/D")
+        _hp, _ap = advanced_model["home_profile"], advanced_model["away_profile"]
+        st.caption(
+            f"{hn}: forma { _hp.get('form') } · ultime { _hp.get('all_count') } partite · "
+            f"gol medi recenti {(_hp.get('recent_gf') if _hp.get('recent_gf') is not None else 'N/D')} fatti / "
+            f"{(_hp.get('recent_ga') if _hp.get('recent_ga') is not None else 'N/D')} subiti. "
+            f"{an}: forma { _ap.get('form') } · ultime { _ap.get('all_count') } partite · "
+            f"gol medi recenti {(_ap.get('recent_gf') if _ap.get('recent_gf') is not None else 'N/D')} fatti / "
+            f"{(_ap.get('recent_ga') if _ap.get('recent_ga') is not None else 'N/D')} subiti."
+        )
+        if best_value_market:
+            st.success(
+                f"MIGLIOR VALORE RILEVATO: {best_value_market['Selezione']} · "
+                f"{best_value_market['Quota bookmaker']:.2f} ({best_value_market['Bookmaker']}) · "
+                f"valore atteso teorico {best_value_market['Valore atteso teorico %']:+.1f}%."
+            )
+        elif value_candidates:
+            st.info("Le quote sono state confrontate, ma nessuna selezione mostra valore atteso positivo secondo il modello.")
+        else:
+            st.info("Quote bookmaker non disponibili o non abbinate alla partita: il modello mostra la probabilità e la quota equa, ma non inventa un valore di mercato.")
+        if value_candidates:
+            st.markdown("**Confronto mercati disponibili**")
+            st.dataframe(pd.DataFrame(value_candidates), width="stretch", hide_index=True)
+        st.markdown("**Probabilità stimate per i mercati supportati**")
+        st.dataframe(pd.DataFrame([
+            {"Mercato": key, "Probabilità modello %": value, "Quota equa": round(100 / value, 2) if value > 0 else None}
+            for key, value in sorted(advanced_model["markets"].items(), key=lambda item: item[1], reverse=True)
+        ]), width="stretch", hide_index=True)
+        st.markdown("**🏥 Indisponibili verificati**")
+        st.caption(injury_source_status)
+        if verified_injuries:
+            st.dataframe(pd.DataFrame(verified_injuries), width="stretch", hide_index=True)
+        st.caption("Gli indisponibili sono mostrati solo quando restituiti dal provider; il modello non applica penalità automatiche non validate. Tiri, corner, cartellini e props giocatore richiedono dati specifici.")
+        with st.expander("Come viene calcolato il pronostico"):
+            st.write(advanced_model["method"])
+            st.write(f"Campione recente minimo tra le squadre: {advanced_model['sample_matches']} · {advanced_model['reliability']}.")
+            for _limitation in advanced_model["limitations"]:
+                st.write(f"• {_limitation}")
+
 
 # ==============================================================================
 # RISULTATO PRONOSTICO IA PER L'EVENTO SELEZIONATO NEL MENÙ A TENDINA
@@ -3826,6 +3923,9 @@ if selected_section == "WINPULSE · Archivio Giocatori & Mercati":
     @st.cache_data(ttl=10800, show_spinner=False)
     def _wp_11footy_teams(competition_name: str, release_tag: str):
         return elevenfooty_team_rows(competition_name, _wp_11footy_release())
+    @st.cache_data(ttl=10800, show_spinner=False)
+    def _wp_11footy_history(competition_name: str, release_tag: str):
+        return elevenfooty_player_history(competition_name, _wp_11footy_release())
     try:
         release_info = _wp_11footy_release()
         age_days = float(release_info.get("age_days") or 0)
@@ -3846,6 +3946,10 @@ if selected_section == "WINPULSE · Archivio Giocatori & Mercati":
                     try:
                         player_data[competition_name] = _wp_11footy_players(competition_name, release_info["tag"])
                         team_data[competition_name] = _wp_11footy_teams(competition_name, release_info["tag"])
+                        raw_player_history = _wp_11footy_history(competition_name, release_info["tag"])
+                        archived_players = save_player_match_rows(competition_name, raw_player_history)
+                        archived_teams = save_team_match_rows(competition_name, team_data[competition_name])
+                        _record_diag(f"Archivio {competition_name}: {archived_players} righe giocatore e {archived_teams} righe squadra salvate.")
                     except Exception as exc:
                         errors.append(f"{competition_name}: {exc}")
                     progress.progress((index + 1) / len(selected_data_competitions), text=f"Archivio: {competition_name}")
@@ -3865,6 +3969,25 @@ if selected_section == "WINPULSE · Archivio Giocatori & Mercati":
                 st.markdown("Statistiche individuali · ultime 10 presenze disponibili")
                 st.dataframe(pd.DataFrame(player_rows).drop(columns=["player_id"], errors="ignore"), width="stretch", hide_index=True)
                 st.caption("Frequenza empirica smussata Beta(1,1); campione visibile. Non è una probabilità calibrata e non conferma la titolarità.")
+                history_players = sorted({
+                    (str(row.get("player_id") or ""), str(row.get("Giocatore") or ""))
+                    for row in player_rows if row.get("player_id") and row.get("Giocatore")
+                }, key=lambda item: item[1].casefold())
+                if history_players:
+                    history_choice = st.selectbox(
+                        "Apri lo storico delle singole presenze",
+                        options=history_players,
+                        format_func=lambda item: item[1],
+                        key=f"wp_archive_history_{comp_filter}",
+                    )
+                    saved_history = winpulse_player_history(comp_filter, history_choice[0], 20)
+                    if saved_history:
+                        history_frame = pd.DataFrame(saved_history).drop(
+                            columns=["match_id", "player_id", "competition"], errors="ignore"
+                        )
+                        st.dataframe(history_frame, width="stretch", hide_index=True)
+                    else:
+                        st.info("Lo storico individuale verrà popolato quando la fonte renderà disponibili le singole prestazioni e l'archivio riuscirà a salvarle.")
                 if release_info.get("fresh"):
                     eligible = [r for r in player_rows if int(r.get("Campione") or 0) >= 5]
                     if eligible:
@@ -3888,6 +4011,15 @@ if selected_section == "WINPULSE · Archivio Giocatori & Mercati":
             if team_rows:
                 st.markdown("Storico risultati e statistiche squadre")
                 st.dataframe(pd.DataFrame(team_rows), width="stretch", hide_index=True)
+            saved_counts = winpulse_archive_counts(comp_filter)
+            st.caption(
+                f"Archivio locale {comp_filter}: {saved_counts['player_match_rows']} prestazioni individuali · "
+                f"{saved_counts['team_match_rows']} partite squadra."
+            )
+            st.warning(
+                "L'archivio SQLite è salvato sul disco dell'istanza. Per conservarlo anche dopo riavvii o redeploy "
+                "Streamlit Cloud serve collegare un volume/database persistente: senza quello resta una cache locale."
+            )
         else:
             st.info("Seleziona le competizioni: WINPULSE carica automaticamente i relativi archivi.")
         legs = st.session_state.get("wp_multi_market_legs") or []

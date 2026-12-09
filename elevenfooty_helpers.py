@@ -152,11 +152,8 @@ def get_player_market_rows(competition: str, release: dict[str, Any], lookback: 
     try:
         season = _available_season(conn)
         rows = conn.execute(
-            """SELECT pms.player_id, p.name AS player, t.name AS team,
-                      m.match_id, m.local_date, m.kickoff_utc,
-                      pms.minutes_played, pms.appeared, pms.shots,
-                      pms.shots_on_target, pms.goals, pms.assists,
-                      pms.yellow_cards, pms.red_cards
+            """SELECT pms.*, p.name AS player, t.name AS team,
+                      m.local_date, m.kickoff_utc, s.season AS season
                FROM player_match_statistics pms
                JOIN matches m ON m.match_id=pms.match_id
                JOIN seasons s ON s.season_id=m.season_id
@@ -243,3 +240,34 @@ def get_team_market_rows(competition: str, release: dict[str, Any]) -> list[dict
 def fair_odds(probability_pct: float) -> float | None:
     p = float(probability_pct) / 100
     return round(1 / p, 2) if 0 < p <= 1 else None
+
+
+
+def get_player_match_history(competition: str, release: dict[str, Any]) -> list[dict[str, Any]]:
+    """Return one verified player row per completed match in the selected season."""
+    conn = connect_competition(competition, release)
+    try:
+        season = _available_season(conn)
+        rows = conn.execute(
+            """SELECT pms.*, p.name AS player, t.name AS team,
+                      m.local_date, m.kickoff_utc, s.season AS season
+               FROM player_match_statistics pms
+               JOIN matches m ON m.match_id=pms.match_id
+               JOIN seasons s ON s.season_id=m.season_id
+               LEFT JOIN teams t ON t.team_id=pms.team_id
+               LEFT JOIN playerdb.players p ON p.player_id=pms.player_id
+               WHERE s.season=? AND COALESCE(pms.appeared,0)=1
+               ORDER BY COALESCE(m.kickoff_utc,m.local_date), pms.player_id""",
+            (season,),
+        ).fetchall()
+        output = []
+        for raw in rows:
+            row = dict(raw)
+            if not row.get("player_id") or not row.get("match_id"):
+                continue
+            row["competition"] = competition
+            row["season"] = season
+            output.append(row)
+        return output
+    finally:
+        conn.close()
