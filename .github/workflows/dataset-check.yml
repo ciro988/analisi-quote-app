@@ -1,0 +1,33 @@
+name: WINPULSE dataset freshness check
+
+on:
+  schedule:
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check-source:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check latest public dataset release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          python - <<'PY'
+          import json, os, urllib.request
+          req = urllib.request.Request(
+              "https://api.github.com/repos/fm-devlab/11footy-dataset/releases/latest",
+              headers={"Accept":"application/vnd.github+json","User-Agent":"WINPULSE-source-check"}
+          )
+          with urllib.request.urlopen(req, timeout=30) as response:
+              release = json.load(response)
+          print("Dataset tag:", release.get("tag_name"))
+          print("Published:", release.get("published_at"))
+          print("Assets:", len(release.get("assets", [])))
+          for asset in release.get("assets", []):
+              if asset.get("name") in {"italy.serie-a.db.xz","england.premier-league.db.xz","spain.la-liga.db.xz","germany.bundesliga.db.xz","france.ligue-1.db.xz","european-cups.champions-league.db.xz","european-cups.europa-league.db.xz","european-cups.conference-league.db.xz","players.db.xz"}:
+                  print(asset["name"], asset.get("size"))
+          PY
