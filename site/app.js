@@ -1,7 +1,7 @@
 const ROOT="https://raw.githubusercontent.com/oladeeayo/open-matchday/master/data";
 const COMPS={"Serie A":"ITA_1_serie-a","Premier League":"ENG_1_premier-league","Bundesliga":"GER_1_bundesliga","La Liga":"ESP_1_la-liga","Ligue 1":"FRA_1_ligue-1","Champions League":"UEFA_1_champions-league","Europa League":"UEFA_1_europa-league","Conference League":"UEFA_1_conference-league"};
 const $=s=>document.querySelector(s);
-const state={competition:"Serie A",page:"home",cache:{},fixtures:[],results:[],table:[],selected:null,updated:null,ticket:[],playerFeeds:{},playerLoading:{},playerPage:0,playerPhotoCache:{},dataStatus:null,dataStatusLoading:false,matchArchiveIndex:null,matchArchive:null,selectedArchiveMatch:null,matchArchiveLoading:false,sisalQuotes:null,sisalLoading:false,sisalError:null,sisalToken:"",sisalMode:"real",sisalMarket:"1x2",sisalPeriod:"",sisalLeague:""};
+const state={competition:"Serie A",page:"home",cache:{},fixtures:[],results:[],table:[],selected:null,updated:null,ticket:[],playerFeeds:{},playerLoading:{},playerPage:0,playerPhotoCache:{},dataStatus:null,dataStatusLoading:false,matchArchiveIndex:null,matchArchive:null,selectedArchiveMatch:null,matchArchiveLoading:false,sisalQuotes:null,sisalLoading:false,sisalError:null,sisalToken:"",sisalMode:"real",sisalMarket:"all",sisalPeriod:"",sisalLeague:""};
 function csv(text){const rows=[];let row=[],v="",q=false;for(let i=0;i<text.length;i++){const c=text[i];if(q){if(c==='"'&&text[i+1]==='"'){v+='"';i++}else if(c==='"')q=false;else v+=c}else if(c==='"')q=true;else if(c===","){row.push(v);v=""}else if(c==="\n"){row.push(v.replace(/\r$/,""));if(row.some(x=>x!==""))rows.push(row);row=[];v=""}else v+=c}if(v||row.length){row.push(v);rows.push(row)}const heads=rows.shift()||[];return rows.map(r=>Object.fromEntries(heads.map((h,i)=>[h,(r[i]??"").trim()])));}
 function num(x){if(x===null||x===undefined||String(x).trim()==="")return null;const n=Number(x);return Number.isFinite(n)?n:null}
 function fmtDate(x){if(!x)return "Data N/D";const d=new Date(x);return isNaN(d)?"Data N/D":d.toLocaleDateString("it-IT",{day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"})}
@@ -220,6 +220,33 @@ function renderFixturePlayerStats(match){
 }
 function statSummary(rows,key){const vals=rows.map(r=>num(r[key])).filter(v=>v!==null);const recent=vals.slice(-5);return{avg:vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null,n:vals.length,recent:recent.length?recent.reduce((a,b)=>a+b,0)/recent.length:null}}
 function rangeRate(rows,key,min,max){const vals=rows.map(r=>num(r[key])).filter(v=>v!==null);return vals.length?100*vals.filter(v=>v>=min&&v<=max).length/vals.length:null}
+function normSisalTeam(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\b(fc|afc|cf|sc|ac)\b/g,"").replace(/[^a-z0-9]/g,"")}
+function sisalRowsForMatch(match){
+ const rows=state.sisalQuotes?.odds||[],home=normSisalTeam(match.home),away=normSisalTeam(match.away);
+ return rows.filter(row=>{
+  let h=normSisalTeam(row.home_team||row.home),a=normSisalTeam(row.away_team||row.away);
+  if((!h||!a)&&row.event){const parts=String(row.event).split(/\s+[–-]\s+/);if(parts.length>=2){h=normSisalTeam(parts[0]);a=normSisalTeam(parts.slice(1).join(" - "))}}
+  return h===home&&a===away;
+ }).map(row=>({...row,bookmakers:(row.bookmakers||[]).filter(book=>/sisal/i.test(String(book.key||book.name||"")))})).filter(row=>row.bookmakers.length);
+}
+function sisalPriceForMarket(match,label){
+ const rows=sisalRowsForMatch(match),firstHalf=String(label).startsWith("1T ");
+ const name=String(label).replace(/^1T /,"");let market="1x2",line=null,key=null;
+ if(["1","X","2"].includes(name)){key=({"1":"HOME","X":"DRAW","2":"AWAY"})[name]}
+ else if(["1X","X2","12"].includes(name)){market="dc";key=({"1X":"HOME_DRAW","X2":"DRAW_AWAY","12":"HOME_AWAY"})[name]}
+ else if(name==="Goal"||name==="No Goal"){market="btts";key=name==="Goal"?"YES":"NO"}
+ else if(/^Over \d+(?:\.\d+)?$/.test(name)){market="ou";line=Number(name.replace("Over ",""));key="OVER"}
+ else return null;
+ const row=rows.find(x=>String(x.market||"").toLowerCase()===market&&(!line||Number(x.line)===line)&&((String(x.period||"").toLowerCase().includes("1st")||String(x.period||"").toLowerCase().includes("first"))===firstHalf));
+ const book=row?.bookmakers?.[0],value=book?.outcomes?.[key];
+ return value!=null&&Number.isFinite(Number(value))?{odd:Number(value),updated:book.last_update||null}:null;
+}
+function renderSisalMatchOdds(match){
+ if(!state.sisalQuotes)return '<div class="panel"><h3>Quote Sisal per questa partita</h3><p class="small-note">Carica le quote dalla sezione Quote Sisal: appariranno qui quando il feed copre questa partita.</p><button class="secondary" id="refreshSisalQuotes" type="button">Aggiorna quote Sisal</button></div>';
+ const rows=sisalRowsForMatch(match);
+ if(!rows.length)return '<div class="panel"><h3>Quote Sisal per questa partita</h3><p class="small-note">Nessuna quota Sisal trovata per questo incontro nel feed caricato. Nessuna quota viene simulata.</p><button class="secondary" id="refreshSisalQuotes" type="button">Aggiorna quote Sisal</button></div>';
+ return '<div class="panel"><div class="section-head"><div><h3>Quote Sisal · '+esc(match.home)+' – '+esc(match.away)+'</h3><p>Prezzi ricevuti dal feed; controlla data e ora di aggiornamento.</p></div><button class="secondary" id="refreshSisalQuotes" type="button">Aggiorna</button></div><div class="fixture-list">'+rows.map(row=>'<article class="fixture" style="display:block"><b>'+esc(row.market||"Mercato")+'</b><small>'+(row.line!=null?"Linea "+esc(row.line)+" · ":"")+(row.period?esc(row.period)+" · ":"")+'</small>'+row.bookmakers.map(book=>'<div class="actions" style="margin-top:7px;flex-wrap:wrap"><b>Sisal</b>'+Object.entries(book.outcomes||{}).map(([k,v])=>'<span class="tag">'+esc(k)+' '+(Number.isFinite(Number(v))?Number(v).toFixed(2):esc(v))+'</span>').join("")+'<small>'+esc(book.last_update||"Aggiornamento N/D")+'</small></div>').join("")+'</article>').join("")+'</div></div>';
+}
 function renderMarketAnalysis(r){
  const homeRows=state.results.filter(x=>x.home===r.home).sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));
  const awayRows=state.results.filter(x=>x.away===r.away).sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));
@@ -302,14 +329,14 @@ async function loadSisalOdds(demo=false){
  state.sisalLoading=true;state.sisalError=null;render();
  try{
   const params=new URLSearchParams({mode:demo?"demo":"odds"});
-  if(!demo){if(market!=="player")params.set("market",market);else params.set("content","player");if(period)params.set("period",period);if(league)params.set("league",league)}
+  if(!demo&&league)params.set("league",league);
   const headers={};if(!demo)headers["x-winpulse-token"]=token;
   const response=await fetch("./api/sisal-odds?"+params.toString(),{headers,cache:"no-store"});
   const data=await response.json();
   if(!response.ok)throw Error(data.error||"Errore durante il collegamento al feed quote.");
   state.sisalQuotes=data;state.sisalMode=demo?"demo":"real";
  }catch(error){state.sisalQuotes=null;state.sisalError=error.message||"Errore di collegamento."}
- finally{state.sisalLoading=false;if(state.page==="sisal")render()}
+ finally{state.sisalLoading=false;if(["sisal","analysis","auto"].includes(state.page))render()}
 }
 function renderGuide(c){c.innerHTML='<div class="section-head"><div><h2>Guida del giocatore</h2><p>Come leggere correttamente dati, percentuali e proposte WINPULSE.</p></div></div><div class="panel"><h3>1. Probabilità e quote non sono la stessa cosa</h3><p>La probabilità è una stima statistica dell’esito; la quota è il prezzo offerto dal bookmaker. WINPULSE non deve mai inventare quote.</p><h3>2. Medie casa e trasferta</h3><p>Le medie casalinghe si confrontano con le prestazioni in casa; quelle in trasferta con le prestazioni fuori casa. Il campione e la data della fonte vanno sempre mostrati.</p><h3>3. Primo tempo</h3><p>Si usano esclusivamente i risultati e le statistiche del primo tempo. Se la fonte non pubblica il dato, appare N/D.</p><h3>4. Multiple e correlazioni</h3><p>Le probabilità dei singoli eventi non si moltiplicano automaticamente quando gli eventi sono correlati, soprattutto se appartengono alla stessa partita. Senza un modello di correlazione validato, la probabilità complessiva è indicata come non disponibile.</p><h3>5. Primo tempo</h3><p>Quando il campione è sufficiente, il modello stima 1X2 primo tempo, doppia chance, Over/Under e Goal/No Goal usando i risultati HT, separati dal risultato finale.</p><h3>6. Corner, tiri, falli e cartellini</h3><p>Questi mercati usano frequenze storiche smussate sui dati evento disponibili, non il modello Poisson dei gol. Il campione è indicato accanto alla stima; se i dati sono insufficienti il mercato non viene proposto.</p><h3>7. Aggiornamento delle fonti</h3><p>La data di pubblicazione degli archivi 11footy è mostrata nella panoramica. Un aggiornamento automatico controlla le nuove release, ma non può rendere recente un archivio se il fornitore non pubblica dati nuovi.</p><h3>8. Valutazione delle proposte</h3><p>Una percentuale elevata non garantisce una vincita. Controlla campione, aggiornamento, mercato e qualità della fonte. Non esiste una combinazione sicura.</p></div>'}
 async function runPlayerMarketAnalysis(selectedCompetitions,box){
