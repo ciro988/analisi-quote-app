@@ -3798,7 +3798,7 @@ m_map = {
         get_m_date(m),
     )
     for m in pool[:35]
-    if get_side_info(m, "home")[0] or get_side_info(m, "away")[0]
+    if get_side_info(m, "home")[0] and get_side_info(m, "away")[0]
 }
 
 with c1:
@@ -3834,7 +3834,7 @@ selected_fixture_id = int(to_num(selected_match_data.get("_api_football_fixture_
 st.markdown(
     f"""
     <div class="wp-match-hero">
-        <div class="wp-match-kicker">⚽ EVENTO SELEZIONATO · {lg_info.get("name") or t_league}</div>
+        <div class="wp-match-kicker">⚽ {"EVENTO SELEZIONATO" if st.session_state.get("sb_match") else "ANTEPRIMA · SELEZIONA UNA PARTITA"} · {lg_info.get("name") or t_league}</div>
         <div class="wp-match-teams">
             <div class="wp-match-team"><span class="wp-team-side" style="color:#d5e4f2!important;-webkit-text-fill-color:#d5e4f2!important">CASA</span><strong style="color:#ffffff!important;-webkit-text-fill-color:#ffffff!important;text-shadow:0 1px 2px #06182c">{hn}</strong></div>
             <div class="wp-match-versus">VS</div>
