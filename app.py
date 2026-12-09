@@ -4293,6 +4293,60 @@ elif selected_section == "Prossime Partite":
         )
     if upcoming_rows:
         st.dataframe(pd.DataFrame(upcoming_rows), width="stretch", hide_index=True)
+        st.markdown(f"### 🔎 Scheda partita selezionata · {hn} vs {an}")
+        st.caption("Seleziona la partita nel menu «Partita in programma» qui sopra: qui trovi classifica, rendimento delle squadre e dati dei giocatori.")
+        tab_rank, tab_teams, tab_players = st.tabs(["🏆 Classifica", "📊 Statistiche squadre", "👥 Giocatori"])
+        with tab_rank:
+            if safe_standings:
+                st.dataframe(format_standings_display_df(safe_standings, hn, an), width="stretch", hide_index=True)
+                if h_stand or a_stand:
+                    st.dataframe(pd.DataFrame([
+                        {"Voce": "Posizione", hn: h_stand.get("Pos", "N/D"), an: a_stand.get("Pos", "N/D")},
+                        {"Voce": "Punti", hn: h_stand.get("Pt", "N/D"), an: a_stand.get("Pt", "N/D")},
+                        {"Voce": "Partite giocate", hn: h_stand.get("PG", "N/D"), an: a_stand.get("PG", "N/D")},
+                        {"Voce": "Gol fatti", hn: h_stand.get("GF", "N/D"), an: a_stand.get("GF", "N/D")},
+                        {"Voce": "Gol subiti", hn: h_stand.get("GS", "N/D"), an: a_stand.get("GS", "N/D")},
+                        {"Voce": "Forma", hn: h_stand.get("Forma", "N/D"), an: a_stand.get("Forma", "N/D")},
+                    ]), width="stretch", hide_index=True)
+            else:
+                st.info("Classifica non disponibile per questa competizione.")
+        with tab_teams:
+            team_detail_rows = []
+            for team_name, venue in ((hn, h_venue), (an, a_venue)):
+                team_detail_rows.append({
+                    "Squadra": team_name,
+                    "PG casa": venue.get("Casa_PG", "N/D"),
+                    "V-P-S casa": f"{venue.get('Casa_V', 0)}-{venue.get('Casa_P', 0)}-{venue.get('Casa_S', 0)}",
+                    "Media gol casa": venue.get("Casa_MediaGF", "N/D"),
+                    "Media gol subiti casa": venue.get("Casa_MediaGS", "N/D"),
+                    "PG trasferta": venue.get("Trasf_PG", "N/D"),
+                    "V-P-S trasferta": f"{venue.get('Trasf_V', 0)}-{venue.get('Trasf_P', 0)}-{venue.get('Trasf_S', 0)}",
+                    "Media gol trasferta": venue.get("Trasf_MediaGF", "N/D"),
+                    "Media gol subiti trasferta": venue.get("Trasf_MediaGS", "N/D"),
+                })
+            st.dataframe(pd.DataFrame(team_detail_rows), width="stretch", hide_index=True)
+            team_form_a, team_form_b = st.columns(2)
+            with team_form_a:
+                st.markdown(f"**Ultime partite · {hn}**")
+                if h_prev:
+                    st.dataframe(pd.DataFrame(h_prev), width="stretch", hide_index=True)
+                else:
+                    st.caption("Storico non disponibile.")
+            with team_form_b:
+                st.markdown(f"**Ultime partite · {an}**")
+                if a_prev:
+                    st.dataframe(pd.DataFrame(a_prev), width="stretch", hide_index=True)
+                else:
+                    st.caption("Storico non disponibile.")
+        with tab_players:
+            for team_name, players in ((hn, h_squad), (an, a_squad)):
+                st.markdown(f"**{team_name}**")
+                if players:
+                    player_view = pd.DataFrame(players)
+                    preferred = [col for col in ["Giocatore", "Ruolo", "PG", "Minuti", "Tiri Porta", "Gol", "Assist", "Gialli", "Rossi"] if col in player_view.columns]
+                    st.dataframe(player_view[preferred] if preferred else player_view, width="stretch", hide_index=True)
+                else:
+                    st.info(f"Statistiche giocatori non restituite per {team_name}.")
     else:
         st.info("Nessuna prossima partita disponibile al momento.")
 
@@ -4388,7 +4442,6 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
             def per_appearance(value):
                 return round(to_num(value) / appearances, 2) if appearances > 0 and value is not None else None
             row["Minuti medi/partita"] = per_appearance(row.get("Minuti"))
-            row["Media tiri totali/partita"] = per_appearance(row.get("Tiri Tot."))
             row["Media tiri in porta/partita"] = per_appearance(row.get("Tiri Porta"))
             row["Media gol/partita"] = per_appearance(row.get("Gol"))
             row["Media assist/partita"] = per_appearance(row.get("Assist"))
@@ -4398,12 +4451,10 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
     total_players = len(all_player_rows)
     total_appearances = sum(int(to_num(row.get("PG"))) for row in all_player_rows)
     total_goals = sum(int(to_num(row.get("Gol"))) for row in all_player_rows)
-    total_shots = sum(int(to_num(row.get("Tiri Tot."))) for row in all_player_rows)
-    k1, k2, k3, k4 = st.columns(4)
+    k1, k2, k3 = st.columns(3)
     k1.metric("Giocatori rilevati", total_players)
     k2.metric("Presenze sommate", total_appearances)
     k3.metric("Gol", total_goals)
-    k4.metric("Tiri totali", total_shots)
 
     if not all_player_rows:
         st.warning("Nessun dato individuale restituito per le due squadre. Verifica ID squadra, stagione e copertura API nella Diagnostica.")
@@ -4417,7 +4468,7 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
             and (team_filter == "Tutte" or row.get("Squadra") == team_filter)
         ]
         p_cols = ["Giocatore", "Squadra", "Ruolo", "PG", "Ammonizioni", "Minuti",
-                  "Minuti medi/partita", "Media tiri totali/partita", "Media tiri in porta/partita",
+                  "Minuti medi/partita", "Media tiri in porta/partita",
                   "Gol", "Media gol/partita", "Assist", "Media assist/partita",
                   "Rossi", "Falli Fatti", "Falli Subiti", "Contrasti", "Passaggi", "Gol Subiti GK", "Parate"]
         visible_cols = [col for col in p_cols if any(col in row for row in filtered_players)]
