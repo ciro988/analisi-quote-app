@@ -6,7 +6,8 @@ from .data_sources import COMPETITIONS, SourceError, fetch_csv, standings_from_r
 from .model import estimate
 from .player_data import summarize_player_history, player_market_frame
 from .ticket import calculate_ticket
-from elevenfooty_helpers import latest_release, get_player_match_history, get_player_market_rows, DatasetError
+from .team_data import team_match_frame, summarize_team_matches, split_team_matches
+from elevenfooty_helpers import latest_release, get_player_match_history, get_player_market_rows, get_team_market_rows, DatasetError
 
 st.set_page_config(page_title="WINPULSE · Football Intelligence",page_icon="⚽",layout="wide",initial_sidebar_state="expanded")
 st.markdown("""<style>
@@ -32,6 +33,12 @@ def load_player_bundle(competition:str):
     history=get_player_match_history(competition,release)
     markets=get_player_market_rows(competition,release)
     return release,summarize_player_history(history),player_market_frame(markets),history
+
+@st.cache_data(ttl=21600,show_spinner=False)
+def load_team_bundle(competition:str):
+    release=latest_release()
+    rows=get_team_market_rows(competition,release)
+    return release,rows
 
 st.sidebar.markdown("# ⚽ WINPULSE")
 st.sidebar.caption("FOOTBALL INTELLIGENCE · VERSIONE 2")
@@ -152,15 +159,21 @@ elif section=="🌍 Campionati":
             done["Data"]=done["date"].dt.strftime("%d/%m/%Y"); done["Risultato"]=done["ft_home"].astype(int).astype(str)+" - "+done["ft_away"].astype(int).astype(str)
             st.dataframe(done[["Data","home","Risultato","away"]].rename(columns={"home":"Casa","away":"Trasferta"}),use_container_width=True,hide_index=True)
 elif section=="📊 Statistiche squadre":
-    if table.empty: st.warning("Statistiche squadra non disponibili.")
+    if table.empty:
+        st.warning("Statistiche squadra non disponibili.")
     else:
         team=st.selectbox("Seleziona squadra",table["Squadra"].tolist())
-        row=table[table["Squadra"]==team].iloc[0]; form=team_form(rframe,team)
-        a,b,c,d=st.columns(4); a.metric("Posizione",int(row["Pos"])); b.metric("Punti",int(row["Pt"])); c.metric("Gol fatti",int(row["GF"])); d.metric("Gol subiti",int(row["GS"]))
+        row=table[table["Squadra"]==team].iloc[0]
+        form=team_form(rframe,team)
+        a,b,c,d=st.columns(4)
+        a.metric("Posizione",int(row["Pos"])); b.metric("Punti",int(row["Pt"]))
+        c.metric("Gol fatti",int(row["GF"])); d.metric("Gol subiti",int(row["GS"]))
         st.markdown(f"**Forma ultime {form['matches']} partite:** {form['form']}")
+        st.caption(f"Gol segnati nelle gare recenti: {form['gf'] if form['gf'] is not None else 'N/D'} · Gol subiti: {form['ga'] if form['ga'] is not None else 'N/D'}")
+
+        st.markdown("#### Rendimento casa / trasferta · risultati ufficiali")
         home_rows=rframe[(rframe["home"]==team) & rframe["ft_home"].notna() & rframe["ft_away"].notna()] if {"home","ft_home","ft_away"}.issubset(rframe.columns) else pd.DataFrame()
         away_rows=rframe[(rframe["away"]==team) & rframe["ft_home"].notna() & rframe["ft_away"].notna()] if {"away","ft_home","ft_away"}.issubset(rframe.columns) else pd.DataFrame()
-        st.markdown("#### Rendimento distinto casa / trasferta")
         h1,h2,h3=st.columns(3)
         h1.metric("Gol fatti in casa",int(home_rows["ft_home"].sum()) if not home_rows.empty else "N/D")
         h2.metric("Gol subiti in casa",int(home_rows["ft_away"].sum()) if not home_rows.empty else "N/D")
@@ -170,6 +183,50 @@ elif section=="📊 Statistiche squadre":
         a2.metric("Gol subiti in trasferta",int(away_rows["ft_home"].sum()) if not away_rows.empty else "N/D")
         a3.metric("Partite in trasferta",len(away_rows))
         st.dataframe(table[table["Squadra"]==team],use_container_width=True,hide_index=True)
+
+        st.markdown("#### Statistiche avanzate · dataset 11footy")
+        try:
+            with st.spinner("Lettura statistiche avanzate della squadra…"):
+                team_release,team_rows=load_team_bundle(competition)
+            if not team_release.get("fresh"):
+                st.warning(f"Dataset 11footy non aggiornato: release {team_release.get('tag')} · età {team_release.get('age_days')} giorni.")
+            else:
+                st.caption(f"Dataset 11footy · release {team_release.get('tag')} · aggiornato {team_release.get('published_at')}.")
+            advanced=team_match_frame(team_rows,team)
+            if advanced.empty:
+                st.info("Nessuna statistica avanzata pubblicata per questa squadra e stagione.")
+            else:
+                overall=summarize_team_matches(advanced)
+                st.caption(f"Partite nel dataset avanzato: {overall['matches']}. I valori medi usano solo le partite in cui la singola statistica è stata pubblicata.")
+                metrics=[
+                    ("Corner a partita",overall.get("corners_for")),
+                    ("Corner concessi a partita",overall.get("corners_against")),
+                    ("Gol a partita",overall.get("goals_for")),
+                    ("Gol subiti a partita",overall.get("goals_against")),
+                ]
+                metric_cols=st.columns(4)
+                for col,(label,value) in zip(metric_cols,metrics):
+                    col.metric(label,"N/D" if value is None else value)
+                st.markdown("##### Confronto casa / trasferta")
+                split=split_team_matches(advanced)
+                for venue in ("Casa","Trasferta"):
+                    stats=split.get(venue,{})
+                    with st.expander(f"{venue} · {stats.get('matches',0)} partite",expanded=(venue=="Casa")):
+                        x1,x2,x3,x4=st.columns(4)
+                        x1.metric("Corner fatti medi","N/D" if stats.get("corners_for") is None else stats["corners_for"])
+                        x2.metric("Corner concessi medi","N/D" if stats.get("corners_against") is None else stats["corners_against"])
+                        x3.metric("Gol fatti medi","N/D" if stats.get("goals_for") is None else stats["goals_for"])
+                        x4.metric("Gol subiti medi","N/D" if stats.get("goals_against") is None else stats["goals_against"])
+                        st.caption(f"Vittorie: {stats.get('wins','N/D')} · Pareggi: {stats.get('draws','N/D')} · Sconfitte: {stats.get('losses','N/D')}")
+                st.markdown("##### Ultime partite nel dataset avanzato")
+                history=advanced.copy()
+                history["Data"]=history["Data"].dt.strftime("%d/%m/%Y")
+                visible=[col for col in ["Data","Sede","Avversaria","Gol fatti","Gol subiti","Esito","Corner fatti","Corner concessi"] if col in history.columns]
+                st.dataframe(history[visible].head(10),use_container_width=True,hide_index=True)
+                st.caption("Fonte: 11footy Dataset · CC BY-NC 4.0 · uso non commerciale e attribuzione. Le statistiche corner sono mostrate solo quando pubblicate.")
+        except DatasetError as exc:
+            st.warning(f"Statistiche avanzate non disponibili: {exc}")
+            st.caption("Restano visibili le statistiche ricavate dai risultati pubblici; non vengono inseriti valori sostitutivi.")
 elif section in ("👤 Statistiche giocatori","🧠 Analisi giocatori"):
     st.markdown("### Dati individuali verificati · stagione più recente pubblicata")
     try:
