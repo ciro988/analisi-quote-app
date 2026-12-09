@@ -14,7 +14,67 @@ function dateKey(value){const d=new Date(value);return Number.isNaN(d.getTime())
 function populateMatches(){const playedKeys=new Set(state.results.map(r=>[dateKey(r.date),String(r.home||"").trim().toLocaleLowerCase(),String(r.away||"").trim().toLocaleLowerCase()].join("|")));const today=new Date().toISOString().slice(0,10);const rows=state.fixtures.filter(r=>{const k=[dateKey(r.date),String(r.home||"").trim().toLocaleLowerCase(),String(r.away||"").trim().toLocaleLowerCase()].join("|");return dateKey(r.date)>=today&&!playedKeys.has(k)}).map(r=>({...r,_played:false})).sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));const s=$("#matchSelect");s.innerHTML='<option value="">Seleziona una partita</option>'+rows.map((r,i)=>`<option value="${i}">${fmtDate(r.date)} · ${r.home} – ${r.away}</option>`).join("");s.dataset.rows=JSON.stringify(rows);state.allMatches=rows}
 function matchOptions(){return state.allMatches||[]}
 function poisson(l,k){return Math.exp(-l)*Math.pow(l,k)/fact(k)}function fact(n){let a=1;for(let i=2;i<=n;i++)a*=i;return a}
-function estimate(home,away){const hm=state.results.filter(r=>r.home===home),am=state.results.filter(r=>r.away===away);if(hm.length<3||am.length<3)return {ok:false,reason:"Campione casa/trasferta insufficiente: servono almeno 3 gare concluse per ciascuna condizione."};const avg=(a,k)=>a.length?a.reduce((s,r)=>s+(num(r[k])??0),0)/a.length:0;const leagueH=avg(state.results,"ft_home"),leagueA=avg(state.results,"ft_away");if(!leagueH||!leagueA)return{ok:false,reason:"Medie del campionato non disponibili."};const k=3;const smooth=(rows,scoredKey,concededKey,prior)=>({scored:(rows.reduce((s,r)=>s+(num(r[scoredKey])??0),0)+k*prior)/(rows.length+k),conceded:(rows.reduce((s,r)=>s+(num(r[concededKey])??0),0)+k*prior)/(rows.length+k)});const h=smooth(hm,"ft_home","ft_away",leagueH),a=smooth(am,"ft_away","ft_home",leagueA);const lh=Math.max(.15,Math.min(4.5,leagueH*(h.scored/leagueH)*(a.conceded/leagueH)));const la=Math.max(.15,Math.min(4.5,leagueA*(a.scored/leagueA)*(h.conceded/leagueA)));let p1=0,px=0,p2=0,o15=0,o25=0,o35=0,gg=0;for(let i=0;i<10;i++)for(let j=0;j<10;j++){const p=poisson(lh,i)*poisson(la,j);if(i>j)p1+=p;else if(i===j)px+=p;else p2+=p;if(i+j>=2)o15+=p;if(i+j>=3)o25+=p;if(i+j>=4)o35+=p;if(i>0&&j>0)gg+=p}return{ok:true,lh,la,sample:[hm.length,am.length],markets:[["1",p1],["X",px],["2",p2],["1X",p1+px],["X2",px+p2],["12",p1+p2],["Over 1.5",o15],["Over 2.5",o25],["Over 3.5",o35],["Goal",gg],["No Goal",1-gg]].map(([k,v])=>[k,v*100])}}
+function estimate(home,away,history=state.results){
+ const hm=history.filter(r=>r.home===home&&played(r)),am=history.filter(r=>r.away===away&&played(r));
+ if(hm.length<3||am.length<3)return{ok:false,reason:"Campione casa/trasferta insufficiente: servono almeno 3 gare concluse per ciascuna condizione."};
+ const avg=(rows,key)=>{const vals=rows.map(r=>num(r[key])).filter(v=>v!==null);return vals.length?vals.reduce((x,y)=>x+y,0)/vals.length:null};
+ const leagueH=avg(history,"ft_home"),leagueA=avg(history,"ft_away");
+ if(!leagueH||!leagueA)return{ok:false,reason:"Medie del campionato non disponibili."};
+ const k=3,smooth=(rows,scoredKey,concededKey,prior)=>{
+  const scored=rows.map(r=>num(r[scoredKey])).filter(v=>v!==null),conceded=rows.map(r=>num(r[concededKey])).filter(v=>v!==null);
+  return{scored:(scored.reduce((x,y)=>x+y,0)+k*prior)/(scored.length+k),conceded:(conceded.reduce((x,y)=>x+y,0)+k*prior)/(conceded.length+k)};
+ };
+ const h=smooth(hm,"ft_home","ft_away",leagueH),a=smooth(am,"ft_away","ft_home",leagueA);
+ const lh=Math.max(.15,Math.min(4.5,leagueH*(h.scored/leagueH)*(a.conceded/leagueH)));
+ const la=Math.max(.15,Math.min(4.5,leagueA*(a.scored/leagueA)*(h.conceded/leagueA)));
+ let p1=0,px=0,p2=0,o15=0,o25=0,o35=0,gg=0,mass=0;
+ for(let i=0;i<12;i++)for(let j=0;j<12;j++){const p=poisson(lh,i)*poisson(la,j);mass+=p;if(i>j)p1+=p;else if(i===j)px+=p;else p2+=p;if(i+j>=2)o15+=p;if(i+j>=3)o25+=p;if(i+j>=4)o35+=p;if(i>0&&j>0)gg+=p}
+ const markets=[["1",p1],["X",px],["2",p2],["1X",p1+px],["X2",px+p2],["12",p1+p2],["Over 1.5",o15],["Over 2.5",o25],["Over 3.5",o35],["Goal",gg],["No Goal",mass-gg]].map(([name,value])=>[name,100*value/mass]);
+ const htHome=hm.map(r=>num(r.ht_home)).filter(v=>v!==null),htAway=am.map(r=>num(r.ht_away)).filter(v=>v!==null);
+ if(htHome.length>=3&&htAway.length>=3){
+  const priorH=avg(history,"ht_home")??.5,priorA=avg(history,"ht_away")??.5;
+  const lh1=(htHome.reduce((x,y)=>x+y,0)+k*priorH)/(htHome.length+k),la1=(htAway.reduce((x,y)=>x+y,0)+k*priorA)/(htAway.length+k);
+  let zero=1,one=0;for(let i=0;i<10;i++)for(let j=0;j<10;j++){const p=poisson(lh1,i)*poisson(la1,j);if(i+j===0)zero-=p;if(i+j===1)one+=p}
+  markets.push(["1T Over 0.5",100*(1-zero)],["1T Over 1.5",100*(1-zero-one)]);
+ }
+ const metricDefs=[
+  {label:"Over 7.5 corner",keys:["home_corners","away_corners"],threshold:8},
+  {label:"Over 8.5 corner",keys:["home_corners","away_corners"],threshold:9},
+  {label:"Over 9.5 corner",keys:["home_corners","away_corners"],threshold:10},
+  {label:"Over 10.5 corner",keys:["home_corners","away_corners"],threshold:11},
+  {label:"Over 19.5 tiri",keys:["home_shots","away_shots"],threshold:20},
+  {label:"Over 21.5 tiri",keys:["home_shots","away_shots"],threshold:22},
+  {label:"Over 23.5 tiri",keys:["home_shots","away_shots"],threshold:24},
+  {label:"Over 6.5 tiri in porta",keys:["home_target","away_target"],threshold:7},
+  {label:"Over 7.5 tiri in porta",keys:["home_target","away_target"],threshold:8},
+  {label:"Over 8.5 tiri in porta",keys:["home_target","away_target"],threshold:9},
+  {label:"Over 19.5 falli",keys:["home_fouls","away_fouls"],threshold:20},
+  {label:"Over 21.5 falli",keys:["home_fouls","away_fouls"],threshold:22},
+  {label:"Over 23.5 falli",keys:["home_fouls","away_fouls"],threshold:24},
+  {label:"Over 2.5 ammonizioni",keys:["home_yellow","away_yellow"],threshold:3},
+  {label:"Over 3.5 ammonizioni",keys:["home_yellow","away_yellow"],threshold:4},
+  {label:"Over 4.5 ammonizioni",keys:["home_yellow","away_yellow"],threshold:5}
+ ];
+ for(const def of metricDefs){
+  const totals=[...hm,...am].map(r=>{const x=num(r[def.keys[0]]),y=num(r[def.keys[1]]);return x===null||y===null?null:x+y}).filter(v=>v!==null);
+  if(totals.length>=5){const hits=totals.filter(v=>v>=def.threshold).length;markets.push([def.label,100*(hits+2)/(totals.length+4)])}
+ }
+ return{ok:true,lh,la,sample:[hm.length,am.length],markets};
+}
+function modelBacktest(history){
+ const ordered=history.filter(played).slice().sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));
+ let n=0,correct=0,brier1=0,brierO25=0;
+ for(const match of ordered){
+  const prior=ordered.filter(r=>dateKey(r.date)<dateKey(match.date));
+  const model=estimate(match.home,match.away,prior);if(!model.ok)continue;
+  const get=k=>(model.markets.find(x=>x[0]===k)?.[1]??0)/100;
+  const actual=match.ft_home>match.ft_away?0:match.ft_home===match.ft_away?1:2;
+  const probs=[get("1"),get("X"),get("2")];brier1+=probs.reduce((sum,p,i)=>sum+Math.pow(p-(i===actual?1:0),2),0);
+  const overActual=Number(match.ft_home)+Number(match.ft_away)>=3?1:0;brierO25+=Math.pow(get("Over 2.5")-overActual,2);
+  if(probs.indexOf(Math.max(...probs))===actual)correct++;n++;
+ }
+ return{n,accuracy:n?100*correct/n:null,brier1:n?brier1/n:null,brierO25:n?brierO25/n:null};
+}
 function setPage(p){state.page=p;document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===p));$("#crumb").textContent=({home:"PANORAMICA",leagues:"CAMPIONATI",standings:"CLASSIFICHE",teams:"STATISTICHE SQUADRE",players:"STATISTICHE GIOCATORI",matcharchive:"ARCHIVIO PARTITE",analysis:"ANALISI PARTITA",builder:"SCHEDINA",archive:"ARCHIVIO",events:"TUTTI GLI EVENTI",auto:"GENERATORE AI",guide:"GUIDA GIOCATORE"})[p]||"WINPULSE";$("#sidebar").classList.remove("open");render()}
 function table(headers,rows){return `<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c??"N/D"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
 function fixtureCard(r,i){return `<div class="fixture" data-fixture="${i}"><div><strong>${r.home} <span style="color:#91a1ad">vs</span> ${r.away}</strong><small>${fmtDate(r.date)} · ${r.time||"Orario N/D"}</small></div><div class="score">${r._played?num(r.ft_home)+" – "+num(r.ft_away):"›"}</div></div>`}
@@ -196,7 +256,7 @@ function renderMatchArchive(c){
 function render(){const c=$("#content");if(!c)return;const matches=matchOptions();if(state.page==="home"){const upcoming=matches.filter(x=>!x._played).slice(0,8);c.innerHTML=`<div class="section-head"><div><h2>Quadro generale</h2><p>Situazione della competizione selezionata</p></div><span class="tag">STAGIONE 2026/27</span></div><div class="grid"><div class="card"><div class="metric-label">SQUADRE IN CLASSIFICA</div><div class="metric-value">${state.table.length||"N/D"}</div><div class="metric-foot">Calcolate dai risultati conclusi</div></div><div class="card"><div class="metric-label">PARTITE CONCLUSE</div><div class="metric-value">${state.results.length}</div><div class="metric-foot">Risultati presenti nella fonte</div></div><div class="card"><div class="metric-label">CALENDARIO PUBBLICATO</div><div class="metric-value">${state.fixtures.length}</div><div class="metric-foot">Righe calendario disponibili</div></div><div class="card"><div class="metric-label">FONTI DATI</div><div class="metric-value">2</div><div class="metric-foot">Open Matchday · 11footy</div></div></div><div class="split"><div><div class="section-head"><div><h2>Prossime partite</h2><p>Seleziona un evento per aprire l'analisi</p></div></div><div class="fixture-list">${upcoming.length?upcoming.map(r=>fixtureCard(r,matches.indexOf(r))).join(""):'<div class="empty">Nessuna partita futura pubblicata per questa competizione.</div>'}</div></div><div><div class="section-head"><div><h2>Prime posizioni</h2><p>Classifica ricalcolata dai risultati reali</p></div></div><div class="panel">${table(["#","SQUADRA","PG","PT"],state.table.slice(0,7).map((r,i)=>[`<b class="rank">${i+1}</b>`,r.team,r.PG,r.Pt]))}</div></div></div>`}
 else if(state.page==="leagues"){c.innerHTML=`<div class="section-head"><div><h2>Campionati e coppe</h2><p>Seleziona una competizione dal menu in alto per consultare calendario e risultati.</p></div></div><div class="grid">${Object.keys(COMPS).map((n,i)=>`<button class="card league-card" data-comp="${n}" style="text-align:left;cursor:pointer"><div class="metric-label">COMPETIZIONE 0${i+1}</div><div class="metric-value" style="font-size:18px">${n}</div><div class="metric-foot">Apri calendario e classifica →</div></button>`).join("")}</div><div class="section-head"><div><h2>Partite pubblicate</h2><p>${state.competition}</p></div></div><div class="fixture-list">${matches.slice(0,30).map(fixtureCard).join("")||'<div class="empty">Nessuna partita pubblicata.</div>'}</div>`}
 else if(state.page==="standings"){c.innerHTML=`<div class="section-head"><div><h2>Classifica · ${state.competition}</h2><p>Calcolo su partite con risultato finale disponibile.</p></div></div><div class="panel">${state.table.length?table(["POS","SQUADRA","PG","V","N","P","GF","GS","DR","PT"],state.table.map((r,i)=>[`<b class="rank">${i+1}</b>`,r.team,r.PG,r.V,r.N,r.P,r.GF,r.GS,r.DR,`<b>${r.Pt}</b>`])):'<div class="empty">Dati classifica non disponibili.</div>'}</div>`}
-else if(state.page==="teams"){const rows=state.table.map(r=>{const games=state.results.filter(x=>x.home===r.team||x.away===r.team).sort((a,b)=>dateKey(b.date).localeCompare(dateKey(a.date)));const h=games.filter(x=>x.home===r.team),a=games.filter(x=>x.away===r.team);const last=games.slice(0,5).map(x=>{const gf=num(x.home===r.team?x.ft_home:x.ft_away),ga=num(x.home===r.team?x.ft_away:x.ft_home);return gf>ga?"V":gf===ga?"N":"P"}).join(" ");const clean=games.filter(x=>num(x.home===r.team?x.ft_away:x.ft_home)===0).length;const btts=games.filter(x=>num(x.ft_home)>0&&num(x.ft_away)>0).length;const over=games.filter(x=>(num(x.ft_home)+num(x.ft_away))>=3).length;return[r.team,r.PG,(r.GF/r.PG||0).toFixed(2),(r.GS/r.PG||0).toFixed(2),h.length,a.length,last||"N/D",clean,btts,over]});c.innerHTML=`<div class="section-head"><div><h2>Statistiche squadre</h2><p>Rendimento, produzione offensiva e solidità difensiva calcolati sui risultati conclusi.</p></div></div><div class="panel">${table(["SQUADRA","PG","GF/PG","GS/PG","GARE CASA","GARE FUORI","ULTIME 5","PORTE INVIOLATE","ENTRAMBE A SEGNO","OVER 2.5"],rows)}</div><p class="small-note">Le ultime 5 sono ordinate per data decrescente. Porte inviolate, entrambe a segno e Over 2.5 sono conteggi sul campione disponibile. Corner, tiri, falli e cartellini restano N/D se la fonte non li pubblica.</p>`}
+else if(state.page==="teams"){const rows=state.table.map(r=>{const games=state.results.filter(x=>x.home===r.team||x.away===r.team).sort((a,b)=>dateKey(b.date).localeCompare(dateKey(a.date)));const h=games.filter(x=>x.home===r.team),a=games.filter(x=>x.away===r.team);const last=games.slice(0,5).map(x=>{const gf=num(x.home===r.team?x.ft_home:x.ft_away),ga=num(x.home===r.team?x.ft_away:x.ft_home);return gf>ga?"V":gf===ga?"N":"P"}).join(" ");const clean=games.filter(x=>num(x.home===r.team?x.ft_away:x.ft_home)===0).length;const btts=games.filter(x=>num(x.ft_home)>0&&num(x.ft_away)>0).length;const over=games.filter(x=>(num(x.ft_home)+num(x.ft_away))>=3).length;const avg=(key,side)=>{const vals=side.map(x=>num(x[key])).filter(v=>v!==null);return vals.length?(vals.reduce((x,y)=>x+y,0)/vals.length).toFixed(1):"N/D"};return[r.team,r.PG,(r.GF/r.PG||0).toFixed(2),(r.GS/r.PG||0).toFixed(2),h.length,a.length,last||"N/D",clean,btts,over,avg("home_corners",h),avg("away_corners",a),avg("home_target",h),avg("away_target",a),avg("home_yellow",h),avg("away_yellow",a)]});const bt=modelBacktest(state.results);const fmt=x=>x==null?"N/D":x.toFixed(3);c.innerHTML=`<div class="section-head"><div><h2>Statistiche squadre</h2><p>Forma, gol, split casa/trasferta e statistiche evento quando la fonte le pubblica.</p></div></div><div class="panel">${table(["SQUADRA","PG","GF/PG","GS/PG","GARE CASA","GARE FUORI","ULTIME 5","PORTE INVIOLATE","ENTRAMBE A SEGNO","OVER 2.5","CORNER CASA","CORNER FUORI","TIRI IN PORTA CASA","TIRI IN PORTA FUORI","GIALLO CASA","GIALLO FUORI"],rows)}</div><div class="section-head"><div><h2>Verifica storica del modello</h2><p>Backtest cronologico: ogni partita è stimata usando solo risultati con data precedente.</p></div></div><div class="grid"><div class="card"><div class="metric-label">PARTITE VALUTATE</div><div class="metric-value">${bt.n}</div></div><div class="card"><div class="metric-label">ESITO PIÙ PROBABILE CORRETTO</div><div class="metric-value">${bt.accuracy==null?"N/D":bt.accuracy.toFixed(1)+"%"}</div></div><div class="card"><div class="metric-label">BRIER 1X2</div><div class="metric-value">${fmt(bt.brier1)}</div></div><div class="card"><div class="metric-label">BRIER OVER 2.5</div><div class="metric-value">${fmt(bt.brierO25)}</div></div></div><p class="small-note">Il backtest è retrospettivo e non dimostra redditività. Brier più basso è migliore; confrontare campionati e stagioni diverse richiede cautela. Statistiche evento mancanti restano N/D.</p>`}
 else if(state.page==="players"){renderPlayers(c)}
 else if(state.page==="matcharchive"){renderMatchArchive(c)}
 else if(state.page==="events"){renderEvents(c)}
