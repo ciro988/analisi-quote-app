@@ -3748,7 +3748,7 @@ matched_odds_event = next((
 ), None)
 value_candidates = compare_bookmaker_prices(advanced_model, matched_odds_event)
 most_likely_market = None
-best_value_market = next((row for row in value_candidates if float(row.get("Valore atteso teorico %") or -999) > 0), None)
+best_value_market = next((row for row in value_candidates if int(row.get("Campione") or 0) >= 5 and float(row.get("Valore atteso teorico %") or -999) > 0), None)
 if advanced_model.get("available"):
     _market_probs = advanced_model.get("markets") or {}
     most_likely_market = max(_market_probs.items(), key=lambda item: item[1]) if _market_probs else None
