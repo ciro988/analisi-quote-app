@@ -8,7 +8,7 @@ import requests
 
 BASE = "https://raw.githubusercontent.com/oladeeayo/open-matchday/master/data"
 SEASON = "2627"
-TIMEOUT = (8, 25)
+TIMEOUT = (5, 10)
 COMPETITIONS = {
     "Serie A": "ITA_1_serie-a", "Premier League": "ENG_1_premier-league",
     "Bundesliga": "GER_1_bundesliga", "La Liga": "ESP_1_la-liga",
