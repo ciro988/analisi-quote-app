@@ -1,0 +1,20 @@
+{
+  "name": "WINPULSE — Football Intelligence",
+  "short_name": "WINPULSE",
+  "description": "Analisi calcistica e statistiche basate su dati pubblici verificabili.",
+  "lang": "it-IT",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#071827",
+  "theme_color": "#071827",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
