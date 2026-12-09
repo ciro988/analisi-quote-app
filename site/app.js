@@ -325,7 +325,6 @@ async function evaluateSelectedEvents(){
  }catch(error){out.textContent="Analisi non completata: "+error.message}
  finally{state.results=saved}
 }
-function romeToday(){return new Date().toISOString().slice(0,10)}
 function readAutoHistory(){try{const data=JSON.parse(localStorage.getItem("winpulse-auto-history")||"[]");return Array.isArray(data)?data:[]}catch{return []}}
 async function saveAutoHistory(){
  const picks=state.autoCandidates||[];if(!picks.length)return;
