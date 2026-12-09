@@ -150,14 +150,19 @@ def main() -> None:
     request_count = 0
     errors: dict[str, str] = {}
 
+    access_blocked = False
     for name, league_id in COMPETITIONS.items():
+        if access_blocked:
+            errors[name] = f"Stagione {SEASON} non accessibile con il piano API-Football attuale; verificata con la prima richiesta."
+            continue
         players: list[dict[str, Any]] = []
         pages_total = None
         pages_read = 0
         try:
             for page in range(1, MAX_PAGES + 1):
-                payload = api_get("players", {"league": league_id, "season": SEASON, "page": page})
+                # Conta anche le richieste che restituiscono errori: consumano comunque quota.
                 request_count += 1
+                payload = api_get("players", {"league": league_id, "season": SEASON, "page": page})
                 paging = payload.get("paging") or {}
                 pages_total = int(paging.get("total") or 1)
                 pages_read = page
@@ -190,12 +195,16 @@ def main() -> None:
         except Exception as exc:
             errors[name] = str(exc)[:240]
             print(f"{name}: ERRORE {errors[name]}")
+            if "do not have access to this season" in str(exc).lower():
+                access_blocked = True
 
     output = {
         "provider": "API-Football",
         "season": SEASON,
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
         "request_count": request_count,
+        "season_accessible": not access_blocked,
+        "access_status": "blocked_by_current_plan" if access_blocked else ("partial_or_with_errors" if errors else "ok"),
         "plan_note": "Il piano gratuito API-Football limita a 100 richieste/giorno e alle prime 3 pagine dell'endpoint players.",
         "errors": errors,
         "competitions": competitions,
