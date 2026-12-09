@@ -27,9 +27,14 @@ def _poisson(lam: float, limit: int = 10) -> list[float]:
 def _team_history(matches: list[dict[str, Any]], team: str, venue: str, limit: int = 10) -> list[dict[str, Any]]:
     key = str(team or "").casefold().strip()
     rows = []
+    seen_fixtures = set()
     for row in matches or []:
         home = str(row.get("home") or "").casefold().strip()
         away = str(row.get("away") or "").casefold().strip()
+        fixture_key = (str(row.get("date") or ""), home, away)
+        if fixture_key in seen_fixtures:
+            continue
+        seen_fixtures.add(fixture_key)
         if venue == "home" and home != key:
             continue
         if venue == "away" and away != key:
@@ -109,7 +114,22 @@ def estimate_match_intelligence(home: str, away: str, home_standings: dict[str, 
             if total < 4: under35 += p
             if hg > 0 and ag > 0: gg += p
     sample = min(hp["recent_count"], ap["recent_count"])
-    reliability = "Bassa" if sample < 5 else "Media" if sample < 8 else "Buona"
+    # Il modello non deve mostrare percentuali se manca un campione minimo
+    # specifico per il rendimento casa della squadra di casa e trasferta
+    # della squadra ospite. Le medie stagionali da sole non sostituiscono
+    # questo requisito.
+    if sample < 5:
+        return {
+            "available": False,
+            "reason": (
+                "Campione insufficiente: servono almeno 5 partite concluse "
+                "in casa per la squadra ospitante e 5 in trasferta per quella ospite. "
+                f"Campione verificato: {hp['recent_count']} / {ap['recent_count']}."
+            ),
+            "home_profile": hp, "away_profile": ap,
+            "sample_matches": sample, "reliability": "Insufficiente",
+        }
+    reliability = "Media" if sample < 8 else "Buona"
     markets = {
         "1": p1, "X": px, "2": p2, "1X": p1 + px, "12": p1 + p2, "X2": px + p2,
         "Over 1.5": over15, "Under 1.5": under15,
