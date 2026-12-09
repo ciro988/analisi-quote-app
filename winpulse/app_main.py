@@ -67,6 +67,84 @@ elif section=="🌍 Campionati":
         view=fframe.copy(); view["Data"]=view["date"].dt.strftime("%d/%m/%Y")
         cols=[c for c in ["Data","time","home","away"] if c in view.columns]
         st.dataframe(view[cols].rename(columns={"time":"Ora","home":"Casa","away":"Trasferta"}),use_container_width=True,hide_index=True)
+
+        # La selezione di una partita apre un dossier costruito solo dai dati pubblicati.
+        st.markdown("### Scheda completa della partita")
+        fixture_options=[]
+        fixture_lookup={}
+        for _,fixture in fframe.iterrows():
+            home_name=str(fixture.get("home") or "").strip()
+            away_name=str(fixture.get("away") or "").strip()
+            if not home_name or not away_name:
+                continue
+            date_value=fixture.get("date")
+            date_label=date_value.strftime("%d/%m/%Y") if pd.notna(date_value) else "Data N/D"
+            time_label=str(fixture.get("time") or "").strip()
+            label=f"{date_label} {time_label} · {home_name} - {away_name}".strip()
+            if label not in fixture_lookup:
+                fixture_options.append(label)
+                fixture_lookup[label]=fixture
+        selected_fixture=st.selectbox(
+            "Scegli una partita per aprire statistiche e confronto",
+            fixture_options,index=None,placeholder="Seleziona una partita…",key="championship_match_detail"
+        )
+        if selected_fixture:
+            fixture=fixture_lookup[selected_fixture]
+            home_name=str(fixture.get("home") or "").strip()
+            away_name=str(fixture.get("away") or "").strip()
+            st.markdown(f"#### {home_name}  —  {away_name}")
+            if {"ft_home","ft_away"}.issubset(fixture.index) and pd.notna(fixture.get("ft_home")) and pd.notna(fixture.get("ft_away")):
+                st.markdown(f"## {int(fixture['ft_home'])}  -  {int(fixture['ft_away'])}")
+                st.caption("Risultato finale pubblicato dalla fonte.")
+            else:
+                st.info("Partita non ancora conclusa oppure risultato non pubblicato. Nessun punteggio viene stimato in questa scheda.")
+
+            st.markdown("##### Confronto in classifica")
+            home_row=table[table["Squadra"]==home_name] if not table.empty else pd.DataFrame()
+            away_row=table[table["Squadra"]==away_name] if not table.empty else pd.DataFrame()
+            if not home_row.empty and not away_row.empty:
+                home_stats=home_row.iloc[0]; away_stats=away_row.iloc[0]
+                metric_cols=st.columns(2)
+                for col,team_name,stats in [(metric_cols[0],home_name,home_stats),(metric_cols[1],away_name,away_stats)]:
+                    with col:
+                        st.markdown(f"**{team_name}**")
+                        m1,m2,m3=st.columns(3)
+                        m1.metric("Posizione",int(stats["Pos"]))
+                        m2.metric("Punti",int(stats["Pt"]))
+                        m3.metric("Partite",int(stats["PG"]))
+                        m4,m5,m6=st.columns(3)
+                        m4.metric("Vittorie",int(stats["V"]))
+                        m5.metric("Gol fatti",int(stats["GF"]))
+                        m6.metric("Gol subiti",int(stats["GS"]))
+            else:
+                st.warning("Classifica non disponibile per una o entrambe le squadre.")
+
+            st.markdown("##### Forma recente")
+            form_cols=st.columns(2)
+            for col,team_name in [(form_cols[0],home_name),(form_cols[1],away_name)]:
+                recent=team_form(rframe,team_name,5)
+                with col:
+                    st.markdown(f"**{team_name}**")
+                    st.metric("Ultime partite disponibili",recent["matches"])
+                    st.markdown(f"Forma (più recente per prima): **{recent['form']}**")
+                    if recent["gf"] is not None:
+                        st.caption(f"Gol segnati: {recent['gf']} · Gol subiti: {recent['ga']}")
+
+            st.markdown("##### Precedenti diretti")
+            if {"home","away","ft_home","ft_away","date"}.issubset(rframe.columns):
+                h2h=rframe[
+                    (((rframe["home"]==home_name)&(rframe["away"]==away_name))|
+                     ((rframe["home"]==away_name)&(rframe["away"]==home_name))) &
+                    rframe["ft_home"].notna() & rframe["ft_away"].notna()
+                ].copy().sort_values("date",ascending=False).head(10)
+                if h2h.empty:
+                    st.info("Nessun precedente diretto concluso presente nei dati disponibili.")
+                else:
+                    h2h["Data"]=h2h["date"].dt.strftime("%d/%m/%Y")
+                    h2h["Risultato"]=h2h["ft_home"].astype(int).astype(str)+" - "+h2h["ft_away"].astype(int).astype(str)
+                    st.dataframe(h2h[["Data","home","Risultato","away"]].rename(columns={"home":"Casa","away":"Trasferta"}),use_container_width=True,hide_index=True)
+            else:
+                st.info("I dati disponibili non consentono di ricostruire i precedenti diretti.")
     if not rframe.empty:
         done=rframe[rframe.get("played",pd.Series(False,index=rframe.index)).fillna(False)].copy()
         st.markdown("#### Ultimi risultati")
