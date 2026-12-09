@@ -748,7 +748,9 @@ def cached_bigballsdata_team_players(team_name: str, api_key: str, season: int):
     try:
         return fetch_team_player_stats(team_name, api_key, season)
     except Exception as exc:
-        return [], f"BigBallsData: {type(exc).__name__}."
+        # L'eccezione del provider è già sanitizzata dal client: conserva
+        # HTTP status e messaggio utile, senza esporre la chiave API.
+        return [], f"BigBallsData: {str(exc) or type(exc).__name__}."
 
 
 
