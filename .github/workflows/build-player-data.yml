@@ -33,5 +33,6 @@ jobs:
             echo "Dati giocatori invariati."
           else
             git commit -m "data: refresh player statistics"
+            git pull --rebase origin winpulse-web
             git push
           fi
