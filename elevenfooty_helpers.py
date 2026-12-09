@@ -244,16 +244,20 @@ def get_team_market_rows(competition: str, release: dict[str, Any]) -> list[dict
         for name in metric_columns:
             selections.append(f'sh."{name}" AS "home_{name}"')
             selections.append(f'sa."{name}" AS "away_{name}"')
+        if "layer" in available:
+            home_join = """AND (sh.layer='report' OR (sh.layer='feed' AND NOT EXISTS
+                (SELECT 1 FROM match_team_statistics sr WHERE sr.match_id=sh.match_id AND sr.team_id=sh.team_id AND sr.layer='report')))"""
+            away_join = """AND (sa.layer='report' OR (sa.layer='feed' AND NOT EXISTS
+                (SELECT 1 FROM match_team_statistics sr WHERE sr.match_id=sa.match_id AND sr.team_id=sa.team_id AND sr.layer='report')))"""
+        else:
+            home_join = ""
+            away_join = ""
         query = f"""SELECT {", ".join(selections)}
             FROM matches m JOIN seasons s ON s.season_id=m.season_id
             LEFT JOIN teams h ON h.team_id=m.home_team_id
             LEFT JOIN teams a ON a.team_id=m.away_team_id
-            LEFT JOIN match_team_statistics sh ON sh.match_id=m.match_id AND sh.team_id=m.home_team_id
-              AND (sh.layer='report' OR (sh.layer='feed' AND NOT EXISTS
-                (SELECT 1 FROM match_team_statistics sr WHERE sr.match_id=sh.match_id AND sr.team_id=sh.team_id AND sr.layer='report')))
-            LEFT JOIN match_team_statistics sa ON sa.match_id=m.match_id AND sa.team_id=m.away_team_id
-              AND (sa.layer='report' OR (sa.layer='feed' AND NOT EXISTS
-                (SELECT 1 FROM match_team_statistics sr WHERE sr.match_id=sa.match_id AND sr.team_id=sa.team_id AND sr.layer='report')))
+            LEFT JOIN match_team_statistics sh ON sh.match_id=m.match_id AND sh.team_id=m.home_team_id {home_join}
+            LEFT JOIN match_team_statistics sa ON sa.match_id=m.match_id AND sa.team_id=m.away_team_id {away_join}
             WHERE s.season=? AND m.status IN ('played','awarded')
             ORDER BY COALESCE(m.kickoff_utc,m.local_date)"""
         return [dict(row) for row in conn.execute(query, (season,)).fetchall()]
