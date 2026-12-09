@@ -37,7 +37,7 @@ export async function onRequestGet({ request, env }) {
       sport: "calcio",
       bookmakers: sisal.key,
       state: "prematch",
-      limit: "500",
+      limit: "5000",
       content: "all",
       playable_it: "true"
     });
