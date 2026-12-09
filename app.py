@@ -4078,6 +4078,7 @@ elif selected_section == "WINPULSE · Fonti dati gratuite":
     if free_data_refresh:
         _wp_free_bundle_cached.clear()
         st.session_state.pop("wp_free_data_loaded", None)
+        st.session_state.pop("wp_free_data_signature", None)
 
     free_load_signature = tuple(selected_free_competitions)
     if selected_free_competitions and st.session_state.get("wp_free_data_signature") != free_load_signature:
@@ -4147,7 +4148,7 @@ elif selected_section == "WINPULSE · Fonti dati gratuite":
             result_cols = [
                 c for c in [
                     "Competizione", "date", "home", "away", "ft_home", "ft_away",
-                    "home_shots", "away_shots", "home_sot", "away_sot",
+                    "home_shots", "away_shots", "home_target", "away_target",
                     "home_corners", "away_corners", "home_yellow", "away_yellow",
                     "home_red", "away_red", "home_fouls", "away_fouls", "goal_minutes", "source",
                 ] if c in results_view.columns
