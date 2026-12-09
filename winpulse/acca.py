@@ -121,3 +121,48 @@ def build_auto_candidates(competitions: list[dict[str, Any]], min_probability: f
         "unavailable": unavailable, "errors": errors,
         "threshold": float(min_probability),
     }
+
+
+def build_suggested_ticket(candidates: list[dict[str, Any]], max_events: int = 3,
+                           stake: float = 10.0) -> dict[str, Any]:
+    """Costruisce automaticamente una multipla teorica da eventi distinti."""
+    chosen: list[dict[str, Any]] = []
+    used_fixtures: set[tuple[str, str, str]] = set()
+    for item in candidates:
+        fixture_key = (
+            str(item.get("Competizione") or ""),
+            str(item.get("Data") or ""),
+            str(item.get("Partita") or ""),
+        )
+        if fixture_key in used_fixtures:
+            continue
+        used_fixtures.add(fixture_key)
+        chosen.append(item)
+        if len(chosen) >= max(1, int(max_events)):
+            break
+    if not chosen:
+        return {"legs": [], "total_odds": None, "combined_probability": None,
+                "gross_return": None, "net_profit": None, "stake": float(stake)}
+    probabilities = [max(0.0, min(100.0, float(x["Probabilità modello %"]))) / 100
+                     for x in chosen]
+    fair_odds = [1.0 / p if p > 0 else None for p in probabilities]
+    total_odds = 1.0
+    for odd in fair_odds:
+        if odd is None:
+            total_odds = 0.0
+            break
+        total_odds *= odd
+    combined = 1.0
+    for probability in probabilities:
+        combined *= probability
+    stake_value = max(0.0, float(stake))
+    return {
+        "legs": [{**item, "Quota equa": round(odd, 2) if odd else None}
+                 for item, odd in zip(chosen, fair_odds)],
+        "total_odds": round(total_odds, 2),
+        "combined_probability": round(combined * 100, 2),
+        "gross_return": round(stake_value * total_odds, 2),
+        "net_profit": round(stake_value * total_odds - stake_value, 2),
+        "stake": stake_value,
+        "method": "Prodotto delle probabilità dei singoli eventi; ipotesi di indipendenza statistica.",
+    }
