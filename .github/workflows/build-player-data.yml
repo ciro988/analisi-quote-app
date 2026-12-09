@@ -1,0 +1,41 @@
+name: Build WINPULSE player statistics
+
+on:
+  schedule:
+    - cron: "25 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout WINPULSE web branch
+        uses: actions/checkout@v4
+        with:
+          ref: winpulse-web
+          token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install data reader
+        run: python -m pip install requests
+      - name: Build player statistics
+        run: python scripts/build_player_data.py
+      - name: Build historical match archive
+        run: python scripts/build_match_archive.py
+      - name: Commit refreshed datasets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A site/data
+          if git diff --cached --quiet; then
+            echo "Datasets unchanged."
+          else
+            git commit -m "data: refresh player and match statistics"
+            git pull --rebase origin winpulse-web
+            git push origin HEAD:winpulse-web
+          fi
