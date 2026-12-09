@@ -13,11 +13,12 @@ streamlit run app.py
 
 - **Classifiche:** ricalcolate dai risultati conclusi disponibili nella fonte CSV.
 - **Campionati:** calendario e risultati per Serie A, Premier League, Bundesliga, La Liga, Ligue 1, Champions League, Europa League e Conference League.
-- **Statistiche squadre:** rendimento casa/trasferta e forma recente.
+- **Statistiche squadre:** rendimento casa/trasferta, forma recente, gol medi e statistiche corner quando pubblicate dal dataset 11footy.
 - **Statistiche giocatori:** aggregazione delle presenze e delle statistiche individuali effettivamente pubblicate dal dataset.
 - **Analisi giocatori:** mercati empirici soltanto quando è disponibile un campione minimo; nessun dato mancante viene trasformato in zero.
 - **Pronostici:** modello Poisson illustrativo con rendimento casa/trasferta; non è una previsione calibrata e non garantisce esiti.
 - **Schedina manuale:** da 2 a 10 eventi; le quote sono inserite dall'utente e i calcoli restituiscono importi teorici.
+- **Archivio schedine:** salvataggio nella sessione, esportazione/importazione JSON e verifica degli esiti rispetto ai risultati finali della fonte. L'archivio non è conservato automaticamente tra sessioni: esportare il JSON per conservarlo.
 
 ## Fonti e limiti dei dati
 
