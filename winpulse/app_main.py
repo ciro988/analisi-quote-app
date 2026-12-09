@@ -9,7 +9,7 @@ from .player_data import summarize_player_history, player_market_frame
 from .ticket import calculate_ticket
 from .team_data import team_match_frame, summarize_team_matches, split_team_matches
 from .archive import evaluate_ticket
-from .acca import build_auto_candidates
+from .acca import build_auto_candidates, build_suggested_ticket
 from advanced_prediction_engine import estimate_match_intelligence
 from elevenfooty_helpers import latest_release, get_player_match_history, get_player_market_rows, get_team_market_rows, DatasetError
 
@@ -492,62 +492,32 @@ try:
                     if item["Limiti"]:
                         st.write("Limiti:")
                         for limitation in item["Limiti"]: st.write("• "+limitation)
-            st.markdown("#### Costruisci la bolla dagli eventi suggeriti")
-            labels=list(lookup)
-            selected=st.multiselect("Seleziona almeno due eventi",labels,default=[],key="wp_auto_selected")
-            if selected:
-                auto_legs=[]
-                for idx,label in enumerate(selected):
-                    item=lookup[label]
-                    with st.container(border=True):
-                        st.markdown(f"**{idx+1}. {item['Partita']} · {item['Mercato']}**")
-                        st.caption(f"Probabilità modello: {item['Probabilità modello %']}% · Quota equa teorica: {item['Quota equa teorica']}")
-                        odds=st.text_input("Quota reale del bookmaker",placeholder="Inserisci la quota che visualizzi",key=f"wp_auto_odds_{idx}")
-                        market_key=item["Mercato"]
-                        archive_market=(
-                            "Doppia chance" if market_key in {"1X","X2","12"} else
-                            "Totale gol 1.5" if market_key in {"Over 1.5","Under 1.5"} else
-                            "Totale gol 2.5" if market_key in {"Over 2.5","Under 2.5"} else
-                            "Totale gol 3.5" if market_key in {"Over 3.5","Under 3.5"} else
-                            "Entrambe le squadre segnano" if market_key in {"Goal","No Goal"} else
-                            market_key
-                        )
-                        auto_legs.append({
-                            "event":item["Evento"],"market":archive_market,
-                            "selection":market_key,"odds":odds,
-                            "competition":item["Competizione"],
-                            "home":item["Partita"].split(" - ")[0],
-                            "away":item["Partita"].split(" - ",1)[1] if " - " in item["Partita"] else "",
-                            "fixture_date":item["Data"],
-                            "competition":item["Competizione"],
-                            "model_probability":item["Probabilità modello %"],
-                            "explanation":item["Spiegazione"],
-                        })
-                stake=st.text_input("Puntata teorica (€)","10",key="wp_auto_stake")
-                if st.button("Calcola bolla automatica",type="primary",use_container_width=True):
-                    try:
-                        result=calculate_ticket(auto_legs,stake)
-                        result["competition"]="Multi-campionato"
-                        result["created_at"]=datetime.now(timezone.utc).isoformat()
-                        st.session_state["wp_auto_ticket_result"]=result
-                    except ValueError as exc:
-                        st.error(str(exc))
-            result=st.session_state.get("wp_auto_ticket_result")
-            if result:
-                st.markdown("#### Riepilogo bolla")
-                x1,x2,x3=st.columns(3)
-                x1.metric("Quota complessiva",f"{result['total_odds']:.2f}")
-                x2.metric("Vincita lorda potenziale",f"€ {result['gross_return']:.2f}")
-                x3.metric("Profitto netto potenziale",f"€ {result['net_profit']:.2f}")
+            st.markdown("#### Bolla pronta generata automaticamente")
+            st.caption("WINPULSE sceglie in automatico gli eventi migliori fra quelli idonei, evitando di ripetere la stessa partita. Non devi selezionare eventi né inserire statistiche o quote.")
+            ticket=build_suggested_ticket(candidates,max_events=3,stake=10.0)
+            if len(ticket["legs"]) < 2:
+                st.warning("Per costruire una multipla servono almeno due eventi distinti con dati sufficienti. WINPULSE mostra comunque tutti i suggerimenti singoli disponibili, senza forzare una bolla.")
+            if ticket["legs"]:
                 st.dataframe(pd.DataFrame([{
-                    "Evento":leg["event"],"Mercato":leg["market"],
-                    "Quota":leg["odds"],"Probabilità modello %":leg.get("model_probability","N/D")
-                } for leg in result["legs"]]),use_container_width=True,hide_index=True)
-                if st.button("Salva bolla nell'archivio",key="wp_save_auto_ticket",use_container_width=True):
-                    st.session_state.setdefault("wp_ticket_archive",[]).append(result)
-                    st.success("Bolla salvata nell'archivio della sessione. Esportala dalla sezione Archivio per conservarla.")
-                st.warning("La probabilità delle singole selezioni non equivale alla probabilità della multipla. Gli eventi sono correlabili e la probabilità complessiva può essere molto più bassa. Nessuna previsione garantisce una vincita.")
-        st.caption("Le quote devono essere inserite manualmente e verificate sul bookmaker. La quota equa è un riferimento matematico del modello, non una quota disponibile.")
+                    "Competizione":leg["Competizione"],"Partita":leg["Partita"],
+                    "Mercato suggerito":leg["Mercato"],
+                    "Probabilità modello %":leg["Probabilità modello %"],
+                    "Quota equa teorica":leg["Quota equa"],
+                    "Affidabilità":leg["Affidabilità campione"],
+                } for leg in ticket["legs"]]),use_container_width=True,hide_index=True)
+                if len(ticket["legs"]) >= 2:
+                    x1,x2,x3=st.columns(3)
+                    x1.metric("Quota equa complessiva",f"{ticket['total_odds']:.2f}")
+                    x2.metric("Probabilità combinata teorica",f"{ticket['combined_probability']:.2f}%")
+                    x3.metric("Ritorno teorico su 10 €",f"€ {ticket['gross_return']:.2f}")
+                    st.markdown("##### Motivazione della bolla")
+                    for leg in ticket["legs"]:
+                        with st.expander(f"{leg['Partita']} · {leg['Mercato']} · {leg['Probabilità modello %']}%"):
+                            st.write(leg["Spiegazione"])
+                            st.caption(f"Campione casa: {leg['Campione casa']} · Campione trasferta: {leg['Campione trasferta']} · Affidabilità: {leg['Affidabilità campione']}")
+                    st.warning("Le quote mostrate sono quote eque teoriche ricavate dal modello, NON quote offerte dai bookmaker. Il ritorno è solo matematico e non una vincita attesa certa. La probabilità combinata assume indipendenza fra gli eventi e può sovrastimare o sottostimare il rischio reale.")
+            st.caption("Le formazioni non sono necessarie per l'analisi statistica. Puoi controllarle autonomamente online prima di decidere, ma l'app non ti chiederà di inserirle.")
+
     elif section=="🧾 Schedina manuale":
         st.markdown("### Costruisci la tua schedina multipla")
         st.caption("Seleziona almeno due partite e inserisci le quote effettivamente offerte dal bookmaker. WINPULSE non inventa né simula quote.")
