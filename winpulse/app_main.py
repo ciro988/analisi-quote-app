@@ -291,7 +291,7 @@ elif section in ("👤 Statistiche giocatori","🧠 Analisi giocatori"):
                     }
                     visible=[field for field in detail_columns if field in history_frame.columns]
                     detail=history_frame[visible].rename(columns={field:detail_columns[field] for field in visible})
-                    st.markdown("**Ultime 10 presenze disponibili**")
+                    st.markdown("**Ultime 10 righe di formazione / partita disponibili**")
                     st.dataframe(detail,use_container_width=True,hide_index=True)
                     st.caption("Dettaglio basato sulle presenze registrate nella fonte. Le statistiche non pubblicate restano vuote.")
             if section=="🧠 Analisi giocatori":
