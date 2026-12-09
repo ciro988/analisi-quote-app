@@ -18,6 +18,7 @@ from prediction_engine import market_recommendation, shortlist_matches
 from odds_helpers import odds_api_double_chance_candidates, build_double_chance_accumulator, odds_api_match_outcome_candidates, calculate_manual_accumulator, odds_api_ai_candidates, generate_targeted_accumulator
 from bigballsdata_helpers import fetch_team_player_stats
 from api_ninjas_helpers import fetch_matches as fetch_api_ninjas_matches, fetch_standings as fetch_api_ninjas_standings
+from openfootball_helpers import COMPETITIONS as OPENFOOTBALL_COMPETITIONS, fetch_competition as fetch_openfootball_competition
 
 # ==============================================================================
 # 1. CONFIGURAZIONE PAGINA & STILE QUOTARADAR
@@ -3275,6 +3276,81 @@ with st.sidebar:
 
 
 render_banner(cur_lbl_init)
+
+# ==============================================================================
+# LETTORE WEB DIRETTO: OPENFOOTBALL (DATI PUBBLICI CC0, SENZA API KEY)
+# ==============================================================================
+@st.cache_data(ttl=3600, show_spinner=False)
+def _wp_fetch_openfootball_cached(competition_code: str, season: str) -> dict:
+    return fetch_openfootball_competition(competition_code, season)
+
+
+with st.expander("🌐 Prova lettore web diretto · Calendari e risultati da fonte aperta", expanded=True):
+    st.caption(
+        "Questa prova legge un file JSON pubblico dal web (OpenFootball), senza chiavi API. "
+        "Non mostra punteggi live. La classifica è calcolata solo dai risultati finali presenti nel file; "
+        "la fonte è collaborativa e può avere dati mancanti o non aggiornati."
+    )
+    wp_open_comp = st.selectbox(
+        "Scegli il campionato da leggere direttamente",
+        options=list(OPENFOOTBALL_COMPETITIONS.keys()),
+        index=None,
+        placeholder="Seleziona un campionato…",
+        key="wp_openfootball_competition",
+    )
+    wp_load_col, wp_refresh_col = st.columns([1.2, 1.0])
+    with wp_load_col:
+        wp_load_clicked = st.button(
+            "🌐 Leggi il sito e carica i dati",
+            key="wp_openfootball_load",
+            disabled=not bool(wp_open_comp),
+            use_container_width=True,
+        )
+    with wp_refresh_col:
+        wp_refresh_clicked = st.button(
+            "↻ Forza aggiornamento",
+            key="wp_openfootball_refresh",
+            disabled=not bool(wp_open_comp),
+            use_container_width=True,
+        )
+    if wp_load_clicked or wp_refresh_clicked:
+        if wp_refresh_clicked:
+            _wp_fetch_openfootball_cached.clear()
+        try:
+            with st.spinner("Lettura della fonte web pubblica in corso…"):
+                wp_loaded = _wp_fetch_openfootball_cached(OPENFOOTBALL_COMPETITIONS[wp_open_comp], "2026-27")
+            st.session_state["wp_openfootball_loaded"] = {"selected": wp_open_comp, "data": wp_loaded}
+        except Exception as wp_exc:
+            st.session_state["wp_openfootball_loaded"] = {"selected": wp_open_comp, "error": str(wp_exc)}
+    wp_saved = st.session_state.get("wp_openfootball_loaded") or {}
+    if wp_saved.get("selected") == wp_open_comp and wp_saved.get("data"):
+        wp_data = wp_saved["data"]
+        wp_matches = wp_data.get("matches") or []
+        wp_standings = wp_data.get("standings") or []
+        wm1, wm2, wm3 = st.columns(3)
+        wm1.metric("Partite lette", len(wp_matches))
+        wm2.metric("Risultati finali", int(wp_data.get("finished_matches") or 0))
+        wm3.metric("Squadre in classifica", len(wp_standings))
+        st.caption(
+            f"Fonte: {wp_data.get('competition')} · Stagione: {wp_data.get('season')} · "
+            f"Letto il: {wp_data.get('retrieved_at_utc')} (UTC)"
+        )
+        st.markdown(f"[Apri il file sorgente pubblico]({wp_data.get('source_url')})")
+        if wp_matches:
+            st.markdown("**Calendario e risultati finali**")
+            wp_visible_matches = [
+                {key: row.get(key) for key in ("Data", "Ora", "Turno", "Casa", "Trasferta", "Risultato finale")}
+                for row in wp_matches
+            ]
+            st.dataframe(pd.DataFrame(wp_visible_matches), width="stretch", hide_index=True)
+        if wp_standings:
+            st.markdown("**Classifica calcolata dai risultati finali presenti nella fonte**")
+            st.dataframe(pd.DataFrame(wp_standings), width="stretch", hide_index=True)
+        else:
+            st.info("La fonte non contiene ancora risultati finali sufficienti per calcolare una classifica.")
+    elif wp_saved.get("selected") == wp_open_comp and wp_saved.get("error"):
+        st.warning(f"Fonte web non disponibile: {wp_saved['error']}")
+
 
 st.markdown(
     """
