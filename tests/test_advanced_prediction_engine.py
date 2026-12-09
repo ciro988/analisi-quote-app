@@ -40,7 +40,8 @@ class AdvancedPredictionEngineTests(unittest.TestCase):
 
     def test_duplicate_provider_rows_do_not_inflate_sample(self):
         rows = self._played(count=4)
-        rows.extend(dict(row) for row in rows)
+        duplicates = [dict(row) for row in rows]
+        rows.extend(duplicates)
         result = estimate_match_intelligence("Home FC", "Away FC", {}, {}, rows)
         self.assertFalse(result["available"])
         self.assertEqual(result["home_profile"]["recent_count"], 4)
