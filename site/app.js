@@ -24,7 +24,7 @@ function photoKey(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u03
 function loadOnePlayerPhoto(img){
  const name=img.dataset.playerPhoto;if(!name||img.dataset.photoState)return;
  const key=photoKey(name);img.dataset.photoState="loading";
- if(state.playerPhotoCache[key]){img.src=state.playerPhotoCache[key];img.hidden=false;return}
+ if(state.playerPhotoCache[key]){img.src=state.playerPhotoCache[key];img.hidden=false;const holder=img.closest(".player-avatar");if(holder)holder.classList.add("has-photo");return}
  fetch("https://en.wikipedia.org/api/rest_v1/page/summary/"+encodeURIComponent(name),{headers:{Accept:"application/json"}})
  .then(r=>{if(!r.ok)throw Error("foto non trovata");return r.json()})
  .then(data=>{
