@@ -1,21 +1,44 @@
 # WINPULSE Web
 
-Sito web responsive (non PWA e non applicazione installabile). Si apre come una normale pagina web su telefono, tablet e desktop.
+Sito web responsive per desktop e smartphone, con supporto PWA: su Android si può aggiungere alla schermata Home dal menu del browser. Non richiede un'app nativa o un account utente.
 
-## Pubblicazione GitHub Pages
+## Pubblicazione
 
-Il sito statico si trova in `site/`. Il workflow `.github/workflows/deploy-winpulse-web.yml` pubblica questa cartella su GitHub Pages quando viene aggiornato il branch `winpulse-web`.
+Il contenuto del sito è nella cartella `site/`. Il branch `winpulse-web` è collegato a Cloudflare Pages; la pubblicazione avviene tramite l'integrazione Git di Cloudflare. Il workflow GitHub Actions di validazione controlla gli asset, la sintassi JavaScript, il manifest e il service worker, ma non sostituisce il controllo del deployment Cloudflare.
 
-Se GitHub Pages non è ancora abilitato nel repository, il proprietario deve aprire Settings → Pages e selezionare **GitHub Actions** come Build and deployment. Dopo il primo deploy l'indirizzo sarà:
-`https://ciro988.github.io/analisi-quote-app/`
+Indirizzo pubblico: https://winpulse.pages.dev/
 
-## Dati e limiti della prima versione
+## Funzioni presenti
 
-- Calendari e risultati: file CSV pubblici Open Matchday, stagione 2026/27.
-- Classifiche: ricalcolate nel browser dai risultati conclusi.
-- Modello 1X2/gol: Poisson leggero su rendimento casa/trasferta, con campione minimo.
-- Quote bookmaker: non lette né inventate; per la schedina si inseriscono manualmente.
-- Statistiche giocatori, primo tempo e mercati evento (corner, tiri, cartellini): non ancora collegate al backend web. La pagina dichiara la mancanza invece di inventare valori.
-- Archivio persistente e IA conversazionale: richiedono un backend e database, da aggiungere in una fase successiva.
+- Panoramica, calendario e classifiche per Serie A, Premier League, Bundesliga, La Liga, Ligue 1, Champions League, Europa League e Conference League.
+- Statistiche squadre: forma ultime 5, split casa/trasferta, gol, clean sheet, entrambe a segno, Over 2.5 e medie di corner, tiri in porta e cartellini quando pubblicate.
+- Statistiche giocatori: presenze, minuti, gol, assist, tiri, tiri in porta, ammonizioni, falli e altre metriche disponibili; medie stagione, casa/trasferta, ultime 5/10 e per 90 minuti.
+- Archivio storico partita: risultati FT/HT, stadio, arbitro, spettatori, statistiche squadre e giocatori, formazioni, eventi e tiri/xG quando presenti nella release.
+- Analisi partita: Poisson per gol e 1X2; frequenze storiche smussate per corner, tiri, tiri in porta, falli e ammonizioni; medie descrittive per mercato.
+- Calendario aggregato dei prossimi 3 giorni.
+- Generatore automatico che scansiona le competizioni supportate e filtra i mercati per categoria; mercati giocatori esclusi finché non è disponibile una titolarità affidabile.
+- Schedina manuale con quote inserite dall'utente e calcolo aritmetico del ritorno teorico.
+- Backtest cronologico 1X2 e Over 2.5 che usa solo partite con data precedente a quella valutata.
+- Service worker per cache della shell e dei dati statici già visitati.
 
-Fonti: Open Matchday (calendari/risultati); 11footy Dataset (statistiche individuali, licenza CC BY-NC 4.0, uso non commerciale e attribuzione).
+## Fonti, aggiornamento e licenze
+
+- **Open Matchday**: calendari, risultati e statistiche di gara 2026/27 in CSV. La repository dichiara aggiornamento giornaliero e uso gratuito non commerciale; verificare sempre il README e la licenza della fonte prima di riutilizzare i dati.
+- **11footy Dataset**: archivio giocatori e partite. Licenza **CC BY-NC 4.0**: attribuzione obbligatoria e uso non commerciale. Il feed disponibile al momento della generazione indicava la release `11footy-2026-11-10`; la pipeline gira ogni 6 ore ma non può rendere più recente una release che il provider non ha pubblicato.
+
+## Limiti da non nascondere
+
+- Le percentuali sono stime statistiche, non certezze e non probabilità calibrate. Il backtest è diagnostico, non dimostra redditività.
+- Quote bookmaker, infortuni verificati, formazioni ufficiali/probabili e notizie live non sono ancora integrate.
+- Le statistiche individuali storiche non confermano che un giocatore sarà titolare. Per questo non vengono trasformate automaticamente in pronostici marcatori/ammoniti.
+- La probabilità di una multipla non viene calcolata come prodotto ingenuo: gli eventi possono essere correlati.
+- La cache offline conserva la shell e i dati statici già scaricati; i CSV live esterni richiedono connessione.
+- Se una statistica non è pubblicata o il campione è insufficiente, WINPULSE mostra N/D o non genera la proposta.
+
+## Sviluppo e controlli
+
+Dopo ogni modifica al branch `winpulse-web`, controllare:
+1. workflow GitHub Actions `Validate WINPULSE website for Cloudflare Pages`;
+2. workflow `WINPULSE rebuild tests`;
+3. deployment effettivo nella dashboard Cloudflare Pages;
+4. sito da smartphone e desktop, inclusi menu, selettori e dati.
