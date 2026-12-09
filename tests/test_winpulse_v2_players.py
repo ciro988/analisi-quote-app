@@ -53,17 +53,28 @@ class PlayerLineupFallbackTests(unittest.TestCase):
             INSERT INTO seasons VALUES (1, 2026);
             INSERT INTO matches VALUES (10, 1, 'played', '2026-10-01', '2026-10-01T18:00:00Z');
             INSERT INTO match_players VALUES (10, 2, 99, 1, 0, 7, 'FW', 'Forward', 90);
+            INSERT INTO match_players VALUES (10, 2, 100, 0, 1, 23, 'MF', 'Midfielder', 0);
             INSERT INTO teams VALUES (2, 'Squadra Test');
             INSERT INTO playerdb.players VALUES (99, 'Attaccante Test');
+            INSERT INTO playerdb.players VALUES (100, 'Centrocampista Test');
         """)
         with patch("elevenfooty_helpers.connect_competition", return_value=conn):
             rows = get_player_match_history("Serie A", {"tag": "test"})
-        self.assertEqual(len(rows), 1)
-        self.assertEqual(rows[0]["player"], "Attaccante Test")
-        self.assertEqual(rows[0]["team"], "Squadra Test")
-        self.assertEqual(rows[0]["minutes_played"], 90)
-        self.assertEqual(rows[0]["position_group"], "Forward")
-        self.assertIsNone(rows[0]["goals"])
+        self.assertEqual(len(rows), 2)
+        by_id = {row["player_id"]: row for row in rows}
+        self.assertEqual(by_id[99]["player"], "Attaccante Test")
+        self.assertEqual(by_id[99]["team"], "Squadra Test")
+        self.assertEqual(by_id[99]["minutes_played"], 90)
+        self.assertEqual(by_id[99]["position_group"], "Forward")
+        self.assertEqual(by_id[99]["appeared"], 1)
+        self.assertIsNone(by_id[99]["goals"])
+        self.assertEqual(by_id[100]["player"], "Centrocampista Test")
+        self.assertEqual(by_id[100]["appeared"], 0)
+        summary = summarize_player_history(rows)
+        bench = summary[summary["Giocatore"] == "Centrocampista Test"].iloc[0]
+        self.assertEqual(bench["Presenze"], 0)
+        self.assertEqual(bench["Ruolo"], "Midfielder")
+        self.assertEqual(bench["Numero maglia"], 23)
 
 
 if __name__ == "__main__":
