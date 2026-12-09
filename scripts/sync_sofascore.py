@@ -63,18 +63,31 @@ def goal_get(path: str, params: Optional[Dict[str, Any]] = None) -> Optional[Any
 
 
 def extract_items(payload: Any, extra_keys: Tuple[str, ...] = ()) -> List[Dict[str, Any]]:
+    """Extract list payloads from the documented success/data response envelope."""
     if isinstance(payload, list):
         return [x for x in payload if isinstance(x, dict)]
-    if isinstance(payload, dict):
-        for k in ("data", "items", "results", "standings", "teams", "players", "scorers", *extra_keys):
-            v = payload.get(k)
-            if isinstance(v, list):
-                return [x for x in v if isinstance(x, dict)]
-            if isinstance(v, dict):
-                for sub_k in ("data", "items", "standings", "rows", "table", "players", "squad", "roster", "teams", "topScorers"):
-                    sub_v = v.get(sub_k)
-                    if isinstance(sub_v, list):
-                        return [x for x in sub_v if isinstance(x, dict)]
+    if not isinstance(payload, dict):
+        return []
+
+    preferred = (
+        "data", "items", "results", "leagues", "league", "standings",
+        "teams", "players", "squad", "roster", "scorers", "topScorers",
+        "rows", "table", *extra_keys,
+    )
+    for key in preferred:
+        value = payload.get(key)
+        if isinstance(value, list):
+            return [x for x in value if isinstance(x, dict)]
+        if isinstance(value, dict):
+            found = extract_items(value, extra_keys)
+            if found:
+                return found
+
+    for value in payload.values():
+        if isinstance(value, dict):
+            found = extract_items(value, extra_keys)
+            if found:
+                return found
     return []
 
 
@@ -108,9 +121,8 @@ def resolve_league_id(leagues_items: List[Dict[str, Any]], search_names: List[st
 
 def fetch_standings_from_goal(league_id: int) -> List[Dict[str, Any]]:
     candidates = [
-        goal_get(f"/standings/{league_id}"),
-        goal_get("/standings", params={"leagueId": league_id}),
         goal_get(f"/leagues/{league_id}/standings"),
+        goal_get(f"/standings/{league_id}"),
     ]
     raw_rows: List[Dict[str, Any]] = []
     for data in candidates:
@@ -180,6 +192,25 @@ def fetch_standings_from_goal(league_id: int) -> List[Dict[str, Any]]:
 
     rows.sort(key=lambda r: r["Pos"])
     return rows
+
+
+def fetch_teams_from_goal(league_id: int) -> List[Dict[str, Any]]:
+    """Get genuine team IDs from the documented league teams endpoint."""
+    payload = goal_get(f"/leagues/{league_id}/teams")
+    teams: List[Dict[str, Any]] = []
+    for item in extract_items(payload, ("teams",)):
+        team = item.get("team") if isinstance(item.get("team"), dict) else item
+        team_id = team.get("id") or team.get("teamId")
+        name = str(team.get("name") or team.get("shortName") or item.get("teamName") or "").strip()
+        if team_id is None or not name:
+            continue
+        teams.append({
+            "Pos": len(teams) + 1, "team_id": str(team_id), "Squadra": name,
+            "PG": 0, "V": 0, "P": 0, "S": 0, "GF": 0, "GS": 0,
+            "DR": 0, "Pt": 0, "PPG": 0.0, "Media GF": 0.0,
+            "Media GS": 0.0, "Forma": "-",
+        })
+    return teams
 
 
 def normalize_role(pos_val: Any) -> str:
@@ -298,11 +329,16 @@ def main() -> None:
             standings = fetch_standings_from_goal(lid)
         fresh_standings = bool(standings)
 
+        if not standings and lid is not None:
+            # The league teams endpoint supplies real team IDs independently of standings.
+            standings = fetch_teams_from_goal(lid)
+            fresh_standings = bool(standings)
+
         if not standings and prev_comp.get("standings"):
             standings = prev_comp["standings"]
 
         squads: Dict[str, List[Dict[str, Any]]] = {}
-        # Non interrogare le rose usando ID di squadra eventualmente sintetici di vecchie cache.
+        # Only query squads when team IDs came from a fresh API response.
         if lid is not None and fresh_standings:
             squads = fetch_squads_from_goal(lid, standings)
         if not squads and isinstance(prev_comp.get("squads"), dict):
