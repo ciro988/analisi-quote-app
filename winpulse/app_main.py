@@ -263,6 +263,39 @@ try:
                     st.warning(f"Statistiche avanzate non disponibili: {data_error}")
                 except Exception as data_error:
                     st.warning(f"Non è stato possibile completare l'analisi dei mercati avanzati ({type(data_error).__name__}).")
+                st.markdown("#### 👤 Mercati individuali dei giocatori")
+                st.caption("Marcatori, assist, tiri, tiri in porta, ammonizioni, falli e passaggi chiave: vengono mostrati soltanto per i calciatori con almeno 5 partite e statistiche individuali pubblicate. Le percentuali sono frequenze empiriche smussate, non probabilità calibrate.")
+                try:
+                    with st.spinner("Lettura statistiche individuali dei calciatori…"):
+                        player_release,player_summary,player_market_data,player_rows=load_player_bundle(competition)
+                    match_players=player_summary[player_summary["Squadra"].isin([home_name,away_name])].copy() if not player_summary.empty else pd.DataFrame()
+                    if match_players.empty:
+                        st.info("La fonte non pubblica dati individuali utilizzabili per i calciatori di queste due squadre.")
+                    else:
+                        pteams=st.tabs([home_name,away_name])
+                        for ptab,pteam in zip(pteams,[home_name,away_name]):
+                            with ptab:
+                                squad=match_players[match_players["Squadra"]==pteam].copy()
+                                if squad.empty:
+                                    st.info("Nessun giocatore presente nell'archivio per questa squadra.")
+                                    continue
+                                st.dataframe(squad[["Giocatore","Ruolo","Presenze","Titolare","Minuti","Gol","Assist","Tiri","Tiri in porta","Ammonizioni"]].rename(columns={"Giocatore":"Calciatore"}),use_container_width=True,hide_index=True)
+                                props=player_market_data[player_market_data["Squadra"]==pteam].copy() if not player_market_data.empty else pd.DataFrame()
+                                if props.empty:
+                                    st.info("Statistiche individuali insufficienti per produrre mercati giocatore.")
+                                else:
+                                    props=props.sort_values(["Mercato","Probabilità empirica %"],ascending=[True,False])
+                                    st.dataframe(props[["Giocatore","Mercato","Linea","Media ultime partite","Probabilità empirica %","Campione","Minuti medi"]].rename(columns={"Giocatore":"Calciatore","Linea":"Soglia","Media ultime partite":"Media","Probabilità empirica %":"Frequenza stimata %","Campione":"Gare analizzate"}),use_container_width=True,hide_index=True)
+                                    st.caption("Esempio: Gol Over 0.5 indica che il giocatore ha segnato almeno una rete nella partita. La frequenza deriva dalle sue ultime gare con dato disponibile; non considera automaticamente titolarità futura, avversario specifico o formazione ufficiale.")
+                        if not player_release.get("fresh"):
+                            st.warning(f"Archivio giocatori non recente: {player_release.get('tag')} · {player_release.get('age_days')} giorni.")
+                        else:
+                            st.caption(f"Archivio giocatori 11footy: {player_release.get('tag')} · stagione {player_release.get('season','pubblicata')}.")
+                except DatasetError as player_error:
+                    st.warning(f"Mercati giocatori non disponibili: {player_error}")
+                except Exception as player_error:
+                    st.warning(f"Non è stato possibile leggere i mercati individuali ({type(player_error).__name__}).")
+
         if not rframe.empty:
             done=rframe[rframe.get("played",pd.Series(False,index=rframe.index)).fillna(False)].copy()
             st.markdown("#### Ultimi risultati")
