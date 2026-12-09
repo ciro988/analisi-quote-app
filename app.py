@@ -19,6 +19,7 @@ from odds_helpers import odds_api_double_chance_candidates, build_double_chance_
 from bigballsdata_helpers import fetch_team_player_stats
 from api_ninjas_helpers import fetch_matches as fetch_api_ninjas_matches, fetch_standings as fetch_api_ninjas_standings
 from openfootball_helpers import COMPETITIONS as OPENFOOTBALL_COMPETITIONS, fetch_competition as fetch_openfootball_competition
+from elevenfooty_helpers import COMPETITION_ASSETS as ELEVENFOOTY_COMPETITIONS, latest_release as elevenfooty_latest_release, get_player_market_rows as elevenfooty_player_rows, get_team_market_rows as elevenfooty_team_rows
 
 # ==============================================================================
 # 1. CONFIGURAZIONE PAGINA & STILE QUOTARADAR
@@ -892,6 +893,7 @@ STAT_SECTIONS: List[str] = [
     "Analisi Giocatori della Partita: Tiri & Cartellini",
     "Generatore Pronostici IA",
     "Generatore Scommessa",
+    "WINPULSE · Archivio Giocatori & Mercati",
 ]
 
 # Le competizioni senza chiave quote dedicata restano comunque consultabili tramite
@@ -3772,6 +3774,101 @@ st.markdown(
 st.caption(
     f"Diagnostica: lega `{lg_info.get('name')}` (ID `{lg_id or 'N/D'}`) · stagione `{standings_season}` (dal `{lg_season_start_iso}`) · match stagione `{len(all_matches)}` · match conclusi stagione `{len(played_matches_all)}`."
 )
+
+
+elif selected_section == "WINPULSE · Archivio Giocatori & Mercati":
+    st.subheader("🧠 WINPULSE · Archivio giocatori e mercati")
+    st.caption("Statistiche storiche individuali e di squadra. Medie e frequenze non sono quote bookmaker e non garantiscono esiti.")
+    @st.cache_data(ttl=21600, show_spinner=False)
+    def _wp_11footy_release():
+        return elevenfooty_latest_release()
+    @st.cache_data(ttl=21600, show_spinner=False)
+    def _wp_11footy_players(competition_name: str, release_tag: str):
+        return elevenfooty_player_rows(competition_name, _wp_11footy_release(), lookback=10)
+    @st.cache_data(ttl=21600, show_spinner=False)
+    def _wp_11footy_teams(competition_name: str, release_tag: str):
+        return elevenfooty_team_rows(competition_name, _wp_11footy_release())
+    try:
+        release_info = _wp_11footy_release()
+        age_days = float(release_info.get("age_days") or 0)
+        st.write(f"Fonte: 11footy · release {release_info.get('tag')} · pubblicata {str(release_info.get('published_at'))[:10]} · età {age_days:.1f} giorni.")
+        st.markdown(f"[Apri fonte e licenza del dataset]({release_info.get('html_url')})")
+        if not release_info.get("fresh"):
+            st.warning("Dataset più vecchio di 8 giorni: consultabile come storico, ma non usato per pronostici attuali.")
+        else:
+            st.success("Release recente. Le proposte restano limitate ai mercati con dati sufficienti.")
+        st.caption("Controllo automatico della release ogni 6 ore. La fonte viene aggiornata dal suo gestore dopo i turni: il controllo non può anticipare la pubblicazione.")
+        selected_data_competitions = st.multiselect("Campionati e coppe da analizzare", options=list(ELEVENFOOTY_COMPETITIONS.keys()), default=["Serie A"], key="wp_11footy_competitions")
+        if st.button("📥 Carica statistiche giocatori e squadre", key="wp_11footy_load", use_container_width=True, disabled=not selected_data_competitions):
+            player_data, team_data, errors = {}, {}, []
+            with st.spinner("Scaricamento e lettura archivi statistici… la prima apertura può richiedere qualche minuto."):
+                for competition_name in selected_data_competitions:
+                    try:
+                        player_data[competition_name] = _wp_11footy_players(competition_name, release_info["tag"])
+                        team_data[competition_name] = _wp_11footy_teams(competition_name, release_info["tag"])
+                    except Exception as exc:
+                        errors.append(f"{competition_name}: {exc}")
+            st.session_state["wp_11footy_player_data"] = player_data
+            st.session_state["wp_11footy_team_data"] = team_data
+            st.session_state["wp_11footy_data_errors"] = errors
+        player_data = st.session_state.get("wp_11footy_player_data") or {}
+        team_data = st.session_state.get("wp_11footy_team_data") or {}
+        for error in st.session_state.get("wp_11footy_data_errors") or []:
+            st.warning(error)
+        if player_data:
+            comp_filter = st.selectbox("Competizione da visualizzare", options=list(player_data.keys()), key="wp_11footy_view_comp")
+            player_rows = player_data.get(comp_filter) or []
+            if player_rows:
+                st.markdown("Statistiche individuali · ultime 10 presenze disponibili")
+                st.dataframe(pd.DataFrame(player_rows).drop(columns=["player_id"], errors="ignore"), width="stretch", hide_index=True)
+                st.caption("Frequenza empirica smussata Beta(1,1); campione visibile. Non è una probabilità calibrata e non conferma la titolarità.")
+                if release_info.get("fresh"):
+                    eligible = [r for r in player_rows if int(r.get("Campione") or 0) >= 5]
+                    if eligible:
+                        selected_idx = st.selectbox("Selezione giocatore", options=list(range(len(eligible))), format_func=lambda i: f"{eligible[i]['Giocatore']} · {eligible[i]['Mercato']} Over {eligible[i]['Linea']} · {eligible[i]['Probabilità empirica %']:.1f}%", key="wp_11footy_prop_pick")
+                        prop = eligible[int(selected_idx)]
+                        pc1, pc2 = st.columns(2)
+                        pc1.metric("Probabilità empirica", f"{prop['Probabilità empirica %']:.1f}%")
+                        pc2.metric("Quota equa teorica", f"{100 / prop['Probabilità empirica %']:.2f}" if prop["Probabilità empirica %"] > 0 else "N/D")
+                        st.caption(f"Media: {prop['Media ultime partite']} · superata {prop['Superata']}/{prop['Campione']} · minuti medi: {prop['Minuti medi']}.")
+                        odds = st.number_input("Quota bookmaker (inseriscila dalla tua schermata)", min_value=1.01, max_value=1000.0, value=1.50, step=0.01, key="wp_11footy_prop_odds")
+                        if st.button("➕ Aggiungi alla schedina multi-mercato", key="wp_11footy_add_prop", use_container_width=True):
+                            legs = st.session_state.get("wp_multi_market_legs") or []
+                            legs.append({"Evento": f"{prop['Squadra']} · {prop['Giocatore']}", "Mercato": f"{prop['Mercato']} Over {prop['Linea']}", "Quota": float(odds), "Probabilità modello %": float(prop["Probabilità empirica %"]), "Campione": int(prop["Campione"]), "Motivazione": f"Media {prop['Media ultime partite']}; superata {prop['Superata']}/{prop['Campione']} nelle ultime presenze.", "Fonte": "11footy"})
+                            st.session_state["wp_multi_market_legs"] = legs
+                            st.success("Selezione aggiunta.")
+                else:
+                    st.info("Dataset storico non aggiornato: il generatore non propone selezioni attuali.")
+            else:
+                st.info("Nessuna statistica individuale disponibile per questa competizione.")
+            team_rows = team_data.get(comp_filter) or []
+            if team_rows:
+                st.markdown("Storico risultati e statistiche squadre")
+                st.dataframe(pd.DataFrame(team_rows), width="stretch", hide_index=True)
+        else:
+            st.info("Seleziona le competizioni e premi Carica statistiche.")
+        legs = st.session_state.get("wp_multi_market_legs") or []
+        st.markdown("### 🧾 Schedina multi-mercato")
+        if legs:
+            st.dataframe(pd.DataFrame(legs), width="stretch", hide_index=True)
+            stake = st.number_input("Puntata simulata (€)", min_value=1.0, max_value=1000.0, value=10.0, step=1.0, key="wp_multi_market_stake")
+            total_odds, total_probability = 1.0, 1.0
+            for leg in legs:
+                total_odds *= float(leg["Quota"])
+                total_probability *= float(leg["Probabilità modello %"]) / 100
+            x1, x2, x3 = st.columns(3)
+            x1.metric("Quota totale", f"{total_odds:.2f}")
+            x2.metric("Vincita lorda potenziale", f"€ {stake * total_odds:.2f}")
+            x3.metric("Probabilità indicativa", f"{total_probability * 100:.2f}%")
+            st.caption(f"Profitto netto potenziale: € {stake * total_odds - stake:.2f}. Il prodotto delle probabilità presuppone indipendenza e può essere errato per eventi correlati.")
+            if st.button("🗑️ Svuota schedina multi-mercato", key="wp_multi_market_clear"):
+                st.session_state["wp_multi_market_legs"] = []
+                st.rerun()
+        else:
+            st.info("La schedina è vuota. Aggiungi una selezione quando il dataset è aggiornato.")
+    except Exception as exc:
+        st.error(f"Archivio statistico non disponibile: {exc}")
+
 
 if selected_section == "Classifica Aggiornata":
     st.subheader(f"🏆 Classifica Aggiornata — {lg_info.get('name')} ({standings_season})")
