@@ -1,5 +1,11 @@
 name: WINPULSE player data refresh
 on:
+  push:
+    branches: [winpulse-web]
+    paths:
+      - ".github/workflows/refresh-player-data.yml"
+      - "scripts/build_web_player_data.py"
+      - "elevenfooty_helpers.py"
   schedule:
     - cron: "35 4 * * *"
   workflow_dispatch:
