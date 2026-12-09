@@ -45,3 +45,14 @@ FOOTBALL_CHARTS_API_KEY = "your_key_here"
 
 ## Brand
 WINPULSE — Football Intelligence. Piattaforma di analisi calcistica con dati verificabili, statistiche di squadra e giocatori e copertura dei principali campionati europei. Le informazioni statistiche non costituiscono garanzie di risultato né consigli di scommessa.
+
+## Database giocatori WINPULSE
+
+Il pannello **Statistiche giocatori** legge anche il database multi-competizione generato da `scripts/sync_player_stats_api_football.py`. Il workflow `.github/workflows/sync-player-stats.yml` lo aggiorna ogni giorno e può essere avviato manualmente da GitHub Actions.
+
+Per attivarlo, aggiungere il secret di repository **`API_FOOTBALL_KEY`** (Settings → Secrets and variables → Actions). La chiave non va mai inserita nel codice.
+
+Il sincronizzatore usa la stagione `2026` (2026/27) e le competizioni Serie A, Premier League, Liga, Bundesliga, Ligue 1, Champions League, Europa League e Conference League. Il piano gratuito API-Football dichiara 100 richieste/giorno e limita l'endpoint giocatori alle prime tre pagine: il database indica quindi la copertura effettiva per ogni competizione e **non deve essere interpretato come una rosa completa** quando il provider limita le pagine. I campi non forniti restano nulli/N/D.
+
+Statistiche stagionali incluse quando presenti nella risposta: presenze, titolarità, minuti, ruolo, voto, gol, assist, tiri, tiri in porta, cartellini, falli, passaggi, contrasti, intercetti, duelli, dribbling, rigori e dati portiere. xG e altri indicatori non restituiti dal provider non vengono simulati.
+
