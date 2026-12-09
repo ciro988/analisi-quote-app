@@ -28,6 +28,7 @@ jobs:
           test -s site/index.html
           test -s site/styles.css
           test -s site/app.js
+          node --check site/app.js
           python - <<'PY'
           from pathlib import Path
           html = Path("site/index.html").read_text()
