@@ -76,6 +76,11 @@ def main():
     out["competitions"][name]=competition(name,asset,assets,folder);print(name,len(out["competitions"][name].get("players",[])),"giocatori")
    except Exception as exc:
     print("ERRORE",name,type(exc).__name__,str(exc)[:180]);out["competitions"][name]={"available":False,"players":[],"reason":"Dati giocatori non disponibili per questa release."}
- target=Path("site/data/players.json");target.parent.mkdir(parents=True,exist_ok=True);target.write_text(json.dumps(out,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
- print("Creato",target,"release",out["release"])
+ slugs={"Serie A":"serie-a","Premier League":"premier-league","Bundesliga":"bundesliga","La Liga":"la-liga","Ligue 1":"ligue-1","Champions League":"champions-league","Europa League":"europa-league","Conference League":"conference-league"}
+ for name,payload in out["competitions"].items():
+  target=Path("site/data/players")/(slugs[name]+".json");target.parent.mkdir(parents=True,exist_ok=True)
+  document={"source":out["source"],"license":out["license"],"attribution":out["attribution"],"release":out["release"],"publishedAt":out["publishedAt"],"generatedAt":out["generatedAt"],"competition":name,**payload}
+  target.write_text(json.dumps(document,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
+  print("Creato",target,len(payload.get("players",[])),"giocatori")
+ print("Release",out["release"])
 if __name__=="__main__":main()
