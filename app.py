@@ -16,6 +16,7 @@ import streamlit as st
 from groq import Groq
 from prediction_engine import market_recommendation, shortlist_matches
 from odds_helpers import odds_api_double_chance_candidates, build_double_chance_accumulator, odds_api_match_outcome_candidates, calculate_manual_accumulator, odds_api_ai_candidates, generate_targeted_accumulator
+from bigballsdata_helpers import fetch_team_player_stats
 
 # ==============================================================================
 # 1. CONFIGURAZIONE PAGINA & STILE QUOTARADAR
@@ -676,6 +677,17 @@ HIGHLIGHTLY_API_KEY = get_secret("HIGHLIGHTLY_API_KEY")
 RAPIDAPI_KEY = get_secret("RAPIDAPI_KEY")
 API_FOOTBALL_KEY = get_secret("API_FOOTBALL_KEY")
 FOOTBALL_CHARTS_API_KEY = get_secret("FOOTBALL_CHARTS_API_KEY")
+BIGBALLSDATA_API_KEY = get_secret("BIGBALLSDATA_API_KEY")
+
+
+@st.cache_data(ttl=21600, show_spinner=False)
+def cached_bigballsdata_team_players(team_name: str, api_key: str, season: int):
+    """Cache BigBallsData roster + player stats for six hours."""
+    try:
+        return fetch_team_player_stats(team_name, api_key, season)
+    except Exception as exc:
+        return [], f"BigBallsData: {type(exc).__name__}."
+
 
 
 def get_current_season_bounds(now_dt: Optional[datetime] = None) -> Tuple[int, str, str]:
@@ -3391,6 +3403,18 @@ a_prev, a_logs, a_squad, a_venue = get_team_full_sportapi_data(
     api_football_team_id=int(to_num(next((r.get("team_id") for r in standings_rows if isinstance(r, dict) and team_matches_filter(r.get("Squadra") or "", str(r.get("team_id") or ""), an, aid) and str(r.get("team_id") or "").isdigit()), 0))),
 )
 
+# BigBallsData: fonte aggiuntiva per statistiche individuali. Accettiamo solo
+# righe della stagione corrente; dati di annate precedenti non vengono riciclati.
+bbs_home_status = "Non configurato"
+bbs_away_status = "Non configurato"
+if BIGBALLSDATA_API_KEY:
+    bbs_home_rows, bbs_home_status = cached_bigballsdata_team_players(hn, BIGBALLSDATA_API_KEY, int(lg_season))
+    bbs_away_rows, bbs_away_status = cached_bigballsdata_team_players(an, BIGBALLSDATA_API_KEY, int(lg_season))
+    if bbs_home_rows:
+        h_squad = bbs_home_rows
+    if bbs_away_rows:
+        a_squad = bbs_away_rows
+
 # Quote: usiamo l'endpoint gratuito API-Football già configurato.
 if selected_fixture_id and API_FOOTBALL_KEY:
     api_odds_rows = api_football_fixture_odds(selected_fixture_id, API_FOOTBALL_KEY, 0)
@@ -3719,7 +3743,11 @@ elif selected_section == "Statistiche Squadre Casa/Trasferta":
 
 elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri":
     st.subheader("👥 Statistiche giocatori · Rendimento stagionale")
-    st.caption("Statistiche individuali ufficiali restituite dal provider. Le celle non disponibili restano N/D: nessun dato viene stimato o inventato.")
+    st.caption("Statistiche individuali ufficiali restituite dai provider. Le celle non disponibili restano N/D: nessun dato viene stimato o inventato.")
+    if BIGBALLSDATA_API_KEY:
+        st.info(f"Nuova fonte BigBallsData · Casa: {bbs_home_status} · Ospite: {bbs_away_status}")
+    else:
+        st.caption("BigBallsData non ancora attivato: aggiungi BIGBALLSDATA_API_KEY nei Secrets di Streamlit per provare la nuova fonte gratuita.")
     all_player_rows = []
     for side_label, players in (("Casa", h_squad), ("Ospite", a_squad)):
         for player in players:
@@ -3727,10 +3755,10 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
             row["Squadra"] = side_label
             minutes = int(to_num(row.get("Minuti")))
             appearances = int(to_num(row.get("PG")))
-            row["Gol/90"] = round(int(to_num(row.get("Gol"))) * 90 / minutes, 2) if minutes > 0 else None
-            row["Tiri/90"] = round(int(to_num(row.get("Tiri Tot."))) * 90 / minutes, 2) if minutes > 0 else None
-            row["Tiri porta/90"] = round(int(to_num(row.get("Tiri Porta"))) * 90 / minutes, 2) if minutes > 0 else None
-            row["Gialli/90"] = round(int(to_num(row.get("Gialli"))) * 90 / minutes, 2) if minutes > 0 else None
+            row["Gol/90"] = round(to_num(row.get("Gol")) * 90 / minutes, 2) if minutes > 0 and row.get("Gol") is not None else None
+            row["Tiri/90"] = round(to_num(row.get("Tiri Tot.")) * 90 / minutes, 2) if minutes > 0 and row.get("Tiri Tot.") is not None else None
+            row["Tiri porta/90"] = round(to_num(row.get("Tiri Porta")) * 90 / minutes, 2) if minutes > 0 and row.get("Tiri Porta") is not None else None
+            row["Gialli/90"] = round(to_num(row.get("Gialli")) * 90 / minutes, 2) if minutes > 0 and row.get("Gialli") is not None else None
             all_player_rows.append(row)
 
     total_players = len(all_player_rows)
