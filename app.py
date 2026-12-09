@@ -847,6 +847,62 @@ h1,h2,h3,h4{color:#102b50!important}
         .wp-team-side { color:#d5e4f2 !important; }
         [data-testid="stSidebar"] { background:#07182a !important; }
         [data-testid="stSidebar"] * { color:#f1f6fc !important; }
+
+        /* Ultima regola: nessun testo scuro su schede scure.
+           Superfici dati e metriche sempre chiare per leggibilità mobile. */
+        :root { color-scheme: light !important; }
+        div[data-testid="stMetric"] {
+            background:#ffffff !important;
+            background-image:none !important;
+            border:1px solid #b9c9d9 !important;
+            border-radius:14px !important;
+            box-shadow:0 5px 16px rgba(16,43,80,.09) !important;
+        }
+        div[data-testid="stMetric"] *,
+        div[data-testid="stMetric"] label,
+        div[data-testid="stMetric"] [data-testid="stMetricLabel"],
+        div[data-testid="stMetric"] [data-testid="stMetricValue"],
+        div[data-testid="stMetric"] [data-testid="stMetricDelta"] {
+            color:#102b50 !important;
+            -webkit-text-fill-color:#102b50 !important;
+            opacity:1 !important;
+            text-shadow:none !important;
+        }
+        .qr-box,.qr-box p,.qr-box div,.qr-box strong,
+        .qr-pick-card,.qr-pick-card * {
+            color:#172b45 !important;
+            -webkit-text-fill-color:#172b45 !important;
+            text-shadow:none !important;
+        }
+        .qr-box,.qr-pick-card {
+            background:#ffffff !important;
+            background-image:none !important;
+            border:1px solid #c5d3e0 !important;
+            border-radius:15px !important;
+        }
+        [data-testid="stVerticalBlockBorderWrapper"] {
+            background:#ffffff !important;
+            color:#172b45 !important;
+            border-color:#c5d3e0 !important;
+        }
+        [data-testid="stDataFrame"],[data-testid="stTable"] {
+            background:#ffffff !important;
+            color:#172b45 !important;
+            border:1px solid #c5d3e0 !important;
+        }
+        [data-testid="stDataFrame"] *,[data-testid="stTable"] * {
+            color:#172b45 !important;
+            -webkit-text-fill-color:#172b45 !important;
+        }
+        .wp-match-hero,.wp-match-hero * {
+            color:#ffffff !important;
+            -webkit-text-fill-color:#ffffff !important;
+        }
+        .wp-match-hero .wp-match-kicker,.wp-match-hero .wp-match-versus {
+            color:#65e6bd !important;
+            -webkit-text-fill-color:#65e6bd !important;
+        }
+        .wp-match-hero .wp-team-side { color:#d5e4f2 !important; }
 </style>
     """,
     unsafe_allow_html=True,
