@@ -20,7 +20,7 @@ class WinpulseV2CoreTests(unittest.TestCase):
         self.assertEqual(team_form(self.matches,"Alpha")["matches"],5)
     def test_model_requires_minimum_sample(self):
         table=standings_from_results(self.matches)
-        result=estimate("Alpha","Beta",table)
+        result=estimate("Alpha","Beta",table,self.matches)
         self.assertTrue(result["available"]); self.assertIn("1X",result["markets"])
     def test_empty_standings_never_create_prediction(self):
         self.assertFalse(estimate("Alpha","Beta",pd.DataFrame())["available"])
