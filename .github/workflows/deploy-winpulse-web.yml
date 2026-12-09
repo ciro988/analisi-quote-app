@@ -1,4 +1,4 @@
-name: Publish WINPULSE website
+name: Validate WINPULSE website for Cloudflare Pages
 
 on:
   push:
@@ -10,15 +10,9 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: "pages"
-  cancel-in-progress: true
 
 jobs:
-  build:
+  validate:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -38,19 +32,6 @@ jobs:
           assert 'href="./styles.css"' in html
           assert "const COMPS=" in js
           assert "@media(max-width:720px)" in css
+          assert 'data/players/index.json' in js
           print("WINPULSE website assets OK")
           PY
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: site
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    runs-on: ubuntu-latest
-    needs: build
-    steps:
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
