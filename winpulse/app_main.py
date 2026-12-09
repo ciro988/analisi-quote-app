@@ -280,7 +280,7 @@ try:
                                 if squad.empty:
                                     st.info("Nessun giocatore presente nell'archivio per questa squadra.")
                                     continue
-                                player_columns=["Giocatore","Ruolo","Numero maglia","Presenze","Titolare","Subentrato","Panchina non entrato","Minuti","Minuti medi","Gol","Gol/90","Assist","Assist/90","Tiri","Tiri in porta","Ammonizioni","Espulsioni","Falli commessi","Falli subiti","Passaggi chiave","Parate","Fuorigioco","Gol subiti","Tiri affrontati","Contrasti","Intercetti","Respinte","Tiri respinti"]
+                                player_columns=["Giocatore","Ruolo","Numero maglia","Presenze","Titolare","Subentrato","Panchina non entrato","Minuti","Minuti medi","Gol","Gol/90","Assist","Assist/90","Tiri","Tiri in porta","Ammonizioni","Espulsioni","Falli commessi","Falli subiti","Passaggi chiave","Parate","Fuorigioco","Gol subiti","Tiri affrontati","Contrasti","Intercetti","Respinte","Tiri respinti","Passaggi tentati","Passaggi completati","Duelli vinti","Duelli aerei vinti","Cross","Dribbling riusciti","Palle perse","Palle recuperate","Rigori segnati","Rigori sbagliati","Rigori parati"]
                                 visible_player_columns=[column for column in player_columns if column in squad.columns]
                                 st.dataframe(squad[visible_player_columns].rename(columns={"Giocatore":"Calciatore"}),use_container_width=True,hide_index=True)
                                 props=player_market_data[player_market_data["Squadra"]==pteam].copy() if not player_market_data.empty else pd.DataFrame()
