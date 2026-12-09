@@ -9,6 +9,7 @@ from .player_data import summarize_player_history, player_market_frame
 from .ticket import calculate_ticket
 from .team_data import team_match_frame, summarize_team_matches, split_team_matches
 from .archive import evaluate_ticket
+from .acca import build_auto_candidates
 from advanced_prediction_engine import estimate_match_intelligence
 from elevenfooty_helpers import latest_release, get_player_match_history, get_player_market_rows, get_team_market_rows, DatasetError
 
@@ -43,9 +44,27 @@ def load_team_bundle(competition:str):
     rows=get_team_market_rows(competition,release)
     return release,rows
 
+@st.cache_data(ttl=900,show_spinner=False)
+def load_all_competitions():
+    bundles=[]
+    failures=[]
+    for name in COMPETITIONS:
+        try:
+            result=fetch_csv(name,"results")
+            fixtures=fetch_csv(name,"fixtures")
+            bundles.append({
+                "competition":name,
+                "results":result["data"],
+                "fixtures":fixtures["data"],
+                "table":standings_from_results(result["data"]),
+            })
+        except SourceError as exc:
+            failures.append(f"{name}: {exc}")
+    return bundles,failures
+
 st.sidebar.markdown("# ⚽ WINPULSE")
 st.sidebar.caption("FOOTBALL INTELLIGENCE · VERSIONE 2")
-sections={"🏆 Classifiche":"Classifiche","🌍 Campionati":"Campionati","📊 Statistiche squadre":"Statistiche squadre","👤 Statistiche giocatori":"Statistiche giocatori","🧠 Analisi giocatori":"Analisi giocatori","🎯 Pronostici IA":"Pronostici IA","🧾 Schedina manuale":"Schedina manuale","🗂️ Archivio":"Archivio"}
+sections={"🏆 Classifiche":"Classifiche","🌍 Campionati":"Campionati","📊 Statistiche squadre":"Statistiche squadre","👤 Statistiche giocatori":"Statistiche giocatori","🧠 Analisi giocatori":"Analisi giocatori","🎯 Pronostici IA":"Pronostici IA","🧠 Bolla automatica":"Bolla automatica","🧾 Schedina manuale":"Schedina manuale","🗂️ Archivio":"Archivio"}
 section=st.sidebar.radio("NAVIGAZIONE",list(sections),label_visibility="collapsed")
 competition=st.sidebar.selectbox("COMPETIZIONE",list(COMPETITIONS),index=0)
 st.sidebar.divider()
@@ -400,6 +419,100 @@ try:
                     st.caption(f"Metodo: {analysis['method']} Campione verificato: {home} {hp['recent_count']} gare in casa · {away} {ap['recent_count']} gare in trasferta.")
             else:
                 st.info("Seleziona le due squadre e premi «Analizza partita» per calcolare il confronto.")
+    elif section=="🧠 Bolla automatica":
+        st.markdown("### Bolla statistica multi-campionato")
+        st.caption("WINPULSE passa in rassegna gli eventi pubblicati per tutti i campionati e le coppe supportati. I suggerimenti sono ordinati per probabilità del modello, non per quota.")
+        threshold=st.slider("Probabilità minima del suggerimento (%)",min_value=55,max_value=90,value=65,step=1)
+        today_only=st.checkbox("Mostra soltanto gli eventi di oggi",value=True)
+        with st.spinner("Analisi di calendari, risultati e rendimento casa/trasferta di tutte le competizioni…"):
+            all_bundles,source_failures=load_all_competitions()
+            scan=build_auto_candidates(all_bundles,min_probability=float(threshold))
+        try:
+            from zoneinfo import ZoneInfo
+            today=datetime.now(ZoneInfo("Europe/Rome")).date().isoformat()
+        except Exception:
+            today=datetime.now().date().isoformat()
+        candidates=scan["candidates"]
+        if today_only:
+            candidates=[row for row in candidates if row.get("Data")==today]
+        a,b,c=st.columns(3)
+        a.metric("Competizioni lette",len(all_bundles))
+        b.metric("Partite esaminate",scan["examined"])
+        c.metric("Eventi con campione idoneo",len(scan["candidates"]))
+        if source_failures:
+            with st.expander("Fonti non raggiungibili"):
+                for message in source_failures: st.write("• "+message)
+        if scan["errors"]:
+            with st.expander("Competizioni senza archivio"):
+                for message in scan["errors"]: st.write("• "+message)
+        st.caption(f"Il modello ha escluso {scan['unavailable']} partite per campione insufficiente o statistiche mancanti. Soglia minima impostata: {threshold}%.")
+        if not candidates:
+            st.warning("Nessun evento soddisfa i requisiti statistici per il filtro scelto. Non verranno inventati pronostici. Prova a disattivare «soltanto oggi» o ad abbassare la soglia.")
+        else:
+            display=pd.DataFrame([{
+                "Competizione":x["Competizione"],"Data":x["Data"],"Ora":x["Ora"],
+                "Partita":x["Partita"],"Mercato suggerito":x["Mercato"],
+                "Probabilità modello %":x["Probabilità modello %"],
+                "Quota equa teorica":x["Quota equa teorica"],
+                "Campione casa":x["Campione casa"],"Campione trasferta":x["Campione trasferta"],
+                "Affidabilità":x["Affidabilità campione"],
+            } for x in candidates])
+            st.dataframe(display,use_container_width=True,hide_index=True)
+            st.markdown("#### Perché WINPULSE suggerisce questi mercati")
+            lookup={x["Evento"]+" · "+x["Competizione"]:x for x in candidates}
+            for label,item in lookup.items():
+                with st.expander(f"{item['Competizione']} · {item['Partita']} · {item['Mercato']} · {item['Probabilità modello %']}%"):
+                    st.write(item["Spiegazione"])
+                    st.caption(f"Metodo: {item['Metodo']} · Affidabilità campione: {item['Affidabilità campione']}.")
+                    if item["Limiti"]:
+                        st.write("Limiti:")
+                        for limitation in item["Limiti"]: st.write("• "+limitation)
+            st.markdown("#### Costruisci la bolla dagli eventi suggeriti")
+            labels=list(lookup)
+            selected=st.multiselect("Seleziona almeno due eventi",labels,default=[],key="wp_auto_selected")
+            if selected:
+                auto_legs=[]
+                for idx,label in enumerate(selected):
+                    item=lookup[label]
+                    with st.container(border=True):
+                        st.markdown(f"**{idx+1}. {item['Partita']} · {item['Mercato']}**")
+                        st.caption(f"Probabilità modello: {item['Probabilità modello %']}% · Quota equa teorica: {item['Quota equa teorica']}")
+                        odds=st.text_input("Quota reale del bookmaker",placeholder="Inserisci la quota che visualizzi",key=f"wp_auto_odds_{idx}")
+                        auto_legs.append({
+                            "event":item["Evento"],"market":item["Mercato"],
+                            "selection":item["Mercato"],"odds":odds,
+                            "home":item["Partita"].split(" - ")[0],
+                            "away":item["Partita"].split(" - ",1)[1] if " - " in item["Partita"] else "",
+                            "fixture_date":item["Data"],
+                            "competition":item["Competizione"],
+                            "model_probability":item["Probabilità modello %"],
+                            "explanation":item["Spiegazione"],
+                        })
+                stake=st.text_input("Puntata teorica (€)","10",key="wp_auto_stake")
+                if st.button("Calcola bolla automatica",type="primary",use_container_width=True):
+                    try:
+                        result=calculate_ticket(auto_legs,stake)
+                        result["competition"]="Multi-campionato"
+                        result["created_at"]=datetime.now(timezone.utc).isoformat()
+                        st.session_state["wp_auto_ticket_result"]=result
+                    except ValueError as exc:
+                        st.error(str(exc))
+            result=st.session_state.get("wp_auto_ticket_result")
+            if result:
+                st.markdown("#### Riepilogo bolla")
+                x1,x2,x3=st.columns(3)
+                x1.metric("Quota complessiva",f"{result['total_odds']:.2f}")
+                x2.metric("Vincita lorda potenziale",f"€ {result['gross_return']:.2f}")
+                x3.metric("Profitto netto potenziale",f"€ {result['net_profit']:.2f}")
+                st.dataframe(pd.DataFrame([{
+                    "Evento":leg["event"],"Mercato":leg["market"],
+                    "Quota":leg["odds"],"Probabilità modello %":leg.get("model_probability","N/D")
+                } for leg in result["legs"]]),use_container_width=True,hide_index=True)
+                if st.button("Salva bolla nell'archivio",key="wp_save_auto_ticket",use_container_width=True):
+                    st.session_state.setdefault("wp_ticket_archive",[]).append(result)
+                    st.success("Bolla salvata nell'archivio della sessione. Esportala dalla sezione Archivio per conservarla.")
+                st.warning("La probabilità delle singole selezioni non equivale alla probabilità della multipla. Gli eventi sono correlabili e la probabilità complessiva può essere molto più bassa. Nessuna previsione garantisce una vincita.")
+        st.caption("Le quote devono essere inserite manualmente e verificate sul bookmaker. La quota equa è un riferimento matematico del modello, non una quota disponibile.")
     elif section=="🧾 Schedina manuale":
         st.markdown("### Costruisci la tua schedina multipla")
         st.caption("Seleziona almeno due partite e inserisci le quote effettivamente offerte dal bookmaker. WINPULSE non inventa né simula quote.")
