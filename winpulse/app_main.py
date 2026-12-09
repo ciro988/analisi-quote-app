@@ -66,476 +66,482 @@ except SourceError as exc:
     st.error(str(exc)); st.info("La fonte non ha pubblicato i dati richiesti o non è raggiungibile. Non mostriamo classifiche o pronostici non verificati.")
     st.stop()
 
-if section=="🏆 Classifiche":
-    st.markdown("### Classifica calcolata dai risultati conclusi")
-    if table.empty: st.warning("Classifica non disponibile: la fonte non contiene risultati conclusi sufficienti.")
-    else: st.dataframe(table,use_container_width=True,hide_index=True)
-    st.caption("Punti, vittorie, pareggi, sconfitte, gol fatti/subiti e differenza reti sono ricalcolati dai risultati finali presenti nella fonte.")
-elif section=="🌍 Campionati":
-    st.markdown("### Partite in programma e risultati")
-    if not fframe.empty:
-        view=fframe.copy(); view["Data"]=view["date"].dt.strftime("%d/%m/%Y")
-        cols=[c for c in ["Data","time","home","away"] if c in view.columns]
-        st.dataframe(view[cols].rename(columns={"time":"Ora","home":"Casa","away":"Trasferta"}),use_container_width=True,hide_index=True)
+try:
+    if section=="🏆 Classifiche":
+        st.markdown("### Classifica calcolata dai risultati conclusi")
+        if table.empty: st.warning("Classifica non disponibile: la fonte non contiene risultati conclusi sufficienti.")
+        else: st.dataframe(table,use_container_width=True,hide_index=True)
+        st.caption("Punti, vittorie, pareggi, sconfitte, gol fatti/subiti e differenza reti sono ricalcolati dai risultati finali presenti nella fonte.")
+    elif section=="🌍 Campionati":
+        st.markdown("### Partite in programma e risultati")
+        if not fframe.empty:
+            view=fframe.copy(); view["Data"]=view["date"].dt.strftime("%d/%m/%Y")
+            cols=[c for c in ["Data","time","home","away"] if c in view.columns]
+            st.dataframe(view[cols].rename(columns={"time":"Ora","home":"Casa","away":"Trasferta"}),use_container_width=True,hide_index=True)
 
-        # La selezione di una partita apre un dossier costruito solo dai dati pubblicati.
-        st.markdown("### Scheda completa della partita")
-        fixture_options=[]
-        fixture_lookup={}
-        for _,fixture in fframe.iterrows():
-            home_name=str(fixture.get("home") or "").strip()
-            away_name=str(fixture.get("away") or "").strip()
-            if not home_name or not away_name:
-                continue
-            date_value=fixture.get("date")
-            date_label=date_value.strftime("%d/%m/%Y") if pd.notna(date_value) else "Data N/D"
-            time_label=str(fixture.get("time") or "").strip()
-            label=f"{date_label} {time_label} · {home_name} - {away_name}".strip()
-            if label not in fixture_lookup:
-                fixture_options.append(label)
-                fixture_lookup[label]=fixture
-        selected_fixture=st.selectbox(
-            "Scegli una partita per aprire statistiche e confronto",
-            fixture_options,index=None,placeholder="Seleziona una partita…",key="championship_match_detail"
-        )
-        if selected_fixture:
-            fixture=fixture_lookup[selected_fixture]
-            home_name=str(fixture.get("home") or "").strip()
-            away_name=str(fixture.get("away") or "").strip()
-            st.markdown(f"#### {home_name}  —  {away_name}")
-            if {"ft_home","ft_away"}.issubset(fixture.index) and pd.notna(fixture.get("ft_home")) and pd.notna(fixture.get("ft_away")):
-                st.markdown(f"## {int(fixture['ft_home'])}  -  {int(fixture['ft_away'])}")
-                st.caption("Risultato finale pubblicato dalla fonte.")
-            else:
-                st.info("Partita non ancora conclusa oppure risultato non pubblicato. Nessun punteggio viene stimato in questa scheda.")
+            # La selezione di una partita apre un dossier costruito solo dai dati pubblicati.
+            st.markdown("### Scheda completa della partita")
+            fixture_options=[]
+            fixture_lookup={}
+            for _,fixture in fframe.iterrows():
+                home_name=str(fixture.get("home") or "").strip()
+                away_name=str(fixture.get("away") or "").strip()
+                if not home_name or not away_name:
+                    continue
+                date_value=fixture.get("date")
+                date_label=date_value.strftime("%d/%m/%Y") if pd.notna(date_value) else "Data N/D"
+                time_label=str(fixture.get("time") or "").strip()
+                label=f"{date_label} {time_label} · {home_name} - {away_name}".strip()
+                if label not in fixture_lookup:
+                    fixture_options.append(label)
+                    fixture_lookup[label]=fixture
+            selected_fixture=st.selectbox(
+                "Scegli una partita per aprire statistiche e confronto",
+                fixture_options,index=None,placeholder="Seleziona una partita…",key="championship_match_detail"
+            )
+            if selected_fixture:
+                fixture=fixture_lookup[selected_fixture]
+                home_name=str(fixture.get("home") or "").strip()
+                away_name=str(fixture.get("away") or "").strip()
+                st.markdown(f"#### {home_name}  —  {away_name}")
+                if {"ft_home","ft_away"}.issubset(fixture.index) and pd.notna(fixture.get("ft_home")) and pd.notna(fixture.get("ft_away")):
+                    st.markdown(f"## {int(fixture['ft_home'])}  -  {int(fixture['ft_away'])}")
+                    st.caption("Risultato finale pubblicato dalla fonte.")
+                else:
+                    st.info("Partita non ancora conclusa oppure risultato non pubblicato. Nessun punteggio viene stimato in questa scheda.")
 
-            st.markdown("##### Confronto in classifica")
-            home_row=table[table["Squadra"]==home_name] if not table.empty else pd.DataFrame()
-            away_row=table[table["Squadra"]==away_name] if not table.empty else pd.DataFrame()
-            if not home_row.empty and not away_row.empty:
-                home_stats=home_row.iloc[0]; away_stats=away_row.iloc[0]
-                metric_cols=st.columns(2)
-                for col,team_name,stats in [(metric_cols[0],home_name,home_stats),(metric_cols[1],away_name,away_stats)]:
+                st.markdown("##### Confronto in classifica")
+                home_row=table[table["Squadra"]==home_name] if not table.empty else pd.DataFrame()
+                away_row=table[table["Squadra"]==away_name] if not table.empty else pd.DataFrame()
+                if not home_row.empty and not away_row.empty:
+                    home_stats=home_row.iloc[0]; away_stats=away_row.iloc[0]
+                    metric_cols=st.columns(2)
+                    for col,team_name,stats in [(metric_cols[0],home_name,home_stats),(metric_cols[1],away_name,away_stats)]:
+                        with col:
+                            st.markdown(f"**{team_name}**")
+                            m1,m2,m3=st.columns(3)
+                            m1.metric("Posizione",int(stats["Pos"]))
+                            m2.metric("Punti",int(stats["Pt"]))
+                            m3.metric("Partite",int(stats["PG"]))
+                            m4,m5,m6=st.columns(3)
+                            m4.metric("Vittorie",int(stats["V"]))
+                            m5.metric("Gol fatti",int(stats["GF"]))
+                            m6.metric("Gol subiti",int(stats["GS"]))
+                else:
+                    st.warning("Classifica non disponibile per una o entrambe le squadre.")
+
+                st.markdown("##### Forma recente")
+                form_cols=st.columns(2)
+                for col,team_name in [(form_cols[0],home_name),(form_cols[1],away_name)]:
+                    recent=team_form(rframe,team_name,5)
                     with col:
                         st.markdown(f"**{team_name}**")
-                        m1,m2,m3=st.columns(3)
-                        m1.metric("Posizione",int(stats["Pos"]))
-                        m2.metric("Punti",int(stats["Pt"]))
-                        m3.metric("Partite",int(stats["PG"]))
-                        m4,m5,m6=st.columns(3)
-                        m4.metric("Vittorie",int(stats["V"]))
-                        m5.metric("Gol fatti",int(stats["GF"]))
-                        m6.metric("Gol subiti",int(stats["GS"]))
-            else:
-                st.warning("Classifica non disponibile per una o entrambe le squadre.")
+                        st.metric("Ultime partite disponibili",recent["matches"])
+                        st.markdown(f"Forma (più recente per prima): **{recent['form']}**")
+                        if recent["gf"] is not None:
+                            st.caption(f"Gol segnati: {recent['gf']} · Gol subiti: {recent['ga']}")
 
-            st.markdown("##### Forma recente")
-            form_cols=st.columns(2)
-            for col,team_name in [(form_cols[0],home_name),(form_cols[1],away_name)]:
-                recent=team_form(rframe,team_name,5)
-                with col:
-                    st.markdown(f"**{team_name}**")
-                    st.metric("Ultime partite disponibili",recent["matches"])
-                    st.markdown(f"Forma (più recente per prima): **{recent['form']}**")
-                    if recent["gf"] is not None:
-                        st.caption(f"Gol segnati: {recent['gf']} · Gol subiti: {recent['ga']}")
-
-            st.markdown("##### Precedenti diretti")
-            if {"home","away","ft_home","ft_away","date"}.issubset(rframe.columns):
-                h2h=rframe[
-                    (((rframe["home"]==home_name)&(rframe["away"]==away_name))|
-                     ((rframe["home"]==away_name)&(rframe["away"]==home_name))) &
-                    rframe["ft_home"].notna() & rframe["ft_away"].notna()
-                ].copy().sort_values("date",ascending=False).head(10)
-                if h2h.empty:
-                    st.info("Nessun precedente diretto concluso presente nei dati disponibili.")
-                else:
-                    h2h["Data"]=h2h["date"].dt.strftime("%d/%m/%Y")
-                    h2h["Risultato"]=h2h["ft_home"].astype(int).astype(str)+" - "+h2h["ft_away"].astype(int).astype(str)
-                    st.dataframe(h2h[["Data","home","Risultato","away"]].rename(columns={"home":"Casa","away":"Trasferta"}),use_container_width=True,hide_index=True)
-            else:
-                st.info("I dati disponibili non consentono di ricostruire i precedenti diretti.")
-    if not rframe.empty:
-        done=rframe[rframe.get("played",pd.Series(False,index=rframe.index)).fillna(False)].copy()
-        st.markdown("#### Ultimi risultati")
-        if not done.empty:
-            done["Data"]=done["date"].dt.strftime("%d/%m/%Y"); done["Risultato"]=done["ft_home"].astype(int).astype(str)+" - "+done["ft_away"].astype(int).astype(str)
-            st.dataframe(done[["Data","home","Risultato","away"]].rename(columns={"home":"Casa","away":"Trasferta"}),use_container_width=True,hide_index=True)
-elif section=="📊 Statistiche squadre":
-    if table.empty:
-        st.warning("Statistiche squadra non disponibili.")
-    else:
-        team=st.selectbox("Seleziona squadra",table["Squadra"].tolist())
-        row=table[table["Squadra"]==team].iloc[0]
-        form=team_form(rframe,team)
-        a,b,c,d=st.columns(4)
-        a.metric("Posizione",int(row["Pos"])); b.metric("Punti",int(row["Pt"]))
-        c.metric("Gol fatti",int(row["GF"])); d.metric("Gol subiti",int(row["GS"]))
-        st.markdown(f"**Forma ultime {form['matches']} partite:** {form['form']}")
-        st.caption(f"Gol segnati nelle gare recenti: {form['gf'] if form['gf'] is not None else 'N/D'} · Gol subiti: {form['ga'] if form['ga'] is not None else 'N/D'}")
-
-        st.markdown("#### Rendimento casa / trasferta · risultati ufficiali")
-        home_rows=rframe[(rframe["home"]==team) & rframe["ft_home"].notna() & rframe["ft_away"].notna()] if {"home","ft_home","ft_away"}.issubset(rframe.columns) else pd.DataFrame()
-        away_rows=rframe[(rframe["away"]==team) & rframe["ft_home"].notna() & rframe["ft_away"].notna()] if {"away","ft_home","ft_away"}.issubset(rframe.columns) else pd.DataFrame()
-        h1,h2,h3=st.columns(3)
-        h1.metric("Gol fatti in casa",int(home_rows["ft_home"].sum()) if not home_rows.empty else "N/D")
-        h2.metric("Gol subiti in casa",int(home_rows["ft_away"].sum()) if not home_rows.empty else "N/D")
-        h3.metric("Partite in casa",len(home_rows))
-        a1,a2,a3=st.columns(3)
-        a1.metric("Gol fatti in trasferta",int(away_rows["ft_away"].sum()) if not away_rows.empty else "N/D")
-        a2.metric("Gol subiti in trasferta",int(away_rows["ft_home"].sum()) if not away_rows.empty else "N/D")
-        a3.metric("Partite in trasferta",len(away_rows))
-        st.dataframe(table[table["Squadra"]==team],use_container_width=True,hide_index=True)
-
-        st.markdown("#### Statistiche avanzate · dataset 11footy")
-        try:
-            with st.spinner("Lettura statistiche avanzate della squadra…"):
-                team_release,team_rows=load_team_bundle(competition)
-            if not team_release.get("fresh"):
-                st.warning(f"Dataset 11footy non aggiornato: release {team_release.get('tag')} · età {team_release.get('age_days')} giorni.")
-            else:
-                st.caption(f"Dataset 11footy · release {team_release.get('tag')} · aggiornato {team_release.get('published_at')}.")
-            advanced=team_match_frame(team_rows,team)
-            if advanced.empty:
-                st.info("Nessuna statistica avanzata pubblicata per questa squadra e stagione.")
-            else:
-                overall=summarize_team_matches(advanced)
-                st.caption(f"Partite nel dataset avanzato: {overall['matches']}. I valori medi usano solo le partite in cui la singola statistica è stata pubblicata.")
-                metrics=[
-                    ("Corner a partita",overall.get("corners_for")),
-                    ("Corner concessi a partita",overall.get("corners_against")),
-                    ("Gol a partita",overall.get("goals_for")),
-                    ("Gol subiti a partita",overall.get("goals_against")),
-                ]
-                metric_cols=st.columns(4)
-                for col,(label,value) in zip(metric_cols,metrics):
-                    col.metric(label,"N/D" if value is None else value)
-                st.markdown("##### Confronto casa / trasferta")
-                split=split_team_matches(advanced)
-                for venue in ("Casa","Trasferta"):
-                    stats=split.get(venue,{})
-                    with st.expander(f"{venue} · {stats.get('matches',0)} partite",expanded=(venue=="Casa")):
-                        x1,x2,x3,x4=st.columns(4)
-                        x1.metric("Corner fatti medi","N/D" if stats.get("corners_for") is None else stats["corners_for"])
-                        x2.metric("Corner concessi medi","N/D" if stats.get("corners_against") is None else stats["corners_against"])
-                        x3.metric("Gol fatti medi","N/D" if stats.get("goals_for") is None else stats["goals_for"])
-                        x4.metric("Gol subiti medi","N/D" if stats.get("goals_against") is None else stats["goals_against"])
-                        st.caption(f"Vittorie: {stats.get('wins','N/D')} · Pareggi: {stats.get('draws','N/D')} · Sconfitte: {stats.get('losses','N/D')}")
-                st.markdown("##### Ultime partite nel dataset avanzato")
-                history=advanced.copy()
-                history["Data"]=history["Data"].dt.strftime("%d/%m/%Y")
-                visible=[col for col in ["Data","Sede","Avversaria","Gol fatti","Gol subiti","Esito","Corner fatti","Corner concessi"] if col in history.columns]
-                st.dataframe(history[visible].head(10),use_container_width=True,hide_index=True)
-                st.caption("Fonte: 11footy Dataset · CC BY-NC 4.0 · uso non commerciale e attribuzione. Le statistiche corner sono mostrate solo quando pubblicate.")
-        except DatasetError as exc:
-            st.warning(f"Statistiche avanzate non disponibili: {exc}")
-            st.caption("Restano visibili le statistiche ricavate dai risultati pubblici; non vengono inseriti valori sostitutivi.")
-elif section in ("👤 Statistiche giocatori","🧠 Analisi giocatori"):
-    st.markdown("### Dati individuali verificati · stagione più recente pubblicata")
-    try:
-        with st.spinner("Lettura archivio giocatori e statistiche individuali…"):
-            release,players,player_markets,player_history_rows=load_player_bundle(competition)
-        age=float(release.get("age_days",0))
-        if not release.get("fresh"):
-            st.warning(f"Archivio non aggiornato: release {release.get('tag')} pubblicata {age:.1f} giorni fa. I dati sono mostrati con la loro data reale, non come aggiornati.")
-        else:
-            st.success(f"Archivio verificato · release {release.get('tag')} · pubblicata {age:.1f} giorni fa.")
-        st.caption("Fonte: 11footy Dataset · licenza CC BY-NC 4.0 · uso non commerciale e attribuzione. La stagione mostrata è quella effettivamente presente nell'archivio.")
-        if players.empty:
-            st.warning("La fonte non contiene presenze individuali utilizzabili per questa competizione e stagione.")
-        else:
-            teams=sorted(players["Squadra"].dropna().astype(str).unique().tolist())
-            selected_team=st.selectbox("Seleziona squadra",teams,key="player_team")
-            team_players=players[players["Squadra"]==selected_team].copy()
-            st.markdown(f"#### {selected_team} · {len(team_players)} giocatori rilevati nelle formazioni")
-            st.dataframe(team_players.drop(columns=["ID fonte"],errors="ignore"),use_container_width=True,hide_index=True)
-            st.caption("I totali sono aggregati dalle righe partita della fonte. Le celle prive di dato restano vuote.")
-
-            st.markdown("#### Scheda individuale del calciatore")
-            player_labels=[]
-            player_lookup={}
-            for _,player_row in team_players.iterrows():
-                player_label=f"{player_row['Giocatore']} · ID {player_row['ID fonte']}"
-                player_labels.append(player_label)
-                player_lookup[player_label]=player_row
-            selected_player=st.selectbox(
-                "Seleziona un calciatore",
-                player_labels,index=None,placeholder="Scegli un giocatore per vedere il dettaglio…",
-                key="player_profile_selection"
-            )
-            if selected_player:
-                profile=player_lookup[selected_player]
-                role_value=profile.get("Ruolo")
-                shirt_value=profile.get("Numero maglia")
-                role_label=str(role_value) if pd.notna(role_value) else "Ruolo N/D"
-                shirt_label=f" · Maglia {int(shirt_value)}" if pd.notna(shirt_value) else ""
-                st.markdown(f"##### {profile['Giocatore']} · {selected_team} · {role_label}{shirt_label}")
-                metric_fields=[("Presenze","Presenze"),("Minuti","Minuti"),("Gol","Gol"),("Assist","Assist")]
-                profile_cols=st.columns(4)
-                for col,(label,field) in zip(profile_cols,metric_fields):
-                    value=profile.get(field)
-                    col.metric(label,"N/D" if pd.isna(value) else (int(value) if float(value).is_integer() else value))
-                pid=str(profile["ID fonte"])
-                appearances=[row for row in player_history_rows if str(row.get("player_id"))==pid and str(row.get("team") or "")==selected_team]
-                history_frame=pd.DataFrame(appearances)
-                if history_frame.empty:
-                    st.info("La fonte non ha pubblicato il dettaglio partita per questo calciatore.")
-                else:
-                    if "local_date" in history_frame:
-                        history_frame=history_frame.sort_values("local_date",ascending=False,na_position="last").head(10)
-                    detail_columns={
-                        "local_date":"Data","position_group":"Ruolo","shirt_number":"Maglia",
-                        "started":"Titolare","on_bench":"In panchina","appeared":"Presenza",
-                        "minutes_played":"Minuti","goals":"Gol","assists":"Assist",
-                        "shots":"Tiri","shots_on_target":"Tiri in porta","yellow_cards":"Ammonizioni","red_cards":"Espulsioni"
-                    }
-                    visible=[field for field in detail_columns if field in history_frame.columns]
-                    detail=history_frame[visible].rename(columns={field:detail_columns[field] for field in visible})
-                    st.markdown("**Ultime 10 righe di formazione / partita disponibili**")
-                    st.dataframe(detail,use_container_width=True,hide_index=True)
-                    st.caption("Dettaglio basato sulle presenze registrate nella fonte. Le statistiche non pubblicate restano vuote.")
-            if section=="🧠 Analisi giocatori":
-                st.markdown("#### Mercati individuali · campione minimo 5 partite")
-                if player_markets.empty:
-                    st.info("Nessuna stima individuale disponibile: la fonte non fornisce ancora almeno 5 osservazioni valide per i mercati supportati.")
-                else:
-                    team_markets=player_markets[player_markets["Squadra"]==selected_team].copy()
-                    if team_markets.empty:
-                        st.info("Nessun mercato individuale con campione sufficiente per questa squadra.")
+                st.markdown("##### Precedenti diretti")
+                if {"home","away","ft_home","ft_away","date"}.issubset(rframe.columns):
+                    h2h=rframe[
+                        (((rframe["home"]==home_name)&(rframe["away"]==away_name))|
+                         ((rframe["home"]==away_name)&(rframe["away"]==home_name))) &
+                        rframe["ft_home"].notna() & rframe["ft_away"].notna()
+                    ].copy().sort_values("date",ascending=False).head(10)
+                    if h2h.empty:
+                        st.info("Nessun precedente diretto concluso presente nei dati disponibili.")
                     else:
-                        market_names=sorted(team_markets["Mercato"].dropna().unique().tolist())
-                        selected_market=st.selectbox("Mercato giocatore",market_names,key="player_market")
-                        shown=team_markets[team_markets["Mercato"]==selected_market].sort_values("Probabilità empirica %",ascending=False)
-                        st.dataframe(shown,use_container_width=True,hide_index=True)
-                        st.caption("Probabilità empirica smussata sulle ultime partite disponibili; non è una previsione calibrata né una quota bookmaker.")
-    except DatasetError as exc:
-        st.error(f"Statistiche giocatori non disponibili: {exc}")
-        st.info("Non vengono sostituiti con rose o statistiche inventate. Riprova quando la fonte pubblica una release accessibile.")
-elif section=="🎯 Pronostici IA":
-    st.markdown("### Motore statistico WINPULSE · analisi incrociata")
-    st.caption("Il motore incrocia rendimento casa/trasferta, medie stagionali e forma recente ponderata. Usa esclusivamente risultati conclusi presenti nella fonte selezionata.")
-    if table.empty:
-        st.warning("Pronostici sospesi: classifica non disponibile.")
-    else:
-        names=table["Squadra"].tolist()
-        c_home,c_away=st.columns(2)
-        home=c_home.selectbox("Squadra casa",names,key="model_home")
-        away=c_away.selectbox("Squadra trasferta",[x for x in names if x!=home],key="model_away")
-        if st.button("Analizza partita",type="primary",use_container_width=True):
-            standings_lookup={str(row["Squadra"]):row.to_dict() for _,row in table.iterrows()}
-            played=[]
-            for row in rframe.to_dict("records"):
-                if pd.isna(row.get("ft_home")) or pd.isna(row.get("ft_away")):
-                    continue
-                played.append({
-                    "date":row.get("date"),
-                    "home":row.get("home"),
-                    "away":row.get("away"),
-                    "home_goals":row.get("ft_home"),
-                    "away_goals":row.get("ft_away"),
-                })
-            analysis=estimate_match_intelligence(
-                home,away,standings_lookup.get(home,{}),standings_lookup.get(away,{}),played
-            )
-            st.session_state["wp_match_intelligence"]={
-                "home":home,"away":away,"analysis":analysis
-            }
-        saved=st.session_state.get("wp_match_intelligence")
-        if saved and saved.get("home")==home and saved.get("away")==away:
-            analysis=saved["analysis"]
-            hp=analysis.get("home_profile",{})
-            ap=analysis.get("away_profile",{})
-            st.markdown(f"#### {home} — {away}")
-            p1,p2=st.columns(2)
-            with p1:
-                st.markdown(f"**{home} · rendimento in casa**")
-                st.metric("Partite casa nel campione",hp.get("recent_count",0))
-                st.metric("Media gol fatti (campione)", "N/D" if hp.get("recent_gf") is None else round(hp["recent_gf"],2))
-                st.metric("Media gol subiti (campione)", "N/D" if hp.get("recent_ga") is None else round(hp["recent_ga"],2))
-            with p2:
-                st.markdown(f"**{away} · rendimento in trasferta**")
-                st.metric("Partite trasferta nel campione",ap.get("recent_count",0))
-                st.metric("Media gol fatti (campione)", "N/D" if ap.get("recent_gf") is None else round(ap["recent_gf"],2))
-                st.metric("Media gol subiti (campione)", "N/D" if ap.get("recent_ga") is None else round(ap["recent_ga"],2))
-            if not analysis.get("available"):
-                st.warning(analysis.get("reason","Dati insufficienti per elaborare una stima."))
-                st.info("Le percentuali vengono mostrate soltanto quando sono disponibili almeno 5 partite concluse in casa per la squadra ospitante e 5 in trasferta per quella ospite.")
-            else:
-                st.success(f"Stima elaborata · affidabilità del campione: {analysis['reliability']} · {analysis['sample_matches']} gare per ciascun profilo.")
-                g1,g2,g3=st.columns(3)
-                g1.metric("Gol attesi casa",analysis["lambda_home"])
-                g2.metric("Gol attesi trasferta",analysis["lambda_away"])
-                g3.metric("Totale gol attesi",analysis["expected_goals"])
-                st.markdown("##### Probabilità dei mercati · modello WINPULSE")
-                market_frame=pd.DataFrame([
-                    {"Mercato":market,"Probabilità modello %":probability,
-                     "Quota equa teorica":round(100/probability,2) if probability>0 else None}
-                    for market,probability in analysis["markets"].items()
-                ])
-                st.dataframe(market_frame,use_container_width=True,hide_index=True)
-                st.markdown("##### Confronto con una quota bookmaker")
-                st.caption("Inserisci manualmente una quota reale che stai visualizzando. Non vengono interrogati bookmaker né inventate quote.")
-                market_choice=st.selectbox("Mercato da confrontare",list(analysis["markets"]),key="wp_value_market")
-                odds_text=st.text_input("Quota effettivamente offerta",placeholder="Es. 1,85",key="wp_value_odds")
-                if odds_text.strip():
-                    try:
-                        offered=float(odds_text.replace(",","."))
-                        if offered<=1 or offered>1000:
-                            raise ValueError
-                        model_probability=float(analysis["markets"][market_choice])/100
-                        implied=1/offered
-                        expected=(model_probability*offered-1)*100
-                        v1,v2,v3=st.columns(3)
-                        v1.metric("Quota equa modello",round(1/model_probability,2) if model_probability>0 else "N/D")
-                        v2.metric("Probabilità implicita quota",f"{implied*100:.1f}%")
-                        v3.metric("Valore atteso teorico",f"{expected:+.1f}%")
-                        st.caption("Il valore atteso è un confronto matematico fra probabilità del modello e quota inserita, non una garanzia. Non corregge il margine del bookmaker perché viene inserita una sola quota.")
-                    except ValueError:
-                        st.error("Inserisci una quota numerica valida, maggiore di 1 e non superiore a 1000.")
-                st.markdown("##### Controlli e dati non disponibili")
-                for limitation in analysis.get("limitations",[]):
-                    st.write(f"• {limitation}")
-                st.warning("Infortuni, squalifiche e formazioni ufficiali non vengono inventati: se non sono presenti in una fonte verificabile, restano esclusi dal calcolo.")
-                st.caption(f"Metodo: {analysis['method']} Campione verificato: {home} {hp['recent_count']} gare in casa · {away} {ap['recent_count']} gare in trasferta.")
-        else:
-            st.info("Seleziona le due squadre e premi «Analizza partita» per calcolare il confronto.")
-elif section=="🧾 Schedina manuale":
-    st.markdown("### Costruisci la tua schedina multipla")
-    st.caption("Seleziona almeno due partite e inserisci le quote effettivamente offerte dal bookmaker. WINPULSE non inventa né simula quote.")
-    if fframe.empty:
-        st.warning("Nessuna partita in programma disponibile per questa competizione.")
-    else:
-        fixtures_view=fframe.copy()
-        fixture_labels=[]
-        fixture_lookup={}
-        for _,fixture in fixtures_view.iterrows():
-            home=str(fixture.get("home") or "").strip(); away=str(fixture.get("away") or "").strip()
-            date_value=fixture.get("date")
-            date_label=date_value.strftime("%d/%m/%Y") if pd.notna(date_value) else "Data N/D"
-            time_label=str(fixture.get("time") or "").strip()
-            label=f"{date_label} {time_label} · {home} - {away}".strip()
-            if home and away and label not in fixture_lookup:
-                fixture_labels.append(label); fixture_lookup[label]=fixture.to_dict()
-        if not fixture_labels:
-            st.warning("La fonte non ha fornito partite selezionabili.")
-        else:
-            if "wp_ticket_count" not in st.session_state:
-                st.session_state.wp_ticket_count=2
-            count=int(st.session_state.wp_ticket_count)
-            st.caption(f"Eventi nella schedina: {count} · massimo 10")
-            market_options=["Esito finale 1X2","Doppia chance","Totale gol 1.5","Totale gol 2.5","Entrambe le squadre segnano"]
-            market_selections={
-                "Esito finale 1X2":["1","X","2"],
-                "Doppia chance":["1X","X2","12"],
-                "Totale gol 1.5":["Over 1.5","Under 1.5"],
-                "Totale gol 2.5":["Over 2.5","Under 2.5"],
-                "Entrambe le squadre segnano":["Goal","No Goal"],
-            }
-            ticket_legs=[]
-            for idx in range(count):
-                with st.container(border=True):
-                    st.markdown(f"**Evento {idx+1}**")
-                    event=st.selectbox("Partita",fixture_labels,index=None,placeholder="Seleziona una partita…",key=f"wp_ticket_event_{idx}")
-                    market=st.selectbox("Mercato",market_options,index=None,placeholder="Seleziona un mercato…",key=f"wp_ticket_market_{idx}")
-                    selection=None
-                    if market:
-                        selection=st.selectbox("Esito",market_selections[market],index=None,placeholder="Seleziona l'esito…",key=f"wp_ticket_selection_{idx}")
-                    odds=st.text_input("Quota bookmaker",placeholder="Es. 1,85 · inserisci la quota reale",key=f"wp_ticket_odds_{idx}")
-                    fixture_data=fixture_lookup.get(event,{}) if event else {}
-                    fixture_date=pd.to_datetime(fixture_data.get("date"),errors="coerce",utc=True)
-                    fixture_date=fixture_date.strftime("%Y-%m-%d") if pd.notna(fixture_date) else ""
-                    ticket_legs.append({
-                        "event":event,"market":market,"selection":selection,"odds":odds,
-                        "home":str(fixture_data.get("home") or ""),
-                        "away":str(fixture_data.get("away") or ""),
-                        "fixture_date":fixture_date,
-                    })
-            left,right=st.columns(2)
-            if left.button("＋ Aggiungi evento",disabled=count>=10,use_container_width=True):
-                st.session_state.wp_ticket_count=min(10,count+1); st.rerun()
-            if right.button("− Rimuovi ultimo",disabled=count<=2,use_container_width=True):
-                st.session_state.wp_ticket_count=max(2,count-1); st.rerun()
-            stake_text=st.text_input("Importo puntata (€)","10",key="wp_ticket_stake")
-            if st.button("Calcola quota e vincita potenziale",type="primary",use_container_width=True):
-                try:
-                    result=calculate_ticket(ticket_legs,stake_text)
-                    st.session_state.wp_ticket_result=result
-                except ValueError as exc:
-                    st.error(str(exc))
-            result=st.session_state.get("wp_ticket_result")
-            if result:
-                st.markdown("#### Riepilogo schedina")
-                if st.button("Salva schedina nell'archivio",type="secondary",use_container_width=True):
-                    saved=dict(result)
-                    saved["competition"]=competition
-                    saved["created_at"]=datetime.now(timezone.utc).isoformat()
-                    st.session_state.setdefault("wp_ticket_archive",[]).append(saved)
-                    st.success("Schedina salvata nell'archivio della sessione. Puoi esportarla in JSON per conservarla.")
-                a,b,c=st.columns(3)
-                a.metric("Quota totale",f"{result['total_odds']:.2f}")
-                b.metric("Vincita lorda potenziale",f"€ {result['gross_return']:.2f}")
-                c.metric("Profitto netto potenziale",f"€ {result['net_profit']:.2f}")
-                st.caption(f"Puntata: € {result['stake']:.2f} · Eventi: {result['events']}. Importi teorici, subordinati alla correttezza delle quote inserite e all'esito di tutti gli eventi.")
-                st.dataframe(pd.DataFrame([{"Evento":x["event"],"Mercato":x["market"],"Esito":x["selection"],"Quota":x["odds"]} for x in result["legs"]]),use_container_width=True,hide_index=True)
-                st.warning("Una multipla perde se anche una sola selezione è errata. Gioca responsabilmente: nessun calcolo garantisce una vincita.")
-elif section=="🗂️ Archivio":
-    st.markdown("### Archivio schedine e verifica degli esiti")
-    st.caption("Le schedine sono conservate nella sessione corrente. Esporta il file JSON per conservarle e ricaricarle in seguito; gli esiti vengono verificati solo contro risultati finali presenti nella fonte pubblica.")
-    archive=st.session_state.setdefault("wp_ticket_archive",[])
-    upload=st.file_uploader("Importa un archivio WINPULSE (.json)",type=["json"],key="wp_archive_upload")
-    if upload is not None and st.button("Importa schedine",key="wp_archive_import"):
-        try:
-            imported=json.loads(upload.getvalue().decode("utf-8"))
-            if not isinstance(imported,list) or any(not isinstance(item,dict) or not isinstance(item.get("legs"),list) for item in imported):
-                raise ValueError("Formato archivio non valido.")
-            st.session_state.wp_ticket_archive=imported
-            archive=st.session_state.wp_ticket_archive
-            st.success(f"Importate {len(archive)} schedine.")
-        except (UnicodeDecodeError,json.JSONDecodeError,ValueError) as exc:
-            st.error(f"Impossibile importare il file: {exc}")
-    if archive:
-        st.download_button(
-            "Esporta archivio JSON",
-            data=json.dumps(archive,ensure_ascii=False,indent=2).encode("utf-8"),
-            file_name="winpulse_archivio_schedine.json",
-            mime="application/json",
-            use_container_width=True,
-        )
-        summary_rows=[]
-        for index,ticket in enumerate(archive,1):
-            evaluation=evaluate_ticket(ticket,rframe)
-            summary_rows.append({
-                "N.":index,
-                "Data salvataggio":str(ticket.get("created_at",""))[:19].replace("T"," "),
-                "Competizione":ticket.get("competition","N/D"),
-                "Eventi":ticket.get("events",len(ticket.get("legs",[]))),
-                "Quota totale":ticket.get("total_odds","N/D"),
-                "Puntata €":ticket.get("stake","N/D"),
-                "Stato":evaluation["status"],
-            })
-        st.dataframe(pd.DataFrame(summary_rows),use_container_width=True,hide_index=True)
-        for index,ticket in enumerate(archive,1):
-            evaluation=evaluate_ticket(ticket,rframe)
-            with st.expander(f"Schedina {index} · {evaluation['status']}"):
-                st.caption(f"Salvata: {ticket.get('created_at','N/D')} · Competizione: {ticket.get('competition','N/D')}")
-                leg_rows=[]
-                for leg,checked in zip(ticket.get("legs",[]),evaluation["legs"]):
-                    leg_rows.append({
-                        "Partita":leg.get("event","N/D"),
-                        "Mercato":leg.get("market","N/D"),
-                        "Esito":leg.get("selection","N/D"),
-                        "Quota":leg.get("odds","N/D"),
-                        "Risultato fonte":checked.get("result") or "N/D",
-                        "Verifica":checked["status"],
-                    })
-                st.dataframe(pd.DataFrame(leg_rows),use_container_width=True,hide_index=True)
-                if evaluation["status"]=="Vinta":
-                    st.success(f"Tutte le selezioni risultano vincenti secondo i risultati pubblicati. Vincita lorda teorica: € {float(ticket.get('gross_return',0)):.2f}.")
-                elif evaluation["status"]=="Persa":
-                    st.error("Almeno una selezione risulta errata: schedina persa.")
+                        h2h["Data"]=h2h["date"].dt.strftime("%d/%m/%Y")
+                        h2h["Risultato"]=h2h["ft_home"].astype(int).astype(str)+" - "+h2h["ft_away"].astype(int).astype(str)
+                        st.dataframe(h2h[["Data","home","Risultato","away"]].rename(columns={"home":"Casa","away":"Trasferta"}),use_container_width=True,hide_index=True)
                 else:
-                    st.info("Esiti non ancora tutti verificabili: nessun risultato viene dedotto o inventato.")
-    else:
-        st.info("Nessuna schedina salvata. Crea una multipla nella sezione Schedina manuale e salvala nell'archivio.")
+                    st.info("I dati disponibili non consentono di ricostruire i precedenti diretti.")
+        if not rframe.empty:
+            done=rframe[rframe.get("played",pd.Series(False,index=rframe.index)).fillna(False)].copy()
+            st.markdown("#### Ultimi risultati")
+            if not done.empty:
+                done["Data"]=done["date"].dt.strftime("%d/%m/%Y"); done["Risultato"]=done["ft_home"].astype(int).astype(str)+" - "+done["ft_away"].astype(int).astype(str)
+                st.dataframe(done[["Data","home","Risultato","away"]].rename(columns={"home":"Casa","away":"Trasferta"}),use_container_width=True,hide_index=True)
+    elif section=="📊 Statistiche squadre":
+        if table.empty:
+            st.warning("Statistiche squadra non disponibili.")
+        else:
+            team=st.selectbox("Seleziona squadra",table["Squadra"].tolist())
+            row=table[table["Squadra"]==team].iloc[0]
+            form=team_form(rframe,team)
+            a,b,c,d=st.columns(4)
+            a.metric("Posizione",int(row["Pos"])); b.metric("Punti",int(row["Pt"]))
+            c.metric("Gol fatti",int(row["GF"])); d.metric("Gol subiti",int(row["GS"]))
+            st.markdown(f"**Forma ultime {form['matches']} partite:** {form['form']}")
+            st.caption(f"Gol segnati nelle gare recenti: {form['gf'] if form['gf'] is not None else 'N/D'} · Gol subiti: {form['ga'] if form['ga'] is not None else 'N/D'}")
 
-st.divider(); st.caption("WINPULSE · Gratuito per tutti · Fonti e copertura dichiarate · Nessuna previsione garantisce una vincita.")
+            st.markdown("#### Rendimento casa / trasferta · risultati ufficiali")
+            home_rows=rframe[(rframe["home"]==team) & rframe["ft_home"].notna() & rframe["ft_away"].notna()] if {"home","ft_home","ft_away"}.issubset(rframe.columns) else pd.DataFrame()
+            away_rows=rframe[(rframe["away"]==team) & rframe["ft_home"].notna() & rframe["ft_away"].notna()] if {"away","ft_home","ft_away"}.issubset(rframe.columns) else pd.DataFrame()
+            h1,h2,h3=st.columns(3)
+            h1.metric("Gol fatti in casa",int(home_rows["ft_home"].sum()) if not home_rows.empty else "N/D")
+            h2.metric("Gol subiti in casa",int(home_rows["ft_away"].sum()) if not home_rows.empty else "N/D")
+            h3.metric("Partite in casa",len(home_rows))
+            a1,a2,a3=st.columns(3)
+            a1.metric("Gol fatti in trasferta",int(away_rows["ft_away"].sum()) if not away_rows.empty else "N/D")
+            a2.metric("Gol subiti in trasferta",int(away_rows["ft_home"].sum()) if not away_rows.empty else "N/D")
+            a3.metric("Partite in trasferta",len(away_rows))
+            st.dataframe(table[table["Squadra"]==team],use_container_width=True,hide_index=True)
+
+            st.markdown("#### Statistiche avanzate · dataset 11footy")
+            try:
+                with st.spinner("Lettura statistiche avanzate della squadra…"):
+                    team_release,team_rows=load_team_bundle(competition)
+                if not team_release.get("fresh"):
+                    st.warning(f"Dataset 11footy non aggiornato: release {team_release.get('tag')} · età {team_release.get('age_days')} giorni.")
+                else:
+                    st.caption(f"Dataset 11footy · release {team_release.get('tag')} · aggiornato {team_release.get('published_at')}.")
+                advanced=team_match_frame(team_rows,team)
+                if advanced.empty:
+                    st.info("Nessuna statistica avanzata pubblicata per questa squadra e stagione.")
+                else:
+                    overall=summarize_team_matches(advanced)
+                    st.caption(f"Partite nel dataset avanzato: {overall['matches']}. I valori medi usano solo le partite in cui la singola statistica è stata pubblicata.")
+                    metrics=[
+                        ("Corner a partita",overall.get("corners_for")),
+                        ("Corner concessi a partita",overall.get("corners_against")),
+                        ("Gol a partita",overall.get("goals_for")),
+                        ("Gol subiti a partita",overall.get("goals_against")),
+                    ]
+                    metric_cols=st.columns(4)
+                    for col,(label,value) in zip(metric_cols,metrics):
+                        col.metric(label,"N/D" if value is None else value)
+                    st.markdown("##### Confronto casa / trasferta")
+                    split=split_team_matches(advanced)
+                    for venue in ("Casa","Trasferta"):
+                        stats=split.get(venue,{})
+                        with st.expander(f"{venue} · {stats.get('matches',0)} partite",expanded=(venue=="Casa")):
+                            x1,x2,x3,x4=st.columns(4)
+                            x1.metric("Corner fatti medi","N/D" if stats.get("corners_for") is None else stats["corners_for"])
+                            x2.metric("Corner concessi medi","N/D" if stats.get("corners_against") is None else stats["corners_against"])
+                            x3.metric("Gol fatti medi","N/D" if stats.get("goals_for") is None else stats["goals_for"])
+                            x4.metric("Gol subiti medi","N/D" if stats.get("goals_against") is None else stats["goals_against"])
+                            st.caption(f"Vittorie: {stats.get('wins','N/D')} · Pareggi: {stats.get('draws','N/D')} · Sconfitte: {stats.get('losses','N/D')}")
+                    st.markdown("##### Ultime partite nel dataset avanzato")
+                    history=advanced.copy()
+                    history["Data"]=history["Data"].dt.strftime("%d/%m/%Y")
+                    visible=[col for col in ["Data","Sede","Avversaria","Gol fatti","Gol subiti","Esito","Corner fatti","Corner concessi"] if col in history.columns]
+                    st.dataframe(history[visible].head(10),use_container_width=True,hide_index=True)
+                    st.caption("Fonte: 11footy Dataset · CC BY-NC 4.0 · uso non commerciale e attribuzione. Le statistiche corner sono mostrate solo quando pubblicate.")
+            except DatasetError as exc:
+                st.warning(f"Statistiche avanzate non disponibili: {exc}")
+                st.caption("Restano visibili le statistiche ricavate dai risultati pubblici; non vengono inseriti valori sostitutivi.")
+    elif section in ("👤 Statistiche giocatori","🧠 Analisi giocatori"):
+        st.markdown("### Dati individuali verificati · stagione più recente pubblicata")
+        try:
+            with st.spinner("Lettura archivio giocatori e statistiche individuali…"):
+                release,players,player_markets,player_history_rows=load_player_bundle(competition)
+            age=float(release.get("age_days",0))
+            if not release.get("fresh"):
+                st.warning(f"Archivio non aggiornato: release {release.get('tag')} pubblicata {age:.1f} giorni fa. I dati sono mostrati con la loro data reale, non come aggiornati.")
+            else:
+                st.success(f"Archivio verificato · release {release.get('tag')} · pubblicata {age:.1f} giorni fa.")
+            st.caption("Fonte: 11footy Dataset · licenza CC BY-NC 4.0 · uso non commerciale e attribuzione. La stagione mostrata è quella effettivamente presente nell'archivio.")
+            if players.empty:
+                st.warning("La fonte non contiene presenze individuali utilizzabili per questa competizione e stagione.")
+            else:
+                teams=sorted(players["Squadra"].dropna().astype(str).unique().tolist())
+                selected_team=st.selectbox("Seleziona squadra",teams,key="player_team")
+                team_players=players[players["Squadra"]==selected_team].copy()
+                st.markdown(f"#### {selected_team} · {len(team_players)} giocatori rilevati nelle formazioni")
+                st.dataframe(team_players.drop(columns=["ID fonte"],errors="ignore"),use_container_width=True,hide_index=True)
+                st.caption("I totali sono aggregati dalle righe partita della fonte. Le celle prive di dato restano vuote.")
+
+                st.markdown("#### Scheda individuale del calciatore")
+                player_labels=[]
+                player_lookup={}
+                for _,player_row in team_players.iterrows():
+                    player_label=f"{player_row['Giocatore']} · ID {player_row['ID fonte']}"
+                    player_labels.append(player_label)
+                    player_lookup[player_label]=player_row
+                selected_player=st.selectbox(
+                    "Seleziona un calciatore",
+                    player_labels,index=None,placeholder="Scegli un giocatore per vedere il dettaglio…",
+                    key="player_profile_selection"
+                )
+                if selected_player:
+                    profile=player_lookup[selected_player]
+                    role_value=profile.get("Ruolo")
+                    shirt_value=profile.get("Numero maglia")
+                    role_label=str(role_value) if pd.notna(role_value) else "Ruolo N/D"
+                    shirt_label=f" · Maglia {int(shirt_value)}" if pd.notna(shirt_value) else ""
+                    st.markdown(f"##### {profile['Giocatore']} · {selected_team} · {role_label}{shirt_label}")
+                    metric_fields=[("Presenze","Presenze"),("Minuti","Minuti"),("Gol","Gol"),("Assist","Assist")]
+                    profile_cols=st.columns(4)
+                    for col,(label,field) in zip(profile_cols,metric_fields):
+                        value=profile.get(field)
+                        col.metric(label,"N/D" if pd.isna(value) else (int(value) if float(value).is_integer() else value))
+                    pid=str(profile["ID fonte"])
+                    appearances=[row for row in player_history_rows if str(row.get("player_id"))==pid and str(row.get("team") or "")==selected_team]
+                    history_frame=pd.DataFrame(appearances)
+                    if history_frame.empty:
+                        st.info("La fonte non ha pubblicato il dettaglio partita per questo calciatore.")
+                    else:
+                        if "local_date" in history_frame:
+                            history_frame=history_frame.sort_values("local_date",ascending=False,na_position="last").head(10)
+                        detail_columns={
+                            "local_date":"Data","position_group":"Ruolo","shirt_number":"Maglia",
+                            "started":"Titolare","on_bench":"In panchina","appeared":"Presenza",
+                            "minutes_played":"Minuti","goals":"Gol","assists":"Assist",
+                            "shots":"Tiri","shots_on_target":"Tiri in porta","yellow_cards":"Ammonizioni","red_cards":"Espulsioni"
+                        }
+                        visible=[field for field in detail_columns if field in history_frame.columns]
+                        detail=history_frame[visible].rename(columns={field:detail_columns[field] for field in visible})
+                        st.markdown("**Ultime 10 righe di formazione / partita disponibili**")
+                        st.dataframe(detail,use_container_width=True,hide_index=True)
+                        st.caption("Dettaglio basato sulle presenze registrate nella fonte. Le statistiche non pubblicate restano vuote.")
+                if section=="🧠 Analisi giocatori":
+                    st.markdown("#### Mercati individuali · campione minimo 5 partite")
+                    if player_markets.empty:
+                        st.info("Nessuna stima individuale disponibile: la fonte non fornisce ancora almeno 5 osservazioni valide per i mercati supportati.")
+                    else:
+                        team_markets=player_markets[player_markets["Squadra"]==selected_team].copy()
+                        if team_markets.empty:
+                            st.info("Nessun mercato individuale con campione sufficiente per questa squadra.")
+                        else:
+                            market_names=sorted(team_markets["Mercato"].dropna().unique().tolist())
+                            selected_market=st.selectbox("Mercato giocatore",market_names,key="player_market")
+                            shown=team_markets[team_markets["Mercato"]==selected_market].sort_values("Probabilità empirica %",ascending=False)
+                            st.dataframe(shown,use_container_width=True,hide_index=True)
+                            st.caption("Probabilità empirica smussata sulle ultime partite disponibili; non è una previsione calibrata né una quota bookmaker.")
+        except DatasetError as exc:
+            st.error(f"Statistiche giocatori non disponibili: {exc}")
+            st.info("Non vengono sostituiti con rose o statistiche inventate. Riprova quando la fonte pubblica una release accessibile.")
+    elif section=="🎯 Pronostici IA":
+        st.markdown("### Motore statistico WINPULSE · analisi incrociata")
+        st.caption("Il motore incrocia rendimento casa/trasferta, medie stagionali e forma recente ponderata. Usa esclusivamente risultati conclusi presenti nella fonte selezionata.")
+        if table.empty:
+            st.warning("Pronostici sospesi: classifica non disponibile.")
+        else:
+            names=table["Squadra"].tolist()
+            c_home,c_away=st.columns(2)
+            home=c_home.selectbox("Squadra casa",names,key="model_home")
+            away=c_away.selectbox("Squadra trasferta",[x for x in names if x!=home],key="model_away")
+            if st.button("Analizza partita",type="primary",use_container_width=True):
+                standings_lookup={str(row["Squadra"]):row.to_dict() for _,row in table.iterrows()}
+                played=[]
+                for row in rframe.to_dict("records"):
+                    if pd.isna(row.get("ft_home")) or pd.isna(row.get("ft_away")):
+                        continue
+                    played.append({
+                        "date":row.get("date"),
+                        "home":row.get("home"),
+                        "away":row.get("away"),
+                        "home_goals":row.get("ft_home"),
+                        "away_goals":row.get("ft_away"),
+                    })
+                analysis=estimate_match_intelligence(
+                    home,away,standings_lookup.get(home,{}),standings_lookup.get(away,{}),played
+                )
+                st.session_state["wp_match_intelligence"]={
+                    "home":home,"away":away,"analysis":analysis
+                }
+            saved=st.session_state.get("wp_match_intelligence")
+            if saved and saved.get("home")==home and saved.get("away")==away:
+                analysis=saved["analysis"]
+                hp=analysis.get("home_profile",{})
+                ap=analysis.get("away_profile",{})
+                st.markdown(f"#### {home} — {away}")
+                p1,p2=st.columns(2)
+                with p1:
+                    st.markdown(f"**{home} · rendimento in casa**")
+                    st.metric("Partite casa nel campione",hp.get("recent_count",0))
+                    st.metric("Media gol fatti (campione)", "N/D" if hp.get("recent_gf") is None else round(hp["recent_gf"],2))
+                    st.metric("Media gol subiti (campione)", "N/D" if hp.get("recent_ga") is None else round(hp["recent_ga"],2))
+                with p2:
+                    st.markdown(f"**{away} · rendimento in trasferta**")
+                    st.metric("Partite trasferta nel campione",ap.get("recent_count",0))
+                    st.metric("Media gol fatti (campione)", "N/D" if ap.get("recent_gf") is None else round(ap["recent_gf"],2))
+                    st.metric("Media gol subiti (campione)", "N/D" if ap.get("recent_ga") is None else round(ap["recent_ga"],2))
+                if not analysis.get("available"):
+                    st.warning(analysis.get("reason","Dati insufficienti per elaborare una stima."))
+                    st.info("Le percentuali vengono mostrate soltanto quando sono disponibili almeno 5 partite concluse in casa per la squadra ospitante e 5 in trasferta per quella ospite.")
+                else:
+                    st.success(f"Stima elaborata · affidabilità del campione: {analysis['reliability']} · {analysis['sample_matches']} gare per ciascun profilo.")
+                    g1,g2,g3=st.columns(3)
+                    g1.metric("Gol attesi casa",analysis["lambda_home"])
+                    g2.metric("Gol attesi trasferta",analysis["lambda_away"])
+                    g3.metric("Totale gol attesi",analysis["expected_goals"])
+                    st.markdown("##### Probabilità dei mercati · modello WINPULSE")
+                    market_frame=pd.DataFrame([
+                        {"Mercato":market,"Probabilità modello %":probability,
+                         "Quota equa teorica":round(100/probability,2) if probability>0 else None}
+                        for market,probability in analysis["markets"].items()
+                    ])
+                    st.dataframe(market_frame,use_container_width=True,hide_index=True)
+                    st.markdown("##### Confronto con una quota bookmaker")
+                    st.caption("Inserisci manualmente una quota reale che stai visualizzando. Non vengono interrogati bookmaker né inventate quote.")
+                    market_choice=st.selectbox("Mercato da confrontare",list(analysis["markets"]),key="wp_value_market")
+                    odds_text=st.text_input("Quota effettivamente offerta",placeholder="Es. 1,85",key="wp_value_odds")
+                    if odds_text.strip():
+                        try:
+                            offered=float(odds_text.replace(",","."))
+                            if offered<=1 or offered>1000:
+                                raise ValueError
+                            model_probability=float(analysis["markets"][market_choice])/100
+                            implied=1/offered
+                            expected=(model_probability*offered-1)*100
+                            v1,v2,v3=st.columns(3)
+                            v1.metric("Quota equa modello",round(1/model_probability,2) if model_probability>0 else "N/D")
+                            v2.metric("Probabilità implicita quota",f"{implied*100:.1f}%")
+                            v3.metric("Valore atteso teorico",f"{expected:+.1f}%")
+                            st.caption("Il valore atteso è un confronto matematico fra probabilità del modello e quota inserita, non una garanzia. Non corregge il margine del bookmaker perché viene inserita una sola quota.")
+                        except ValueError:
+                            st.error("Inserisci una quota numerica valida, maggiore di 1 e non superiore a 1000.")
+                    st.markdown("##### Controlli e dati non disponibili")
+                    for limitation in analysis.get("limitations",[]):
+                        st.write(f"• {limitation}")
+                    st.warning("Infortuni, squalifiche e formazioni ufficiali non vengono inventati: se non sono presenti in una fonte verificabile, restano esclusi dal calcolo.")
+                    st.caption(f"Metodo: {analysis['method']} Campione verificato: {home} {hp['recent_count']} gare in casa · {away} {ap['recent_count']} gare in trasferta.")
+            else:
+                st.info("Seleziona le due squadre e premi «Analizza partita» per calcolare il confronto.")
+    elif section=="🧾 Schedina manuale":
+        st.markdown("### Costruisci la tua schedina multipla")
+        st.caption("Seleziona almeno due partite e inserisci le quote effettivamente offerte dal bookmaker. WINPULSE non inventa né simula quote.")
+        if fframe.empty:
+            st.warning("Nessuna partita in programma disponibile per questa competizione.")
+        else:
+            fixtures_view=fframe.copy()
+            fixture_labels=[]
+            fixture_lookup={}
+            for _,fixture in fixtures_view.iterrows():
+                home=str(fixture.get("home") or "").strip(); away=str(fixture.get("away") or "").strip()
+                date_value=fixture.get("date")
+                date_label=date_value.strftime("%d/%m/%Y") if pd.notna(date_value) else "Data N/D"
+                time_label=str(fixture.get("time") or "").strip()
+                label=f"{date_label} {time_label} · {home} - {away}".strip()
+                if home and away and label not in fixture_lookup:
+                    fixture_labels.append(label); fixture_lookup[label]=fixture.to_dict()
+            if not fixture_labels:
+                st.warning("La fonte non ha fornito partite selezionabili.")
+            else:
+                if "wp_ticket_count" not in st.session_state:
+                    st.session_state.wp_ticket_count=2
+                count=int(st.session_state.wp_ticket_count)
+                st.caption(f"Eventi nella schedina: {count} · massimo 10")
+                market_options=["Esito finale 1X2","Doppia chance","Totale gol 1.5","Totale gol 2.5","Entrambe le squadre segnano"]
+                market_selections={
+                    "Esito finale 1X2":["1","X","2"],
+                    "Doppia chance":["1X","X2","12"],
+                    "Totale gol 1.5":["Over 1.5","Under 1.5"],
+                    "Totale gol 2.5":["Over 2.5","Under 2.5"],
+                    "Entrambe le squadre segnano":["Goal","No Goal"],
+                }
+                ticket_legs=[]
+                for idx in range(count):
+                    with st.container(border=True):
+                        st.markdown(f"**Evento {idx+1}**")
+                        event=st.selectbox("Partita",fixture_labels,index=None,placeholder="Seleziona una partita…",key=f"wp_ticket_event_{idx}")
+                        market=st.selectbox("Mercato",market_options,index=None,placeholder="Seleziona un mercato…",key=f"wp_ticket_market_{idx}")
+                        selection=None
+                        if market:
+                            selection=st.selectbox("Esito",market_selections[market],index=None,placeholder="Seleziona l'esito…",key=f"wp_ticket_selection_{idx}")
+                        odds=st.text_input("Quota bookmaker",placeholder="Es. 1,85 · inserisci la quota reale",key=f"wp_ticket_odds_{idx}")
+                        fixture_data=fixture_lookup.get(event,{}) if event else {}
+                        fixture_date=pd.to_datetime(fixture_data.get("date"),errors="coerce",utc=True)
+                        fixture_date=fixture_date.strftime("%Y-%m-%d") if pd.notna(fixture_date) else ""
+                        ticket_legs.append({
+                            "event":event,"market":market,"selection":selection,"odds":odds,
+                            "home":str(fixture_data.get("home") or ""),
+                            "away":str(fixture_data.get("away") or ""),
+                            "fixture_date":fixture_date,
+                        })
+                left,right=st.columns(2)
+                if left.button("＋ Aggiungi evento",disabled=count>=10,use_container_width=True):
+                    st.session_state.wp_ticket_count=min(10,count+1); st.rerun()
+                if right.button("− Rimuovi ultimo",disabled=count<=2,use_container_width=True):
+                    st.session_state.wp_ticket_count=max(2,count-1); st.rerun()
+                stake_text=st.text_input("Importo puntata (€)","10",key="wp_ticket_stake")
+                if st.button("Calcola quota e vincita potenziale",type="primary",use_container_width=True):
+                    try:
+                        result=calculate_ticket(ticket_legs,stake_text)
+                        st.session_state.wp_ticket_result=result
+                    except ValueError as exc:
+                        st.error(str(exc))
+                result=st.session_state.get("wp_ticket_result")
+                if result:
+                    st.markdown("#### Riepilogo schedina")
+                    if st.button("Salva schedina nell'archivio",type="secondary",use_container_width=True):
+                        saved=dict(result)
+                        saved["competition"]=competition
+                        saved["created_at"]=datetime.now(timezone.utc).isoformat()
+                        st.session_state.setdefault("wp_ticket_archive",[]).append(saved)
+                        st.success("Schedina salvata nell'archivio della sessione. Puoi esportarla in JSON per conservarla.")
+                    a,b,c=st.columns(3)
+                    a.metric("Quota totale",f"{result['total_odds']:.2f}")
+                    b.metric("Vincita lorda potenziale",f"€ {result['gross_return']:.2f}")
+                    c.metric("Profitto netto potenziale",f"€ {result['net_profit']:.2f}")
+                    st.caption(f"Puntata: € {result['stake']:.2f} · Eventi: {result['events']}. Importi teorici, subordinati alla correttezza delle quote inserite e all'esito di tutti gli eventi.")
+                    st.dataframe(pd.DataFrame([{"Evento":x["event"],"Mercato":x["market"],"Esito":x["selection"],"Quota":x["odds"]} for x in result["legs"]]),use_container_width=True,hide_index=True)
+                    st.warning("Una multipla perde se anche una sola selezione è errata. Gioca responsabilmente: nessun calcolo garantisce una vincita.")
+    elif section=="🗂️ Archivio":
+        st.markdown("### Archivio schedine e verifica degli esiti")
+        st.caption("Le schedine sono conservate nella sessione corrente. Esporta il file JSON per conservarle e ricaricarle in seguito; gli esiti vengono verificati solo contro risultati finali presenti nella fonte pubblica.")
+        archive=st.session_state.setdefault("wp_ticket_archive",[])
+        upload=st.file_uploader("Importa un archivio WINPULSE (.json)",type=["json"],key="wp_archive_upload")
+        if upload is not None and st.button("Importa schedine",key="wp_archive_import"):
+            try:
+                imported=json.loads(upload.getvalue().decode("utf-8"))
+                if not isinstance(imported,list) or any(not isinstance(item,dict) or not isinstance(item.get("legs"),list) for item in imported):
+                    raise ValueError("Formato archivio non valido.")
+                st.session_state.wp_ticket_archive=imported
+                archive=st.session_state.wp_ticket_archive
+                st.success(f"Importate {len(archive)} schedine.")
+            except (UnicodeDecodeError,json.JSONDecodeError,ValueError) as exc:
+                st.error(f"Impossibile importare il file: {exc}")
+        if archive:
+            st.download_button(
+                "Esporta archivio JSON",
+                data=json.dumps(archive,ensure_ascii=False,indent=2).encode("utf-8"),
+                file_name="winpulse_archivio_schedine.json",
+                mime="application/json",
+                use_container_width=True,
+            )
+            summary_rows=[]
+            for index,ticket in enumerate(archive,1):
+                evaluation=evaluate_ticket(ticket,rframe)
+                summary_rows.append({
+                    "N.":index,
+                    "Data salvataggio":str(ticket.get("created_at",""))[:19].replace("T"," "),
+                    "Competizione":ticket.get("competition","N/D"),
+                    "Eventi":ticket.get("events",len(ticket.get("legs",[]))),
+                    "Quota totale":ticket.get("total_odds","N/D"),
+                    "Puntata €":ticket.get("stake","N/D"),
+                    "Stato":evaluation["status"],
+                })
+            st.dataframe(pd.DataFrame(summary_rows),use_container_width=True,hide_index=True)
+            for index,ticket in enumerate(archive,1):
+                evaluation=evaluate_ticket(ticket,rframe)
+                with st.expander(f"Schedina {index} · {evaluation['status']}"):
+                    st.caption(f"Salvata: {ticket.get('created_at','N/D')} · Competizione: {ticket.get('competition','N/D')}")
+                    leg_rows=[]
+                    for leg,checked in zip(ticket.get("legs",[]),evaluation["legs"]):
+                        leg_rows.append({
+                            "Partita":leg.get("event","N/D"),
+                            "Mercato":leg.get("market","N/D"),
+                            "Esito":leg.get("selection","N/D"),
+                            "Quota":leg.get("odds","N/D"),
+                            "Risultato fonte":checked.get("result") or "N/D",
+                            "Verifica":checked["status"],
+                        })
+                    st.dataframe(pd.DataFrame(leg_rows),use_container_width=True,hide_index=True)
+                    if evaluation["status"]=="Vinta":
+                        st.success(f"Tutte le selezioni risultano vincenti secondo i risultati pubblicati. Vincita lorda teorica: € {float(ticket.get('gross_return',0)):.2f}.")
+                    elif evaluation["status"]=="Persa":
+                        st.error("Almeno una selezione risulta errata: schedina persa.")
+                    else:
+                        st.info("Esiti non ancora tutti verificabili: nessun risultato viene dedotto o inventato.")
+        else:
+            st.info("Nessuna schedina salvata. Crea una multipla nella sezione Schedina manuale e salvala nell'archivio.")
+
+    st.divider(); st.caption("WINPULSE · Gratuito per tutti · Fonti e copertura dichiarate · Nessuna previsione garantisce una vincita.")
+
+except Exception as exc:
+    st.error(f"Errore durante il caricamento della sezione: {section}")
+    st.exception(exc)
+    st.info("La navigazione è attiva, ma questa sezione ha incontrato un errore durante il caricamento. Invia uno screenshot del dettaglio tecnico per correggerlo.")
