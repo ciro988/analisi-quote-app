@@ -1,4 +1,4 @@
-name: Sync Sofascore Hourly
+name: Sync GOAL API Hourly
 
 on:
   schedule:
