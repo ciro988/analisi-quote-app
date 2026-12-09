@@ -8,7 +8,6 @@ from __future__ import annotations
 from datetime import datetime, timezone
 from typing import Any
 
-import requests
 
 BASE_URL = "https://raw.githubusercontent.com/openfootball/football.json/master"
 TIMEOUT_SECONDS = 18
@@ -124,16 +123,22 @@ def build_standings(matches: list[dict[str, Any]]) -> list[dict[str, Any]]:
 def fetch_competition(
     competition_code: str,
     season: str = "2026-27",
-    session: Any = requests,
+    session: Any = None,
 ) -> dict[str, Any]:
     url = source_url(competition_code, season)
+    if session is None:
+        try:
+            import requests
+            session = requests
+        except ImportError:
+            raise OpenFootballSourceError("Lettore HTTP non disponibile nell'ambiente.") from None
     try:
         response = session.get(
             url,
             headers={"Accept": "application/json", "User-Agent": "WINPULSE/1.0 (open football data reader)"},
             timeout=TIMEOUT_SECONDS,
         )
-    except requests.RequestException as exc:
+    except Exception as exc:
         raise OpenFootballSourceError(f"Fonte web non raggiungibile: {type(exc).__name__}.") from None
 
     if response.status_code == 404:
