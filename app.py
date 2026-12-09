@@ -21,7 +21,9 @@ from api_ninjas_helpers import fetch_matches as fetch_api_ninjas_matches, fetch_
 from openfootball_helpers import COMPETITIONS as OPENFOOTBALL_COMPETITIONS, fetch_competition as fetch_openfootball_competition
 from free_football_sources import SOURCE_CATALOG as FREE_FOOTBALL_SOURCE_CATALOG, COMPETITIONS as FREE_DATA_COMPETITIONS, fetch_competition_bundle as fetch_free_data_bundle, fetch_build_summary as fetch_free_data_summary, competition_freshness as free_data_freshness
 from elevenfooty_helpers import COMPETITION_ASSETS as ELEVENFOOTY_COMPETITIONS, latest_release as elevenfooty_latest_release, get_player_market_rows as elevenfooty_player_rows, get_team_market_rows as elevenfooty_team_rows
-from elevenfooty_helpers import get_player_match_history as elevenfooty_player_history
+import elevenfooty_helpers
+# Import opzionale: alcune release del modulo dati potrebbero non esporre lo storico giocatori.
+elevenfooty_player_history = getattr(elevenfooty_helpers, "get_player_match_history", None)
 from advanced_prediction_engine import estimate_match_intelligence, compare_bookmaker_prices
 from winpulse_archive import save_player_match_rows, save_team_match_rows, counts as winpulse_archive_counts, player_history as winpulse_player_history
 
@@ -3928,6 +3930,8 @@ if selected_section == "WINPULSE · Archivio Giocatori & Mercati":
         return elevenfooty_team_rows(competition_name, _wp_11footy_release())
     @st.cache_data(ttl=10800, show_spinner=False)
     def _wp_11footy_history(competition_name: str, release_tag: str):
+        if elevenfooty_player_history is None:
+            return []
         return elevenfooty_player_history(competition_name, _wp_11footy_release())
     try:
         release_info = _wp_11footy_release()
@@ -3939,6 +3943,8 @@ if selected_section == "WINPULSE · Archivio Giocatori & Mercati":
         else:
             st.success("Release recente. Le proposte restano limitate ai mercati con dati sufficienti.")
         st.caption("WINPULSE ricontrolla automaticamente la fonte ogni 3 ore e ricarica i dati quando esce una nuova release. La fonte pubblica i nuovi dati dopo i turni: il controllo non può anticipare il gestore.")
+        if elevenfooty_player_history is None:
+            st.warning("Lo storico dettagliato dei giocatori non è disponibile in questa versione della fonte; le altre sezioni restano operative.")
         selected_data_competitions = st.multiselect("Competizioni incluse nell'archivio", options=list(ELEVENFOOTY_COMPETITIONS.keys()), default=list(ELEVENFOOTY_COMPETITIONS.keys()), key="wp_11footy_competitions")
         load_signature = (release_info.get("tag"), tuple(selected_data_competitions))
         if selected_data_competitions and st.session_state.get("wp_11footy_load_signature") != load_signature:
