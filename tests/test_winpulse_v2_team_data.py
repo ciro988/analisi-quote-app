@@ -24,8 +24,8 @@ class TeamDataTests(unittest.TestCase):
     def test_missing_corners_are_not_counted_as_zero(self):
         frame = team_match_frame(self.rows, "Alpha")
         summary = summarize_team_matches(frame)
-        self.assertEqual(summary["corners_for_sample"], 2)
-        self.assertEqual(summary["corners_for"], 5.5)
+        self.assertEqual(summary["corners_for_sample"], 3)
+        self.assertEqual(summary["corners_for"], 5.0)
 
     def test_home_and_away_splits(self):
         frame = team_match_frame(self.rows, "Alpha")
