@@ -10,7 +10,7 @@ from .ticket import calculate_ticket
 from .team_data import team_match_frame, summarize_team_matches, split_team_matches
 from .archive import evaluate_ticket
 from .acca import build_auto_candidates, build_suggested_ticket
-from advanced_prediction_engine import estimate_match_intelligence
+from advanced_prediction_engine import estimate_match_intelligence, estimate_first_half_intelligence
 from elevenfooty_helpers import latest_release, get_player_match_history, get_player_market_rows, get_team_market_rows, DatasetError
 
 st.set_page_config(page_title="WINPULSE · Football Intelligence",page_icon="⚽",layout="wide",initial_sidebar_state="expanded")
@@ -187,7 +187,7 @@ try:
                         played_for_model.append({
                             "date":str(match.get("date") or ""),
                             "home":match.get("home"),"away":match.get("away"),
-                            "home_goals":match.get("ft_home"),"away_goals":match.get("ft_away"),
+                            "home_goals":match.get("ft_home"),"away_goals":match.get("ft_away"),\n                            "ht_home":match.get("ht_home"),"ht_away":match.get("ht_away"),"ht_result":match.get("ht_result"),
                         })
                 goal_model=estimate_match_intelligence(home_name,away_name,home_row_dict,away_row_dict,played_for_model)
                 if goal_model.get("available"):
@@ -207,6 +207,22 @@ try:
                         st.write("Il modello combina rendimento specifico casa/trasferta, medie stagionali e ultime partite ponderate con una distribuzione di Poisson.")
                 else:
                     st.warning("Mercati 1X2 e gol non stimati: "+str(goal_model.get("reason") or "dati insufficienti"))
+
+                st.markdown("#### ⏱️ Analisi primo tempo")
+                st.caption("Il primo tempo viene modellato separatamente dalla partita intera e soltanto se la fonte pubblica risultati all'intervallo verificabili.")
+                first_half_model=estimate_first_half_intelligence(home_name,away_name,played_for_model)
+                if first_half_model.get("available"):
+                    fh1,fh2,fh3=st.columns(3)
+                    fh1.metric(f"{home_name} · gol attesi 1T",first_half_model["lambda_home"])
+                    fh2.metric(f"{away_name} · gol attesi 1T",first_half_model["lambda_away"])
+                    fh3.metric("Totale gol attesi 1T",first_half_model["expected_goals"])
+                    fh_rows=[{"Mercato":k,"Probabilità stimata":f"{v:.1f}%","Quota equa teorica":f"{100/v:.2f}" if v>0 else "N/D"} for k,v in first_half_model["markets"].items()]
+                    st.dataframe(pd.DataFrame(fh_rows),use_container_width=True,hide_index=True)
+                    av=first_half_model["averages"]; sm=first_half_model["sample"]
+                    st.caption(f"Medie HT: {home_name} casa {av['home_scored']:.2f} fatti / {av['home_conceded']:.2f} subiti; {away_name} trasferta {av['away_scored']:.2f} fatti / {av['away_conceded']:.2f} subiti. Campione: {sm['home']} / {sm['away']}.")
+                    st.caption(first_half_model["method"]+" Stime indicative, non garanzie.")
+                else:
+                    st.info(first_half_model.get("reason","Risultati del primo tempo non pubblicati dalla fonte: mercati 1T non stimabili."))
 
                 st.markdown("#### Corner, tiri, tiri in porta e cartellini")
                 try:
