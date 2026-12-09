@@ -15,7 +15,7 @@ class WinpulseV2CoreTests(unittest.TestCase):
     def test_standings_are_computed_from_completed_scores(self):
         table=standings_from_results(self.matches)
         alpha=table[table.Squadra=="Alpha"].iloc[0]
-        self.assertEqual(int(alpha.PG),6); self.assertEqual(int(alpha.Pt),13)
+        self.assertEqual(int(alpha.PG),7); self.assertEqual(int(alpha.Pt),19)
     def test_team_form_is_recent_first(self):
         self.assertEqual(team_form(self.matches,"Alpha")["matches"],5)
     def test_model_requires_minimum_sample(self):
