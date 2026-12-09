@@ -159,6 +159,85 @@ def estimate_match_intelligence(home: str, away: str, home_standings: dict[str, 
     }
 
 
+
+def estimate_first_half_intelligence(home: str, away: str, played_matches: list[dict[str, Any]],
+                                     minimum_sample: int = 5) -> dict[str, Any]:
+    """Stima mercati primo tempo solo se i risultati all'intervallo sono pubblicati."""
+    import re
+
+    def ht_score(row: dict[str, Any]) -> tuple[float, float] | None:
+        hh, ha = _number(row.get("ht_home")), _number(row.get("ht_away"))
+        if hh is not None and ha is not None:
+            return hh, ha
+        raw = str(row.get("ht_result") or "").strip()
+        match = re.fullmatch(r"\\s*(\\d+)\\s*[-:]\\s*(\\d+)\\s*", raw)
+        if match:
+            return float(match.group(1)), float(match.group(2))
+        return None
+
+    home_key, away_key = home.casefold().strip(), away.casefold().strip()
+    home_rows, away_rows = [], []
+    for row in played_matches or []:
+        score = ht_score(row)
+        if score is None:
+            continue
+        hname = str(row.get("home") or "").casefold().strip()
+        aname = str(row.get("away") or "").casefold().strip()
+        if hname == home_key:
+            home_rows.append((score[0], score[1]))
+        if aname == away_key:
+            away_rows.append((score[0], score[1]))
+    home_rows, away_rows = home_rows[-10:], away_rows[-10:]
+    if min(len(home_rows), len(away_rows)) < minimum_sample:
+        return {
+            "available": False,
+            "reason": (f"Dati primo tempo insufficienti: servono almeno {minimum_sample} risultati HT "
+                       f"in casa per {home} e {minimum_sample} in trasferta per {away}. "
+                       f"Campione verificato: {len(home_rows)} / {len(away_rows)}."),
+            "sample": {"home": len(home_rows), "away": len(away_rows)},
+        }
+
+    def avg(rows: list[tuple[float, float]], index: int) -> float:
+        return sum(x[index] for x in rows) / len(rows)
+
+    # Combina gol HT segnati dalla squadra con quelli concessi dall'avversaria.
+    home_for = avg(home_rows, 0)
+    away_conceded = avg(away_rows, 0)
+    away_for = avg(away_rows, 1)
+    home_conceded = avg(home_rows, 1)
+    lam_h = max(.05, min(3.0, (home_for + away_conceded) / 2))
+    lam_a = max(.05, min(3.0, (away_for + home_conceded) / 2))
+    ph, pa = _poisson(lam_h), _poisson(lam_a)
+    p1 = px = p2 = over05 = over15 = over25 = goal = 0.0
+    for hg, hp in enumerate(ph):
+        for ag, ap in enumerate(pa):
+            p = hp * ap
+            if hg > ag: p1 += p
+            elif hg == ag: px += p
+            else: p2 += p
+            if hg + ag >= 1: over05 += p
+            if hg + ag >= 2: over15 += p
+            if hg + ag >= 3: over25 += p
+            if hg > 0 and ag > 0: goal += p
+    markets = {
+        "1 primo tempo": p1, "X primo tempo": px, "2 primo tempo": p2,
+        "1X primo tempo": p1 + px, "X2 primo tempo": px + p2,
+        "12 primo tempo": p1 + p2,
+        "Over 0.5 primo tempo": over05, "Under 0.5 primo tempo": 1-over05,
+        "Over 1.5 primo tempo": over15, "Under 1.5 primo tempo": 1-over15,
+        "Over 2.5 primo tempo": over25, "Under 2.5 primo tempo": 1-over25,
+        "Goal primo tempo": goal, "No Goal primo tempo": 1-goal,
+    }
+    return {
+        "available": True, "lambda_home": round(lam_h, 2), "lambda_away": round(lam_a, 2),
+        "expected_goals": round(lam_h + lam_a, 2),
+        "markets": {k: round(v*100, 1) for k, v in markets.items()},
+        "sample": {"home": len(home_rows), "away": len(away_rows)},
+        "averages": {"home_scored": round(home_for, 2), "home_conceded": round(home_conceded, 2),
+                     "away_scored": round(away_for, 2), "away_conceded": round(away_conceded, 2)},
+        "method": "Poisson sui gol al primo tempo, medie casa/trasferta e risultati HT pubblicati.",
+    }
+
 def compare_bookmaker_prices(model: dict[str, Any], odds_event: dict[str, Any] | None) -> list[dict[str, Any]]:
     if not model.get("available") or not isinstance(odds_event, dict):
         return []
