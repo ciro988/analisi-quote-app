@@ -3721,6 +3721,26 @@ for _match in played_matches_all:
             "home_goals": _score[0], "away_goals": _score[1],
         })
 advanced_model = estimate_match_intelligence(hn, an, h_stand, a_stand, model_matches)
+
+# Gli indisponibili vengono letti solo se il provider restituisce ID fixture e dati.
+verified_injuries = []
+injury_source_status = "Non verificabili: ID partita o copertura provider mancanti."
+if selected_fixture_id and API_FOOTBALL_KEY:
+    try:
+        _injury_payload = api_football_get("injuries", json.dumps({"fixture": selected_fixture_id}), API_FOOTBALL_KEY)
+        for _injury in _injury_payload.get("response") or []:
+            _inj_player = _injury.get("player") or {}
+            _inj_team = _injury.get("team") or {}
+            verified_injuries.append({
+                "Squadra": _inj_team.get("name") or "N/D",
+                "Giocatore": _inj_player.get("name") or "N/D",
+                "Tipo": _inj_player.get("type") or "N/D",
+                "Motivo": _inj_player.get("reason") or "N/D",
+            })
+        injury_source_status = f"API-Football: {len(verified_injuries)} indisponibilità restituite."
+    except Exception as _injury_error:
+        injury_source_status = f"Indisponibili non disponibili dal provider: {str(_injury_error)[:140]}."
+
 matched_odds_event = next((
     _event for _event in (odds_events or [])
     if norm_text(_event.get("home_team")) == norm_text(hn)
@@ -3774,7 +3794,11 @@ with st.container(border=True):
             {"Mercato": key, "Probabilità modello %": value, "Quota equa": round(100 / value, 2) if value > 0 else None}
             for key, value in sorted(advanced_model["markets"].items(), key=lambda item: item[1], reverse=True)
         ]), width="stretch", hide_index=True)
-        st.caption("Indisponibili, squalifiche e formazioni non vengono considerati se non sono restituiti da una fonte verificata. Tiri, corner, cartellini e props giocatore richiedono dati specifici e non sono stimati con i soli risultati.")
+        st.markdown("**🏥 Indisponibili verificati**")
+        st.caption(injury_source_status)
+        if verified_injuries:
+            st.dataframe(pd.DataFrame(verified_injuries), width="stretch", hide_index=True)
+        st.caption("Gli indisponibili sono mostrati solo quando restituiti dal provider; il modello non applica penalità automatiche non validate. Tiri, corner, cartellini e props giocatore richiedono dati specifici.")
         with st.expander("Come viene calcolato il pronostico"):
             st.write(advanced_model["method"])
             st.write(f"Campione recente minimo tra le squadre: {advanced_model['sample_matches']} · {advanced_model['reliability']}.")
@@ -3958,12 +3982,10 @@ if selected_section == "WINPULSE · Archivio Giocatori & Mercati":
                     )
                     saved_history = winpulse_player_history(comp_filter, history_choice[0], 20)
                     if saved_history:
-                        history_columns = [
-                            "local_date", "team", "minutes_played", "shots",
-                            "shots_on_target", "goals", "assists", "yellow_cards", "red_cards",
-                        ]
-                        history_frame = pd.DataFrame(saved_history)
-                        st.dataframe(history_frame[[col for col in history_columns if col in history_frame.columns]], width="stretch", hide_index=True)
+                        history_frame = pd.DataFrame(saved_history).drop(
+                            columns=["match_id", "player_id", "competition"], errors="ignore"
+                        )
+                        st.dataframe(history_frame, width="stretch", hide_index=True)
                     else:
                         st.info("Lo storico individuale verrà popolato quando la fonte renderà disponibili le singole prestazioni e l'archivio riuscirà a salvarle.")
                 if release_info.get("fresh"):
