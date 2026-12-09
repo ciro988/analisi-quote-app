@@ -111,7 +111,9 @@ def fetch_team_player_stats(team_name: str, api_key: str, season: int) -> tuple[
                 "Minuti": stat.get("minutes"),
                 "Gol": stat.get("goals"),
                 "Assist": stat.get("assists"),
-                "Tiri Tot.": None,
+                # La route club-form documenta shots_on; total_shots/shots
+                # vengono valorizzati solo se effettivamente presenti nella risposta.
+                "Tiri Tot.": stat.get("shots") if stat.get("shots") is not None else stat.get("total_shots"),
                 "Tiri Porta": stat.get("shots_on"),
                 "Gialli": stat.get("yellow_cards"),
                 "Rossi": stat.get("red_cards"),

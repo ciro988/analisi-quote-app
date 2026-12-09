@@ -4382,10 +4382,16 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
             row["Squadra"] = side_label
             minutes = int(to_num(row.get("Minuti")))
             appearances = int(to_num(row.get("PG")))
-            row["Gol/90"] = round(to_num(row.get("Gol")) * 90 / minutes, 2) if minutes > 0 and row.get("Gol") is not None else None
-            row["Tiri/90"] = round(to_num(row.get("Tiri Tot.")) * 90 / minutes, 2) if minutes > 0 and row.get("Tiri Tot.") is not None else None
-            row["Tiri porta/90"] = round(to_num(row.get("Tiri Porta")) * 90 / minutes, 2) if minutes > 0 and row.get("Tiri Porta") is not None else None
-            row["Gialli/90"] = round(to_num(row.get("Gialli")) * 90 / minutes, 2) if minutes > 0 and row.get("Gialli") is not None else None
+            # Le colonne "media/partita" usano come denominatore le presenze
+            # effettive del giocatore, non le giornate disputate dalla squadra.
+            def per_appearance(value):
+                return round(to_num(value) / appearances, 2) if appearances > 0 and value is not None else None
+            row["Minuti medi/partita"] = per_appearance(row.get("Minuti"))
+            row["Media tiri totali/partita"] = per_appearance(row.get("Tiri Tot."))
+            row["Media tiri in porta/partita"] = per_appearance(row.get("Tiri Porta"))
+            row["Media gol/partita"] = per_appearance(row.get("Gol"))
+            row["Media assist/partita"] = per_appearance(row.get("Assist"))
+            row["Ammonizioni"] = row.get("Gialli")
             all_player_rows.append(row)
 
     total_players = len(all_player_rows)
@@ -4409,8 +4415,9 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
             if (not player_search or player_search.casefold() in str(row.get("Giocatore") or "").casefold())
             and (team_filter == "Tutte" or row.get("Squadra") == team_filter)
         ]
-        p_cols = ["Giocatore", "Squadra", "Ruolo", "PG", "Minuti", "Gol", "Assist", "Gol/90",
-                  "Tiri Tot.", "Tiri Porta", "Tiri/90", "Tiri porta/90", "Gialli", "Gialli/90",
+        p_cols = ["Giocatore", "Squadra", "Ruolo", "PG", "Ammonizioni", "Minuti",
+                  "Minuti medi/partita", "Media tiri totali/partita", "Media tiri in porta/partita",
+                  "Gol", "Media gol/partita", "Assist", "Media assist/partita",
                   "Rossi", "Falli Fatti", "Falli Subiti", "Contrasti", "Passaggi", "Gol Subiti GK", "Parate"]
         visible_cols = [col for col in p_cols if any(col in row for row in filtered_players)]
         st.caption(f"Visualizzati {len(filtered_players)} di {total_players} giocatori · {hn} / {an}")
@@ -4429,7 +4436,7 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
             st.info("Nessun giocatore corrisponde ai filtri selezionati.")
 
     with st.expander("📚 Come leggere i dati giocatore", expanded=False):
-        st.markdown("- **PG / Minuti:** presenze e minuti effettivi registrati dal provider.\n- **Tiri/90 e Gol/90:** frequenze normalizzate sui minuti giocati, non probabilità di segnare o tirare.\n- **Falli e cartellini:** dipendono dalla copertura statistica della competizione.\n- **N/D o colonne assenti:** dato non fornito dal provider per quella competizione/stagione.")
+        st.markdown("- **PG:** numero di partite in cui il giocatore è effettivamente sceso in campo.\n- **Ammonizioni, Minuti, Gol e Assist:** totali stagionali.\n- **Colonne Media/partita:** totale della statistica diviso per le presenze effettive del giocatore.\n- **N/D:** la fonte non fornisce quel dato per la competizione o stagione; non viene sostituito con zero.")
 
 elif selected_section == "Generatore Pronostici IA":
     st.subheader("🤖 Generatore Pronostici IA")
