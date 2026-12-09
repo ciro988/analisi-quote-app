@@ -134,10 +134,10 @@ st.markdown(
         div[data-testid="stSelectbox"] input {
             caret-color: transparent !important;
             color: #0f172a !important;
-            pointer-events: none !important;
-            cursor: pointer !important;
-            user-select: none !important;
-            -webkit-user-select: none !important;
+            pointer-events: auto !important;
+            cursor: text !important;
+            user-select: auto !important;
+            -webkit-user-select: auto !important;
         }
         div[data-testid="stMetric"] {
             background: #ffffff !important;
@@ -592,6 +592,21 @@ h1,h2,h3,h4{color:#102b50!important}
 @media(max-width:700px){.block-container{padding-left:.55rem!important;padding-right:.55rem!important;padding-top:.45rem!important}.qr-banner{padding:15px!important;min-height:120px!important}.qr-box{padding:12px!important}.wp-home-nav [data-testid="stButton"] button{min-height:48px!important;font-size:.78rem!important;padding:6px 3px!important}[data-testid="stMetric"]{padding:9px!important}[data-testid="stDataFrame"]{overflow-x:auto!important}}
 
 
+
+        /* Streamlit/BaseWeb: non disabilitare mai il target di input del select.
+           La selezione deve essere cliccabile anche su Android/touch. */
+        div[data-testid="stSelectbox"] [data-baseweb="select"],
+        div[data-testid="stSelectbox"] [data-baseweb="select"] input,
+        div[data-testid="stSelectbox"] [role="combobox"] {
+            pointer-events: auto !important;
+            touch-action: manipulation !important;
+            cursor: pointer !important;
+        }
+        div[data-testid="stSelectbox"] [data-baseweb="select"] input {
+            user-select: auto !important;
+            -webkit-user-select: auto !important;
+            caret-color: transparent !important;
+        }
         /* FIX DEFINITIVO: tutti i livelli del controllo selectbox devono essere chiari.
            Streamlit/BaseWeb applica il colore scuro anche al wrapper e alla freccia su mobile. */
         html body div[data-testid="stSelectbox"] > div,
