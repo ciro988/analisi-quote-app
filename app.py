@@ -3407,7 +3407,10 @@ a_prev, a_logs, a_squad, a_venue = get_team_full_sportapi_data(
 # righe della stagione corrente; dati di annate precedenti non vengono riciclati.
 bbs_home_status = "Non configurato"
 bbs_away_status = "Non configurato"
-if BIGBALLSDATA_API_KEY:
+if BIGBALLSDATA_API_KEY and st.session_state.get("sb_stat_section") in {
+    "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri",
+    "Analisi Giocatori della Partita: Tiri & Cartellini",
+}:
     bbs_home_rows, bbs_home_status = cached_bigballsdata_team_players(hn, BIGBALLSDATA_API_KEY, int(lg_season))
     bbs_away_rows, bbs_away_status = cached_bigballsdata_team_players(an, BIGBALLSDATA_API_KEY, int(lg_season))
     if bbs_home_rows:
