@@ -72,9 +72,12 @@ def summarize(rows, mapping):
     for label, field in mapping.items():
         values = [float(row[field]) for row in rows if row.get(field) is not None]
         if values:
+            valid_rows = [row for row in rows if row.get(field) is not None]
+            valid_minutes = sum(float(row.get("minutes_played") or 0) for row in valid_rows)
             result[label] = {
                 "totale": round(sum(values), 2),
                 "media": round(sum(values) / len(values), 2),
+                "per90": round(sum(values) * 90 / valid_minutes, 2) if valid_minutes > 0 else None,
                 "campione": len(values),
             }
     return result
