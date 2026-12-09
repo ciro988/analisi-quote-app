@@ -1,4 +1,4 @@
-name: WINPULSE Python validation
+name: WINPULSE Python validation # compileall and model regression smoke test
 
 on:
   pull_request:
