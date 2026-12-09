@@ -5,6 +5,7 @@ on:
     branches: [winpulse-web]
     paths:
       - "site/**"
+      - "functions/**"
       - ".github/workflows/deploy-winpulse-web.yml"
   workflow_dispatch:
 
@@ -27,6 +28,7 @@ jobs:
           test -s site/icon.svg
           node --check site/app.js
           node --check site/sw.js
+          node --check functions/api/odds.js
           python - <<'PY'
           from pathlib import Path
           html = Path("site/index.html").read_text()
