@@ -22,7 +22,7 @@ from openfootball_helpers import COMPETITIONS as OPENFOOTBALL_COMPETITIONS, fetc
 from elevenfooty_helpers import COMPETITION_ASSETS as ELEVENFOOTY_COMPETITIONS, latest_release as elevenfooty_latest_release, get_player_market_rows as elevenfooty_player_rows, get_team_market_rows as elevenfooty_team_rows
 from elevenfooty_helpers import get_player_match_history as elevenfooty_player_history
 from advanced_prediction_engine import estimate_match_intelligence, compare_bookmaker_prices
-from winpulse_archive import save_player_match_rows, save_team_match_rows, counts as winpulse_archive_counts
+from winpulse_archive import save_player_match_rows, save_team_match_rows, counts as winpulse_archive_counts, player_history as winpulse_player_history
 
 # ==============================================================================
 # 1. CONFIGURAZIONE PAGINA & STILE QUOTARADAR
@@ -3945,6 +3945,27 @@ if selected_section == "WINPULSE · Archivio Giocatori & Mercati":
                 st.markdown("Statistiche individuali · ultime 10 presenze disponibili")
                 st.dataframe(pd.DataFrame(player_rows).drop(columns=["player_id"], errors="ignore"), width="stretch", hide_index=True)
                 st.caption("Frequenza empirica smussata Beta(1,1); campione visibile. Non è una probabilità calibrata e non conferma la titolarità.")
+                history_players = sorted({
+                    (str(row.get("player_id") or ""), str(row.get("Giocatore") or ""))
+                    for row in player_rows if row.get("player_id") and row.get("Giocatore")
+                }, key=lambda item: item[1].casefold())
+                if history_players:
+                    history_choice = st.selectbox(
+                        "Apri lo storico delle singole presenze",
+                        options=history_players,
+                        format_func=lambda item: item[1],
+                        key=f"wp_archive_history_{comp_filter}",
+                    )
+                    saved_history = winpulse_player_history(comp_filter, history_choice[0], 20)
+                    if saved_history:
+                        history_columns = [
+                            "local_date", "team", "minutes_played", "shots",
+                            "shots_on_target", "goals", "assists", "yellow_cards", "red_cards",
+                        ]
+                        history_frame = pd.DataFrame(saved_history)
+                        st.dataframe(history_frame[[col for col in history_columns if col in history_frame.columns]], width="stretch", hide_index=True)
+                    else:
+                        st.info("Lo storico individuale verrà popolato quando la fonte renderà disponibili le singole prestazioni e l'archivio riuscirà a salvarle.")
                 if release_info.get("fresh"):
                     eligible = [r for r in player_rows if int(r.get("Campione") or 0) >= 5]
                     if eligible:
@@ -3968,6 +3989,15 @@ if selected_section == "WINPULSE · Archivio Giocatori & Mercati":
             if team_rows:
                 st.markdown("Storico risultati e statistiche squadre")
                 st.dataframe(pd.DataFrame(team_rows), width="stretch", hide_index=True)
+            saved_counts = winpulse_archive_counts(comp_filter)
+            st.caption(
+                f"Archivio locale {comp_filter}: {saved_counts['player_match_rows']} prestazioni individuali · "
+                f"{saved_counts['team_match_rows']} partite squadra."
+            )
+            st.warning(
+                "L'archivio SQLite è salvato sul disco dell'istanza. Per conservarlo anche dopo riavvii o redeploy "
+                "Streamlit Cloud serve collegare un volume/database persistente: senza quello resta una cache locale."
+            )
         else:
             st.info("Seleziona le competizioni: WINPULSE carica automaticamente i relativi archivi.")
         legs = st.session_state.get("wp_multi_market_legs") or []
