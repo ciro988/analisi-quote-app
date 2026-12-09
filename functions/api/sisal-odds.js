@@ -37,7 +37,7 @@ export async function onRequestGet({ request, env }) {
       sport: "calcio",
       state: "prematch",
       limit: "5000",
-      content: "match",
+      content: "all",
       playable_it: "true"
     });
     const league = url.searchParams.get("league");
@@ -58,6 +58,8 @@ export async function onRequestGet({ request, env }) {
       provider: "odss-api",
       bookmakerCount: playable.length,
       bookmakers: playable.map(b => ({ key: b.key, name: b.name || b.title, country: b.country, playable_it: true })),
+      playerOddsCount: filteredOdds.filter(row => row.player || String(row.scope || "").toLowerCase() === "player").length,
+      content: payload.content || "all",
       quotaRemaining: oddsResponse.headers.get("X-Quota-Remaining"),
       quotaLimit: oddsResponse.headers.get("X-Quota-Limit"),
       mock: false
