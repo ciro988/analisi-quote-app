@@ -26,6 +26,8 @@ jobs:
         run: python -m unittest -v test_free_football_sources.py
       - name: Test WINPULSE sidebar navigation
         run: python -m unittest discover -s tests -p 'test_navigation_mapping.py' -v
+      - name: Test advanced prediction data gates
+        run: python -m unittest discover -s tests -p 'test_advanced_prediction_engine.py' -v
       - name: Smoke test statistical engine and archive
         run: |
           python - <<'PY'
