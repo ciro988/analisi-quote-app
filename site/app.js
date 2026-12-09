@@ -68,7 +68,7 @@ function modelBacktest(history){
   const prior=ordered.filter(r=>dateKey(r.date)<dateKey(match.date));
   const model=estimate(match.home,match.away,prior);if(!model.ok)continue;
   const get=k=>(model.markets.find(x=>x[0]===k)?.[1]??0)/100;
-  const actual=match.ft_home>match.ft_away?0:match.ft_home===match.ft_away?1:2;
+  const actual=num(match.ft_home)>num(match.ft_away)?0:num(match.ft_home)===num(match.ft_away)?1:2;
   const probs=[get("1"),get("X"),get("2")];brier1+=probs.reduce((sum,p,i)=>sum+Math.pow(p-(i===actual?1:0),2),0);
   const overActual=Number(match.ft_home)+Number(match.ft_away)>=3?1:0;brierO25+=Math.pow(get("Over 2.5")-overActual,2);
   if(probs.indexOf(Math.max(...probs))===actual)correct++;n++;
