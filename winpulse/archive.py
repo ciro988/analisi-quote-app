@@ -19,8 +19,9 @@ def evaluate_leg(leg: dict[str, Any], results: pd.DataFrame) -> dict[str, Any]:
     if date_value and "date" in matches:
         dates = pd.to_datetime(matches["date"], errors="coerce", utc=True).dt.strftime("%Y-%m-%d")
         same_day = matches[dates == date_value]
-        if not same_day.empty:
-            matches = same_day
+        if same_day.empty:
+            return {"status": "Da verificare", "result": None}
+        matches = same_day
     if matches.empty:
         return {"status": "Da verificare", "result": None}
     match = matches.sort_values("date", ascending=False).iloc[0] if "date" in matches else matches.iloc[-1]
