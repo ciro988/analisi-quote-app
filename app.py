@@ -806,6 +806,47 @@ h1,h2,h3,h4{color:#102b50!important}
             [data-testid="stSidebar"] { border-right: 0 !important; }
             div[data-testid="stSelectbox"] [data-baseweb="select"] { min-height: 48px !important; }
         }
+
+        /* FIX REALE: superfici chiare + testo scuro, incluse metriche e tabelle.
+           Le schede evento mantengono il proprio tema blu con testo bianco. */
+        [data-testid="stAppViewContainer"] { background:#edf2f8 !important; color:#172b45 !important; }
+        .block-container, .block-container p, .block-container li,
+        .block-container [data-testid="stMarkdownContainer"],
+        .block-container [data-testid="stMarkdownContainer"] p,
+        .block-container [data-testid="stCaptionContainer"],
+        .block-container label { color:#243b55 !important; }
+        .block-container h1,.block-container h2,.block-container h3,
+        .block-container h4 { color:#102b50 !important; }
+        [data-testid="stVerticalBlockBorderWrapper"],
+        [data-testid="stMetric"],
+        [data-testid="stDataFrame"],
+        [data-testid="stTable"] {
+            background:#ffffff !important;
+            color:#172b45 !important;
+            border-color:#cbd7e4 !important;
+        }
+        [data-testid="stMetric"] {
+            border:1px solid #cbd7e4 !important;
+            box-shadow:0 4px 12px rgba(16,43,80,.08) !important;
+        }
+        [data-testid="stMetric"] label,
+        [data-testid="stMetric"] [data-testid="stMetricLabel"],
+        [data-testid="stMetric"] [data-testid="stMetricValue"],
+        [data-testid="stMetric"] [data-testid="stMetricDelta"] {
+            color:#102b50 !important;
+            -webkit-text-fill-color:#102b50 !important;
+            opacity:1 !important;
+        }
+        [data-testid="stDataFrame"] *,
+        [data-testid="stTable"] * {
+            color:#172b45 !important;
+            -webkit-text-fill-color:#172b45 !important;
+        }
+        .wp-match-hero, .wp-match-hero * { color:#ffffff !important; }
+        .wp-match-kicker,.wp-match-versus { color:#65e6bd !important; }
+        .wp-team-side { color:#d5e4f2 !important; }
+        [data-testid="stSidebar"] { background:#07182a !important; }
+        [data-testid="stSidebar"] * { color:#f1f6fc !important; }
 </style>
     """,
     unsafe_allow_html=True,
@@ -3435,8 +3476,10 @@ with st.sidebar:
         ]),
     ]
     for group_title, widget_key, group_items in section_groups:
-        values = [item[0] for item in group_items]
-        labels = {item[0]: item[1] for item in group_items}
+        # item[0] = etichetta visibile; item[1] = identificativo interno
+        # usato dai blocchi che renderizzano davvero la sezione.
+        values = [item[1] for item in group_items]
+        labels = {item[1]: item[0] for item in group_items}
         with st.expander(group_title + "  ＋", expanded=current_section in values):
             st.radio(
                 "Apri sezione", options=values,
