@@ -38,13 +38,10 @@ export async function onRequestGet({ request, env }) {
       bookmakers: sisal.key,
       state: "prematch",
       limit: "500",
-      content: url.searchParams.get("content") === "player" ? "player" : "all"
+      content: "all",
+      playable_it: "true"
     });
-    const market = url.searchParams.get("market");
-    const period = url.searchParams.get("period");
     const league = url.searchParams.get("league");
-    if (market) query.set("market", market);
-    if (period) query.set("period", period);
     if (league) query.set("league", league);
 
     const oddsResponse = await fetch(API + "/odds?" + query.toString(), { headers: auth });
