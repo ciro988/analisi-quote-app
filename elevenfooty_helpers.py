@@ -184,6 +184,10 @@ def get_player_market_rows(competition: str, release: dict[str, Any], lookback: 
                 "Ammonizioni": "yellow_cards", "Espulsioni": "red_cards",
                 "Falli commessi": "fouls_committed", "Falli subiti": "fouls_suffered",
                 "Passaggi chiave": "key_passes", "Fuorigioco": "offsides",
+                "Parate": "saves", "Gol subiti": "goals_conceded",
+                "Tiri affrontati": "shots_faced", "Contrasti": "tackles",
+                "Intercetti": "interceptions", "Respinte": "clearances",
+                "Tiri respinti": "blocked_shots",
             }
             minutes = [float(r["minutes_played"] or 0) for r in history]
             avg_minutes = sum(minutes) / len(minutes)
@@ -192,7 +196,10 @@ def get_player_market_rows(competition: str, release: dict[str, Any], lookback: 
                 if len(values) < 5:
                     continue
                 avg = sum(values) / len(values)
-                thresholds = sorted({0.5, 1.5, 2.5, 3.5} if label in ("Tiri totali", "Tiri in porta") else ({0.5, 1.5} if label in ("Gol", "Assist") else {0.5}))
+                thresholds = sorted(
+                    {0.5, 1.5, 2.5, 3.5} if label in ("Tiri totali", "Tiri in porta", "Tiri affrontati")
+                    else ({0.5, 1.5} if label in ("Gol", "Assist", "Parate", "Passaggi chiave", "Contrasti") else {0.5})
+                )
                 for line in thresholds:
                     hits = sum(v > line for v in values)
                     n = len(values)
