@@ -13,6 +13,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import requests
 import streamlit as st
+import streamlit.components.v1 as components
 from groq import Groq
 from prediction_engine import market_recommendation, shortlist_matches
 from odds_helpers import odds_api_double_chance_candidates, build_double_chance_accumulator, odds_api_match_outcome_candidates, calculate_manual_accumulator, odds_api_ai_candidates, generate_targeted_accumulator
@@ -3475,6 +3476,39 @@ with st.sidebar:
     auto_step_enabled = st.toggle("Auto-aggiornamento continuo", value=False, key="tgl_auto_step")
     step_interval_sec = st.slider("Intervallo (secondi)", min_value=15, max_value=120, value=30, step=5, key="sld_step_sec")
 
+# Su Android il campo di ricerca interno del menu Streamlit può richiamare
+# la tastiera virtuale. inputmode=none + readonly mantengono il menu apribile
+# tramite tocco, senza mostrare la tastiera.
+components.html(
+    """
+    <script>
+    (() => {
+      try {
+        const parentWindow = window.parent;
+        const parentDocument = parentWindow.document;
+        const applyNoKeyboard = () => {
+          parentDocument.querySelectorAll('[data-testid="stSelectbox"] input').forEach((input) => {
+            input.setAttribute('inputmode', 'none');
+            input.setAttribute('readonly', 'readonly');
+            input.setAttribute('autocomplete', 'off');
+          });
+        };
+        applyNoKeyboard();
+        if (!parentWindow.__winpulseSelectKeyboardObserver) {
+          parentWindow.__winpulseSelectKeyboardObserver =
+            new MutationObserver(applyNoKeyboard);
+          parentWindow.__winpulseSelectKeyboardObserver.observe(parentDocument.body, {
+            childList: true, subtree: true
+          });
+        }
+      } catch (error) {
+        // Se il browser isola l'iframe, i menu restano comunque utilizzabili.
+      }
+    })();
+    </script>
+    """,
+    height=0,
+)
 
 render_banner(cur_lbl_init)
 
