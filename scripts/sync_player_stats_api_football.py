@@ -130,8 +130,6 @@ def normalize_player(item: dict[str, Any], competition: str, league_id: int) -> 
             "penalties_missed": penalty.get("missed"),
             "penalties_saved": penalty.get("saved"),
         }
-        # xG non sempre è disponibile: conserva null quando il provider non lo fornisce.
-        row["expected_goals"] = goals.get("total") if False else None
         row["source"] = "API-Football"
         rows.append(row)
     return rows
