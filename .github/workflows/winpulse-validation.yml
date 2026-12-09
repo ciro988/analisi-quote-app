@@ -1,0 +1,49 @@
+name: WINPULSE Python validation
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile-and-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile application modules
+        run: python -m compileall -q .
+      - name: Smoke test statistical engine and archive
+        run: |
+          python - <<'PY'
+          from advanced_prediction_engine import estimate_match_intelligence, compare_bookmaker_prices
+          from winpulse_archive import save_player_match_rows, player_history, counts
+          matches = []
+          for i in range(10):
+              matches.append({
+                  "date": f"2026-11-{20-i:02d}",
+                  "home": "Lazio" if i % 2 == 0 else "Opponent",
+                  "away": "Opponent" if i % 2 == 0 else "Roma",
+                  "home_goals": 2 if i % 3 else 1,
+                  "away_goals": 0 if i % 3 else 1,
+              })
+          home = {"PG": 10, "GF": 18, "GS": 8, "Forma": "V-V-P-V-V"}
+          away = {"PG": 10, "GF": 14, "GS": 11, "Forma": "V-P-V-S-V"}
+          model = estimate_match_intelligence("Lazio", "Roma", home, away, matches)
+          assert model["available"] is True
+          assert "X2" in model["markets"] and "Over 2.5" in model["markets"]
+          event = {"bookmakers": [{"title": "TestBook", "markets": [{"key": "h2h", "outcomes": [
+              {"name": "Lazio", "price": 2.2}, {"name": "Draw", "price": 3.2}, {"name": "Roma", "price": 3.4}
+          ]}]}]}
+          rows = compare_bookmaker_prices(model, event)
+          assert len(rows) == 3
+          assert all("Valore atteso teorico %" in row for row in rows)
+          print("Statistical engine smoke test OK; candidate rows:", len(rows))
+          PY
