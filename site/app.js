@@ -83,7 +83,7 @@ function renderPlayers(c){
   const allMetrics=metricNames.filter(k=>p.stagione?.[k]).map(k=>{
    const season=p.stagione[k],home=p.casa?.[k],away=p.trasferta?.[k],last5=p.ultime5?.[k],last10=p.ultime10?.[k];
    const avg=x=>x?Number(x.media).toFixed(2)+" ("+x.campione+")":"N/D";
-   return '<div class="player-detail-row"><span>'+esc(k)+'</span><b>'+Number(season.media).toFixed(2)+' media stagionale</b><small>Casa: '+avg(home)+' · Trasferta: '+avg(away)+'<br>Ultime 5: '+avg(last5)+' · Ultime 10: '+avg(last10)+'<br>Totale: '+esc(season.totale)+' · Campione: '+esc(season.campione)+'</small></div>'
+   return '<div class="player-detail-row"><span>'+esc(k)+'</span><b>'+Number(season.media).toFixed(2)+' media stagionale</b><small>Casa: '+avg(home)+' · Trasferta: '+avg(away)+'<br>Ultime 5: '+avg(last5)+' · Ultime 10: '+avg(last10)+'<br>Per 90 min: '+(season.per90==null?'N/D':Number(season.per90).toFixed(2))+'<br>Totale: '+esc(season.totale)+' · Campione: '+esc(season.campione)+'</small></div>'
   }).join("");
   return '<article class="player-card"><div class="player-head"><div class="player-avatar"><span>'+esc(initials)+'</span><img hidden alt="Foto di '+esc(p.nome)+'" data-player-photo="'+esc(p.nome)+'"></div><div class="player-identity"><b>'+esc(p.nome)+'</b><span>'+esc(p.squadra)+' · '+esc(p.ruolo)+'</span><small>'+esc(p.presenze)+' presenze · '+(p.minutiMedia==null?"N/D":esc(p.minutiMedia)+" min medi")+' · ultima: '+esc(p.ultimaPresenza||"N/D")+'</small></div></div><div class="player-metrics">'+metrics+'</div><details class="player-details"><summary>Tutte le statistiche · medie stagione / ultime 5 / ultime 10</summary><div class="player-detail-grid">'+allMetrics+'</div></details></article>'
  }).join("");
