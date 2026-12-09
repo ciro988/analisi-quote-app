@@ -28,14 +28,28 @@ def _get(path: str, api_key: str, params: dict[str, Any] | None = None) -> dict[
         )
     except requests.RequestException as exc:
         raise BigBallsDataError(f"Errore di rete BigBallsData: {type(exc).__name__}.") from None
-    if response.status_code == 401:
-        raise BigBallsDataError("Chiave BigBallsData non valida o non autorizzata (HTTP 401).")
-    if response.status_code == 403:
-        raise BigBallsDataError("Il piano BigBallsData non include questa funzione (HTTP 403).")
-    if response.status_code == 429:
-        raise BigBallsDataError("Limite richieste BigBallsData raggiunto (HTTP 429).")
     if not response.ok:
-        raise BigBallsDataError(f"BigBallsData ha risposto HTTP {response.status_code}.")
+        # Il gateway documenta error.message, error.code e suggested_fix.
+        # Mostriamo solo questi campi: mai headers, URL completi o chiavi.
+        try:
+            error_payload = response.json()
+        except ValueError:
+            error_payload = {}
+        error_obj = error_payload.get("error") if isinstance(error_payload, dict) else {}
+        error_obj = error_obj if isinstance(error_obj, dict) else {}
+        code = str(error_obj.get("code") or "").strip()
+        message = str(error_obj.get("message") or "").strip()
+        suggested = str(error_payload.get("suggested_fix") or "").strip() if isinstance(error_payload, dict) else ""
+        details = "; ".join(part for part in (code, message, suggested) if part)
+        if response.status_code == 401:
+            prefix = "Autenticazione rifiutata (HTTP 401)"
+        elif response.status_code == 403:
+            prefix = "Accesso negato dal piano o dalla copertura (HTTP 403)"
+        elif response.status_code == 429:
+            prefix = "Limite richieste raggiunto (HTTP 429)"
+        else:
+            prefix = f"Risposta HTTP {response.status_code}"
+        raise BigBallsDataError(f"BigBallsData: {prefix}" + (f" — {details}" if details else "."))
     try:
         payload = response.json()
     except ValueError:
