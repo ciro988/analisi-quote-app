@@ -21,6 +21,13 @@ class ArchiveTests(unittest.TestCase):
         self.assertEqual(evaluate_leg(double, self.results)["status"], "Vinta")
         self.assertEqual(evaluate_leg(under, self.results)["status"], "Vinta")
 
+    def test_three_point_five_total_market_is_settled(self):
+        leg = {
+            "home": "Alpha", "away": "Beta", "fixture_date": "2026-09-01",
+            "market": "Totale gol 3.5", "selection": "Under 3.5"
+        }
+        self.assertEqual(evaluate_leg(leg, self.results)["status"], "Vinta")
+
     def test_unpublished_result_remains_pending(self):
         leg = {"home": "Alpha", "away": "Beta", "fixture_date": "2026-09-01", "market": "Esito finale 1X2", "selection": "2"}
         frame = self.results.copy()
