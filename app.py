@@ -667,6 +667,43 @@ h1,h2,h3,h4{color:#102b50!important}
             -webkit-text-fill-color: #075b50 !important;
         }
 
+
+        /* WINPULSE mobile-first polish: compact navigation, readable cards and touch targets */
+        .block-container { max-width: 1320px !important; padding-left: clamp(.65rem,2vw,1.5rem) !important; padding-right: clamp(.65rem,2vw,1.5rem) !important; }
+        .qr-banner { margin-bottom: 1rem !important; }
+        .qr-title { line-height: 1.12 !important; }
+        .qr-status-pill { display:inline-flex !important; flex-wrap:wrap !important; align-items:center !important; gap:.3rem !important; max-width:100% !important; line-height:1.45 !important; }
+        [data-testid="stVerticalBlockBorderWrapper"], .qr-box { border-radius:16px !important; }
+        [data-testid="stDataFrame"] { max-width:100% !important; }
+        [data-testid="stDataFrame"] iframe { max-width:100% !important; }
+        div[data-testid="stSelectbox"] [data-baseweb="select"],
+        div[data-testid="stSelectbox"] [data-baseweb="select"] input,
+        div[data-testid="stSelectbox"] [role="combobox"] {
+            pointer-events:auto !important; touch-action:manipulation !important; cursor:pointer !important;
+        }
+        .stButton > button, .stDownloadButton > button {
+            min-height:46px !important; white-space:normal !important; line-height:1.2 !important;
+            padding:.55rem .7rem !important; font-size:.9rem !important;
+        }
+        div[data-testid="stNumberInput"] input, div[data-testid="stTextInput"] input { min-height:44px !important; }
+        @media (max-width: 760px) {
+            .block-container { padding-top:.45rem !important; padding-bottom:1.4rem !important; }
+            .qr-banner { padding:16px !important; border-radius:14px !important; }
+            .qr-title { font-size:1.65rem !important; }
+            .qr-sub { font-size:.84rem !important; }
+            [data-testid="stHorizontalBlock"] { flex-wrap:wrap !important; gap:.5rem !important; }
+            [data-testid="stHorizontalBlock"] > [data-testid="column"] {
+                flex:1 1 calc(50% - .5rem) !important; min-width:calc(50% - .5rem) !important; width:calc(50% - .5rem) !important;
+            }
+            [data-testid="stMetric"] { padding:9px 10px !important; }
+            [data-testid="stMetricValue"] { font-size:1.25rem !important; }
+            h1 { font-size:1.55rem !important; }
+            h2 { font-size:1.28rem !important; }
+            h3 { font-size:1.08rem !important; }
+            .stButton > button { font-size:.82rem !important; min-height:48px !important; }
+            [data-testid="stDataFrame"] { font-size:.78rem !important; }
+            [data-testid="stExpander"] summary { padding:.65rem !important; }
+        }
 </style>
     """,
     unsafe_allow_html=True,
@@ -886,13 +923,13 @@ def market_menu_label(value: str) -> str:
 
 
 STAT_SECTIONS: List[str] = [
-    "Classifica Aggiornata",
     "Prossime Partite",
-    "Statistiche Squadre Casa/Trasferta",
-    "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri",
-    "Analisi Giocatori della Partita: Tiri & Cartellini",
     "Generatore Pronostici IA",
     "Generatore Scommessa",
+    "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist & Gol Subiti Portieri",
+    "Analisi Giocatori della Partita: Tiri & Cartellini",
+    "Statistiche Squadre Casa/Trasferta",
+    "Classifica Aggiornata",
     "WINPULSE · Archivio Giocatori & Mercati",
 ]
 
