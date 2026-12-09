@@ -32,7 +32,7 @@ class FreeFootballSourcesTests(unittest.TestCase):
         self.assertIn("ITA_1_serie-a/results_2627.csv", url)
         with self.assertRaises(OpenMatchdayError):
             source_file_url("Serie B", "results")
-        with self.assertRaises(ValueError):
+        with self.assertRaises(OpenMatchdayError):
             source_file_url("Serie A", "live")
 
 
