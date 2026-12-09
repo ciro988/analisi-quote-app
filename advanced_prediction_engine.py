@@ -137,6 +137,14 @@ def estimate_match_intelligence(home: str, away: str, home_standings: dict[str, 
         "Over 3.5": over35, "Under 3.5": under35,
         "Goal": gg, "No Goal": 1 - gg,
     }
+    # Mercati gol squadra: probabilità calcolate dalle distribuzioni Poisson
+    # specifiche di casa e trasferta, senza usare quote o valori inventati.
+    for team_name, distribution in ((home, ph), (away, pa)):
+        for line in (0.5, 1.5, 2.5):
+            threshold = int(line) + 1
+            over_team = sum(distribution[threshold:])
+            markets[f"{team_name} Over {line} gol"] = over_team
+            markets[f"{team_name} Under {line} gol"] = 1.0 - over_team
     return {
         "available": True, "home": home, "away": away,
         "lambda_home": round(lh, 3), "lambda_away": round(la, 3),
