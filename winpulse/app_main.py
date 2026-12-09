@@ -26,7 +26,7 @@ st.markdown("""<style>
 small,.muted{color:#60748a}
 </style>""",unsafe_allow_html=True)
 
-@st.cache_data(ttl=900,show_spinner=False)
+@st.cache_data(ttl=3600,show_spinner=False)
 def load_bundle(competition:str):
     results=fetch_csv(competition,"results"); fixtures=fetch_csv(competition,"fixtures")
     return results,fixtures,standings_from_results(results["data"])
@@ -65,7 +65,7 @@ def load_all_competitions():
 st.sidebar.markdown("# ⚽ WINPULSE")
 st.sidebar.caption("FOOTBALL INTELLIGENCE · VERSIONE 2")
 sections={"🏆 Classifiche":"Classifiche","🌍 Campionati":"Campionati","📊 Statistiche squadre":"Statistiche squadre","👤 Statistiche giocatori":"Statistiche giocatori","🧠 Analisi giocatori":"Analisi giocatori","🎯 Pronostici IA":"Pronostici IA","🧠 Bolla automatica":"Bolla automatica","🧾 Schedina manuale":"Schedina manuale","🗂️ Archivio":"Archivio"}
-section=st.sidebar.radio("NAVIGAZIONE",list(sections),label_visibility="collapsed")
+section=st.sidebar.radio("NAVIGAZIONE",list(sections),label_visibility="collapsed",key="wp_main_navigation")
 competition=st.sidebar.selectbox("COMPETIZIONE",list(COMPETITIONS),index=0)
 st.sidebar.divider()
 st.sidebar.markdown("### Stato fonti")
@@ -82,7 +82,14 @@ try:
     rframe,fframe=results["data"],fixtures["data"]
     st.success(f"Fonte raggiunta · risultati: {len(rframe)} righe · calendario: {len(fframe)} righe · aggiornamento {results['retrieved_at_utc'][:19]} UTC")
 except SourceError as exc:
-    st.error(str(exc)); st.info("La fonte non ha pubblicato i dati richiesti o non è raggiungibile. Non mostriamo classifiche o pronostici non verificati.")
+    st.error("Impossibile caricare i dati della competizione selezionata.")
+    st.warning(str(exc))
+    st.info("La navigazione resta disponibile: riprova più tardi o seleziona un'altra competizione. Non mostriamo dati inventati.")
+    st.stop()
+except Exception as exc:
+    st.error("WINPULSE ha incontrato un errore inatteso durante il caricamento dei dati.")
+    st.exception(exc)
+    st.info("Invia questo dettaglio tecnico per la correzione. La pagina non verrà lasciata vuota.")
     st.stop()
 
 try:
