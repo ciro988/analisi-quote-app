@@ -1,0 +1,241 @@
+"""Accesso locale al dataset pubblico 11footy (SQLite, CC BY-NC 4.0).
+
+Scarica solo i database delle competizioni richieste e il database giocatori.
+Non fa scraping di portali protetti e non usa API key. La freschezza della release
+viene controllata: i dati vecchi non vengono etichettati come attuali.
+"""
+from __future__ import annotations
+
+import json
+import lzma
+import math
+import os
+import sqlite3
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+import requests
+
+RELEASE_API = "https://api.github.com/repos/fm-devlab/11footy-dataset/releases/latest"
+CACHE_DIR = Path(os.environ.get("WINPULSE_DATA_DIR", "/tmp/winpulse_11footy"))
+TIMEOUT = (15, 180)
+MAX_RELEASE_AGE_DAYS = 8
+
+COMPETITION_ASSETS = {
+    "Serie A": "italy.serie-a.db.xz",
+    "Premier League": "england.premier-league.db.xz",
+    "La Liga": "spain.la-liga.db.xz",
+    "Bundesliga": "germany.bundesliga.db.xz",
+    "Ligue 1": "france.ligue-1.db.xz",
+    "Champions League": "european-cups.champions-league.db.xz",
+    "Europa League": "european-cups.europa-league.db.xz",
+    "Conference League": "european-cups.conference-league.db.xz",
+}
+
+class DatasetError(RuntimeError):
+    pass
+
+
+def _get_json(url: str) -> dict[str, Any]:
+    try:
+        response = requests.get(url, headers={"Accept": "application/vnd.github+json", "User-Agent": "WINPULSE-football-data-reader/1.0"}, timeout=TIMEOUT)
+        response.raise_for_status()
+        payload = response.json()
+    except Exception as exc:
+        raise DatasetError(f"Fonte dati non raggiungibile ({type(exc).__name__}).") from None
+    if not isinstance(payload, dict):
+        raise DatasetError("Risposta della fonte non valida.")
+    return payload
+
+
+def latest_release() -> dict[str, Any]:
+    payload = _get_json(RELEASE_API)
+    tag = str(payload.get("tag_name") or "")
+    published = str(payload.get("published_at") or "")
+    if not tag or not published:
+        raise DatasetError("La release non dichiara tag e data di pubblicazione.")
+    try:
+        published_dt = datetime.fromisoformat(published.replace("Z", "+00:00"))
+    except ValueError:
+        raise DatasetError("Data della release non interpretabile.")
+    age_days = max(0.0, (datetime.now(timezone.utc) - published_dt).total_seconds() / 86400)
+    assets = {str(a.get("name")): str(a.get("browser_download_url")) for a in payload.get("assets", []) if a.get("name") and a.get("browser_download_url")}
+    return {
+        "tag": tag, "published_at": published, "age_days": round(age_days, 1),
+        "fresh": age_days <= MAX_RELEASE_AGE_DAYS, "assets": assets,
+        "html_url": str(payload.get("html_url") or "https://github.com/fm-devlab/11footy-dataset/releases"),
+    }
+
+
+def _download_xz(url: str, destination: Path) -> Path:
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    compressed = destination.with_suffix(destination.suffix + ".xz.part")
+    try:
+        with requests.get(url, stream=True, headers={"User-Agent": "WINPULSE-football-data-reader/1.0"}, timeout=TIMEOUT) as response:
+            response.raise_for_status()
+            with compressed.open("wb") as handle:
+                for chunk in response.iter_content(chunk_size=1024 * 1024):
+                    if chunk:
+                        handle.write(chunk)
+        with lzma.open(compressed, "rb") as source, destination.open("wb") as target:
+            while True:
+                chunk = source.read(1024 * 1024)
+                if not chunk:
+                    break
+                target.write(chunk)
+    except Exception as exc:
+        compressed.unlink(missing_ok=True)
+        destination.unlink(missing_ok=True)
+        raise DatasetError(f"Download/estrazione non riusciti ({type(exc).__name__}).") from None
+    compressed.unlink(missing_ok=True)
+    return destination
+
+
+def ensure_database(release: dict[str, Any], asset_name: str) -> Path:
+    url = release["assets"].get(asset_name)
+    if not url:
+        raise DatasetError(f"Il file {asset_name} non è presente nella release {release['tag']}.")
+    path = CACHE_DIR / release["tag"] / asset_name.removesuffix(".xz")
+    if path.exists() and path.stat().st_size > 1024 * 1024:
+        return path
+    return _download_xz(url, path)
+
+
+def connect_competition(competition: str, release: dict[str, Any]) -> sqlite3.Connection:
+    if competition not in COMPETITION_ASSETS:
+        raise DatasetError("Competizione non supportata dal dataset.")
+    comp_path = ensure_database(release, COMPETITION_ASSETS[competition])
+    players_path = ensure_database(release, "players.db.xz")
+    connection = sqlite3.connect(f"file:{comp_path}?mode=ro", uri=True, timeout=30)
+    connection.row_factory = sqlite3.Row
+    connection.execute("ATTACH DATABASE ? AS playerdb", (str(players_path),))
+    return connection
+
+
+def _available_season(conn: sqlite3.Connection) -> int | None:
+    row = conn.execute("SELECT MAX(season) AS season FROM seasons").fetchone()
+    return int(row["season"]) if row and row["season"] is not None else None
+
+
+def get_competition_snapshot(competition: str, release: dict[str, Any]) -> dict[str, Any]:
+    conn = connect_competition(competition, release)
+    try:
+        season = _available_season(conn)
+        if season is None:
+            raise DatasetError("Nessuna stagione presente nel database.")
+        matches = [dict(r) for r in conn.execute(
+            """SELECT m.match_id, m.competition_name, m.local_date, m.kickoff_utc,
+                      h.name AS home_team, a.name AS away_team,
+                      m.home_goals, m.away_goals, m.status, m.season_id
+               FROM matches m
+               JOIN seasons s ON s.season_id=m.season_id
+               LEFT JOIN teams h ON h.team_id=m.home_team_id
+               LEFT JOIN teams a ON a.team_id=m.away_team_id
+               WHERE s.season=? ORDER BY COALESCE(m.kickoff_utc,m.local_date)""",
+            (season,),
+        )]
+        if not matches:
+            raise DatasetError(f"Nessuna partita trovata per la stagione {season}.")
+        return {"competition": competition, "season": season, "matches": matches, "release": release["tag"], "release_age_days": release["age_days"], "fresh": release["fresh"]}
+    finally:
+        conn.close()
+
+
+def get_player_market_rows(competition: str, release: dict[str, Any], lookback: int = 10) -> list[dict[str, Any]]:
+    conn = connect_competition(competition, release)
+    try:
+        season = _available_season(conn)
+        rows = conn.execute(
+            """SELECT pms.player_id, p.name AS player, t.name AS team,
+                      m.match_id, m.local_date, m.kickoff_utc,
+                      pms.minutes_played, pms.appeared, pms.shots,
+                      pms.shots_on_target, pms.goals, pms.assists,
+                      pms.yellow_cards, pms.red_cards
+               FROM player_match_statistics pms
+               JOIN matches m ON m.match_id=pms.match_id
+               JOIN seasons s ON s.season_id=m.season_id
+               LEFT JOIN teams t ON t.team_id=pms.team_id
+               LEFT JOIN playerdb.players p ON p.player_id=pms.player_id
+               WHERE s.season=? AND COALESCE(pms.appeared,0)=1
+               ORDER BY pms.player_id, COALESCE(m.kickoff_utc,m.local_date)""",
+            (season,),
+        ).fetchall()
+        grouped: dict[int, list[dict[str, Any]]] = {}
+        names: dict[int, tuple[str, str]] = {}
+        for raw in rows:
+            row = dict(raw)
+            pid = int(row["player_id"])
+            grouped.setdefault(pid, []).append(row)
+            names[pid] = (str(row.get("player") or ""), str(row.get("team") or ""))
+        output: list[dict[str, Any]] = []
+        for pid, history in grouped.items():
+            history = history[-max(1, int(lookback)):]
+            if len(history) < 5:
+                continue
+            name, team = names[pid]
+            if not name or not team:
+                continue
+            metrics = {
+                "Tiri totali": "shots", "Tiri in porta": "shots_on_target",
+                "Gol": "goals", "Assist": "assists",
+                "Ammonizioni": "yellow_cards",
+            }
+            minutes = [float(r["minutes_played"] or 0) for r in history]
+            avg_minutes = sum(minutes) / len(minutes)
+            for label, field in metrics.items():
+                values = [float(r[field]) for r in history if r[field] is not None]
+                if len(values) < 5:
+                    continue
+                avg = sum(values) / len(values)
+                thresholds = sorted({0.5, 1.5, 2.5, 3.5} if label in ("Tiri totali", "Tiri in porta") else {0.5, 1.5})
+                for line in thresholds:
+                    hits = sum(v > line for v in values)
+                    n = len(values)
+                    # Stima empirica smussata; non è una probabilità calibrata.
+                    probability = (hits + 1) / (n + 2)
+                    output.append({
+                        "Giocatore": name, "Squadra": team, "Mercato": label,
+                        "Linea": line, "Media ultime partite": round(avg, 2),
+                        "Superata": hits, "Campione": n,
+                        "Probabilità empirica %": round(probability * 100, 1),
+                        "Minuti medi": round(avg_minutes, 1),
+                        "Ultima presenza": history[-1].get("local_date"),
+                        "player_id": pid,
+                    })
+        output.sort(key=lambda r: (r["Probabilità empirica %"], r["Campione"], r["Media ultime partite"]), reverse=True)
+        return output
+    finally:
+        conn.close()
+
+
+def get_team_market_rows(competition: str, release: dict[str, Any]) -> list[dict[str, Any]]:
+    conn = connect_competition(competition, release)
+    try:
+        season = _available_season(conn)
+        rows = conn.execute(
+            """SELECT m.match_id,m.local_date,m.home_goals,m.away_goals,
+                      h.name AS home_team,a.name AS away_team,
+                      sh.corners AS home_corners,sa.corners AS away_corners,
+                      sh.layer AS home_layer,sa.layer AS away_layer
+               FROM matches m JOIN seasons s ON s.season_id=m.season_id
+               LEFT JOIN teams h ON h.team_id=m.home_team_id
+               LEFT JOIN teams a ON a.team_id=m.away_team_id
+               LEFT JOIN match_team_statistics sh ON sh.match_id=m.match_id AND sh.team_id=m.home_team_id
+                 AND (sh.layer='report' OR (sh.layer='feed' AND NOT EXISTS
+                   (SELECT 1 FROM match_team_statistics sr WHERE sr.match_id=sh.match_id AND sr.team_id=sh.team_id AND sr.layer='report')))
+               LEFT JOIN match_team_statistics sa ON sa.match_id=m.match_id AND sa.team_id=m.away_team_id
+                 AND (sa.layer='report' OR (sa.layer='feed' AND NOT EXISTS
+                   (SELECT 1 FROM match_team_statistics sr WHERE sr.match_id=sa.match_id AND sr.team_id=sa.team_id AND sr.layer='report')))
+               WHERE s.season=? ORDER BY COALESCE(m.kickoff_utc,m.local_date)""",
+            (season,),
+        ).fetchall()
+        return [dict(r) for r in rows]
+    finally:
+        conn.close()
+
+
+def fair_odds(probability_pct: float) -> float | None:
+    p = float(probability_pct) / 100
+    return round(1 / p, 2) if 0 < p <= 1 else None
