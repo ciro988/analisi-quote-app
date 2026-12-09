@@ -19,6 +19,6 @@ jobs:
       - name: Install dependencies
         run: python -m pip install -r requirements.txt
       - name: Run unit tests
-        run: python -m unittest discover -s tests -p 'test_winpulse_v2_core.py' -v
+        run: python -m unittest discover -s tests -p 'test_winpulse_v2*.py' -v
       - name: Compile WINPULSE application
         run: python -m compileall -q app.py winpulse tests
