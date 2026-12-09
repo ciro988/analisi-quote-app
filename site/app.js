@@ -237,26 +237,31 @@ function renderFixturePlayerStats(match){
 function statSummary(rows,key){const vals=rows.map(r=>num(r[key])).filter(v=>v!==null);const recent=vals.slice(-5);return{avg:vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null,n:vals.length,recent:recent.length?recent.reduce((a,b)=>a+b,0)/recent.length:null}}
 function rangeRate(rows,key,min,max){const vals=rows.map(r=>num(r[key])).filter(v=>v!==null);return vals.length?100*vals.filter(v=>v>=min&&v<=max).length/vals.length:null}
 function normSisalTeam(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\b(fc|afc|cf|sc|ac)\b/g,"").replace(/[^a-z0-9]/g,"")}
-function sisalRowsForMatch(match){
+function quoteRowsForMatch(match){
  const rows=state.sisalQuotes?.odds||[],home=normSisalTeam(match.home),away=normSisalTeam(match.away);
  return rows.filter(row=>{
   let h=normSisalTeam(row.home_team||row.home),a=normSisalTeam(row.away_team||row.away);
-  if((!h||!a)&&row.event){const parts=String(row.event).split(/\s+[–-]\s+/);if(parts.length>=2){h=normSisalTeam(parts[0]);a=normSisalTeam(parts.slice(1).join(" - "))}}
+  if((!h||!a)&&row.event){const parts=String(row.event).split(/\\s+[–-]\\s+/);if(parts.length>=2){h=normSisalTeam(parts[0]);a=normSisalTeam(parts.slice(1).join(" - "))}}
   return h===home&&a===away;
- }).map(row=>({...row,bookmakers:(row.bookmakers||[]).filter(book=>/sisal/i.test(String(book.key||book.name||"")))})).filter(row=>row.bookmakers.length);
+ }).filter(row=>(row.bookmakers||[]).length);
 }
-function sisalPriceForMarket(match,label){
- const rows=sisalRowsForMatch(match),firstHalf=String(label).startsWith("1T ");
+function bestPriceForMarket(match,label){
+ const rows=quoteRowsForMatch(match),firstHalf=String(label).startsWith("1T ");
  const name=String(label).replace(/^1T /,"");let market="1x2",line=null,keys=[];
  if(["1","X","2"].includes(name)){keys=[({"1":"HOME","X":"DRAW","2":"AWAY"})[name]]}
  else if(["1X","X2","12"].includes(name)){market="dc";keys=[name,({"1X":"HOME_DRAW","X2":"DRAW_AWAY","12":"HOME_AWAY"})[name]]}
  else if(name==="Goal"||name==="No Goal"){market="btts";keys=[name==="Goal"?"YES":"NO",name.toUpperCase()]}
- else if(/^Over \d+(?:\.\d+)?$/.test(name)){market="ou";line=Number(name.replace("Over ",""));keys=["OVER","OVER "+line]}
+ else if(/^Over \\d+(?:\\.\\d+)?$/.test(name)){market="ou";line=Number(name.replace("Over ",""));keys=["OVER","OVER "+line]}
  else return null;
  const row=rows.find(x=>String(x.market||"").toLowerCase()===market&&(!line||Number(x.line)===line)&&((String(x.period||"").toLowerCase().includes("1st")||String(x.period||"").toLowerCase().includes("first"))===firstHalf));
- const book=row?.bookmakers?.[0],value=keys.map(key=>book?.outcomes?.[key]).find(v=>v!=null);
- return value!=null&&Number.isFinite(Number(value))?{odd:Number(value),implied:100/Number(value),updated:book.last_update||null}:null;
+ if(!row)return null;
+ const prices=(row.bookmakers||[]).flatMap(book=>{
+  const value=keys.map(key=>book?.outcomes?.[key]).find(v=>v!=null&&Number.isFinite(Number(v))&&Number(v)>1);
+  return value==null?[]:[{odd:Number(value),bookmaker:book.name||book.title||book.key,updated:book.last_update||null}];
+ }).sort((a,b)=>b.odd-a.odd);
+ return prices[0]?{...prices[0],implied:100/prices[0].odd}:null;
 }
+
 function renderSisalMatchOdds(match){
  if(!state.sisalQuotes)return '<div class="panel"><h3>Quote Sisal per questa partita</h3><p class="small-note">Carica le quote dalla sezione Quote Sisal: appariranno qui quando il feed copre questa partita.</p><button class="secondary" id="refreshSisalQuotes" type="button">Aggiorna quote Sisal</button></div>';
  const rows=sisalRowsForMatch(match);
@@ -334,7 +339,7 @@ function renderSavedAutoHistory(c){
 function renderAuto(c){
  const comps=Object.keys(COMPS);
  const checks=comps.map(name=>'<label class="auto-comp-option"><input type="checkbox" data-auto-comp="'+esc(name)+'" checked> '+esc(name)+'</label>').join("");
- c.innerHTML='<div class="section-head"><div><h2>Generatore automatico</h2><p>Scegli le competizioni da analizzare: puoi selezionare singoli campionati e coppe oppure tutto.</p></div><span class="tag">MOTORE STATISTICO</span></div><div class="panel"><div class="actions"><button class="secondary" id="refreshSisalQuotes" type="button">Aggiorna quote Sisal per i pronostici</button><small class="small-note">'+(state.sisalQuotes?'Feed caricato: '+(state.sisalQuotes.odds||[]).length+' righe.':'Il generatore aggiorna automaticamente il feed Sisal usando il token qui sopra.')+'</small></div><h3>Competizioni da includere</h3><div class="actions" style="margin:8px 0 12px"><button class="secondary" id="autoSelectAll" type="button">Seleziona tutto</button><button class="secondary" id="autoSelectNone" type="button">Deseleziona tutto</button></div><div class="auto-competition-grid">'+checks+'</div><div class="player-controls" style="margin-top:16px"><label>Token privato WINPULSE (quote e archivio)<input id="archiveToken" type="password" autocomplete="off" placeholder="Token WINPULSE_PRIVATE_TOKEN" value="'+esc(state.sisalToken)+'"></label><label>Importo (€)<input id="autoStake" type="number" min="0.01" step=".01" value="10"></label><label>Ritorno lordo desiderato (€)<input id="autoTarget" type="number" min="0.01" step=".01" value="50"></label><label>Numero eventi nella schedina<select id="autoMax"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5" selected>5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option><option value="25">25</option><option value="26">26</option><option value="27">27</option><option value="28">28</option><option value="29">29</option><option value="30">30</option></select></label><label>Categoria<select id="autoCategory"><option value="all">Tutti i mercati supportati</option><option value="goals">Gol e Over/Under</option><option value="result">1X2 e doppia chance</option><option value="firsthalf">Primo tempo</option><option value="corners">Calci d’angolo</option><option value="shots">Tiri e tiri in porta</option><option value="cards">Ammonizioni</option><option value="discipline">Falli</option><option value="players">Mercati giocatori (in sviluppo · non generati)</option></select></label></div><label>Criterio<select id="autoStrategy"><option value="prob">Probabilità stimata più alta</option></select></label><p class="small-note">L’importo obiettivo è il ritorno lordo teorico, non il profitto netto. Il generatore ordina per probabilità stimata: senza quote bookmaker verificate non può calcolare valore atteso o convenienza. I mercati giocatore restano disattivati finché non sono disponibili dati e convocazioni affidabili.</p><button class="primary" id="runAuto" style="margin-top:12px">Analizza e genera proposta</button></div><div id="autoResults"></div>';
+ c.innerHTML='<div class="section-head"><div><h2>Generatore automatico</h2><p>Scegli le competizioni da analizzare: puoi selezionare singoli campionati e coppe oppure tutto.</p></div><span class="tag">MOTORE STATISTICO</span></div><div class="panel"><div class="actions"><button class="secondary" id="refreshSisalQuotes" type="button">Aggiorna quote bookmaker italiani</button><small class="small-note">'+(state.sisalQuotes?'Feed caricato: '+(state.sisalQuotes.odds||[]).length+' righe · '+(state.sisalQuotes.bookmakerCount||0)+' bookmaker ADM.':'Il generatore confronta i bookmaker ADM disponibili nel feed usando il token privato.')+'</small></div><h3>Competizioni da includere</h3><div class="actions" style="margin:8px 0 12px"><button class="secondary" id="autoSelectAll" type="button">Seleziona tutto</button><button class="secondary" id="autoSelectNone" type="button">Deseleziona tutto</button></div><div class="auto-competition-grid">'+checks+'</div><div class="player-controls" style="margin-top:16px"><label>Token privato WINPULSE (quote e archivio)<input id="archiveToken" type="password" autocomplete="off" placeholder="Token WINPULSE_PRIVATE_TOKEN" value="'+esc(state.sisalToken)+'"></label><label>Importo (€)<input id="autoStake" type="number" min="0.01" step=".01" value="10"></label><label>Ritorno lordo desiderato (€)<input id="autoTarget" type="number" min="0.01" step=".01" value="50"></label><label>Numero eventi nella schedina<select id="autoMax"><option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5" selected>5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option><option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option><option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option><option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option><option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option><option value="25">25</option><option value="26">26</option><option value="27">27</option><option value="28">28</option><option value="29">29</option><option value="30">30</option></select></label><label>Categoria<select id="autoCategory"><option value="all">Tutti i mercati supportati</option><option value="goals">Gol e Over/Under</option><option value="result">1X2 e doppia chance</option><option value="firsthalf">Primo tempo</option><option value="corners">Calci d’angolo</option><option value="shots">Tiri e tiri in porta</option><option value="cards">Ammonizioni</option><option value="discipline">Falli</option><option value="players">Mercati giocatori (in sviluppo · non generati)</option></select></label></div><label>Criterio<select id="autoStrategy"><option value="prob">Probabilità stimata più alta</option></select></label><p class="small-note">L’importo obiettivo è il ritorno lordo teorico, non il profitto netto. Il generatore ordina per probabilità stimata: senza quote bookmaker verificate non può calcolare valore atteso o convenienza. I mercati giocatore restano disattivati finché non sono disponibili dati e convocazioni affidabili.</p><button class="primary" id="runAuto" style="margin-top:12px">Analizza e genera proposta</button></div><div id="autoResults"></div>';
 }
 function renderSisal(c){
  const q=state.sisalQuotes,allRows=q?.odds||[],rows=allRows.filter(r=>(state.sisalMarket==="all"||(state.sisalMarket==="player"?Boolean(r.player||String(r.scope||"").toLowerCase()==="player"):String(r.market||"").toLowerCase()===state.sisalMarket))&&(state.sisalPeriod===""||String(r.period||"").toLowerCase()===state.sisalPeriod.toLowerCase())),marketCounts=Object.entries(allRows.reduce((acc,r)=>{const k=(r.scope==="player"||r.player)?"Giocatori":(r.market||"Altro")+(r.period&&r.period!=="full_time"?" · "+r.period:"");acc[k]=(acc[k]||0)+1;return acc},{})).sort((a,b)=>b[1]-a[1]),feedNotice=q?.content==="match"?"Il fornitore ha limitato questa chiave ai mercati delle partite: i mercati giocatore non sono inclusi nella risposta.":q?.content==="player"?"La chiave sta restituendo solo i mercati giocatore.":"",pageNotice=Number(q?.count||0)>allRows.length?"Feed parziale: ricevute "+allRows.length+" righe su "+q.count+".":"";
@@ -415,11 +420,14 @@ async function runAuto(){
  const privateToken=($("#archiveToken")?.value||state.sisalToken||"").trim();if(privateToken)state.sisalToken=privateToken;
  const selectedCompetitions=[...document.querySelectorAll("[data-auto-comp]:checked")].map(x=>x.dataset.autoComp);
  if(!selectedCompetitions.length){box.innerHTML='<div class="empty">Seleziona almeno un campionato o una coppa da analizzare.</div>';return}
- const button=$("#runAuto"),savedResults=state.results;button.disabled=true;button.textContent="Analisi delle competizioni selezionate…";
+ const button=$("#runAuto"),savedResults=state.results;button.disabled=true;button.textContent="Analisi partite e confronto quote ADM…";
  if(category==="players"){try{await runPlayerMarketAnalysis(selectedCompetitions,box)}catch(error){box.innerHTML='<div class="empty">Analisi giocatori non disponibile: '+esc(error.message)+'.</div>'}finally{button.disabled=false;button.textContent="Analizza e genera proposta"}return}
  try{
-  let quoteRefreshMessage="";if(privateToken){try{await refreshSisalQuotesForGenerator(privateToken)}catch(error){quoteRefreshMessage=" Quote non aggiornate: "+error.message+". Le quote mancanti saranno indicate N/D."}}else if(!state.sisalQuotes){quoteRefreshMessage=" Inserisci il token privato per caricare automaticamente le quote Sisal."}
-  const today=new Date(todayUTC()+"T00:00:00Z"),rows=(await getAllUpcomingForAuto()).filter(x=>{const d=new Date(dateKey(x.date)+"T00:00:00Z");const delta=(d-today)/86400000;return selectedCompetitions.includes(x._competition)&&delta>=0&&delta<=3}),candidates=[];
+  let quoteRefreshMessage="";
+  if(!privateToken)throw Error("Inserisci il token privato WINPULSE configurato su Cloudflare per interrogare il feed quote.");
+  try{await refreshSisalQuotesForGenerator(privateToken);quoteRefreshMessage="Fonte: odss-api · bookmaker ADM italiani · prezzi attribuiti al singolo operatore."}
+  catch(error){throw Error("Quote non disponibili: "+error.message)}
+  const today=new Date(todayUTC()+"T00:00:00Z"),rows=(await getAllUpcomingForAuto()).filter(x=>{const d=new Date(dateKey(x.date)+"T00:00:00Z");const delta=(d-today)/86400000;return selectedCompetitions.includes(x._competition)&&delta>=0&&delta<=3}),optionsByMatch=[];
   for(const competition of selectedCompetitions){
    const slug=COMPS[competition];
    const results=await (async()=>{const key=competition+":results";if(state.cache[key])return state.cache[key];const response=await fetch(`${ROOT}/${slug}/results_2627.csv`,{cache:"no-store"});if(!response.ok)return [];const data=csv(await response.text());state.cache[key]=data;return data})().catch(()=>[]);
@@ -428,19 +436,50 @@ async function runAuto(){
     const model=estimate(r.home,r.away);if(!model.ok)continue;
     const allowed=category==="result"?["1","X","2","1X","X2","12"]:category==="goals"?["Over 1.5","Over 2.5","Over 3.5","Goal","No Goal"]:category==="firsthalf"?["1T 1","1T X","1T 2","1T 1X","1T X2","1T 12","1T Over 0.5","1T Over 1.5","1T Over 2.5","1T Goal","1T No Goal"]:category==="corners"?model.markets.filter(x=>x[0].includes("corner")).map(x=>x[0]):category==="shots"?model.markets.filter(x=>x[0].includes("tiri")).map(x=>x[0]):category==="cards"?model.markets.filter(x=>x[0].includes("ammonizioni")).map(x=>x[0]):category==="discipline"?model.markets.filter(x=>x[0].includes("falli")).map(x=>x[0]):null;
     const markets=model.markets.filter(([market])=>!allowed||allowed.includes(market)).sort((a,b)=>b[1]-a[1]);
-    if(markets.length){const [market,prob]=markets[0];candidates.push({r,market,prob,sample:model.marketSamples?.[market]??Math.min(...model.sample),odd:sisalPriceForMarket(r,market)?.odd||null})}
+    const eventOptions=markets.map(([market,prob])=>{const price=bestPriceForMarket(r,market);return price?{r,market,prob,sample:model.marketSamples?.[market]??Math.min(...model.sample),odd:price.odd,bookmaker:price.bookmaker,quoteUpdated:price.updated}:null}).filter(Boolean).sort((a,b)=>b.prob-a.prob).slice(0,8);
+    if(eventOptions.length)optionsByMatch.push(eventOptions);
    }
   }
   state.results=savedResults;
-  candidates.sort((a,b)=>b.prob-a.prob);const selected=candidates.slice(0,max);state.autoCandidates=selected;state.autoSavedId=null;
-  if(!selected.length){box.innerHTML='<div class="empty">Nessuna proposta: campione insufficiente o nessuna partita futura analizzabile nei campionati disponibili.</div>';return}
   const needed=stake>0&&target>0?target/stake:null;
-  box.innerHTML='<div class="section-head"><div><h2>Schedina completa generata</h2><p>'+selected.length+' eventi selezionati automaticamente · '+selectedCompetitions.length+' competizioni analizzate</p></div></div><div class="panel"><p>Eventi scelti automaticamente tra oggi e i prossimi 3 giorni: <b>'+selected.length+'</b>. Obiettivo lordo €'+target.toFixed(2)+' su €'+stake.toFixed(2)+'. Quota teorica richiesta: '+(needed?needed.toFixed(2):"N/D")+'. Non è una quota bookmaker.</p><button class="primary" id="createFullAutoTicket" type="button">Crea schedina completa con tutti gli eventi</button><p class="small-note">'+esc(quoteRefreshMessage)+'</p><button class="secondary" id="saveAutoHistory" type="button">Salva nello storico</button><span id="autoHistoryNotice" class="small-note" style="margin-left:10px"></span><div class="fixture-list">'+selected.map((x,i)=>'<div class="fixture auto-pick"><div class="auto-pick-main"><b>'+esc(x.r.home)+' – '+esc(x.r.away)+'</b><small>'+esc(x.r._competition)+' · '+fmtDate(x.r.date)+'</small><strong class="auto-market">'+esc(x.market)+'</strong><small>Campione: '+x.sample+' · '+(["1","X","2","1X","X2","12","Over 1.5","Over 2.5","Over 3.5","Goal","No Goal","1T 1","1T X","1T 2","1T 1X","1T X2","1T 12","1T Over 0.5","1T Over 1.5","1T Over 2.5","1T Goal","1T No Goal"].includes(x.market)?"modello Poisson":"frequenza storica smussata")+'</small></div><div class="auto-pick-prob"><strong>'+x.prob.toFixed(1)+'%</strong><small>Probabilità stimata</small><b class="auto-odd">'+(x.odd?x.odd.toFixed(2):"N/D")+'</b><small>Quota Sisal</small></div><button class="secondary auto-add" data-index="'+i+'">Aggiungi</button></div>').join("")+'</div><p class="small-note">Una sola proposta per partita per evitare doppioni di mercati sullo stesso incontro. Le percentuali 1X2/gol sono stime Poisson non calibrate; corner, tiri, falli e cartellini usano frequenze storiche smussate. La probabilità della multipla non è calcolata.</p></div>';
- await saveAutoHistory();
- }catch(error){box.innerHTML='<div class="empty">Analisi interrotta: '+esc(error.message)+'. Riprova quando la fonte sarà disponibile.</div>'}
+  if(!needed||needed<=1)throw Error("Inserisci una puntata e un ritorno lordo superiore alla puntata.");
+  // Dynamic selection: at most one market per match, fixed event count, target total odds.
+  let states=[{count:0,logOdds:0,score:1,picks:[]}];
+  for(const eventOptions of optionsByMatch){
+   const next=states.slice();
+   for(const stateItem of states){
+    if(stateItem.count>=max)continue;
+    for(const option of eventOptions){
+     const logOdds=stateItem.logOdds+Math.log(option.odd);
+     if(logOdds>Math.log(needed)+Math.log(2.5))continue;
+     next.push({count:stateItem.count+1,logOdds,score:stateItem.score*(option.prob/100),picks:[...stateItem.picks,option]});
+    }
+   }
+   const best=new Map();
+   for(const item of next){
+    const key=item.count+":"+Math.round(item.logOdds*100);
+    const old=best.get(key);
+    if(!old||item.score>old.score)best.set(key,item);
+   }
+   states=[...best.values()].sort((a,b)=>{
+    const da=Math.abs(a.logOdds-Math.log(needed)),db=Math.abs(b.logOdds-Math.log(needed));
+    return da-db||b.score-a.score;
+   }).slice(0,12000);
+  }
+  const exact=states.filter(x=>x.count===max);
+  if(!exact.length)throw Error("Il feed non ha quote sufficienti per comporre "+max+" eventi distinti nei prossimi 3 giorni. Riduci il numero eventi o amplia le competizioni.");
+  exact.sort((a,b)=>{
+   const da=Math.abs(a.logOdds-Math.log(needed)),db=Math.abs(b.logOdds-Math.log(needed));
+   const withinA=da<=Math.log(1.08),withinB=db<=Math.log(1.08);
+   return (withinB?1:0)-(withinA?1:0)||da-db||b.score-a.score;
+  });
+  const selected=exact[0].picks,combinedOdds=selected.reduce((v,x)=>v*x.odd,1),grossReturn=stake*combinedOdds;
+  state.autoCandidates=selected;state.autoSavedId=null;
+  box.innerHTML='<div class="section-head"><div><h2>Schedina automatica completa</h2><p>'+selected.length+' eventi distinti · '+selectedCompetitions.length+' competizioni · prossimi 3 giorni</p></div></div><div class="panel"><div class="grid"><div class="card"><div class="metric-label">QUOTA TOTALE REALE</div><div class="metric-value">'+combinedOdds.toFixed(2)+'</div><div class="metric-foot">Obiettivo '+needed.toFixed(2)+'</div></div><div class="card"><div class="metric-label">RITORNO LORDO STIMATO</div><div class="metric-value">€'+grossReturn.toFixed(2)+'</div><div class="metric-foot">Su puntata €'+stake.toFixed(2)+'</div></div></div><p>'+quoteRefreshMessage+' La combinazione cerca di avvicinarsi alla quota obiettivo senza inserire prezzi manualmente.</p><button class="primary" id="createFullAutoTicket" type="button">Crea schedina completa con tutti gli eventi</button><button class="secondary" id="saveAutoHistory" type="button">Salva nello storico</button><span id="autoHistoryNotice" class="small-note" style="margin-left:10px"></span><div class="fixture-list">'+selected.map((x,i)=>'<div class="fixture auto-pick"><div class="auto-pick-main"><b>'+esc(x.r.home)+' – '+esc(x.r.away)+'</b><small>'+esc(x.r._competition)+' · '+fmtDate(x.r.date)+'</small><strong class="auto-market">'+esc(x.market)+'</strong><small>Campione: '+x.sample+' · Modello statistico</small></div><div class="auto-pick-prob"><strong>'+x.prob.toFixed(1)+'%</strong><small>Probabilità stimata</small><b class="auto-odd">'+x.odd.toFixed(2)+'</b><small>'+esc(x.bookmaker)+'</small><small>Agg. '+esc(x.quoteUpdated||"N/D")+'</small></div><button class="secondary auto-add" data-index="'+i+'">Aggiungi</button></div>').join("")+'</div><p class="small-note">La quota totale è il prodotto dei prezzi selezionati. Le percentuali sono stime del modello, non garanzie; la moltiplicazione delle probabilità non è una stima calibrata della probabilità di vincita. Verifica sempre le quote e la disponibilità presso il bookmaker prima di qualsiasi decisione.</p></div>';
+  await saveAutoHistory();
+ }catch(error){box.innerHTML='<div class="empty">Generazione non completata: '+esc(error.message)+'.</div>'}
  finally{state.results=savedResults;button.disabled=false;button.textContent="Analizza e genera proposta"}
 }
-
 function renderMatchArchive(c){
  if(!state.matchArchiveIndex){
   c.innerHTML='<div class="section-head"><div><h2>Archivio storico partite</h2><p>Partite concluse della stagione corrente, con statistiche squadra, giocatori, eventi e tiri quando pubblicati.</p></div></div><div class="empty">Caricamento indice archivio…</div>';
