@@ -710,6 +710,101 @@ h1,h2,h3,h4{color:#102b50!important}
             [data-testid="stDataFrame"] { font-size:.78rem !important; }
             [data-testid="stExpander"] summary { padding:.65rem !important; }
         }
+
+        /* WINPULSE ACCESSIBILITY PATCH · contrasto e leggibilità */
+        .stApp { background: #edf3f9 !important; color: #172b43 !important; }
+        [data-testid="stHeader"] { background: rgba(237,243,249,.97) !important; }
+        [data-testid="stSidebar"] {
+            background: #07182a !important;
+            border-right: 1px solid #29445f !important;
+        }
+        [data-testid="stSidebar"] * { color: #f1f6fc !important; }
+        [data-testid="stSidebar"] [data-testid="stCaptionContainer"],
+        [data-testid="stSidebar"] small { color: #bdcddd !important; }
+        [data-testid="stSidebar"] [data-testid="stExpander"] {
+            background: #10263b !important;
+            border: 1px solid #54718c !important;
+        }
+        [data-testid="stSidebar"] [data-testid="stExpander"] summary,
+        [data-testid="stSidebar"] [data-testid="stExpander"] summary p {
+            color: #ffffff !important; font-weight: 800 !important;
+        }
+        .block-container { color: #172b43 !important; }
+        .block-container h1, .block-container h2, .block-container h3,
+        .block-container h4, .block-container p, .block-container label,
+        .block-container [data-testid="stMarkdownContainer"] {
+            color: #172b43;
+        }
+        .qr-box, div[data-testid="stVerticalBlockBorderWrapper"] {
+            background: #ffffff !important;
+            border: 1px solid #b8c8d8 !important;
+            color: #172b43 !important;
+            box-shadow: 0 7px 22px rgba(13,35,59,.10) !important;
+        }
+        .qr-box-title, .qr-box strong { color: #10243b !important; }
+        [data-testid="stCaptionContainer"], .stCaption {
+            color: #536a82 !important;
+        }
+        div[data-testid="stSelectbox"] label,
+        div[data-testid="stRadio"] label p {
+            color: #243b55 !important;
+            font-weight: 800 !important;
+        }
+        div[data-testid="stSelectbox"] [data-baseweb="select"] > div {
+            background: #ffffff !important;
+            border: 2px solid #55718c !important;
+            color: #10243b !important;
+            min-height: 46px !important;
+        }
+        div[data-testid="stSelectbox"] [data-baseweb="select"] *,
+        div[data-testid="stSelectbox"] [data-baseweb="select"] input {
+            color: #10243b !important;
+            -webkit-text-fill-color: #10243b !important;
+            font-size: 16px !important;
+            opacity: 1 !important;
+        }
+        [data-baseweb="popover"], [data-baseweb="menu"], [role="listbox"] {
+            background: #ffffff !important;
+            border: 1px solid #8da3b8 !important;
+        }
+        [role="option"], [data-baseweb="menu"] li {
+            background: #ffffff !important;
+            color: #10243b !important;
+            -webkit-text-fill-color: #10243b !important;
+            font-weight: 650 !important;
+        }
+        [role="option"]:hover, [role="option"][aria-selected="true"],
+        [data-baseweb="menu"] li:hover {
+            background: #d9f4ed !important;
+            color: #073b35 !important;
+            -webkit-text-fill-color: #073b35 !important;
+        }
+        div[data-testid="stRadio"] label {
+            background: #e4edf5 !important;
+            border: 1px solid #9aafc3 !important;
+            color: #172b43 !important;
+        }
+        div[data-testid="stRadio"] label:has(input:checked) {
+            background: #007f70 !important;
+            border-color: #00a88f !important;
+        }
+        div[data-testid="stRadio"] label:has(input:checked) p {
+            color: #ffffff !important;
+        }
+        .stButton > button {
+            background: linear-gradient(110deg,#007f70,#00a88f) !important;
+            color: #ffffff !important;
+            border: 1px solid #00695d !important;
+            font-weight: 850 !important;
+        }
+        .stButton > button:hover { background: #00695d !important; color: #ffffff !important; }
+        div[data-testid="stMetric"] label { color: #526a82 !important; }
+        div[data-testid="stMetric"] [data-testid="stMetricValue"] { color: #006b60 !important; }
+        @media (max-width: 700px) {
+            .block-container { color: #172b43 !important; }
+            [data-testid="stSidebar"] { border-right: 0 !important; }
+            div[data-testid="stSelectbox"] [data-baseweb="select"] { min-height: 48px !important; }
+        }
 </style>
     """,
     unsafe_allow_html=True,
@@ -3301,9 +3396,18 @@ def _wp_nav_change(widget_key: str) -> None:
     chosen = st.session_state.get(widget_key)
     if chosen:
         st.session_state["sb_stat_section"] = chosen
+        # Mantiene una sola voce attiva e impedisce che una vecchia selezione
+        # di un'altra categoria prevalga al successivo rerun di Streamlit.
         for other_key in ("wp_nav_classifica", "wp_nav_campionati", "wp_nav_pronostici", "wp_nav_extra"):
             if other_key != widget_key:
                 st.session_state[other_key] = None
+
+def _wp_comp_change() -> None:
+    # La scelta del campionato viene letta subito nel rerun successivo
+    # e aggiorna tutte le viste dipendenti dalla competizione.
+    selected = st.session_state.get("sb_comp")
+    if selected:
+        st.session_state["wp_selected_comp_label"] = selected
 
 if "sb_stat_section" not in st.session_state:
     st.session_state["sb_stat_section"] = "Classifica Aggiornata"
@@ -3345,6 +3449,7 @@ with st.sidebar:
                     "Seleziona campionato / coppa",
                     options=[x[0] for x in COMPETITIONS],
                     index=None, placeholder="Scegli una competizione…", key="sb_comp",
+                    on_change=_wp_comp_change,
                 )
     sel_comp = st.session_state.get("sb_comp")
     st.divider()
