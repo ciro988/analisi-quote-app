@@ -4748,7 +4748,42 @@ elif selected_section == "Giocatori: Tiri, Cartellini, PG, Minuti, Gol, Assist &
                 if coverage.get("limited_to_free_plan_pages"):
                     st.caption(f"{comp_name}: copertura parziale API gratuita, {coverage.get('pages_read')}/{coverage.get('pages_total')} pagine. Non equivale alla rosa completa.")
         else:
-            st.info("Database non ancora popolato. Aggiungi il secret API_FOOTBALL_KEY alle GitHub Actions e avvia il workflow «Sync player season statistics».")
+            # Fallback: usa le rose del feed alternativo già sincronizzato, se disponibili.
+            fallback_path = os.path.join(os.path.dirname(__file__), "data", "sofascore_cache.json")
+            fallback_rows = []
+            fallback_comps = {}
+            try:
+                if os.path.exists(fallback_path):
+                    with open(fallback_path, "r", encoding="utf-8") as fallback_file:
+                        fallback_comps = (json.load(fallback_file).get("competitions") or {})
+            except (OSError, json.JSONDecodeError):
+                fallback_comps = {}
+            for comp_name, comp_payload in fallback_comps.items():
+                for team_name, roster in (comp_payload.get("squads") or {}).items():
+                    for player in roster or []:
+                        row = dict(player)
+                        row["Competizione"] = comp_name
+                        row["Squadra"] = team_name
+                        fallback_rows.append(row)
+            if fallback_rows:
+                fallback_comp_names = sorted({r["Competizione"] for r in fallback_rows})
+                fallback_filter = st.selectbox("Competizione (fonte alternativa)", ["Tutte"] + fallback_comp_names, key="wp_player_alt_comp")
+                fallback_query = st.text_input("Cerca giocatore o squadra", key="wp_player_alt_search")
+                if fallback_filter != "Tutte":
+                    fallback_rows = [r for r in fallback_rows if r["Competizione"] == fallback_filter]
+                if fallback_query:
+                    q = fallback_query.casefold()
+                    fallback_rows = [r for r in fallback_rows if q in str(r.get("Giocatore", "")).casefold() or q in str(r.get("Squadra", "")).casefold()]
+                fallback_frame = pd.DataFrame(fallback_rows)
+                wanted = ["Giocatore", "Squadra", "Competizione", "Ruolo", "PG", "Minuti", "Gol", "Assist", "Tiri Tot.", "Tiri Porta", "Gialli", "Rossi", "Parate"]
+                st.dataframe(fallback_frame[[c for c in wanted if c in fallback_frame.columns]], width="stretch", hide_index=True)
+                st.caption(f"{len(fallback_rows)} righe dalla fonte alternativa · aggiornamento cache: {fallback_comps.get(fallback_comp_names[0], {}).get('updated_at', 'N/D')}")
+            else:
+                status = player_db.get("access_status")
+                if status == "blocked_by_current_plan":
+                    st.warning(f"API-Football non consente la stagione {player_db.get('season', 'corrente')} con il piano attuale. Richieste effettivamente conteggiate: {player_db.get('request_count', 0)}. La fonte alternativa non ha ancora restituito rose giocatori.")
+                else:
+                    st.info("Database giocatori non ancora popolato. Verifica i Secrets dei provider e la copertura della stagione selezionata.")
 
     if BIGBALLSDATA_API_KEY:
         st.info(f"Nuova fonte BigBallsData · Casa: {bbs_home_status} · Ospite: {bbs_away_status}")
