@@ -42,7 +42,7 @@ async function csvAsync(text,chunkSize=65536){
   if(q){if(c==='"'&&text[i+1]==='"'){v+='"';i++}else if(c==='"')q=false;else v+=c}
   else if(c==='"')q=true;
   else if(c===","){row.push(v);v=""}
-  else if(c==="\\n"){row.push(v.replace(/\\r$/,""));if(row.some(x=>x!==""))rows.push(row);row=[];v=""}
+  else if(c==="\n"){row.push(v.replace(/\r$/,""));if(row.some(x=>x!==""))rows.push(row);row=[];v=""}
   else v+=c;
   if(i>0&&i%chunkSize===0)await new Promise(resolve=>setTimeout(resolve,0));
  }
