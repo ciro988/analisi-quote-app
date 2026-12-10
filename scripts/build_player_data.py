@@ -200,6 +200,12 @@ def main():
                             data = previous
                             data["stale"] = True
                             data["refreshWarning"] = data.get("reason") or "Refresh non riuscito: mantenuta l'ultima copia valida."
+                if not index["fresh"] and data.get("available"):
+                    data["stale"] = True
+                    data["refreshWarning"] = (
+                        f"Release 11footy vecchia di {index['ageDays']} giorni; "
+                        "i dati sono conservati ma non vanno considerati aggiornati."
+                    )
                 print(name, len(data.get("players", [])), "giocatori")
             except Exception as exc:
                 print("ERRORE", name, type(exc).__name__, str(exc)[:180])
