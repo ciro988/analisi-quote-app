@@ -59,7 +59,7 @@ async function loadCompetition(){
  setNotice("Lettura archivio locale e aggiornamenti della fonte…");
  try{
   const [r,f,source]=await Promise.all([load("results"),load("fixtures"),sourceLastUpdated()]);
-  state.results=r.filter(played);state.fixtures=f;state.table=makeTable(state.results);state.updated=source.archiveDate||source.date;state.sourceStatus=source;
+  state.results=r.filter(x=>played(x)&&dateKey(x.date)<=romeToday());state.fixtures=f;state.table=makeTable(state.results);state.updated=source.archiveDate||source.date;state.sourceStatus=source;
   const archiveLabel=source.archiveDate?source.archiveDate.toLocaleString("it-IT"):"non verificato";
   const sourceLabel=source.date?source.date.toLocaleString("it-IT"):"non verificato";
   $("#updated").textContent="Archivio sincronizzato "+archiveLabel+" · fonte dati "+sourceLabel+" · "+(source.stale||!source.fresh?"da verificare":"dati fonte recenti");
