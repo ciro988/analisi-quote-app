@@ -694,7 +694,7 @@ async function getAllUpcomingForAuto(competitions=Object.keys(COMPS),onProgress=
  });
  const retryFailures=failed.map(([competition,message])=>competition+" ("+message+")");
  state.autoCalendarReport=report;state.autoCalendarFailures=retryFailures;state.autoCalendarEmpty=Object.entries(report).filter(([,v])=>v.status==="empty").map(([name])=>name);
- onProgress(targets.length,targets.length,{...report,finished:true,phase:"finished",retryTotal:failed.length,retryDone});
+ onProgress(targets.length,targets.length,{...report,finished:true,phase:"finished",retryTotal:failed.length,retryDone:failed.length});
  return all.sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));
 }
 async function fetchOddsPages(content="match",maxPages=8,league=""){
@@ -782,7 +782,7 @@ async function runAuto(){
    }).slice(0,12000);
   }
   const exact=states.filter(x=>x.count===effectiveMax);
-  if(!exact.length)throw Error("Il feed non ha quote sufficienti per comporre "+max+" eventi distinti nei prossimi 3 giorni. Riduci il numero eventi o amplia le competizioni.");
+  if(!exact.length)throw Error("Le quote reali trovate non permettono di raggiungere l’obiettivo con "+effectiveMax+" eventi. Modifica il numero di eventi o la quota obiettivo.");
   exact.sort((a,b)=>{
    const da=Math.abs(a.logOdds-Math.log(needed)),db=Math.abs(b.logOdds-Math.log(needed));
    const withinA=da<=Math.log(1.08),withinB=db<=Math.log(1.08);
