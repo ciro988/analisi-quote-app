@@ -10,9 +10,11 @@ const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(bod
   headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra }
 });
 
-export async function onRequestGet({ request, env }) {
+export async function onRequestGet(context) {
+  const { request, env } = context;
   const url = new URL(request.url);
   const mode = url.searchParams.get("mode") || "odds";
+  const requestedContent = url.searchParams.get("content") === "player" ? "player" : "match";
 
   if (mode === "demo") {
     const upstream = await fetch("https://odss-api.com/api/v1/mock/odds?sport=calcio&market=1x2&limit=3");
@@ -28,13 +30,21 @@ export async function onRequestGet({ request, env }) {
     return json({ error: "Chiave quote non configurata. Aggiungi ODSS_API_KEY tra i segreti Cloudflare Pages." }, 503);
   }
 
+  const cacheUrl = new URL(url.origin + "/__winpulse_cache/odds?content=" + requestedContent);
+  const cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
+  const edgeCache = typeof caches !== "undefined" ? caches.default : null;
+  if (edgeCache) {
+    const cached = await edgeCache.match(cacheKey);
+    if (cached) return cached;
+  }
+
   try {
     const now = Date.now();
     const query = new URLSearchParams({
       sport: "calcio",
       state: "prematch",
       limit: String(PAGE_SIZE),
-      content: "all",
+      content: requestedContent,
       commence_from: new Date(now - 5 * 60 * 1000).toISOString(),
       commence_to: new Date(now + 3 * 24 * 60 * 60 * 1000).toISOString()
     });
@@ -44,7 +54,7 @@ export async function onRequestGet({ request, env }) {
     if (league) query.set("league", league);
 
     const allOdds = [];
-    const books = new Map();
+    const books = new Set();
     const seenCursors = new Set();
     let firstPayload = null;
     let lastResponse = null;
@@ -75,15 +85,38 @@ export async function onRequestGet({ request, env }) {
       const pageOdds = Array.isArray(payload.odds) ? payload.odds : [];
       for (const row of pageOdds) {
         const bookmakers = (Array.isArray(row.bookmakers) ? row.bookmakers : [])
-          .filter(book => book.is_exchange !== true);
-        for (const book of bookmakers) {
-          if (book.key) books.set(book.key, {
-            key: book.key,
-            name: book.name || book.title || book.key,
-            country: book.country || null
-          });
-        }
-        if (bookmakers.length) allOdds.push({ ...row, bookmakers });
+          .filter(book => book.is_exchange !== true)
+          .map(book => ({
+            key: book.key || null,
+            name: book.name || book.title || book.key || "Bookmaker",
+            title: book.title || null,
+            country: book.country || null,
+            is_exchange: false,
+            outcomes: book.outcomes || {},
+            last_update: book.last_update || null
+          }));
+        for (const book of bookmakers) if (book.key) books.add(book.key);
+        if (bookmakers.length) allOdds.push({
+          event_id: row.event_id || null,
+          event: row.event || null,
+          sport: row.sport || null,
+          league: row.league || row.competition || null,
+          competition: row.competition || null,
+          market: row.market || null,
+          market_key: row.market_key || null,
+          market_name: row.market_name || null,
+          line: row.line ?? null,
+          period: row.period || null,
+          time_period: row.time_period || null,
+          scope: row.scope || null,
+          player: row.player || null,
+          home_team: row.home_team || null,
+          away_team: row.away_team || null,
+          commence_time: row.commence_time || null,
+          start_time: row.start_time || null,
+          last_update: row.last_update || null,
+          bookmakers
+        });
       }
 
       nextAfter = payload.next_after || null;
@@ -107,15 +140,17 @@ export async function onRequestGet({ request, env }) {
     const quotaLimit = lastResponse.headers.get("X-Quota-Limit")
       || lastResponse.headers.get("X-RateLimit-Limit");
 
-    return json({
-      ...firstPayload,
+    const response = json({
+      count: firstPayload.count ?? allOdds.length,
+      returned: allOdds.length,
+      state: firstPayload.state || "prematch",
       odds: allOdds,
       next_after: nextAfter,
       provider: "odss-api",
       bookmakerCount: books.size,
-      bookmakers: [...books.values()],
+      bookmakers: [...books],
       playerOddsCount,
-      content: firstPayload.content || "all",
+      content: requestedContent,
       quotaRemaining,
       quotaLimit,
       pagesFetched,
@@ -123,7 +158,13 @@ export async function onRequestGet({ request, env }) {
       fetchedAt: new Date().toISOString(),
       truncated: Boolean(nextAfter),
       mock: false
-    });
+    }, 200, { "cache-control": "public, max-age=120" });
+    if (edgeCache) {
+      const put = edgeCache.put(cacheKey, response.clone());
+      if (context.waitUntil) context.waitUntil(put);
+      else await put;
+    }
+    return response;
   } catch (error) {
     return json({ error: "Errore temporaneo nel collegamento al fornitore: " + (error?.message || "errore sconosciuto") }, 502);
   }
