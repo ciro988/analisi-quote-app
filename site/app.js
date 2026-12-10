@@ -120,7 +120,7 @@ function table(headers,rows){return `<div class="table-wrap"><table><thead><tr>$
 function fixtureCard(r,i){return `<div class="fixture fixture-branded" data-fixture="${i}"><div class="fixture-teams"><div class="fixture-side">${teamBadge(r.home)}<strong>${esc(r.home)}</strong></div><span class="fixture-vs">VS</span><div class="fixture-side">${teamBadge(r.away)}<strong>${esc(r.away)}</strong></div><small>${fmtDate(r.date)} · ${r.time||"Orario N/D"}</small></div><div class="score">${r._played?num(r.ft_home)+" – "+num(r.ft_away):"›"}</div></div>`}
 function esc(v){return String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
 const TEAM_LEAGUES={"Serie A":"Italian Serie A","Premier League":"English Premier League","Bundesliga":"German Bundesliga","La Liga":"Spanish La Liga","Ligue 1":"French Ligue 1","Champions League":"UEFA Champions League","Europa League":"UEFA Europa League","Conference League":"UEFA Europa Conference League"};
-function teamLogoKey(v){return String(v||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/\\b(fc|afc|cf|sc|ac|as|ssc)\\b/g,"").replace(/[^a-z0-9]/g,"")}
+function teamLogoKey(v){return String(v||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\b(fc|afc|cf|sc|ac|as|ssc)\b/g,"").replace(/[^a-z0-9]/g,"")}
 function teamBadge(name){
  const url=state.teamLogos?.[teamLogoKey(name)];
  return '<span class="team-badge'+(url?' has-logo':'')+'" aria-label="'+esc(name)+'">'+(url?'<img loading="lazy" decoding="async" src="'+esc(url)+'" alt="">':'<span aria-hidden="true">⚽</span>')+'</span>';
