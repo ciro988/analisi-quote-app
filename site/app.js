@@ -156,6 +156,12 @@ function ruoloItaliano(value){
  if(/forward|striker|attacker|attacc|winger/.test(k))return "Attaccante";
  return raw;
 }
+async function fetchPlayerCompetition(entry){
+ const files=Array.isArray(entry.files)&&entry.files.length?entry.files:[entry.file];
+ const parts=await Promise.all(files.map(file=>fetch("./data/players/"+encodeURIComponent(file),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Feed giocatori non disponibile: "+file);return r.json()})));
+ const first=parts[0]||{};
+ return{...first,players:parts.flatMap(part=>part.players||[])};
+}
 function renderPlayers(c){
  if(!state.playerFeed){
   if(state.playerFeedError){c.innerHTML='<div class="section-head"><div><h2>Statistiche giocatori</h2></div></div><div class="empty">Archivio giocatori non disponibile. Premi Aggiorna per riprovare.</div>';return}
@@ -169,7 +175,7 @@ function renderPlayers(c){
  if(state.playerDataError){c.innerHTML='<div class="empty">Dati giocatori non disponibili. Premi Aggiorna per riprovare.</div>';return}
  if(!state.playerData||state.playerData.competition!==state.competition){
   c.innerHTML='<div class="section-head"><div><h2>Statistiche giocatori · '+esc(state.competition)+'</h2></div></div><div class="empty">Caricamento '+esc(entry.playerCount||0)+' schede giocatore…</div>';
-  if(!state.playerLoading){state.playerLoading=true;fetch("./data/players/"+encodeURIComponent(entry.file),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Dati competizione non disponibili");return r.json()}).then(data=>{state.playerData={competition:state.competition,...data};state.playerDataError=null}).catch(err=>{state.playerDataError=err.message}).finally(()=>{state.playerLoading=false;if(state.page==="players")render()})}
+  if(!state.playerLoading){state.playerLoading=true;fetchPlayerCompetition(entry).then(data=>{state.playerData={competition:state.competition,...data};state.playerDataError=null}).catch(err=>{state.playerDataError=err.message}).finally(()=>{state.playerLoading=false;if(state.page==="players")render()})}
   return;
  }
  if(state.playerDataError){c.innerHTML='<div class="empty">Dati giocatori non disponibili per questa competizione. Riprova con Aggiorna.</div>';return}
@@ -217,7 +223,7 @@ function loadFixturePlayerData(competition){
  state.fixturePlayerCache[competition]=(async()=>{
   const index=await fetch("./data/players/index.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Indice giocatori non disponibile");return r.json()});
   const entry=index.competitions?.[competition];if(!entry||!entry.available)throw Error("Statistiche giocatori non pubblicate per questa competizione");
-  const data=await fetch("./data/players/"+encodeURIComponent(entry.file),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Feed giocatori non disponibile");return r.json()});
+  const data=await fetchPlayerCompetition(entry);
   return{index,data};
  })();
  return state.fixturePlayerCache[competition];
