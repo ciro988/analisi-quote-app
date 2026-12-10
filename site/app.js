@@ -712,7 +712,7 @@ async function getAllUpcomingForAuto(competitions=Object.keys(COMPS),onProgress=
  const selected=competitions.map(name=>({name,slug:COMPS[name]})).filter(x=>x.slug);
  if(!selected.length)return [];
  if(typeof Worker==="undefined")throw Error("Questo browser non supporta il motore isolato WINPULSE. Apri il sito con Chrome aggiornato.");
- const worker=new Worker("./generator-worker.js?v=4c6af21");
+ const worker=new Worker("./generator-worker.js?v=cfb652a9");
  return await new Promise((resolve,reject)=>{
   let settled=false;
   const finish=(error,value)=>{
@@ -727,8 +727,6 @@ async function getAllUpcomingForAuto(competitions=Object.keys(COMPS),onProgress=
     return;
    }
    if(msg.type==="done"){
-    const cache=state.cache||(state.cache={});
-    for(const name of competitions)cache[name+":results"]=msg.resultsByCompetition?.[name]||[];
     state.autoCalendarReport=msg.report||{};
     state.autoCalendarFailures=msg.failed||[];
     state.autoCalendarEmpty=msg.empty||[];
