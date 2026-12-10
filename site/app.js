@@ -26,9 +26,9 @@ function renderTeamStatistics(c){
   const homeGames=state.results.filter(x=>x.home===r.team&&played(x));
   const awayGames=state.results.filter(x=>x.away===r.team&&played(x));
   const avgField=(games,key)=>{const vals=games.map(x=>num(x[key])).filter(v=>v!==null);return vals.length?(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(2)+" ("+vals.length+")":"N/D"};
-  return [teamBadge(r.team)+'<span class="team-name-cell">'+esc(r.team)+'</span>',homeGames.length,avgField(homeGames,"ft_home"),avgField(homeGames,"ft_away"),avgField(homeGames,"home_shots"),avgField(homeGames,"home_target"),avgField(homeGames,"home_corners"),avgField(homeGames,"home_fouls"),avgField(homeGames,"home_yellow"),awayGames.length,avgField(awayGames,"ft_away"),avgField(awayGames,"ft_home"),avgField(awayGames,"away_shots"),avgField(awayGames,"away_target"),avgField(awayGames,"away_corners"),avgField(awayGames,"away_fouls"),avgField(awayGames,"away_yellow")];
+  return [teamBadge(r.team)+'<span class="team-name-cell">'+esc(r.team)+'</span>',homeGames.length,avgField(homeGames,"ft_home"),avgField(homeGames,"ft_away"),avgField(homeGames,"ht_home"),avgField(homeGames,"ht_away"),avgField(homeGames,"home_shots"),avgField(homeGames,"home_target"),avgField(homeGames,"home_corners"),avgField(homeGames,"home_fouls"),avgField(homeGames,"home_yellow"),avgField(homeGames,"home_red"),awayGames.length,avgField(awayGames,"ft_away"),avgField(awayGames,"ft_home"),avgField(awayGames,"ht_away"),avgField(awayGames,"ht_home"),avgField(awayGames,"away_shots"),avgField(awayGames,"away_target"),avgField(awayGames,"away_corners"),avgField(awayGames,"away_fouls"),avgField(awayGames,"away_yellow"),avgField(awayGames,"away_red")];
  });
- c.innerHTML='<div class="section-head"><div><h2>Statistiche squadre · '+esc(state.competition)+'</h2><p>Medie stagionali su tutte le partite concluse del campionato, separate tra casa e trasferta. Tra parentesi: osservazioni disponibili per la singola statistica.</p></div><span class="tag">AGGIORNAMENTO '+(state.updated?state.updated.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}):"N/D")+'</span></div><div class="panel">'+table(["SQUADRA","PG CASA","GF CASA","GS CASA","TIRI CASA","TIRI PORTA CASA","CORNER CASA","FALLI CASA","GIALLI CASA","PG TRASF.","GF TRASF.","GS TRASF.","TIRI TRASF.","TIRI PORTA TRASF.","CORNER TRASF.","FALLI TRASF.","GIALLI TRASF."],rows)+'</div><p class="small-note">Sono incluse tutte le partite di campionato concluse presenti nell’archivio della stagione corrente. Ogni media usa soltanto le partite in cui quella specifica statistica è disponibile. N/D significa dato non disponibile, mai zero.</p>';
+ c.innerHTML='<div class="section-head"><div><h2>Statistiche squadre · '+esc(state.competition)+'</h2><p>Medie stagionali su tutte le partite concluse del campionato, separate tra casa e trasferta. Tra parentesi: osservazioni disponibili per la singola statistica.</p></div><span class="tag">AGGIORNAMENTO '+(state.updated?state.updated.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}):"N/D")+'</span></div><div class="panel">'+table(["SQUADRA","PG CASA","GF CASA","GS CASA","GF 1T CASA","GS 1T CASA","TIRI CASA","TIRI PORTA CASA","CORNER CASA","FALLI CASA","GIALLI CASA","ROSSI CASA","PG TRASF.","GF TRASF.","GS TRASF.","GF 1T TRASF.","GS 1T TRASF.","TIRI TRASF.","TIRI PORTA TRASF.","CORNER TRASF.","FALLI TRASF.","GIALLI TRASF.","ROSSI TRASF."],rows)+'</div><p class="small-note">Sono incluse tutte le partite di campionato concluse presenti nell’archivio della stagione corrente. Ogni media usa soltanto le partite in cui quella specifica statistica è disponibile. N/D significa dato non disponibile, mai zero.</p>';
 }
 
 function persistTicket(){try{localStorage.setItem("winpulse-ticket",JSON.stringify(state.ticket))}catch{}}
@@ -947,11 +947,14 @@ function renderMatchComparison(match){
   {group:"ATTACCO",label:"Gol segnati",keys:["ft_home","ft_away"],kind:"for"},
   {group:"ATTACCO",label:"Tiri",keys:["home_shots","away_shots"],kind:"for"},
   {group:"ATTACCO",label:"Tiri in porta",keys:["home_target","away_target"],kind:"for"},
+  {group:"ATTACCO",label:"Gol 1° tempo fatti",keys:["ht_home","ht_away"],kind:"for"},
   {group:"DIFESA",label:"Gol subiti",keys:["ft_away","ft_home"],kind:"against"},
+  {group:"DIFESA",label:"Gol 1° tempo subiti",keys:["ht_away","ht_home"],kind:"against"},
   {group:"DIFESA",label:"Partite senza subire gol",keys:["ft_away","ft_home"],kind:"clean"},
   {group:"PALLE INATTIVE",label:"Corner",keys:["home_corners","away_corners"],kind:"for"},
   {group:"DISCIPLINA",label:"Falli",keys:["home_fouls","away_fouls"],kind:"for"},
-  {group:"DISCIPLINA",label:"Ammonizioni",keys:["home_yellow","away_yellow"],kind:"for"}
+  {group:"DISCIPLINA",label:"Ammonizioni",keys:["home_yellow","away_yellow"],kind:"for"},
+  {group:"DISCIPLINA",label:"Espulsioni",keys:["home_red","away_red"],kind:"for"}
  ];
  const samples=[state.results.filter(x=>x.home===teams[0]&&played(x)),state.results.filter(x=>x.away===teams[1]&&played(x))];
  const value=(row,team,def)=>{
