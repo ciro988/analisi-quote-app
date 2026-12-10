@@ -789,3 +789,12 @@ footer{padding:13px 0 6px;margin-top:17px;font-size:8px}
 .match-center-filters label{display:grid;gap:7px;min-width:190px;flex:1}
 .match-center-filters select{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:600 12px Manrope}
 @media(max-width:620px){.match-center-filters{display:grid;grid-template-columns:1fr}.match-center-filters label{min-width:0}}
+
+/* WINPULSE advanced standings: responsive statistical boards */
+.advanced-standings-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start}
+.advanced-table{min-width:0;margin:0}
+.advanced-table .section-head{margin-bottom:10px}
+.advanced-table h3{margin:0;font-size:15px}
+.advanced-table .table-wrap{overflow-x:auto}
+.advanced-table table{min-width:0}
+@media(max-width:760px){.advanced-standings-grid{grid-template-columns:1fr}}
