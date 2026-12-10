@@ -10,6 +10,11 @@ Indirizzo pubblico: https://winpulse.pages.dev/
 
 ## Funzioni presenti
 
+- Fixture Scout: scanner multi-competizione basato sulle frequenze storiche e sui campioni disponibili.
+- Player Props Finder: incrocio fra mercati giocatore ODSS e statistiche 11footy; mostra solo prezzi restituiti dal feed, con avviso di obsolescenza dell'archivio.
+- Match Center: calendario aggregato dei prossimi 14 giorni con accesso alla scheda analitica completa.
+- Avvisi intelligenti: regole statistiche salvate localmente e notifiche del browser mentre WINPULSE è aperto; non è ancora un servizio push in background.
+
 - Panoramica, calendario e classifiche per Serie A, Premier League, Bundesliga, La Liga, Ligue 1, Champions League, Europa League e Conference League.
 - Statistiche squadre: forma ultime 5, split casa/trasferta, gol, clean sheet, entrambe a segno, Over 2.5 e medie di corner, tiri in porta e cartellini quando pubblicate.
 - Statistiche giocatori: presenze, minuti, gol, assist, tiri, tiri in porta, ammonizioni, falli e altre metriche disponibili; medie stagione, casa/trasferta, ultime 5/10 e per 90 minuti.
@@ -27,6 +32,9 @@ Indirizzo pubblico: https://winpulse.pages.dev/
 - **11footy Dataset**: archivio giocatori e partite. Licenza **CC BY-NC 4.0**: attribuzione obbligatoria e uso non commerciale. Il feed disponibile al momento della generazione indicava la release `11footy-2026-11-10`; la pipeline gira ogni 6 ore ma non può rendere più recente una release che il provider non ha pubblicato.
 
 ## Limiti da non nascondere
+
+- Gli avvisi intelligenti della prima versione controllano le regole mentre il sito è aperto e visibile; non inviano notifiche quando il browser è chiuso.
+- Player Props Finder dipende dalla disponibilità effettiva dei mercati giocatore nel feed ODSS e dalla freschezza dei dati 11footy; non inventa prezzi e non certifica titolarità.
 
 - Le percentuali sono stime statistiche, non certezze e non probabilità calibrate. Il backtest è diagnostico, non dimostra redditività.
 - Quote bookmaker, infortuni verificati, formazioni ufficiali/probabili e notizie live non sono ancora integrate.
