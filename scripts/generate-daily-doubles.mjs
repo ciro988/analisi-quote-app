@@ -133,9 +133,13 @@ const competitionFeeds = await mapLimit(competitionSlugs, 6, async slug => {
   return { slug, fixtures: csv(await fixturesResponse.text()) };
 });
 const fixtures = competitionFeeds.filter(Boolean).flatMap(feed => feed.fixtures.map(f => ({ ...f, competition: feed.slug })));
-const todaysFixtures = fixtures.filter(f => dateKey(f.date) === today && !played(f) && kickoffIsFuture(f));
-if (!todaysFixtures.length) {
-  console.log("Nessuna partita futura oggi nei calendari UEFA. Nessuna bolla pubblicata.");
+const upcomingFixtures = fixtures.filter(f => {
+  const d = dateKey(f.date);
+  const delta = (Date.parse(d + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 86400000;
+  return delta >= 0 && delta <= 7 && !played(f) && kickoffIsFuture(f);
+});
+if (!upcomingFixtures.length) {
+  console.log(JSON.stringify({ day: today, published: false, fixturesRead: fixtures.length, reason: "Nessuna partita futura nei prossimi 7 giorni nei calendari disponibili." }, null, 2));
   process.exit(0);
 }
 
@@ -179,12 +183,18 @@ function bestPrice(fixture, market) {
     for (const book of row.bookmakers || []) {
       if (book.is_exchange) continue;
       const keys = market.startsWith("Over ") ? aliases.Over : market.startsWith("Under ") ? aliases.Under : aliases[market] || [];
-      for (const key of keys) {
-        const odd = Number((book.outcomes || {})[key] ?? (book.outcomes || {})[key.toLowerCase()]);
-        if (Number.isFinite(odd) && odd > 1) {
-          prices.push({ odd, bookmaker: book.name || book.title || book.key || "Bookmaker", updated: book.last_update || row.last_update || null });
-          break;
-        }
+      const outcomes = Object.entries(book.outcomes || {});
+      const matched = outcomes.find(([name]) => {
+        const key = norm(name);
+        return keys.some(alias => key === norm(alias) ||
+          ((market.startsWith("Over ") || market.startsWith("Under ")) && key.startsWith(norm(market.split(" ")[0]))));
+      });
+      if (matched) {
+        const odd = Number(matched[1]);
+        if (Number.isFinite(odd) && odd > 1) prices.push({
+          odd, bookmaker: book.name || book.title || book.key || "Bookmaker",
+          updated: book.last_update || row.last_update || null
+        });
       }
     }
   }
@@ -192,7 +202,7 @@ function bestPrice(fixture, market) {
 }
 
 const candidates = [];
-for (const fixture of todaysFixtures) {
+for (const fixture of upcomingFixtures) {
   const model = estimate(fixture.home, fixture.away);
   if (!model) continue;
   for (const market of Object.keys(model.p)) {
@@ -202,7 +212,7 @@ for (const fixture of todaysFixtures) {
     if (!price || price.odd < 1.12 || price.odd > 1.75) continue;
     candidates.push({
       home: fixture.home, away: fixture.away, competition: competitionNames.get(fixture.competition) || fixture.competition,
-      competitionSlug: fixture.competition, date: today, market, odd: price.odd, bookmaker: price.bookmaker,
+      competitionSlug: fixture.competition, date: dateKey(fixture.date), market, odd: price.odd, bookmaker: price.bookmaker,
       prob: Number(probability.toFixed(2)), sample: model.sample,
       homeSample: model.homeSample, awaySample: model.awaySample,
       statsHomeSource: model.sourceHome, statsAwaySource: model.sourceAway,
@@ -232,7 +242,7 @@ for (let i = 0; i < pool.length; i++) {
 if (!best) {
   console.log(JSON.stringify({
     day: today, published: false, candidates: candidates.length,
-    fixturesToday: todaysFixtures.length, domesticLeaguesRead: usableFeeds.length,
+    fixturesNext7Days: upcomingFixtures.length, domesticLeaguesRead: usableFeeds.length,
     teamsWithSeasonProfile: profiles.size,
     reason: "Nessuna combinazione 2-3 selezioni con quote reali tra 2.00 e 3.00 e campioni stagionali sufficienti."
   }, null, 2));
