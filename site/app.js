@@ -383,7 +383,7 @@ function bestPriceForMarket(match,label){
  const rows=quoteRowsForMatch(match),firstHalf=String(label).startsWith("1T ");
  const name=String(label).replace(/^1T /,"");
  let market="1x2",line=null,keys=[];
- if(["1","X","2"].includes(name)){keys=[({"1":"HOME","X":"DRAW","2":"AWAY"})[name]]}
+ if(["1","X","2"].includes(name))keys=[({"1":"HOME","X":"DRAW","2":"AWAY"})[name]];
  else if(["1X","X2","12"].includes(name)){market="dc";keys=[name,({"1X":"HOME_DRAW","X2":"DRAW_AWAY","12":"HOME_AWAY"})[name]]}
  else if(name==="Goal"||name==="No Goal"){market="btts";keys=[name==="Goal"?"YES":"NO"]}
  else if(/^Over \d+(?:\.\d+)?$/.test(name)){market="ou";line=Number(name.replace("Over ",""));keys=["OVER"]}
@@ -396,31 +396,60 @@ function bestPriceForMarket(match,label){
    [/^Over ([\d.]+) ammonizioni$/i,"cards_ou"]
   ].find(([pattern])=>pattern.test(name));
   if(!statMarket)return null;
-  const matchLine=name.match(statMarket[0]);line=Number(matchLine[1]);market=statMarket[1];keys=["OVER"];
+  line=Number(name.match(statMarket[0])[1]);market=statMarket[1];keys=["OVER"];
  }
- const row=rows.find(x=>{
-  const period=String(x.period||"full_time").toLowerCase().replace(/[- ]/g,"_");
-  const periodMatches=firstHalf?["1st_half","first_half","1h"].includes(period):["full_time","match","90_minutes"].includes(period);
-  const rowMarket=String(x.market||x.market_key||"").toLowerCase();
-  return rowMarket===market&&(line===null||Number(x.line)===line)&&String(x.scope||"match").toLowerCase()==="match"&&periodMatches;
- });
- if(!row)return null;
- const prices=(row.bookmakers||[]).flatMap(book=>{
-  if(book.is_exchange===true)return [];
-  const value=keys.map(key=>book?.outcomes?.[key]).find(v=>v!=null&&Number.isFinite(Number(v))&&Number(v)>1);
-  return value==null?[]:[{odd:Number(value),bookmaker:book.name||book.title||book.key,updated:book.last_update||null}];
- });
+ const normMarket=value=>String(value||"").toLowerCase().replace(/[^a-z0-9]/g,"");
+ const marketAliases={
+  "1x2":["1x2","h2h","moneyline","matchresult","matchwinner","fulltimeresult"],
+  "dc":["dc","doublechance","double_chance"],
+  "btts":["btts","bothteamstoscore","bothteamstoscoreyesno"],
+  "ou":["ou","totals","totalgoals","overunder","goalsou"],
+  "corners_ou":["cornersou","cornerstotals","totalcorners"],
+  "shots_ou":["shotsou","totalshots"],
+  "shots_on_target_ou":["shotsontargetou","shotsontargettotals"],
+  "fouls_ou":["foulsou","totalfouls"],
+  "cards_ou":["cardsou","yellowcardsou","totalcards"]
+ };
+ const aliases=marketAliases[market]||[market];
+ const periodAliases=firstHalf?["1sthalf","firsthalf","1h","half1"]:["fulltime","match","90minutes","ft",""];
+ const outcomeAliases={
+  HOME:["HOME","home","1","HOME_TEAM"],DRAW:["DRAW","draw","X"],AWAY:["AWAY","away","2","AWAY_TEAM"],
+  "1X":["1X","HOME_DRAW","HOME_OR_DRAW"],X2:["X2","DRAW_AWAY","DRAW_OR_AWAY"],"12":["12","HOME_AWAY","NO_DRAW"],
+  YES:["YES","yes","OVER_YES"],NO:["NO","no","UNDER_NO"],OVER:["OVER","over","O"],UNDER:["UNDER","under","U"]
+ };
+ const prices=[];
+ for(const row of rows){
+  const rowMarket=normMarket(row.market||row.market_key||row.market_name||row.key);
+  if(!aliases.includes(rowMarket))continue;
+  const period=normMarket(row.period||row.time_period||"full_time");
+  if(!periodAliases.includes(period))continue;
+  if(line!==null&&!(Number.isFinite(Number(row.line))&&Math.abs(Number(row.line)-line)<0.011))continue;
+  if(row.scope&& !["match","game","event"].includes(normMarket(row.scope)))continue;
+  for(const book of (row.bookmakers||[])){
+   if(book.is_exchange===true)continue;
+   const outcomes=book.outcomes||book.prices||{};
+   let value=null;
+   for(const key of keys){
+    const candidates=outcomeAliases[key]||[key];
+    for(const candidate of candidates){
+     const found=outcomes[candidate]??outcomes[String(candidate).toLowerCase()];
+     if(found!=null&&Number.isFinite(Number(found))&&Number(found)>1){value=Number(found);break}
+    }
+    if(value!==null)break;
+   }
+   if(value!==null)prices.push({odd:value,bookmaker:book.name||book.title||book.key||"Bookmaker",updated:book.last_update||book.updated_at||row.last_update||null});
+  }
+ }
  if(!prices.length)return null;
  const best=prices.reduce((a,b)=>b.odd>a.odd?b:a);
  const average=prices.reduce((sum,p)=>sum+p.odd,0)/prices.length;
  return {odd:best.odd,averageOdd:average,minOdd:Math.min(...prices.map(p=>p.odd)),maxOdd:best.odd,bookmakerCount:prices.length,bookmaker:best.bookmaker,updated:best.updated||prices.map(p=>p.updated).filter(Boolean).sort().at(-1)||null,implied:100/best.odd};
 }
-
 function renderMatchOdds(match){
  if(!state.marketOdds)return '<div class="panel"><h3>Quote sportive per questa partita</h3><p class="small-note">Carica le quote dalla sezione Quote sportive disponibili: appariranno qui quando il feed copre questa partita.</p><button class="secondary" id="refreshOdds" type="button">Aggiorna quote sportive</button></div>';
  const rows=quoteRowsForMatch(match);
  if(!rows.length)return '<div class="panel"><h3>Quote sportive per questa partita</h3><p class="small-note">Nessuna quota trovata per questo incontro nel feed caricato. Nessuna quota viene simulata.</p><button class="secondary" id="refreshOdds" type="button">Aggiorna quote bookmaker</button></div>';
- return '<div class="panel"><div class="section-head"><div><h3>Quote sportive · '+esc(match.home)+' – '+esc(match.away)+'</h3><p>Quote dei bookmaker e media indicativa del mercato; controlla data e ora dell\'aggiornamento.</p></div><button class="secondary" id="refreshOdds" type="button">Aggiorna</button></div><div class="fixture-list">'+rows.map(row=>'<article class="fixture" style="display:block"><b>'+esc(row.market||"Mercato")+'</b><small>'+(row.line!=null?"Linea "+esc(row.line)+" · ":"")+(row.period?esc(row.period)+" · ":"")+'</small>'+row.bookmakers.map(book=>'<div class="actions" style="margin-top:7px;flex-wrap:wrap"><b>'+esc(book.name||book.title||book.key)+'</b>'+Object.entries(book.outcomes||{}).map(([k,v])=>'<span class="tag">'+esc(k)+' '+(Number.isFinite(Number(v))?Number(v).toFixed(2):esc(v))+'</span>').join("")+'<small>'+esc(book.last_update||"Aggiornamento N/D")+'</small></div>').join("")+'</article>').join("")+'</div></div>';
+ return '<div class="panel"><div class="section-head"><div><h3>Quote sportive · '+esc(match.home)+' – '+esc(match.away)+'</h3><p>Quote dei bookmaker disponibili; WINPULSE confronta le offerte e seleziona il prezzo migliore per ciascun mercato.</p></div><button class="secondary" id="refreshOdds" type="button">Aggiorna</button></div><div class="fixture-list">'+rows.map(row=>'<article class="fixture" style="display:block"><b>'+esc(row.market||"Mercato")+'</b><small>'+(row.line!=null?"Linea "+esc(row.line)+" · ":"")+(row.period?esc(row.period)+" · ":"")+'</small>'+row.bookmakers.map(book=>'<div class="actions" style="margin-top:7px;flex-wrap:wrap"><b>'+esc(book.name||book.title||book.key)+'</b>'+Object.entries(book.outcomes||{}).map(([k,v])=>'<span class="tag">'+esc(k)+' '+(Number.isFinite(Number(v))?Number(v).toFixed(2):esc(v))+'</span>').join("")+'<small>'+esc(book.last_update||"Aggiornamento N/D")+'</small></div>').join("")+'</article>').join("")+'</div></div>';
 }
 function renderMarketAnalysis(r){
  const homeRows=state.results.filter(x=>x.home===r.home).sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));
