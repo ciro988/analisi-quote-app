@@ -15,8 +15,6 @@ concurrency:
 jobs:
   archive:
     runs-on: ubuntu-latest
-    env:
-      PITCHAPI_API_KEY: ${{ secrets.PITCHAPI_API_KEY }}
     steps:
       - name: Checkout WINPULSE data branch
         uses: actions/checkout@v4
@@ -40,13 +38,6 @@ jobs:
         run: python scripts/build_player_data.py
       - name: Build historical match archive
         run: python scripts/build_match_archive.py
-      - name: Collect player match statistics from PitchAPI
-        if: ${{ env.PITCHAPI_API_KEY != '' }}
-        env:
-          PITCHAPI_API_KEY: ${{ secrets.PITCHAPI_API_KEY }}
-          PITCHAPI_MAX_MATCH_REQUESTS: "14000"
-          PITCHAPI_REFRESH_DAYS: "4"
-        run: python scripts/build_pitchapi_player_archive.py
       - name: Validate player feed
         run: python scripts/validate_player_data.py
       - name: Preserve generated archive
