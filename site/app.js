@@ -9,7 +9,7 @@ function competitionCountry(slug){return String(slug||"").split("_")[0]||"UEFA"}
 function countryCompetitions(){const groups={};for(const [name,slug] of Object.entries(COMPS)){const code=competitionCountry(slug);(groups[code]??=[]).push({name,slug})}return Object.entries(groups).map(([code,items])=>({code,name:COUNTRY_NAMES[code]||code,flag:COUNTRY_FLAGS[code]||"🌍",items:items.sort((a,b)=>a.name.localeCompare(b.name,"it"))})).sort((a,b)=>a.name.localeCompare(b.name,"it"))}
 
 const $=s=>document.querySelector(s);
-const state={competition:"Serie A",selectedCountry:null,page:"home",cache:{},fixtures:[],results:[],table:[],selected:null,updated:null,ticket:(()=>{try{const saved=JSON.parse(localStorage.getItem("winpulse-ticket")||"[]");return Array.isArray(saved)?saved:[]}catch{return []}})(),playerFeeds:{},playerLoading:{},playerPage:0,playerPhotoCache:{},dataStatus:null,dataStatusLoading:false,matchArchiveIndex:null,matchArchive:null,selectedArchiveMatch:null,matchArchiveLoading:false,pitchIndex:null,pitchIndexLoading:false,pitchMatch:null,pitchSelectedId:null,pitchError:null,pitchSort:{key:"name",dir:1},sourceStatus:null,marketOdds:null,marketOddsFetchedAt:0,oddsLoading:false,oddsError:null,archiveToken:"",oddsMode:"real",oddsMarket:"all",oddsPeriod:"",oddsLeague:""};
+const state={competition:"Serie A",selectedCountry:null,page:"home",cache:{},fixtures:[],results:[],table:[],selected:null,updated:null,ticket:(()=>{try{const saved=JSON.parse(localStorage.getItem("winpulse-ticket")||"[]");return Array.isArray(saved)?saved:[]}catch{return []}})(),playerFeeds:{},playerLoading:{},playerPage:0,playerPhotoCache:{},dataStatus:null,dataStatusLoading:false,matchArchiveIndex:null,matchArchive:null,selectedArchiveMatch:null,matchArchiveLoading:false,pitchIndex:null,pitchIndexLoading:false,pitchMatch:null,pitchSelectedId:null,pitchError:null,pitchSort:{key:"name",dir:1},sourceStatus:null,marketOdds:null,marketOddsFetchedAt:0,oddsLoading:false,oddsError:null,oddsMode:"real",oddsMarket:"all",oddsPeriod:"",oddsLeague:""};
 
 function renderLeagueBrowser(c){
  const groups=countryCompetitions(),selected=groups.find(g=>g.code===state.selectedCountry);
@@ -370,15 +370,10 @@ function fmtPlayerStat(value){return value==null?"N/D":value.toFixed(2)}
 function statSummary(rows,key){const vals=rows.map(r=>num(r[key])).filter(v=>v!==null);const recent=vals.slice(-5);return{avg:vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null,n:vals.length,recent:recent.length?recent.reduce((a,b)=>a+b,0)/recent.length:null}}
 function rangeRate(rows,key,min,max){const vals=rows.map(r=>num(r[key])).filter(v=>v!==null);return vals.length?100*vals.filter(v=>v>=min&&v<=max).length/vals.length:null}
 function normTeamName(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\b(fc|afc|cf|sc|ac)\b/g,"").replace(/[^a-z0-9]/g,"")}
-function quoteRowsForMatch(match){
- const rows=state.marketOdds?.odds||[],home=normTeamName(match.home),away=normTeamName(match.away);
- return rows.filter(row=>{
-  let h=normTeamName(row.home_team||row.home),a=normTeamName(row.away_team||row.away);
-  if((!h||!a)&&row.event){const parts=String(row.event).split(/\s*[–-]\s*/);if(parts.length>=2){h=normTeamName(parts[0]);a=normTeamName(parts.slice(1).join(" - "))}}
-  const same=(x,y)=>x===y||(x.length>5&&y.length>5&&(x.includes(y)||y.includes(x)));
-  return same(h,home)&&same(a,away);
- }).filter(row=>(row.bookmakers||[]).length);
-}
+function normLeagueName(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/&/g,"and").replace(/[^a-z0-9]/g,"")}
+function quoteRomeDate(row){const raw=row.commence_time||row.start_time||row.startTime||row.date;if(!raw)return "";const d=new Date(raw);if(Number.isNaN(d.getTime()))return dateKey(raw);const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(d);const p=Object.fromEntries(parts.filter(x=>x.type!=="literal").map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day}
+function quoteLeagueMatches(row,match){const expected=normLeagueName(match._competition||match.competition||match.league),actual=normLeagueName(row.league||row.competition||row.tournament);if(!expected||!actual)return false;if(expected===actual)return true;const aliases={seriea:["italianseriea","serieaitaly"],saudiproleague:["saudiprofessionalleague","saudiarabianproleague"],laliga:["spanishlaliga","primeraespana"],premierleague:["englishpremierleague"]};return (aliases[expected]||[]).includes(actual)||(aliases[actual]||[]).includes(expected)||(expected.length>8&&actual.length>8&&(expected.endsWith(actual)||actual.endsWith(expected)))}
+function quoteRowsForMatch(match){const rows=state.marketOdds?.odds||[],home=normTeamName(match.home),away=normTeamName(match.away),matchDay=dateKey(match.date);return rows.filter(row=>{if(!quoteLeagueMatches(row,match))return false;const quoteDay=quoteRomeDate(row);if(!matchDay||!quoteDay||quoteDay!==matchDay)return false;let h=normTeamName(row.home_team||row.home),a=normTeamName(row.away_team||row.away);if((!h||!a)&&row.event){const parts=String(row.event).split(/\s+(?:[-–—]|vs\.?)\s+/i);if(parts.length>=2){h=normTeamName(parts[0]);a=normTeamName(parts.slice(1).join(" - "))}}const same=(x,y)=>x===y||(x.length>5&&y.length>5&&(x.includes(y)||y.includes(x)));return same(h,home)&&same(a,away)}).filter(row=>(row.bookmakers||[]).length)}
 function bestPriceForMarket(match,label){
  const rows=quoteRowsForMatch(match),firstHalf=String(label).startsWith("1T ");
  const name=String(label).replace(/^1T /,"");
@@ -508,7 +503,7 @@ function readAutoHistory(){try{const data=JSON.parse(localStorage.getItem("winpu
 async function saveAutoHistory(){
  const picks=state.autoCandidates||[];if(!picks.length)return;
  const item={id:state.autoSavedId||(crypto.randomUUID?crypto.randomUUID():String(Date.now())+"-"+Math.random().toString(36).slice(2)),savedAt:new Date().toISOString(),stake:Number($("#autoStake")?.value||0),target:Number($("#autoTarget")?.value||0),competitions:[...new Set(picks.map(x=>x.r._competition))],status:"pending",totalOdds:picks.reduce((v,x)=>v*Number(x.odd||1),1),picks:picks.map(x=>({home:x.r.home,away:x.r.away,date:x.r.date,competition:x.r._competition,market:x.market,prob:Number(x.prob),sample:x.sample,odd:Number(x.odd||0),bookmaker:x.bookmaker||"",quoteUpdated:x.quoteUpdated||null,model:["1","X","2","1X","X2","12","Over 1.5","Over 2.5","Over 3.5","Goal","No Goal","1T 1","1T X","1T 2","1T 1X","1T X2","1T 12","1T Over 0.5","1T Over 1.5","1T Over 2.5","1T Goal","1T No Goal"].includes(x.market)?"Poisson":"frequenza storica smussata"}))};
- const archiveToken=$("#archiveToken")?.value||state.archiveToken||"";if(archiveToken)state.archiveToken=archiveToken;const box=$("#autoHistoryNotice");if(box)box.textContent="Salvataggio nell’archivio pubblico…";
+ const box=$("#autoHistoryNotice");if(box)box.textContent="Salvataggio nell’archivio pubblico…";
  try{const response=await fetch("./api/predictions",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(item)});const result=await response.json();if(!response.ok)throw Error(result.error||"Salvataggio non riuscito");const history=readAutoHistory();history.unshift(item);localStorage.setItem("winpulse-auto-history",JSON.stringify(history.slice(0,50)));state.autoSavedId=item.id;if(box)box.textContent="Bolla registrata nell’archivio condiviso alle "+new Date(item.savedAt).toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})+"."; }catch(error){const history=readAutoHistory();history.unshift(item);localStorage.setItem("winpulse-auto-history",JSON.stringify(history.slice(0,50)));state.autoSavedId=item.id;if(box)box.textContent="Pubblicazione non riuscita: la bolla resta salvata solo su questo dispositivo ("+error.message+").";}
 }
 function renderSavedAutoHistory(c){
@@ -637,25 +632,10 @@ async function runPlayerMarketAnalysis(selectedCompetitions,box){
  const totalPlayerQuotes=playerOdds.length;
  box.innerHTML='<div class="section-head"><div><h2>Proposte IA · mercati giocatori</h2><p>'+state.playerAutoCandidates.length+' proposte con statistiche abbinate a quote medie di mercato · '+totalPlayerQuotes+' righe player props nel feed.</p></div></div>'+warning+(html?'<div class="fixture-list">'+html+'</div>':'<div class="empty">Nessuna proposta abbinabile: servono nome giocatore e squadra corrispondenti, una statistica recente con almeno 3 osservazioni e un prezzo disponibile nel feed quote. Non vengono creati prezzi o giocatori ipotetici.</div>')+'<p class="small-note">La copertura dati considera numero di presenze osservate, fonti quota e aggiornamento dell’archivio (penalizzato se più vecchio di 8 giorni). Non è una probabilità di vincita né una valutazione della qualità del pronostico. Le frequenze recenti non sono probabilità predittive validate; verifica convocazione, titolarità e prezzo.</p>';
 }
-async function getAllUpcomingForAuto(competitions=Object.keys(COMPS)){
- const today=romeToday(),all=[];
- const targets=competitions.map(name=>[name,COMPS[name]]).filter(([,slug])=>!!slug);
- for(const [competition,slug] of targets){
-  const read=async kind=>{
-   const key=competition+":"+kind;
-   if(state.cache[key])return state.cache[key];
-   const response=await fetch(`${ROOT}/${slug}/${kind}_2627.csv`,{cache:"no-store"});
-   if(response.status===404){state.cache[key]=[];return []}
-   if(!response.ok)throw Error(competition+": fonte "+kind+" non disponibile");
-   const rows=csv(await response.text());state.cache[key]=rows;return rows;
-  };
-  const [results,fixtures]=await Promise.all([read("results"),read("fixtures")]);
-  const playedKeys=new Set(results.filter(played).map(r=>[dateKey(r.date),String(r.home||"").trim().toLowerCase(),String(r.away||"").trim().toLowerCase()].join("|")));
-  for(const r of fixtures){
-   const key=[dateKey(r.date),String(r.home||"").trim().toLowerCase(),String(r.away||"").trim().toLowerCase()].join("|");
-   if(dateKey(r.date)>=today&&!playedKeys.has(key)&&isFutureFixture(r))all.push({...r,_competition:competition,_played:false});
-  }
- }
+async function getAllUpcomingForAuto(competitions=Object.keys(COMPS),onProgress=()=>{}){
+ const today=romeToday(),all=[],targets=competitions.map(name=>[name,COMPS[name]]).filter(([,slug])=>!!slug);
+ const read=async(competition,slug,kind)=>{const key=competition+":"+kind;if(state.cache[key])return state.cache[key];const response=await fetch(`${ROOT}/${slug}/${kind}_2627.csv`,{cache:"no-store"});if(response.status===404){state.cache[key]=[];return []}if(!response.ok)throw Error(competition+": fonte "+kind+" non disponibile (HTTP "+response.status+")");const rows=csv(await response.text());state.cache[key]=rows;return rows};
+ for(let start=0;start<targets.length;start+=10){const batch=targets.slice(start,start+10);const completed=await Promise.all(batch.map(async([competition,slug])=>{const [results,fixtures]=await Promise.all([read(competition,slug,"results"),read(competition,slug,"fixtures")]);const playedKeys=new Set(results.filter(played).map(r=>[dateKey(r.date),String(r.home||"").trim().toLowerCase(),String(r.away||"").trim().toLowerCase()].join("|")));const found=[];for(const r of fixtures){const key=[dateKey(r.date),String(r.home||"").trim().toLowerCase(),String(r.away||"").trim().toLowerCase()].join("|");if(dateKey(r.date)>=today&&!playedKeys.has(key)&&isFutureFixture(r))found.push({...r,_competition:competition,_played:false})}return found}));all.push(...completed.flat());onProgress(Math.min(start+batch.length,targets.length),targets.length)}
  return all.sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));
 }
 async function refreshOddsForGenerator(selectedCompetitions,force=false){
@@ -677,7 +657,7 @@ async function runAuto(){
   try{await refreshOddsForGenerator(selectedCompetitions);quoteRefreshMessage="Fonte: aggregatore multi-bookmaker · migliore quota disponibile selezionata automaticamente."}
   catch(error){throw Error("Quote non disponibili: "+error.message)}
   box.innerHTML='<div class="empty">2/3 · Lettura calendario delle competizioni selezionate…</div>';
-  const today=new Date(romeToday()+"T00:00:00Z"),rows=(await getAllUpcomingForAuto(selectedCompetitions)).filter(x=>{const d=new Date(dateKey(x.date)+"T00:00:00Z");const delta=(d-today)/86400000;return selectedCompetitions.includes(x._competition)&&delta>=0&&delta<=3&&isFutureFixture(x)}),optionsByMatch=[];
+  const today=new Date(romeToday()+"T00:00:00Z"),rows=(await getAllUpcomingForAuto(selectedCompetitions,(done,total)=>{box.innerHTML='<div class="empty">2/3 · Lettura calendari: '+done+'/'+total+' competizioni…</div>'})).filter(x=>{const d=new Date(dateKey(x.date)+"T00:00:00Z");const delta=(d-today)/86400000;return selectedCompetitions.includes(x._competition)&&delta>=0&&delta<=3&&isFutureFixture(x)}),optionsByMatch=[];
   for(const competition of selectedCompetitions){
    const slug=COMPS[competition];
    const results=await (async()=>{const key=competition+":results";if(state.cache[key])return state.cache[key];const response=await fetch(`${ROOT}/${slug}/results_2627.csv`,{cache:"no-store"});if(!response.ok)return [];const data=csv(await response.text());state.cache[key]=data;return data})().catch(()=>[]);
