@@ -64,17 +64,25 @@ def main():
         filename = meta.get("file")
         if not filename or Path(filename).name != filename:
             fail(f"{competition}: nome file non valido")
-        path = DATA / filename
-        if not path.is_file():
-            fail(f"{competition}: file dati assente")
-        feed = load(path)
-        players = feed.get("players")
-        if not isinstance(players, list):
-            fail(f"{competition}: elenco giocatori non valido")
+        files = meta.get("files") or [filename]
+        if not isinstance(files, list) or not files:
+            fail(f"{competition}: elenco file non valido")
+        players = []
+        for part_name in files:
+            if not isinstance(part_name, str) or Path(part_name).name != part_name:
+                fail(f"{competition}: nome file shard non valido")
+            path = DATA / part_name
+            if not path.is_file():
+                fail(f"{competition}: file dati assente ({part_name})")
+            feed = load(path)
+            shard_players = feed.get("players")
+            if not isinstance(shard_players, list):
+                fail(f"{competition}: elenco giocatori non valido ({part_name})")
+            if bool(feed.get("stale", False)) != bool(meta.get("stale", False)):
+                fail(f"{competition}: indicatore stale non coerente")
+            players.extend(shard_players)
         if len(players) != meta.get("playerCount"):
-            fail(f"{competition}: playerCount nell'indice non coincide col file")
-        if bool(feed.get("stale", False)) != bool(meta.get("stale", False)):
-            fail(f"{competition}: indicatore stale non coerente")
+            fail(f"{competition}: playerCount nell'indice non coincide coi file")
         if meta.get("available") and not players:
             fail(f"{competition}: feed dichiarato disponibile ma vuoto")
 
