@@ -412,9 +412,9 @@ async function runPlayerMarketAnalysis(selectedCompetitions,box){
   const metric=playerMetricForProp(row);if(!metric)continue;
   const player=(feed.players||[]).find(p=>normTeamName(p.nome)===normTeamName(row.player)&&normTeamName(p.squadra)===normTeamName(row.home_team)||normTeamName(p.nome)===normTeamName(row.player)&&normTeamName(p.squadra)===normTeamName(row.away_team));
   if(!player)continue;
-  let stat=player.ultime5?.[metric];
+  let stat=player.ultime10?.[metric]||player.ultime5?.[metric];
   let values=Array.isArray(stat?.ultimiValori)?stat.ultimiValori.map(Number).filter(Number.isFinite):[];
-  if(values.length<3){stat=player.ultime10?.[metric];values=Array.isArray(stat?.ultimiValori)?stat.ultimiValori.map(Number).filter(Number.isFinite):[]}
+  if(values.length<3){stat=player.ultime5?.[metric];values=Array.isArray(stat?.ultimiValori)?stat.ultimiValori.map(Number).filter(Number.isFinite):[]}
   const sample=values.length;
   if(sample<3)continue;
   const marketText=String(row.market||'').replace(/^other:/i,'').replace(/[_-]+/g,' ');
