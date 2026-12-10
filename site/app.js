@@ -816,6 +816,15 @@ async function runAuto(){
    }
   }
   state.results=savedResults;
+  if(!optionsByMatch.length&&!fallbackOptionsByMatch.length){
+   const failures=state.autoCalendarFailures||[],empty=state.autoCalendarEmpty||[];
+   box.innerHTML='<div class="section-head"><div><h2>Calendari letti · nessuna proposta verificabile</h2><p>'+calendarRows.length+' partite future lette · '+eligibleCompetitions.length+' competizioni con almeno una quota abbinata.</p></div></div>'+
+    '<div class="notice">Le quote sono state trovate, ma nessun mercato ha superato i controlli statistici e di disponibilità. WINPULSE passa oltre senza inventare selezioni.</div>'+
+    (quoteExcluded.length?'<p class="small-note">Senza quote abbinate: '+esc(quoteExcluded.join(" · "))+'.</p>':'')+
+    (empty.length?'<p class="small-note">Senza calendario pubblicato: '+esc(empty.join(" · "))+'.</p>':'')+
+    (failures.length?'<div class="notice warn">Calendario non raggiungibile dopo i tentativi: '+esc(failures.join(" · "))+'.</div>':'');
+   return;
+  }
   const needed=stake>0&&target>0?target/stake:null;
   if(!needed||needed<=1)throw Error("Inserisci una puntata e un ritorno lordo superiore alla puntata.");
   // Honor the requested event count: relax the profile threshold only when needed.
