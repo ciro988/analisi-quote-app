@@ -724,7 +724,7 @@ async function getAllUpcomingForAuto(competitions=Object.keys(COMPS),onProgress=
  onProgress(targets.length,targets.length,{...report,finished:true,phase:"finished",retryTotal:failed.length,retryDone:failed.length});
  return all.sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));
 }
-async function fetchOddsPages(content="match",maxPages=8,league=""){
+async function fetchOddsPages(content="match",maxPages=40,league="",targetEvents=30){
  const all=[],seen=new Set(),books=new Set();let after="",last=null,pages=0;
  while(pages<maxPages){
   const query=new URLSearchParams({content});if(league)query.set("league",league);if(after)query.set("after",after);
@@ -736,7 +736,7 @@ async function fetchOddsPages(content="match",maxPages=8,league=""){
   if(page.mock)throw Error("Il fornitore ha restituito dati dimostrativi, non quote reali.");
   if(!Array.isArray(page.odds))throw Error("Formato del feed quote non valido.");
   for(const row of page.odds){const key=[row.event_id||row.event,row.market,row.line??"",row.period||"",row.scope||"",row.player||""].join("|");if(!seen.has(key)){seen.add(key);all.push(row)}for(const b of row.bookmakers||[])if(b.key)books.add(b.key)}
-  pages++;last=page;after=page.next_after||"";if(!after)break;
+  pages++;last=page;after=page.next_after||"";const eventCount=new Set(all.map(row=>row.event_id||row.event).filter(Boolean)).size;if(!after||eventCount>=Math.max(10,Number(targetEvents)||30)+8)break;
  }
  if(!last||!all.length)throw Error("Il feed non contiene quote reali disponibili per il periodo richiesto.");
  return {...last,odds:all,returned:all.length,recordsFetched:all.length,pagesFetched:pages,bookmakerCount:books.size,bookmakers:[...books],truncated:!!after,clientPagination:true};
@@ -746,7 +746,7 @@ async function refreshOddsForGenerator(selectedCompetitions,force=false,content=
  // Quando è selezionata una sola competizione, chiediamo al provider di filtrare
  // direttamente la lega: così la Serie A non resta fuori dalle prime pagine globali.
  const league=(selectedCompetitions||[]).length===1?selectedCompetitions[0]:"";
- const data=await fetchOddsPages(content,8,league);
+ const requestedEvents=Number($("#autoMax")?.value||30);const data=await fetchOddsPages(content,40,league,requestedEvents);
  state.marketOdds=data;state.marketOddsContent=content;state.marketOddsFetchedFor=league;state.marketOddsFetchedAt=Date.now();return data;
 }
 async function runAuto(){
