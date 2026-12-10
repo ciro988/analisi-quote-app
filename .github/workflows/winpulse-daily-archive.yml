@@ -1,9 +1,5 @@
 name: WINPULSE daily data archive
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/winpulse-daily-archive.yml"
   schedule:
     - cron: "30 5 * * *"
   workflow_dispatch:
