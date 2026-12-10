@@ -1,0 +1,194 @@
+{
+  "generatedAt": "2026-12-10T23:47:23.269389+00:00",
+  "policy": "Audit in sola lettura; nessuna correzione automatica. Campionati brasiliani esclusi su richiesta.",
+  "summary": {
+    "checks": 3,
+    "issues": 27,
+    "errors": 0,
+    "warnings": 27
+  },
+  "sources": [
+    {
+      "source": "Open Matchday",
+      "competitionsAudited": 82,
+      "sourceAgeDays": 0.4
+    },
+    {
+      "source": "11footy",
+      "release": "11footy-2026-11-10",
+      "ageDays": 30.0,
+      "players": 8787
+    },
+    {
+      "source": "PitchAPI",
+      "release": "pitchapi-20261210",
+      "players": 571,
+      "readyCompetitions": 0,
+      "totalCompetitions": 7
+    }
+  ],
+  "issues": [
+    {
+      "level": "warning",
+      "source": "Open Matchday",
+      "competition": "Chile · Primera División",
+      "message": "Calendario assente o vuoto."
+    },
+    {
+      "level": "warning",
+      "source": "Open Matchday",
+      "competition": "China · Super League",
+      "message": "Calendario assente o vuoto."
+    },
+    {
+      "level": "warning",
+      "source": "Open Matchday",
+      "competition": "Finland · Veikkausliiga",
+      "message": "Calendario assente o vuoto."
+    },
+    {
+      "level": "warning",
+      "source": "Open Matchday",
+      "competition": "Ireland · Premier Division",
+      "message": "Calendario assente o vuoto."
+    },
+    {
+      "level": "warning",
+      "source": "Open Matchday",
+      "competition": "Ireland · First Division",
+      "message": "Calendario assente o vuoto."
+    },
+    {
+      "level": "warning",
+      "source": "Open Matchday",
+      "competition": "Ireland · National League",
+      "message": "Calendario assente o vuoto."
+    },
+    {
+      "level": "warning",
+      "source": "Open Matchday",
+      "competition": "Iceland · Besta deild",
+      "message": "Calendario assente o vuoto."
+    },
+    {
+      "level": "warning",
+      "source": "Open Matchday",
+      "competition": "Kazakhstan · Premier League",
+      "message": "Calendario assente o vuoto."
+    },
+    {
+      "level": "warning",
+      "source": "Open Matchday",
+      "competition": "Mexico · Liga de Expansión",
+      "message": "Calendario assente o vuoto."
+    },
+    {
+      "level": "warning",
+      "source": "Open Matchday",
+      "competition": "Sweden · Allsvenskan",
+      "message": "Calendario assente o vuoto."
+    },
+    {
+      "level": "warning",
+      "source": "Open Matchday",
+      "competition": "USA · USL Championship",
+      "message": "Calendario assente o vuoto."
+    },
+    {
+      "level": "warning",
+      "source": "Open Matchday",
+      "competition": "USA · USL League Two",
+      "message": "Calendario assente o vuoto."
+    },
+    {
+      "level": "warning",
+      "source": "11footy",
+      "competition": "Serie A",
+      "message": "Ultima presenza 2026-11-08 (32 giorni fa)."
+    },
+    {
+      "level": "warning",
+      "source": "11footy",
+      "competition": "Premier League",
+      "message": "Ultima presenza 2026-11-08 (32 giorni fa)."
+    },
+    {
+      "level": "warning",
+      "source": "11footy",
+      "competition": "Bundesliga",
+      "message": "Ultima presenza 2026-11-08 (32 giorni fa)."
+    },
+    {
+      "level": "warning",
+      "source": "11footy",
+      "competition": "La Liga",
+      "message": "Ultima presenza 2026-11-08 (32 giorni fa)."
+    },
+    {
+      "level": "warning",
+      "source": "11footy",
+      "competition": "Ligue 1",
+      "message": "Ultima presenza 2026-11-08 (32 giorni fa)."
+    },
+    {
+      "level": "warning",
+      "source": "11footy",
+      "competition": "Champions League",
+      "message": "Ultima presenza 2026-11-04 (36 giorni fa)."
+    },
+    {
+      "level": "warning",
+      "source": "11footy",
+      "competition": "Europa League",
+      "message": "Ultima presenza 2026-11-05 (35 giorni fa)."
+    },
+    {
+      "level": "warning",
+      "source": "11footy",
+      "competition": "Conference League",
+      "message": "Ultima presenza 2026-11-05 (35 giorni fa)."
+    },
+    {
+      "level": "warning",
+      "source": "PitchAPI",
+      "competition": "La Liga",
+      "message": "Non pronta: copertura 1.3%, 2/152 gare con dati."
+    },
+    {
+      "level": "warning",
+      "source": "PitchAPI",
+      "competition": "Serie A",
+      "message": "Non pronta: copertura 0.0%, 0/140 gare con dati."
+    },
+    {
+      "level": "warning",
+      "source": "PitchAPI",
+      "competition": "Liga Portugal",
+      "message": "Non pronta: copertura 5.6%, 6/108 gare con dati."
+    },
+    {
+      "level": "warning",
+      "source": "PitchAPI",
+      "competition": "Bundesliga",
+      "message": "Non pronta: copertura 0.0%, 0/108 gare con dati."
+    },
+    {
+      "level": "warning",
+      "source": "PitchAPI",
+      "competition": "Ligue 1",
+      "message": "Non pronta: copertura 0.0%, 0/117 gare con dati."
+    },
+    {
+      "level": "warning",
+      "source": "PitchAPI",
+      "competition": "Premier League",
+      "message": "Non pronta: copertura 0.0%, 0/140 gare con dati."
+    },
+    {
+      "level": "warning",
+      "source": "PitchAPI",
+      "competition": "Eredivisie",
+      "message": "Non pronta: copertura 12.7%, 17/134 gare con dati."
+    }
+  ]
+}
