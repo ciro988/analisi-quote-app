@@ -67,6 +67,7 @@ def main():
     atomic_json(OUT / "leagues.json", {"source":"PitchAPI","fetchedAt":now.isoformat(),"leagues":leagues})
 
     candidates = {}
+    match_catalog = {}
     league_summary = []
     for league in leagues:
         lid = league.get("id")
@@ -83,6 +84,7 @@ def main():
                     continue
                 path = MATCH_DIR / (re.sub(r"[^A-Za-z0-9_-]", "_", str(mid)) + ".json")
                 date = match_date(match)
+                match_catalog[str(mid)] = {"id":str(mid),"date":date or None,"home":match.get("home_team") or match.get("home") or match.get("homeTeam") or match.get("home_name"),"away":match.get("away_team") or match.get("away") or match.get("awayTeam") or match.get("away_name"),"competition":name,"file":path.name}
                 recent = False
                 try:
                     recent = datetime.fromisoformat(date[:10]).date() >= (now - timedelta(days=REFRESH_DAYS)).date()
@@ -141,12 +143,26 @@ def main():
             skipped += 1
 
     archived = sum(1 for p in MATCH_DIR.glob("*.json"))
+    manifest = []
+    for mid, meta in match_catalog.items():
+        path = MATCH_DIR / meta["file"]
+        if path.exists():
+            try:
+                saved = json.loads(path.read_text(encoding="utf-8"))
+                meta.update({"available":bool(saved.get("available")),"playerCount":int(saved.get("playerCount",0) or 0),"fetchedAt":saved.get("fetchedAt")})
+            except Exception:
+                meta.update({"available":False,"playerCount":0})
+        else:
+            meta.update({"available":False,"playerCount":0})
+        manifest.append(meta)
+    manifest.sort(key=lambda x:(x.get("date") or "",str(x["id"])),reverse=True)
     index = {
         "source":"PitchAPI",
         "generatedAt":datetime.now(timezone.utc).isoformat(),
         "catalogueCount":len(leagues),
         "leagueRequests":len(league_summary),
-        "matchFiles":archived,\n        "matches":manifest,
+        "matchFiles":archived,
+        "matches":manifest,
         "playerMatchesProcessedThisRun":processed,
         "pendingOrSkippedThisRun":skipped,
         "requestsUsedThisRun":used,
