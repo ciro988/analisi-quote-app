@@ -103,18 +103,29 @@ def main():
         errors = []
         for kind in ("results", "fixtures"):
             relative = f"data/{slug}/{kind}_{index['season']}.csv"
+            target = folder / f"{kind}_{index['season']}.csv"
             try:
                 content = get(f"{RAW}/{relative}")
                 if content is None:
+                    if target.exists():
+                        entry["sourceRows"][kind] = validate_csv(target.read_bytes(), kind)
+                        entry["files"][kind] = f"{slug}/{target.name}"
+                        entry["stale"] = True
                     continue
                 count = validate_csv(content, kind)
-                target = folder / f"{kind}_{index['season']}.csv"
                 target.write_bytes(content)
                 entry["sourceRows"][kind] = count
                 entry["files"][kind] = f"{slug}/{target.name}"
                 total_files += 1
             except Exception as exc:
                 errors.append(f"{kind}: {type(exc).__name__}: {str(exc)[:160]}")
+                if target.exists():
+                    try:
+                        entry["sourceRows"][kind] = validate_csv(target.read_bytes(), kind)
+                        entry["files"][kind] = f"{slug}/{target.name}"
+                        entry["stale"] = True
+                    except Exception:
+                        pass
         entry["available"] = bool(entry["sourceRows"]["results"])
         if errors:
             entry["stale"] = True
