@@ -779,10 +779,23 @@ async function runAuto(){
  try{
   box.innerHTML='<div class="empty">1/3 · Collegamento automatico al feed quote…</div>';
   let quoteRefreshMessage="";
+  let feedError="";
   try{const feed=await refreshOddsForGenerator(selectedCompetitions);quoteRefreshMessage="Fonte: aggregatore multi-bookmaker · migliore quota disponibile selezionata automaticamente.";const feedStatus=$("#autoFeedStatus"),feedDetail=$("#autoFeedDetail");if(feedStatus)feedStatus.textContent="Connesso";if(feedDetail)feedDetail.textContent=feed.odds.length+" prezzi · "+(feed.bookmakerCount||0)+" bookmaker"+(feed.truncated?" · feed parziale":"");}
-  catch(error){throw Error("Quote non disponibili: "+error.message)}
+  catch(error){feedError=error.message||"Feed quote non disponibile";state.marketOdds={odds:[],bookmakerCount:0};state.marketOddsContent="match";quoteRefreshMessage="Feed quote non disponibile: "+feedError+". I calendari verranno comunque letti e le competizioni senza prezzi reali saranno saltate.";}
   box.innerHTML='<div class="empty">2/3 · Lettura calendario delle competizioni selezionate…</div>';
   const today=new Date(romeToday()+"T00:00:00Z"),calendarRows=(await getAllUpcomingForAuto(selectedCompetitions,(done,total,meta={})=>{const label=meta.finished?"Calendari completati: "+total+"/"+total+(meta.failed?.length?" · non disponibili dopo il nuovo tentativo: "+meta.failed.length:""):meta.phase==="retry"?"Calendari letti: "+total+"/"+total+" · nuovo tentativo "+(done-total)+"/"+meta.retryTotal:"Calendari letti: "+done+"/"+total+" competizioni";box.innerHTML='<div class="empty">2/3 · '+label+'…</div>'})).filter(x=>{const d=new Date(dateKey(x.date)+"T00:00:00Z");const delta=(d-today)/86400000;return selectedCompetitions.includes(x._competition)&&delta>=0&&delta<=horizon&&isFutureFixture(x)}),rows=calendarRows.filter(r=>quoteRowsForMatch(r).length>0),eligibleCompetitions=[...new Set(rows.map(r=>r._competition))],quoteExcluded=selectedCompetitions.filter(name=>!eligibleCompetitions.includes(name)),optionsByMatch=[],fallbackOptionsByMatch=[],crazyByMatch=[];
+  if(!rows.length){
+   state.results=savedResults;
+   const failures=state.autoCalendarFailures||[],empty=state.autoCalendarEmpty||[];
+   box.innerHTML='<div class="section-head"><div><h2>Analisi completata · nessuna quota abbinata</h2><p>'+calendarRows.length+' partite future lette · '+selectedCompetitions.length+' competizioni controllate.</p></div></div>'+
+    (feedError?'<div class="notice warn">Feed quote non disponibile: '+esc(feedError)+'.</div>':'')+
+    '<div class="notice">Nessuna partita ha una quota reale abbinata nel periodo selezionato. Le competizioni sono state saltate senza interrompere la lettura.</div>'+
+    (quoteExcluded.length?'<p class="small-note">Senza quote abbinate: '+esc(quoteExcluded.join(" · "))+'.</p>':'')+
+    (empty.length?'<p class="small-note">Senza calendario pubblicato: '+esc(empty.join(" · "))+'.</p>':'')+
+    (failures.length?'<div class="notice warn">Calendario non raggiungibile dopo i tentativi: '+esc(failures.join(" · "))+'.</div>':'')+
+    '<p class="small-note">Nessuna quota o partita è stata inventata. Riprova quando il feed bookmaker pubblica prezzi utilizzabili.</p>';
+   return;
+  }
   for(let competitionIndex=0;competitionIndex<eligibleCompetitions.length;competitionIndex++){
    const competition=eligibleCompetitions[competitionIndex];
    box.innerHTML='<div class="empty">3/3 · Calcolo modelli: '+(competitionIndex+1)+'/'+eligibleCompetitions.length+' · '+esc(competition)+'…</div>';
