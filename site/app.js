@@ -705,7 +705,7 @@ async function refreshOddsForGenerator(selectedCompetitions,force=false,content=
  const data=await fetchOddsPages(content,8);
  state.marketOdds=data;state.marketOddsContent=content;state.marketOddsFetchedAt=Date.now();return data;
 }
-async async function runAuto(){
+async function runAuto(){
  const category=$("#autoCategory").value,max=Number($("#autoMax").value),stake=Number($("#autoStake").value),target=Number($("#autoTarget").value),box=$("#autoResults"),risk=$("#autoRisk")?.value||"balanced",strategy=$("#autoStrategy")?.value||"prob",minProb=risk==="conservative"?65:risk==="exploratory"?40:52;
  const selectedCompetitions=[...document.querySelectorAll("[data-auto-comp]:checked")].map(x=>x.dataset.autoComp);
  if(!selectedCompetitions.length){box.innerHTML='<div class="empty">Seleziona almeno un campionato o una coppa da analizzare.</div>';return}
