@@ -165,40 +165,64 @@ const aliases = {
   "1X": ["1X", "HOME_DRAW", "HOME_OR_DRAW"], "X2": ["X2", "DRAW_AWAY", "DRAW_OR_AWAY"], "12": ["12", "HOME_AWAY", "NO_DRAW"],
   Over: ["OVER", "over", "O"], Under: ["UNDER", "under", "U"], Goal: ["YES", "yes"], "No Goal": ["NO", "no"]
 };
+function quoteRomeDate(row) {
+  const raw = row.commence_time || row.start_time || row.startTime || row.date;
+  if (!raw) return "";
+  const d = new Date(raw);
+  if (Number.isNaN(d.getTime())) return dateKey(raw);
+  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(d);
+  const p = Object.fromEntries(parts.filter(x => x.type !== "literal").map(x => [x.type, x.value]));
+  return p.year + "-" + p.month + "-" + p.day;
+}
+const sameTeam = (x, y) => !!x && !!y && (x === y || (x.length > 4 && y.length > 4 && (x.includes(y) || y.includes(x))));
 function bestPrice(fixture, market) {
-  const type = ["1", "X", "2", "1X", "X2", "12"].includes(market) ? "1x2" : ["Goal", "No Goal"].includes(market) ? "btts" : "ou";
+  const type = ["1", "X", "2"].includes(market) ? "1x2"
+    : ["1X", "X2", "12"].includes(market) ? "dc"
+    : ["Goal", "No Goal"].includes(market) ? "btts" : "ou";
   const allowed = type === "1x2" ? ["1x2", "h2h", "moneyline", "matchresult", "matchwinner", "fulltimeresult"]
-    : type === "btts" ? ["btts", "bothteamstoscore", "bothteamstoscoreyesno"] : ["ou", "totals", "totalgoals", "overunder", "goalsou"];
-  const rows = odds.filter(r => {
-    const home = norm(r.home_team || r.home), away = norm(r.away_team || r.away);
-    if (home !== norm(fixture.home) || away !== norm(fixture.away)) return false;
-    const d = String(r.commence_time || r.start_time || "").slice(0, 10);
-    if (d && d !== dateKey(fixture.date)) return false;
-    if (!allowed.includes(norm(r.market || r.market_key || r.market_name))) return false;
-    return ["fulltime", "match", "90minutes", "ft", ""].includes(norm(r.period || r.time_period || "full_time"));
+    : type === "dc" ? ["dc", "doublechance"]
+    : type === "btts" ? ["btts", "bothteamstoscore", "bothteamstoscoreyesno"]
+    : ["ou", "totals", "totalgoals", "overunder", "goalsou"];
+  const targetDay = Date.parse(dateKey(fixture.date) + "T00:00:00Z") / 86400000;
+  const rows = odds.filter(row => {
+    let home = norm(row.home_team || row.home), away = norm(row.away_team || row.away);
+    if ((!home || !away) && row.event) {
+      const parts = String(row.event).split(/\\s+(?:[-–—]|vs\\.?)\\s+/i);
+      if (parts.length >= 2) { home = norm(parts[0]); away = norm(parts.slice(1).join(" - ")); }
+    }
+    if (!sameTeam(home, norm(fixture.home)) || !sameTeam(away, norm(fixture.away))) return false;
+    const day = Date.parse(quoteRomeDate(row) + "T00:00:00Z") / 86400000;
+    if (!Number.isFinite(targetDay) || !Number.isFinite(day) || Math.abs(day - targetDay) > 1) return false;
+    const rowMarket = norm(row.market || row.market_key || row.market_name || row.key);
+    if (!allowed.includes(rowMarket)) return false;
+    const period = norm(row.period || row.time_period || "full_time");
+    if (!["fulltime", "match", "90minutes", "ft", ""].includes(period)) return false;
+    if (row.scope && !["match", "game", "event"].includes(norm(row.scope))) return false;
+    return true;
   });
+  const aliases = {
+    "1": ["HOME", "home", "1", "HOME_TEAM"], "X": ["DRAW", "draw", "X"], "2": ["AWAY", "away", "2", "AWAY_TEAM"],
+    "1X": ["1X", "HOME_DRAW", "HOME_OR_DRAW"], "X2": ["X2", "DRAW_AWAY", "DRAW_OR_AWAY"], "12": ["12", "HOME_AWAY", "NO_DRAW"],
+    Over: ["OVER", "over", "O"], Under: ["UNDER", "under", "U"], Goal: ["YES", "yes", "OVER_YES"], "No Goal": ["NO", "no", "UNDER_NO"]
+  };
+  const keys = market.startsWith("Over ") ? aliases.Over : market.startsWith("Under ") ? aliases.Under : aliases[market] || [];
   const prices = [];
   for (const row of rows) {
-    if (type === "ou" && Math.abs(Number(row.line) - Number(market.split(" ")[1])) > .011) continue;
+    if ((market.startsWith("Over ") || market.startsWith("Under ")) && Math.abs(Number(row.line) - Number(market.split(" ")[1])) > .011) continue;
     for (const book of row.bookmakers || []) {
-      if (book.is_exchange) continue;
-      const keys = market.startsWith("Over ") ? aliases.Over : market.startsWith("Under ") ? aliases.Under : aliases[market] || [];
-      const outcomes = Object.entries(book.outcomes || {});
-      const matched = outcomes.find(([name]) => {
-        const key = norm(name);
-        return keys.some(alias => key === norm(alias) ||
-          ((market.startsWith("Over ") || market.startsWith("Under ")) && key.startsWith(norm(market.split(" ")[0]))));
-      });
-      if (matched) {
-        const odd = Number(matched[1]);
-        if (Number.isFinite(odd) && odd > 1) prices.push({
-          odd, bookmaker: book.name || book.title || book.key || "Bookmaker",
-          updated: book.last_update || row.last_update || null
-        });
+      if (book.is_exchange === true) continue;
+      const outcomes = book.outcomes || book.prices || {};
+      for (const key of keys) {
+        const value = outcomes[key] ?? outcomes[String(key).toLowerCase()];
+        const odd = Number(value);
+        if (Number.isFinite(odd) && odd > 1) {
+          prices.push({ odd, bookmaker: book.name || book.title || book.key || "Bookmaker", updated: book.last_update || book.updated_at || row.last_update || null });
+          break;
+        }
       }
     }
   }
-  return prices.sort((a, b) => b.odd - a.odd)[0] || null;
+  return prices.sort((x, y) => y.odd - x.odd)[0] || null;
 }
 
 const candidates = [];
