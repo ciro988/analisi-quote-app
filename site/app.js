@@ -23,18 +23,12 @@ function renderTeamStatistics(c){
  const pct=(items,fn)=>{const vals=items.map(fn).filter(v=>v!==null);return vals.length?(100*vals.filter(Boolean).length/vals.length).toFixed(1)+"%":"N/D"};
  const avg=(items,fn)=>{const vals=items.map(fn).filter(v=>v!==null);return vals.length?(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(2):"N/D"};
  const rows=state.table.map(r=>{
-  const games=state.results.filter(x=>x.home===r.team||x.away===r.team).sort((a,b)=>dateKey(b.date).localeCompare(dateKey(a.date)));
-  const totalGoals=x=>{const h=num(x.ft_home),a=num(x.ft_away);return h===null||a===null?null:h+a};
-  const htGoals=x=>{const h=num(x.ht_home),a=num(x.ht_away);return h===null||a===null?null:h+a};
-  const teamHtFor=x=>num(x.home===r.team?x.ht_home:x.ht_away);
-  const teamHtAgainst=x=>num(x.home===r.team?x.ht_away:x.ht_home);
-  const teamCorners=x=>num(x.home===r.team?x.home_corners:x.away_corners);
-  const cornerTotal=x=>{const h=num(x.home_corners),a=num(x.away_corners);return h===null||a===null?null:h+a};
-  return [teamBadge(r.team)+'<span class="team-name-cell">'+esc(r.team)+'</span>',r.PG,r.V,r.N,r.P,(r.GF/r.PG||0).toFixed(2),(r.GS/r.PG||0).toFixed(2),
-   pct(games,x=>{const g=totalGoals(x);return g===null?null:g>=1}),pct(games,x=>{const g=totalGoals(x);return g===null?null:g>=2}),pct(games,x=>{const g=totalGoals(x);return g===null?null:g>=3}),pct(games,x=>{const g=totalGoals(x);return g===null?null:g>=4}),
-   avg(games,teamHtFor),avg(games,teamHtAgainst),pct(games,x=>{const g=htGoals(x);return g===null?null:g>=1}),pct(games,x=>{const g=htGoals(x);return g===null?null:g>=2}),avg(games,teamCorners),pct(games,x=>{const g=cornerTotal(x);return g===null?null:g>=9})];
+  const homeGames=state.results.filter(x=>x.home===r.team&&played(x));
+  const awayGames=state.results.filter(x=>x.away===r.team&&played(x));
+  const avgField=(games,key)=>{const vals=games.map(x=>num(x[key])).filter(v=>v!==null);return vals.length?(vals.reduce((a,b)=>a+b,0)/vals.length).toFixed(2)+" ("+vals.length+")":"N/D"};
+  return [teamBadge(r.team)+'<span class="team-name-cell">'+esc(r.team)+'</span>',homeGames.length,avgField(homeGames,"ft_home"),avgField(homeGames,"ft_away"),avgField(homeGames,"home_shots"),avgField(homeGames,"home_target"),avgField(homeGames,"home_corners"),avgField(homeGames,"home_fouls"),avgField(homeGames,"home_yellow"),awayGames.length,avgField(awayGames,"ft_away"),avgField(awayGames,"ft_home"),avgField(awayGames,"away_shots"),avgField(awayGames,"away_target"),avgField(awayGames,"away_corners"),avgField(awayGames,"away_fouls"),avgField(awayGames,"away_yellow")];
  });
- c.innerHTML='<div class="section-head"><div><h2>Statistiche squadre · '+esc(state.competition)+'</h2><p>Medie e percentuali calcolate sui risultati disponibili della competizione selezionata.</p></div><span class="tag">AGGIORNAMENTO '+(state.updated?state.updated.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}):"N/D")+'</span></div><div class="panel">'+table(["SQUADRA","PG","V","N","P","GF/PG","GS/PG","OVER 0.5","OVER 1.5","OVER 2.5","OVER 3.5","GF 1°T","GS 1°T","OVER 0.5 1°T","OVER 1.5 1°T","CORNER MEDI","OVER 8.5 CORNER"],rows)+'</div><p class="small-note">Le percentuali si basano solo sulle partite con risultato disponibile; le statistiche del primo tempo e i corner sono calcolati soltanto quando la fonte fornisce quei valori. N/D significa dato non disponibile.</p>';
+ c.innerHTML='<div class="section-head"><div><h2>Statistiche squadre · '+esc(state.competition)+'</h2><p>Medie stagionali su tutte le partite concluse del campionato, separate tra casa e trasferta. Tra parentesi: osservazioni disponibili per la singola statistica.</p></div><span class="tag">AGGIORNAMENTO '+(state.updated?state.updated.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}):"N/D")+'</span></div><div class="panel">'+table(["SQUADRA","PG CASA","GF CASA","GS CASA","TIRI CASA","TIRI PORTA CASA","CORNER CASA","FALLI CASA","GIALLI CASA","PG TRASF.","GF TRASF.","GS TRASF.","TIRI TRASF.","TIRI PORTA TRASF.","CORNER TRASF.","FALLI TRASF.","GIALLI TRASF."],rows)+'</div><p class="small-note">Sono incluse tutte le partite di campionato concluse presenti nell’archivio della stagione corrente. Ogni media usa soltanto le partite in cui quella specifica statistica è disponibile. N/D significa dato non disponibile, mai zero.</p>';
 }
 
 function persistTicket(){try{localStorage.setItem("winpulse-ticket",JSON.stringify(state.ticket))}catch{}}
@@ -86,22 +80,21 @@ function populateMatches(){const playedKeys=new Set(state.results.map(r=>[dateKe
 function matchOptions(){return (state.allMatches||[]).filter(isFutureFixture)}
 function poisson(l,k){return Math.exp(-l)*Math.pow(l,k)/fact(k)}function fact(n){let a=1;for(let i=2;i<=n;i++)a*=i;return a}
 function estimate(home,away,history=state.results){
- const hm=history.filter(r=>r.home===home&&played(r)).sort((a,b)=>dateKey(b.date).localeCompare(dateKey(a.date))).slice(0,10),am=history.filter(r=>r.away===away&&played(r)).sort((a,b)=>dateKey(b.date).localeCompare(dateKey(a.date))).slice(0,10);
+ const hm=history.filter(r=>r.home===home&&played(r)),am=history.filter(r=>r.away===away&&played(r));
  if(hm.length<1||am.length<1)return{ok:false,reason:"Storico insufficiente: serve almeno una gara conclusa in casa e una in trasferta per ciascuna squadra."};
  const avg=(rows,key)=>{const vals=rows.map(r=>num(r[key])).filter(v=>v!==null);return vals.length?vals.reduce((x,y)=>x+y,0)/vals.length:null};
  const leagueH=avg(history,"ft_home"),leagueA=avg(history,"ft_away");
  if(!leagueH||!leagueA)return{ok:false,reason:"Medie del campionato non disponibili."};
- const k=3,smooth=(rows,scoredKey,concededKey,prior)=>{const weighted=key=>{let total=0,weight=0;rows.forEach((r,i)=>{const v=num(r[key]);if(v===null)return;const w=Math.pow(.88,i);total+=v*w;weight+=w});return{total,weight}};const scored=weighted(scoredKey),conceded=weighted(concededKey);return{scored:(scored.total+k*prior)/(scored.weight+k),conceded:(conceded.total+k*prior)/(conceded.weight+k)};};
- const h=smooth(hm,"ft_home","ft_away",leagueH),a=smooth(am,"ft_away","ft_home",leagueA);
+ const h={scored:avg(hm,"ft_home"),conceded:avg(hm,"ft_away")},a={scored:avg(am,"ft_away"),conceded:avg(am,"ft_home")};
+ if([h.scored,h.conceded,a.scored,a.conceded].some(v=>v===null))return{ok:false,reason:"Dati gol insufficienti per una delle due squadre."};
  const lh=Math.max(.15,Math.min(4.5,leagueH*(h.scored/leagueH)*(a.conceded/leagueH)));
  const la=Math.max(.15,Math.min(4.5,leagueA*(a.scored/leagueA)*(h.conceded/leagueA)));
  let p1=0,px=0,p2=0,o15=0,o25=0,o35=0,gg=0,mass=0;
  for(let i=0;i<12;i++)for(let j=0;j<12;j++){const p=poisson(lh,i)*poisson(la,j);mass+=p;if(i>j)p1+=p;else if(i===j)px+=p;else p2+=p;if(i+j>=2)o15+=p;if(i+j>=3)o25+=p;if(i+j>=4)o35+=p;if(i>0&&j>0)gg+=p}
  const markets=[["1",p1],["X",px],["2",p2],["1X",p1+px],["X2",px+p2],["12",p1+p2],["Over 1.5",o15],["Over 2.5",o25],["Over 3.5",o35],["Goal",gg],["No Goal",mass-gg]].map(([name,value])=>[name,100*value/mass]);const marketSamples={};for(const [name] of markets)marketSamples[name]=Math.min(hm.length,am.length);
  const htHome=hm.map(r=>num(r.ht_home)).filter(v=>v!==null),htAway=am.map(r=>num(r.ht_away)).filter(v=>v!==null);
- if(htHome.length>=2&&htAway.length>=2){
-  const priorH=avg(history,"ht_home")??.5,priorA=avg(history,"ht_away")??.5;
-  const lh1=(htHome.reduce((x,y)=>x+y,0)+k*priorH)/(htHome.length+k),la1=(htAway.reduce((x,y)=>x+y,0)+k*priorA)/(htAway.length+k);
+ if(htHome.length>=1&&htAway.length>=1){
+  const lh1=htHome.reduce((x,y)=>x+y,0)/htHome.length,la1=htAway.reduce((x,y)=>x+y,0)/htAway.length;
   let h1=0,hx=0,h2=0,hgg=0,hO05=0,hO15=0,hO25=0,hmass=0;
   for(let i=0;i<10;i++)for(let j=0;j<10;j++){
    const p=poisson(lh1,i)*poisson(la1,j);hmass+=p;
@@ -960,7 +953,7 @@ function renderMatchComparison(match){
   {group:"DISCIPLINA",label:"Falli",keys:["home_fouls","away_fouls"],kind:"for"},
   {group:"DISCIPLINA",label:"Ammonizioni",keys:["home_yellow","away_yellow"],kind:"for"}
  ];
- const samples=teams.map(team=>state.results.filter(x=>(x.home===team||x.away===team)&&played(x)).sort((a,b)=>dateKey(b.date).localeCompare(dateKey(a.date))).slice(0,5));
+ const samples=[state.results.filter(x=>x.home===teams[0]&&played(x)),state.results.filter(x=>x.away===teams[1]&&played(x))];
  const value=(row,team,def)=>{
   const home=row.home===team,own=home?0:1,opp=home?1:0;
   if(def.kind==="for")return num(row[def.keys[own]]);
@@ -976,12 +969,12 @@ function renderMatchComparison(match){
  };
  const coverage=(rows,team,def)=>rows.filter(x=>value(x,team,def)!==null).length;
  const form=rows=>rows.map(x=>{const h=num(x.ft_home),a=num(x.ft_away);if(h===null||a===null)return "·";const own=x.home===rows.team?0:1;return "·"}).join("");
- const formFor=(team,rows)=>rows.map(x=>{const h=num(x.ft_home),a=num(x.ft_away);if(h===null||a===null)return "N";const own=x.home===team?h:a,opp=x.home===team?a:h;return own>opp?"V":own===opp?"N":"P"}).join(" ");
+ const formFor=(team,rows)=>{let v=0,n=0,p=0;rows.forEach(x=>{const h=num(x.ft_home),a=num(x.ft_away),own=x.home===team?h:a,opp=x.home===team?a:h;if(own===null||opp===null)return;if(own>opp)v++;else if(own===opp)n++;else p++});return "V "+v+" · N "+n+" · P "+p};
  const groups=["ATTACCO","DIFESA","PALLE INATTIVE","DISCIPLINA"];
  const rows=groups.map(group=>'<div class="match-compare-group"><h4>'+group+'</h4>'+fields.filter(f=>f.group===group).map(f=>'<div class="match-compare-row"><span>'+f.label+'</span><b>'+metric(samples[0],teams[0],f)+'</b><b>'+metric(samples[1],teams[1],f)+'</b><small>'+coverage(samples[0],teams[0],f)+'/5 · '+coverage(samples[1],teams[1],f)+'/5 dati</small></div>').join("")+'</div>').join("");
  const complete=samples.map((rows,i)=>({name:teams[i],rows:rows.length,available:fields.reduce((n,f)=>n+coverage(rows,teams[i],f),0),total:fields.length*rows.length}));
  const pct=x=>x.total?Math.round(x.available/x.total*100):0;
- return '<section class="panel match-comparison"><div class="section-head"><div><h2>Confronto statistico delle squadre</h2><p>Ultime 5 partite concluse disponibili nella competizione selezionata. Medie descrittive, non previsioni.</p></div><span class="tag">CAMPIONE RECENTE</span></div><div class="match-compare-head"><span>INDICATORE</span><b>'+esc(teams[0])+'</b><b>'+esc(teams[1])+'</b><small>COPERTURA</small></div>'+rows+'<div class="match-coverage"><div><b>Copertura dati</b><p>'+complete.map(x=>esc(x.name)+': '+pct(x)+'% ('+x.rows+' partite)').join(" · ")+'</p></div><div class="coverage-bars">'+complete.map(x=>'<div><span>'+esc(x.name)+'</span><i><em style="width:'+pct(x)+'%"></em></i><b>'+pct(x)+'%</b></div>').join("")+'</div></div><div class="match-form"><b>Forma ultime partite</b><p>'+teams.map((t,i)=>'<span>'+esc(t)+': <strong>'+formFor(t,samples[i])+'</strong></span>').join(" · ")+'</p></div><p class="small-note">La copertura indica quante osservazioni hanno un dato disponibile rispetto al massimo atteso. N/D significa dato assente; non viene sostituito con zero. Fonte: risultati e statistiche presenti nell’archivio della competizione.</p></section>';
+ return '<section class="panel match-comparison"><div class="section-head"><div><h2>Confronto statistico delle squadre</h2><p>Tutte le partite concluse del campionato: squadra di casa sulle gare casalinghe e squadra ospite sulle trasferte. Medie descrittive, non previsioni.</p></div><span class="tag">CAMPIONE RECENTE</span></div><div class="match-compare-head"><span>INDICATORE</span><b>'+esc(teams[0])+'</b><b>'+esc(teams[1])+'</b><small>COPERTURA</small></div>'+rows+'<div class="match-coverage"><div><b>Copertura dati</b><p>'+complete.map(x=>esc(x.name)+': '+pct(x)+'% ('+x.rows+' partite)').join(" · ")+'</p></div><div class="coverage-bars">'+complete.map(x=>'<div><span>'+esc(x.name)+'</span><i><em style="width:'+pct(x)+'%"></em></i><b>'+pct(x)+'%</b></div>').join("")+'</div></div><div class="match-form"><b>Forma ultime partite</b><p>'+teams.map((t,i)=>'<span>'+esc(t)+': <strong>'+formFor(t,samples[i])+'</strong></span>').join(" · ")+'</p></div><p class="small-note">La copertura indica quante osservazioni hanno un dato disponibile rispetto al massimo atteso. N/D significa dato assente; non viene sostituito con zero. Fonte: risultati e statistiche presenti nell’archivio della competizione.</p></section>';
 }
 
 function render(){const c=$("#content");if(!c)return;loadTeamLogos();const matches=matchOptions();if(state.page==="home"){const upcoming=matches.filter(x=>!x._played).slice(0,8);const freshness=dataFreshnessPanel();c.innerHTML=`<div class="section-head"><div><h2>Quadro generale</h2><p>Situazione della competizione selezionata</p></div><span class="tag">STAGIONE 2026/27</span></div><div class="grid"><div class="card"><div class="metric-label">SQUADRE IN CLASSIFICA</div><div class="metric-value">${state.table.length||"N/D"}</div><div class="metric-foot">Calcolate dai risultati conclusi</div></div><div class="card"><div class="metric-label">PARTITE CONCLUSE</div><div class="metric-value">${state.results.length}</div><div class="metric-foot">Risultati presenti nella fonte</div></div><div class="card"><div class="metric-label">CALENDARIO PUBBLICATO</div><div class="metric-value">${state.fixtures.length}</div><div class="metric-foot">Righe calendario disponibili</div></div><div class="card"><div class="metric-label">FONTI DATI</div><div class="metric-value">2</div><div class="metric-foot">Open Matchday · 11footy</div></div></div>${freshness}<div class="split"><div><div class="section-head"><div><h2>Prossime partite</h2><p>Seleziona un evento per aprire l'analisi</p></div></div><div class="fixture-list">${upcoming.length?upcoming.map(r=>fixtureCard(r,matches.indexOf(r))).join(""):'<div class="empty">Nessuna partita futura pubblicata per questa competizione.</div>'}</div></div><div><div class="section-head"><div><h2>Prime posizioni</h2><p>Classifica ricalcolata dai risultati reali</p></div></div><div class="panel">${table(["#","SQUADRA","PG","PT"],state.table.slice(0,7).map((r,i)=>[`<b class="rank">${i+1}</b>`,teamBadge(r.team)+'<span class="team-name-cell">'+esc(r.team)+'</span>',r.PG,r.Pt]))}</div></div></div>`}
