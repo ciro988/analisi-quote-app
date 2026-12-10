@@ -8,8 +8,6 @@ on:
       - "scripts/build_match_archive.py"
       - "scripts/build_team_archive.py"
       - ".github/workflows/build-player-data.yml"
-  schedule:
-    - cron: "30 5 * * *"
   workflow_dispatch:
 permissions:
   contents: write
