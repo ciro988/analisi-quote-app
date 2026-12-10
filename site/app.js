@@ -389,10 +389,10 @@ function predictionOutcome(market,match){
  if(m==="1")return hg>ag;if(m==="X")return hg===ag;if(m==="2")return ag>hg;
  if(m==="1X")return hg>=ag;if(m==="X2")return ag>=hg;if(m==="12")return hg!==ag;
  if(m==="Goal")return hg>0&&ag>0;if(m==="No Goal")return hg===0||ag===0;
- let x=m.match(/^(Over|Under) (\\d+(?:\\.\\d+)?)$/);if(x){const line=Number(x[2]);return x[1]==="Over"?total>line:total<line}
- x=m.match(/^Multigol (\\d+)-(\\d+)$/);if(x)return total>=Number(x[1])&&total<=Number(x[2]);
- x=m.match(/^Risultato esatto (\\d+)-(\\d+)$/);if(x)return hg===Number(x[1])&&ag===Number(x[2]);
- if(m.startsWith("1T ")){if(htH===null||htA===null)return null;const t=htH+htA,k=m.slice(3);if(k==="1")return htH>htA;if(k==="X")return htH===htA;if(k==="2")return htA>htH;if(k==="1X")return htH>=htA;if(k==="X2")return htA>=htH;if(k==="12")return htH!==htA;x=k.match(/^(Over|Under) (\\d+(?:\\.\\d+)?)$/);if(x){const line=Number(x[2]);return x[1]==="Over"?t>line:t<line}if(k==="Goal")return htH>0&&htA>0;if(k==="No Goal")return htH===0||htA===0}
+ let x=m.match(/^(Over|Under) (\d+(?:\.\d+)?)$/);if(x){const line=Number(x[2]);return x[1]==="Over"?total>line:total<line}
+ x=m.match(/^Multigol (\d+)-(\d+)$/);if(x)return total>=Number(x[1])&&total<=Number(x[2]);
+ x=m.match(/^Risultato esatto (\d+)-(\d+)$/);if(x)return hg===Number(x[1])&&ag===Number(x[2]);
+ if(m.startsWith("1T ")){if(htH===null||htA===null)return null;const t=htH+htA,k=m.slice(3);if(k==="1")return htH>htA;if(k==="X")return htH===htA;if(k==="2")return htA>htH;if(k==="1X")return htH>=htA;if(k==="X2")return htA>=htH;if(k==="12")return htH!==htA;x=k.match(/^(Over|Under) (\d+(?:\.\d+)?)$/);if(x){const line=Number(x[2]);return x[1]==="Over"?t>line:t<line}if(k==="Goal")return htH>0&&htA>0;if(k==="No Goal")return htH===0||htA===0}
  return null;
 }
 function settlePredictionLog(){const rows=readPredictionLog();let changed=false;for(const p of rows){if(p.status!=='pending')continue;const match=(state.results||[]).find(r=>dateKey(r.date)===dateKey(p.date)&&r.home===p.home&&r.away===p.away&&played(r));if(!match)continue;const won=predictionOutcome(p.market,match);if(won===null)continue;p.status=won?'won':'lost';p.actual=num(match.ft_home)+'-'+num(match.ft_away);p.settledAt=new Date().toISOString();changed=true}if(changed)writeWpStore('winpulse-prediction-register',rows);return rows}
