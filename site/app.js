@@ -517,7 +517,7 @@ function renderSavedAutoHistory(c){
 }
 
 function renderAuto(c){
- const comps=Object.keys(COMPS).filter(name=>name!=="Wales · Cymru South"),history=readAutoHistory(),quoteRows=state.marketOdds?.odds?.length||0;
+ const comps=Object.keys(COMPS),history=readAutoHistory(),quoteRows=state.marketOdds?.odds?.length||0;
  const checks=comps.map(name=>'<label class="auto-comp-option"><input type="checkbox" data-auto-comp="'+esc(name)+'" '+(name==="Serie A"?"checked":"")+ '> '+esc(name)+'</label>').join("");
  const initialSelected=comps.includes("Serie A")?1:0;
  const feedLabel=state.marketOdds?(quoteRows+' prezzi · '+(state.marketOdds.bookmakerCount||0)+' bookmaker'):'Non ancora caricato';
@@ -540,12 +540,12 @@ function renderOdds(c){
  const q=state.marketOdds,rows=q?.odds||[];
  const visible=rows.filter(r=>state.oddsMarket==="all"||(state.oddsMarket==="player"?(!!r.player||String(r.scope||"").toLowerCase()==="player"):r.market===state.oddsMarket));
  const content=visible.length?'<div class="fixture-list">'+visible.map(r=>'<article class="fixture" style="display:block"><b>'+esc(r.player?('Giocatore: '+r.player):(r.event||((r.home_team||"")+" – "+(r.away_team||""))))+'</b><small>'+esc(r.competition||r.league||"Competizione")+' · '+esc(r.market||r.market_name||"Mercato")+(r.line!=null?' · Linea '+esc(r.line):'')+' · '+esc(r.commence_time||r.start_time||"Orario N/D")+'</small>'+((r.bookmakers||[]).map(book=>'<div class="actions" style="margin-top:8px;flex-wrap:wrap"><b>'+esc(book.name||book.title||book.key)+'</b>'+Object.entries(book.outcomes||{}).map(([k,v])=>'<span class="tag">'+esc(k)+' '+(Number.isFinite(Number(v))?Number(v).toFixed(2):esc(v))+'</span>').join('')+'<small>'+esc(book.last_update||"Aggiornamento N/D")+'</small></div>').join(''))+'</article>').join('')+'</div>':'<div class="empty">Nessuna quota disponibile per i filtri selezionati. Le quote non vengono simulate.</div>';
- c.innerHTML='<div class="section-head"><div><h2>Quote sportive</h2><p>Confronto automatico tra tutti i bookmaker coperti dal feed: viene selezionata la migliore quota reale disponibile, senza preferenze di marchio.</p></div><span class="tag">ODSS API</span></div><div class="panel"><div class="small-note">Feed collegato automaticamente tramite credenziali protette su Cloudflare.</div><div class="actions" style="margin-top:10px"><button class="primary" id="refreshOdds" '+(state.oddsLoading?'disabled':'')+'>Aggiorna quote reali</button><select id="oddsMarket"><option value="all">Tutti i mercati</option><option value="1x2">1X2</option><option value="ou">Over / Under</option><option value="btts">Goal / No Goal</option><option value="player">Mercati giocatori</option></select></div><p class="small-note">Fonte: ODSS API · '+(q?rows.length+' righe · '+(q.bookmakerCount||0)+' bookmaker · aggiornato '+esc(q.fetchedAt||"N/D"):'nessun feed caricato')+'. Quota residua: '+esc(q?.quotaRemaining??"N/D")+'</p>'+(q?.errors?.length?'<div class="notice warn">'+esc(q.errors.join(" · "))+'</div>':'')+(q?.truncated?'<div class="notice warn">Il fornitore ha restituito una pagina parziale: alcuni mercati potrebbero non essere inclusi.</div>':'')+(q?'<p class="small-note">Player props: '+Number(q.playerOddsCount||0)+' righe. Le quote sono disponibili solo dove il bookmaker le pubblica.</p>':'')+(state.oddsError?'<div class="notice warn">'+esc(state.oddsError)+'</div>':'')+content+'<p class="small-note">Le quote possono cambiare o essere sospese. Le quote mostrate provengono dal feed reale; se un prezzo manca, non viene inventato.</p></div>';
+ c.innerHTML='<div class="section-head"><div><h2>Quote sportive</h2><p>Confronto automatico tra tutti i bookmaker coperti dal feed: viene selezionata la migliore quota reale disponibile, senza preferenze di marchio.</p></div><span class="tag">ODSS API</span></div><div class="panel"><div class="small-note">Feed collegato automaticamente tramite credenziali protette su Cloudflare.</div><div class="actions" style="margin-top:10px"><button class="primary" id="refreshOdds" '+(state.oddsLoading?'disabled':'')+'>Aggiorna quote reali</button><select id="oddsMarket"><option value="all">Tutti i mercati</option><option value="1x2">1X2</option><option value="ou">Over / Under</option><option value="btts">Goal / No Goal</option><option value="player">Mercati giocatori</option></select></div><p class="small-note">Fonte: ODSS API · '+(q?rows.length+' righe · '+(q.bookmakerCount||0)+' bookmaker · '+(q.pagesFetched||1)+' pagine · aggiornato '+esc(q.fetchedAt||"N/D"):'nessun feed caricato')+'. Quota residua: '+esc(q?.quotaRemaining??"N/D")+'</p>'+(q?.errors?.length?'<div class="notice warn">'+esc(q.errors.join(" · "))+'</div>':'')+(q?.truncated?'<div class="notice warn">Il fornitore ha restituito una pagina parziale: alcuni mercati potrebbero non essere inclusi.</div>':'')+(q?'<p class="small-note">Player props: '+Number(q.playerOddsCount||0)+' righe. Le quote sono disponibili solo dove il bookmaker le pubblica.</p>':'')+(state.oddsError?'<div class="notice warn">'+esc(state.oddsError)+'</div>':'')+content+'<p class="small-note">Le quote possono cambiare o essere sospese. Le quote mostrate provengono dal feed reale; se un prezzo manca, non viene inventato.</p></div>';
  const market=c.querySelector("#oddsMarket");if(market){market.value=state.oddsMarket||"all";market.addEventListener("change",()=>{state.oddsMarket=market.value;render()})}
 }
 async function loadOdds(){
  state.oddsLoading=true;state.oddsError=null;render();
- try{const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);let response;try{response=await fetch("./api/odds",{credentials:"same-origin",cache:"no-store",signal:controller.signal})}catch(error){if(error.name==="AbortError")throw Error("Feed quote non raggiungibile entro 20 secondi.");throw error}finally{clearTimeout(timeout)}const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.error||"Errore durante il collegamento a ODSS API (HTTP "+response.status+").");state.marketOdds=data;state.marketOddsFetchedAt=Date.now()}
+ try{const data=await fetchOddsPages("match",8);state.marketOdds=data;state.marketOddsContent="match";state.marketOddsFetchedAt=Date.now()}
  catch(error){state.marketOdds=null;state.marketOddsFetchedAt=0;state.oddsError=error.message||"Errore di collegamento."}
  finally{state.oddsLoading=false;if(["odds","analysis","auto"].includes(state.page))render()}
 }
@@ -683,13 +683,26 @@ async function getAllUpcomingForAuto(competitions=Object.keys(COMPS),onProgress=
  onProgress(targets.length,targets.length,{...report,finished:true,phase:"finished",retryTotal:failed.length,retryDone});
  return all.sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));
 }
+async function fetchOddsPages(content="match",maxPages=8){
+ const all=[],seen=new Set(),books=new Set();let after="",last=null,pages=0;
+ while(pages<maxPages){
+  const query=new URLSearchParams({content});if(after)query.set("after",after);
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),25000);let response;
+  try{response=await fetch("./api/odds?"+query.toString(),{credentials:"same-origin",cache:"no-store",signal:controller.signal})}
+  catch(error){if(error.name==="AbortError")throw Error("Il feed quote non risponde entro 25 secondi. Riprova tra poco.");throw error}
+  finally{clearTimeout(timeout)}
+  const page=await response.json().catch(()=>({}));if(!response.ok)throw Error(page.error||"Feed quote non disponibile (HTTP "+response.status+").");
+  if(page.mock)throw Error("Il fornitore ha restituito dati dimostrativi, non quote reali.");
+  if(!Array.isArray(page.odds))throw Error("Formato del feed quote non valido.");
+  for(const row of page.odds){const key=[row.event_id||row.event,row.market,row.line??"",row.period||"",row.scope||"",row.player||""].join("|");if(!seen.has(key)){seen.add(key);all.push(row)}for(const b of row.bookmakers||[])if(b.key)books.add(b.key)}
+  pages++;last=page;after=page.next_after||"";if(!after)break;
+ }
+ if(!last||!all.length)throw Error("Il feed non contiene quote reali disponibili per il periodo richiesto.");
+ return {...last,odds:all,returned:all.length,recordsFetched:all.length,pagesFetched:pages,bookmakerCount:books.size,bookmakers:[...books],truncated:!!after,clientPagination:true};
+}
 async function refreshOddsForGenerator(selectedCompetitions,force=false,content="match"){
  if(!force&&state.marketOdds&&state.marketOddsContent===content&&Date.now()-state.marketOddsFetchedAt<300000)return state.marketOdds;
- const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
- let response;try{response=await fetch("./api/odds?content="+encodeURIComponent(content),{credentials:"same-origin",cache:"no-store",signal:controller.signal})}catch(error){if(error.name==="AbortError")throw Error("Il feed quote non risponde entro 20 secondi. Riprova tra poco.");throw error}finally{clearTimeout(timeout)}
- const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.error||"Feed quote non disponibile (HTTP "+response.status+").");
- if(data.mock)throw Error("Il fornitore ha restituito dati dimostrativi, non quote reali.");
- if(!Array.isArray(data.odds)||!data.odds.length)throw Error("Il feed non contiene quote reali disponibili per il periodo richiesto.");
+ const data=await fetchOddsPages(content,8);
  state.marketOdds=data;state.marketOddsContent=content;state.marketOddsFetchedAt=Date.now();return data;
 }
 async function runAuto(){
