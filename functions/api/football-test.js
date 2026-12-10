@@ -41,9 +41,9 @@ export async function onRequestGet({ request, env }) {
       }, 502);
     }
 
-    const account = payload.response?.account || {};
-    const subscription = payload.response?.subscription || {};
-    const requests = payload.response?.requests || {};
+    const responseData = payload.response && typeof payload.response === "object" ? payload.response : {};
+    const subscription = responseData.subscription && typeof responseData.subscription === "object" ? responseData.subscription : {};
+    const requests = responseData.requests && typeof responseData.requests === "object" ? responseData.requests : {};
 
     return json({
       ok: subscription.active === true,
@@ -54,6 +54,13 @@ export async function onRequestGet({ request, env }) {
       subscriptionEnd: subscription.end || null,
       requestsUsedToday: Number.isFinite(Number(requests.current)) ? Number(requests.current) : null,
       dailyRequestLimit: Number.isFinite(Number(requests.limit_day)) ? Number(requests.limit_day) : null,
+      diagnostic: {
+        responseType: Array.isArray(payload.response) ? "array" : typeof payload.response,
+        responseFields: Object.keys(responseData),
+        subscriptionFields: Object.keys(subscription),
+        requestsFields: Object.keys(requests),
+        results: Number.isFinite(Number(payload.results)) ? Number(payload.results) : null
+      },
       checkedAt: new Date().toISOString()
     }, subscription.active === true ? 200 : 503);
   } catch {
