@@ -1227,7 +1227,8 @@ function render(){const c=$("#content");if(!c)return;loadTeamLogos();const match
 else if(state.page==="leagues"){renderLeagueBrowser(c)}
 else if(state.page==="standings"){c.innerHTML=`<div class="section-head"><div><h2>Classifica · ${state.competition}</h2><p>Calcolo su partite con risultato finale disponibile.</p></div></div><div class="panel">${state.table.length?table(["POS","SQUADRA","PG","V","N","P","GF","GS","DR","PT"],state.table.map((r,i)=>[`<b class="rank">${i+1}</b>`,teamBadge(r.team)+'<span class="team-name-cell">'+esc(r.team)+'</span>',r.PG,r.V,r.N,r.P,r.GF,r.GS,r.DR,`<b>${r.Pt}</b>`])):'<div class="empty">Dati classifica non disponibili.</div>'}</div>`}
 else if(state.page==="teams"){renderTeamStatistics(c)}
-else if(state.page==="comparator"){renderTeamComparator(c)}\nelse if(state.page==="streaks"){renderStreakScanner(c)}
+else if(state.page==="comparator"){renderTeamComparator(c)}
+else if(state.page==="streaks"){renderStreakScanner(c)}
  else if(state.page==="trends"){renderTrendFinder(c)}
 else if(state.page==="players"){renderPlayers(c)}
 else if(state.page==="matcharchive"){renderMatchArchive(c)}
