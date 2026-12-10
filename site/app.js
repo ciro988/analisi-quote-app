@@ -862,6 +862,7 @@ function renderPitchApiArchive(c){
   c.innerHTML=heading+selector+'<div class="empty">Seleziona una partita dal menu qui sopra: le statistiche delle due squadre e dei singoli giocatori compariranno direttamente in questa pagina.</div><p class="small-note">'+items.length+' partite con statistiche disponibili · Archivio aggiornato '+esc(state.pitchIndex.generatedAt||"N/D")+'</p>';
   return;
  }
+ if(state.pitchError){c.innerHTML=heading+selector+'<div class="notice warn">Impossibile caricare le statistiche: '+esc(state.pitchError)+'. <button class="secondary" id="pitchReload">Riprova</button></div>';return}
  if(!state.pitchMatch||String(state.pitchMatch.matchId)!==String(selected.id)){
   c.innerHTML=heading+selector+'<div class="empty">Caricamento di tutte le statistiche di '+esc(teamName(selected.home))+' – '+esc(teamName(selected.away))+'…</div>';
   if(!state.pitchLoadingMatch){state.pitchLoadingMatch=true;fetch("./data/pitchapi/matches/"+encodeURIComponent(selected.file),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("File statistiche non disponibile (HTTP "+r.status+")");return r.json()}).then(x=>{state.pitchMatch=x;state.pitchError=null}).catch(e=>{state.pitchError=e.message}).finally(()=>{state.pitchLoadingMatch=false;if(state.page==="playerarchive")render()})}
