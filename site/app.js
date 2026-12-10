@@ -517,7 +517,7 @@ function renderSavedAutoHistory(c){
 }
 
 function renderAuto(c){
- const comps=Object.keys(COMPS),history=readAutoHistory(),quoteRows=state.marketOdds?.odds?.length||0;
+ const comps=Object.keys(COMPS).filter(name=>name!=="Wales · Cymru South"),history=readAutoHistory(),quoteRows=state.marketOdds?.odds?.length||0;
  const checks=comps.map(name=>'<label class="auto-comp-option"><input type="checkbox" data-auto-comp="'+esc(name)+'" '+(name==="Serie A"?"checked":"")+ '> '+esc(name)+'</label>').join("");
  const initialSelected=comps.includes("Serie A")?1:0;
  const feedLabel=state.marketOdds?(quoteRows+' prezzi · '+(state.marketOdds.bookmakerCount||0)+' bookmaker'):'Non ancora caricato';
