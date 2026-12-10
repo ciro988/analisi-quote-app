@@ -703,10 +703,10 @@ async function getAllUpcomingForAuto(competitions=Object.keys(COMPS),onProgress=
  onProgress(targets.length,targets.length,{...report,finished:true,phase:"finished",retryTotal:failed.length,retryDone});
  return all.sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));
 }
-async function fetchOddsPages(content="match",maxPages=8){
+async function fetchOddsPages(content="match",maxPages=8,league=""){
  const all=[],seen=new Set(),books=new Set();let after="",last=null,pages=0;
  while(pages<maxPages){
-  const query=new URLSearchParams({content});if(after)query.set("after",after);
+  const query=new URLSearchParams({content});if(league)query.set("league",league);if(after)query.set("after",after);
   const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),25000);let response;
   try{response=await fetch("./api/odds?"+query.toString(),{credentials:"same-origin",cache:"no-store",signal:controller.signal})}
   catch(error){if(error.name==="AbortError")throw Error("Il feed quote non risponde entro 25 secondi. Riprova tra poco.");throw error}
@@ -721,9 +721,12 @@ async function fetchOddsPages(content="match",maxPages=8){
  return {...last,odds:all,returned:all.length,recordsFetched:all.length,pagesFetched:pages,bookmakerCount:books.size,bookmakers:[...books],truncated:!!after,clientPagination:true};
 }
 async function refreshOddsForGenerator(selectedCompetitions,force=false,content="match"){
- if(!force&&state.marketOdds&&state.marketOddsContent===content&&Date.now()-state.marketOddsFetchedAt<21000000)return state.marketOdds;
- const data=await fetchOddsPages(content,8);
- state.marketOdds=data;state.marketOddsContent=content;state.marketOddsFetchedAt=Date.now();return data;
+ if(!force&&state.marketOdds&&state.marketOddsContent===content&&state.marketOddsFetchedFor===((selectedCompetitions||[]).length===1?selectedCompetitions[0]:"")&&Date.now()-state.marketOddsFetchedAt<21000000)return state.marketOdds;
+ // Quando è selezionata una sola competizione, chiediamo al provider di filtrare
+ // direttamente la lega: così la Serie A non resta fuori dalle prime pagine globali.
+ const league=(selectedCompetitions||[]).length===1?selectedCompetitions[0]:"";
+ const data=await fetchOddsPages(content,8,league);
+ state.marketOdds=data;state.marketOddsContent=content;state.marketOddsFetchedFor=league;state.marketOddsFetchedAt=Date.now();return data;
 }
 async function runAuto(){
  const category=$("#autoCategory").value,max=Number($("#autoMax").value),stake=Number($("#autoStake").value),target=Number($("#autoTarget").value),box=$("#autoResults"),risk=$("#autoRisk")?.value||"balanced",strategy=$("#autoStrategy")?.value||"prob",minProb=risk==="conservative"?65:risk==="exploratory"?40:52;
