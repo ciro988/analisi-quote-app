@@ -30,7 +30,8 @@ export async function onRequestGet(context) {
     return json({ error: "Chiave quote non configurata. Aggiungi ODSS_API_KEY tra i segreti Cloudflare Pages." }, 503);
   }
 
-  const cacheUrl = new URL(url.origin + "/__winpulse_cache/odds?content=" + requestedContent);
+  const requestedAfter = url.searchParams.get("after") || "";
+  const cacheUrl = new URL(url.origin + "/__winpulse_cache/odds?content=" + requestedContent + "&after=" + encodeURIComponent(requestedAfter));
   const cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
   const edgeCache = typeof caches !== "undefined" ? caches.default : null;
   if (edgeCache) {
@@ -58,12 +59,13 @@ export async function onRequestGet(context) {
     const seenCursors = new Set();
     let firstPayload = null;
     let lastResponse = null;
-    let nextAfter = "";
+    let nextAfter = null;
     let pagesFetched = 0;
 
     while (pagesFetched < MAX_PAGES) {
       const pageQuery = new URLSearchParams(query);
-      pageQuery.set("after", nextAfter);
+      if (nextAfter) pageQuery.set("after", nextAfter);
+      else if (requestedAfter) pageQuery.set("after", requestedAfter);
       const oddsResponse = await fetch(API + "/odds?" + pageQuery.toString(), {
         headers: { "x-api-key": env.ODSS_API_KEY, "accept": "application/json" }
       });
