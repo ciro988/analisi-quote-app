@@ -798,3 +798,14 @@ footer{padding:13px 0 6px;margin-top:17px;font-size:8px}
 .advanced-table .table-wrap{overflow-x:auto}
 .advanced-table table{min-width:0}
 @media(max-width:760px){.advanced-standings-grid{grid-template-columns:1fr}}
+
+/* WINPULSE Intelligence Suite */
+.radar-card{margin:0 0 12px}.radar-signals{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px 0}
+.radar-signal{display:grid;gap:5px;padding:10px;border:1px solid var(--line);border-radius:9px;background:#f8fbfc;min-width:0}
+.radar-signal b{font-size:11px}.radar-signal strong{font-size:19px;color:var(--ink)}.radar-signal small{font-size:10px;color:var(--muted)}
+.radar-signal button{padding:7px 5px;font-size:10px}
+.counter-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.counter-grid>div{padding:12px;border:1px solid var(--line);border-radius:9px;background:#f8fbfc}
+.counter-grid b{font-size:12px}.counter-grid p{margin:6px 0 0;font-size:11px;line-height:1.55;color:var(--muted)}
+.analysis-actions{justify-content:flex-end;margin-bottom:10px}
+@media(max-width:700px){.radar-signals{grid-template-columns:repeat(2,minmax(0,1fr))}.counter-grid{grid-template-columns:1fr}}
