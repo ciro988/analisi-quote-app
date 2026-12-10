@@ -41,28 +41,36 @@ export async function onRequestGet({ request, env }) {
       }, 502);
     }
 
-    const responseData = payload.response && typeof payload.response === "object" ? payload.response : {};
+    const responseData = payload.response && typeof payload.response === "object" && !Array.isArray(payload.response)
+      ? payload.response
+      : {};
     const subscription = responseData.subscription && typeof responseData.subscription === "object" ? responseData.subscription : {};
     const requests = responseData.requests && typeof responseData.requests === "object" ? responseData.requests : {};
+    const account = responseData.account && typeof responseData.account === "object" ? responseData.account : {};
+    const authenticated = Boolean(
+      Object.keys(account).length &&
+      Object.keys(subscription).length &&
+      Object.keys(requests).length
+    );
 
     return json({
-      ok: subscription.active === true,
+      ok: authenticated && subscription.active === true,
       provider: "API-Football",
-      authenticated: true,
+      authenticated,
       subscriptionActive: subscription.active === true,
       plan: subscription.plan || null,
       subscriptionEnd: subscription.end || null,
       requestsUsedToday: Number.isFinite(Number(requests.current)) ? Number(requests.current) : null,
       dailyRequestLimit: Number.isFinite(Number(requests.limit_day)) ? Number(requests.limit_day) : null,
+      providerHttpStatus: upstream.status,
       diagnostic: {
         responseType: Array.isArray(payload.response) ? "array" : typeof payload.response,
         responseFields: Object.keys(responseData),
-        subscriptionFields: Object.keys(subscription),
-        requestsFields: Object.keys(requests),
-        results: Number.isFinite(Number(payload.results)) ? Number(payload.results) : null
+        results: Number.isFinite(Number(payload.results)) ? Number(payload.results) : null,
+        hasProviderErrors: Array.isArray(payload.errors) && payload.errors.length > 0
       },
       checkedAt: new Date().toISOString()
-    }, subscription.active === true ? 200 : 503);
+    }, authenticated && subscription.active === true ? 200 : 503);
   } catch {
     return json({
       ok: false,
