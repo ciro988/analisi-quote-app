@@ -33,7 +33,6 @@ export async function onRequestGet({ request, env }) {
       state: "prematch",
       limit: "5000",
       content: "all",
-      playable_it: "true",
       commence_from: new Date(now - 5 * 60 * 1000).toISOString(),
       commence_to: new Date(now + 4 * 24 * 60 * 60 * 1000).toISOString()
     });
@@ -53,12 +52,11 @@ export async function onRequestGet({ request, env }) {
     const filteredOdds = odds.map(row => ({
       ...row,
       bookmakers: (Array.isArray(row.bookmakers) ? row.bookmakers : []).filter(book => {
-        if (book.playable_it === false || book.is_exchange === true) return false;
+        if (book.is_exchange === true) return false;
         if (book.key) books.set(book.key, {
           key: book.key,
           name: book.name || book.title || book.key,
-          country: book.country || "IT",
-          playable_it: book.playable_it !== false
+          country: book.country || null
         });
         return true;
       })
