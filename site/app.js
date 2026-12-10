@@ -215,7 +215,18 @@ function dateKey(value){const raw=String(value??"").trim();if(/^\d{4}-\d{2}-\d{2
 function romeClock(){const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());return Object.fromEntries(parts.filter(p=>p.type!=="literal").map(p=>[p.type,p.value]))}
 function romeToday(){const n=romeClock();return n.year+"-"+n.month+"-"+n.day}
 function fixtureKickoffPassed(r){const now=romeClock(),day=dateKey(r.date),today=romeToday();if(day<today)return true;if(day>today)return false;const raw=String(r.time||r.kickoff||r.start_time||r.startTime||"").trim();const match=raw.match(/(?:^|T|\s)([01]?\d|2[0-3])[:.]([0-5]\d)/);if(!match)return true;const kickoff=Number(match[1])*60+Number(match[2]),current=Number(now.hour)*60+Number(now.minute);return current>=kickoff}
-function isFutureFixture(r){return !played(r)&&!fixtureKickoffPassed(r)}
+// Finestra operativa unica: oggi + i prossimi 6 giorni (7 giorni di calendario).
+// Nessun modulo di analisi deve proporre incontri oltre questa finestra.
+function isWithinFixtureWindow(r){
+ const day=dateKey(r.date),today=romeToday();
+ if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)||day<today)return false;
+ const limit=new Date(today+"T00:00:00Z");
+ if(Number.isNaN(limit.getTime()))return false;
+ limit.setUTCDate(limit.getUTCDate()+6);
+ const last=limit.toISOString().slice(0,10);
+ return day<=last;
+}
+function isFutureFixture(r){return !played(r)&&isWithinFixtureWindow(r)&&!fixtureKickoffPassed(r)}
 function populateMatches(){const playedKeys=new Set(state.results.map(r=>[dateKey(r.date),String(r.home||"").trim().toLocaleLowerCase(),String(r.away||"").trim().toLocaleLowerCase()].join("|")));const clock=romeClock(),today=clock.year+"-"+clock.month+"-"+clock.day;const rows=state.fixtures.filter(r=>{const k=[dateKey(r.date),String(r.home||"").trim().toLocaleLowerCase(),String(r.away||"").trim().toLocaleLowerCase()].join("|");return dateKey(r.date)>=today&&!playedKeys.has(k)&&isFutureFixture(r)}).map(r=>({...r,_played:false})).sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));const s=$("#matchSelect");s.innerHTML='<option value="">Seleziona una partita</option>'+rows.map((r,i)=>`<option value="${i}">${fmtDate(r.date)} · ${r.home} – ${r.away}</option>`).join("");s.dataset.rows=JSON.stringify(rows);state.allMatches=rows}
 function matchOptions(){return (state.allMatches||[]).filter(isFutureFixture)}
 function poisson(l,k){return Math.exp(-l)*Math.pow(l,k)/fact(k)}function fact(n){let a=1;for(let i=2;i<=n;i++)a*=i;return a}
