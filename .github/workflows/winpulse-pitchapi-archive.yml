@@ -1,0 +1,68 @@
+name: WINPULSE PitchAPI incremental archive
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 7 * * *"
+permissions:
+  contents: write
+concurrency:
+  group: winpulse-pitchapi-archive
+  cancel-in-progress: false
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    env:
+      PITCHAPI_API_KEY: ${{ secrets.PITCHAPI_API_KEY }}
+    steps:
+      - name: Checkout WINPULSE data branch
+        uses: actions/checkout@v4
+        with:
+          ref: winpulse-web
+          token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install data reader
+        run: python -m pip install requests
+      - name: Validate incremental collector
+        run: python -m py_compile scripts/build_pitchapi_player_archive.py
+      - name: Collect up to 500 missing or recent matches
+        if: ${{ env.PITCHAPI_API_KEY != '' }}
+        env:
+          PITCHAPI_API_KEY: ${{ secrets.PITCHAPI_API_KEY }}
+          PITCHAPI_MAX_MATCH_REQUESTS: "500"
+          PITCHAPI_REFRESH_DAYS: "4"
+        run: python scripts/build_pitchapi_player_archive.py
+      - name: Preserve generated archive
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: winpulse-pitchapi-batch-${{ github.run_id }}
+          path: site/data/pitchapi/
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Commit and safely publish progress
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A site/data/pitchapi
+          if git diff --cached --quiet; then
+            echo "Nessun nuovo dato PitchAPI da salvare."
+            exit 0
+          fi
+          git commit -m "data: save incremental PitchAPI archive batch"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin winpulse-web
+            git rebase origin/winpulse-web
+            if git push origin HEAD:winpulse-web; then
+              echo "Batch PitchAPI salvato su winpulse-web."
+              exit 0
+            fi
+            echo "Push concorrente, nuovo tentativo $attempt/5..."
+            sleep $((attempt * 2))
+          done
+          echo "Pubblicazione non riuscita dopo 5 tentativi."
+          exit 1
