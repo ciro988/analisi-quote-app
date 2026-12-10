@@ -39,15 +39,17 @@ function parseCSV(text){
 async function fetchCSV(slug,kind,timeoutMs=12000){
  const controller=new AbortController();let timer;
  try{
-  const response=await Promise.race([
-   fetch(ROOT+"/"+slug+"/"+kind+"_2627.csv",{cache:"no-store",signal:controller.signal}),
+  return await Promise.race([
+   (async()=>{
+    const response=await fetch(ROOT+"/"+slug+"/"+kind+"_2627.csv",{cache:"no-store",signal:controller.signal});
+    if(response.status===404)return {rows:[],missing:true};
+    if(!response.ok)throw new Error(kind+" HTTP "+response.status);
+    const text=await response.text();
+    if(text.length>20000000)throw new Error(kind+" CSV oltre 20 MB");
+    return {rows:parseCSV(text),missing:false};
+   })(),
    new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(new Error("timeout "+kind))},timeoutMs)})
   ]);
-  if(response.status===404)return {rows:[],missing:true};
-  if(!response.ok)throw new Error(kind+" HTTP "+response.status);
-  const text=await response.text();
-  if(text.length>20000000)throw new Error(kind+" CSV oltre 20 MB");
-  return {rows:parseCSV(text),missing:false};
  }finally{clearTimeout(timer)}
 }
 async function loadCompetition(item,clock,horizon){
