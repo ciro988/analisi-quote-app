@@ -154,3 +154,13 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
 .coverage-bars em{display:block;height:100%;background:linear-gradient(90deg,#13b8a6,#39c4d6);border-radius:10px}
 .match-form{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12px}
 @media(max-width:620px){.match-comparison{padding:12px}.match-compare-head,.match-compare-row{grid-template-columns:minmax(100px,1.25fr) minmax(65px,.8fr) minmax(65px,.8fr)}.match-compare-head small,.match-compare-row small{grid-column:1/-1;text-align:left}.match-compare-head{font-size:9px}.match-coverage{grid-template-columns:1fr}.match-compare-row{gap:7px;padding:9px 5px}}
+
+/* Archive health panel */
+.data-health{margin:18px 0;padding:18px}
+.data-health-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.data-health-grid>div{display:flex;flex-direction:column;gap:6px;min-width:0;padding:13px;background:#f4f8fa;border:1px solid var(--line);border-radius:9px}
+.data-health-grid small{font:9px 'DM Mono',monospace;letter-spacing:.08em;color:var(--muted)}
+.data-health-grid b{font-size:15px;overflow-wrap:anywhere}
+.data-health-grid span{font-size:10px;color:var(--muted);line-height:1.45}
+@media(max-width:720px){.data-health{padding:13px}.data-health-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:380px){.data-health-grid{grid-template-columns:1fr}}
