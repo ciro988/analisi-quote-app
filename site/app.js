@@ -492,7 +492,7 @@ function renderTeamDNA(c){
  '<p class="small-note">Team DNA descrive il campione archiviato del campionato attivo. Non deduce tattiche, intensità, xG o qualità delle occasioni dai soli risultati. Il profilo cambia con la selezione del campionato.</p>';
 }
 
-function setPage(p){state.page=p;document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===p));document.querySelectorAll("#navigation .nav-group").forEach(g=>{const active=!!g.querySelector('.nav-item[data-page="'+p+'"]');g.open=active});$("#crumb").textContent=({home:"PANORAMICA",leagues:"CAMPIONATI",standings:"CLASSIFICHE",teams:"STATISTICHE SQUADRE",trends:"TREND FINDER",fixturescout:"FIXTURE SCOUT",playerprops:"PLAYER PROPS FINDER",matchcenter:"MATCH CENTER",alerts:"AVVISI INTELLIGENTI",streaks:"SERIE & ANOMALIE",comparator:"CONFRONTO SQUADRE",players:"STATISTICHE GIOCATORI",matcharchive:"ARCHIVIO PARTITE",analysis:"ANALISI PARTITA",builder:"SCHEDINA",archive:"ARCHIVIO",publicarchive:"RISULTATI VERIFICATI",events:"TUTTI GLI EVENTI",auto:"GENERATORE STATISTICO",guide:"GUIDA GIOCATORE",dailydoubles:"I RADDOPPI DI GIORNATA",odds:"QUOTE SPORTIVE",radar:"RADAR PARTITE",validation:"VERIFICA STORICA",counter:"CONTROANALISI",saved:"LE MIE ANALISI",oddshistory:"STORICO QUOTE",dailyreport:"DAILY REPORT",oddsmovement:"ODDS MOVEMENT",modelaccuracy:"MODEL ACCURACY LAB",performance:"PERFORMANCE TRACKER",teamdna:"TEAM DNA",predictions:"REGISTRO PREVISIONI"})[p]||"WINPULSE";$("#sidebar").classList.remove("open");render();if(p==="home"&&!state.dataStatus&&!state.dataStatusLoading)loadDataStatus();if(p==="odds"&&(!state.marketOdds||Date.now()-state.marketOddsFetchedAt>21000000)&&!state.oddsLoading)loadOdds()}
+function setPage(p){state.page=p;document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===p));document.querySelectorAll("#navigation .nav-group").forEach(g=>{const active=!!g.querySelector('.nav-item[data-page="'+p+'"]');g.open=active});$("#crumb").textContent=({home:"PANORAMICA",leagues:"CAMPIONATI",standings:"CLASSIFICHE",teams:"STATISTICHE SQUADRE",trends:"TREND FINDER",fixturescout:"FIXTURE SCOUT",playerprops:"PLAYER PROPS FINDER",matchcenter:"MATCH CENTER",alerts:"AVVISI INTELLIGENTI",streaks:"SERIE & ANOMALIE",comparator:"CONFRONTO SQUADRE",players:"STATISTICHE GIOCATORI",matcharchive:"ARCHIVIO PARTITE",analysis:"ANALISI PARTITA",builder:"SCHEDINA",archive:"ARCHIVIO",publicarchive:"RISULTATI VERIFICATI",events:"TUTTI GLI EVENTI",auto:"GENERATORE STATISTICO",guide:"GUIDA GIOCATORE",dailydoubles:"I RADDOPPI DI GIORNATA",odds:"QUOTE SPORTIVE",valuescanner:"VALUE BET SCANNER",radar:"RADAR PARTITE",validation:"VERIFICA STORICA",counter:"CONTROANALISI",saved:"LE MIE ANALISI",oddshistory:"STORICO QUOTE",dailyreport:"DAILY REPORT",oddsmovement:"ODDS MOVEMENT",modelaccuracy:"MODEL ACCURACY LAB",performance:"PERFORMANCE TRACKER",teamdna:"TEAM DNA",predictions:"REGISTRO PREVISIONI"})[p]||"WINPULSE";$("#sidebar").classList.remove("open");render();if(p==="home"&&!state.dataStatus&&!state.dataStatusLoading)loadDataStatus();if(p==="odds"&&(!state.marketOdds||Date.now()-state.marketOddsFetchedAt>21000000)&&!state.oddsLoading)loadOdds();if(p==="valuescanner"&&(!state.marketOdds||Date.now()-state.marketOddsFetchedAt>21000000)&&!state.oddsLoading)loadOdds()}
 function table(headers,rows){return `<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c??"N/D"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
 function fixtureCard(r,i){return `<div class="fixture fixture-branded" data-fixture="${i}"><div class="fixture-teams"><div class="fixture-side">${teamBadge(r.home)}<strong>${esc(r.home)}</strong></div><span class="fixture-vs">VS</span><div class="fixture-side">${teamBadge(r.away)}<strong>${esc(r.away)}</strong></div><small>${fmtDate(r.date)} · ${r.time||"Orario N/D"}</small></div><div class="score">${r._played?num(r.ft_home)+" – "+num(r.ft_away):"›"}</div></div>`}
 function esc(v){return String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
@@ -920,6 +920,32 @@ function renderAuto(c){
  '<button class="primary auto-run-button" id="runAuto" type="button">Avvia nuova analisi <span>→</span></button></div>'+
  '<div id="autoResults" class="auto-results"><div class="auto-empty"><span>✦</span><b>Motore pronto</b><p>Il caricamento dei calendari avverrà in un processo separato, senza bloccare la navigazione del sito.</p></div></div></div>';
  const shared=readSharedSlip();if(shared)c.querySelector("#autoResults")?.insertAdjacentHTML("beforebegin",renderSharedSlip(shared));
+}
+function renderValueScanner(c){
+ const fixtures=matchOptions().filter(isFutureFixture),markets=["1","X","2","Over 1.5","Over 2.5","Over 3.5","Goal","No Goal"],candidates=[],unmatched=[];
+ if(!state.marketOdds){
+  c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / MARKET INTELLIGENCE</div><h2>Value Bet Scanner</h2><p>Confronto tra probabilità Poisson e quote reali del feed ODSS.</p></div></div><div class="empty">'+(state.oddsLoading?'Caricamento delle quote reali…':'Carica il feed bookmaker per avviare la scansione.')+'</div>';
+  if(!state.oddsLoading)loadOdds();
+  return;
+ }
+ for(const fixture of fixtures){
+  const model=estimate(fixture.home,fixture.away,state.results);
+  if(!model.ok)continue;
+  for(const market of markets){
+   const probability=model.markets.find(x=>x[0]===market)?.[1];
+   if(!Number.isFinite(probability))continue;
+   const quote=bestPriceForMarket(fixture,market);
+   if(!quote||!Number.isFinite(quote.marketProbability))continue;
+   const edge=probability-quote.marketProbability,ev=(probability/100)*quote.odd-1;
+   candidates.push({fixture,market,probability,quote,edge,ev,sample:model.marketSamples?.[market]??Math.min(...model.sample)});
+  }
+ }
+ candidates.sort((a,b)=>b.ev-a.ev);
+ const positive=candidates.filter(x=>x.ev>0),limited=positive.filter(x=>x.sample<8).length;
+ c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / MARKET INTELLIGENCE</div><h2>Value Bet Scanner</h2><p>Solo mercati con probabilità del modello e prezzi reali confrontabili nel feed.</p></div><button class="secondary" id="refreshOdds">↻ Aggiorna quote</button></div>'+
+ '<div class="grid"><div class="card"><div class="metric-label">PARTITE FUTURE</div><div class="metric-value">'+fixtures.length+'</div></div><div class="card"><div class="metric-label">CONFRONTI DISPONIBILI</div><div class="metric-value">'+candidates.length+'</div></div><div class="card"><div class="metric-label">EV TEORICO POSITIVO</div><div class="metric-value">'+positive.length+'</div></div><div class="card"><div class="metric-label">CAMPIONI RIDOTTI</div><div class="metric-value">'+limited+'</div></div></div>'+
+ (positive.length?'<div class="fixture-list">'+positive.slice(0,60).map(x=>'<article class="panel"><div class="section-head"><div><h3>'+esc(x.fixture.home)+' – '+esc(x.fixture.away)+'</h3><p>'+esc(x.fixture._competition||state.competition)+' · '+fmtDate(x.fixture.date)+' · '+esc(x.market)+'</p></div><span class="tag '+(x.sample>=8?'tag-good':'tag-warn')+'">'+(x.sample>=8?'CAMPIONE ≥ 8':'CAMPIONE RIDOTTO')+'</span></div><div class="grid"><div class="card"><div class="metric-label">PROBABILITÀ WINPULSE</div><div class="metric-value">'+x.probability.toFixed(1)+'%</div></div><div class="card"><div class="metric-label">PROBABILITÀ MERCATO</div><div class="metric-value">'+x.quote.marketProbability.toFixed(1)+'%</div></div><div class="card"><div class="metric-label">MIGLIOR QUOTA</div><div class="metric-value">'+x.quote.odd.toFixed(2)+'</div><div class="metric-foot">'+esc(x.quote.bookmaker)+'</div></div><div class="card"><div class="metric-label">EV TEORICO</div><div class="metric-value">'+(x.ev*100>=0?'+':'')+(x.ev*100).toFixed(1)+'%</div><div class="metric-foot">Edge '+(x.edge>=0?'+':'')+x.edge.toFixed(1)+' punti</div></div></div><div class="actions"><button class="secondary" data-value-open="'+esc([x.fixture.home,x.fixture.away,x.fixture.date].join('|'))+'">Apri analisi</button></div><p class="small-note">Campione modello: '+x.sample+' · quota aggiornata '+esc(x.quote.updated||'data N/D')+'. EV teorico prima di limiti, variazioni prezzo e costi.</p></article>').join('')+'</div>':'<div class="empty">Nessun confronto con EV teorico positivo e mercato completo nel feed attuale. Non vengono inventate quote o probabilità di mercato.</div>')+
+ '<div class="panel"><h3>Metodo e limiti</h3><p class="small-note">La probabilità WINPULSE proviene dal modello Poisson attuale. La probabilità di mercato è normalizzata sul margine bookmaker quando sono disponibili tutti gli esiti dello stesso mercato. L’EV usa la migliore quota disponibile e non è una garanzia né una previsione di profitto. I risultati con campione inferiore a 8 sono esplorativi. Non vengono considerati correlazioni, limiti del bookmaker o variazioni successive della quota.</p></div>';
 }
 function renderOdds(c){
  const q=state.marketOdds,rows=q?.odds||[];
@@ -1586,6 +1612,7 @@ else if(state.page==="players"){renderPlayers(c)}
 else if(state.page==="matcharchive"){renderMatchArchive(c)}
 else if(state.page==="playerarchive"){renderPitchApiArchive(c)}
 else if(state.page==="events"){renderEvents(c)}
+else if(state.page==="valuescanner"){renderValueScanner(c)}
 else if(state.page==="odds"){renderOdds(c)}
 else if(state.page==="auto"){renderAuto(c)}
  else if(state.page==="dailydoubles"){renderDailyDoubles(c)}
