@@ -1,8 +1,9 @@
 const API = "https://odss-api.com/api/v1";
-const PAGE_SIZE = 5000;
-// The upstream API caps every response at 5,000 records. Keep pagination
-// bounded so one UI action cannot consume an unbounded monthly API quota.
-const MAX_PAGES = 10;
+const PAGE_SIZE = 1000;
+// One bounded page prevents large bookmaker feeds from exceeding the
+// Cloudflare Pages CPU budget. Each returned market row still includes all
+// bookmakers supplied by ODSS.
+const MAX_PAGES = 1;
 
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), {
   status,
@@ -35,7 +36,7 @@ export async function onRequestGet({ request, env }) {
       limit: String(PAGE_SIZE),
       content: "all",
       commence_from: new Date(now - 5 * 60 * 1000).toISOString(),
-      commence_to: new Date(now + 4 * 24 * 60 * 60 * 1000).toISOString()
+      commence_to: new Date(now + 3 * 24 * 60 * 60 * 1000).toISOString()
     });
     // Do not restrict playable_it: WINPULSE can compare every bookmaker
     // returned by the provider, including international books.
