@@ -884,3 +884,5 @@ async function renderPublicPredictions(c){
  const refresh=$("#reloadPublicPredictions");if(refresh)refresh.addEventListener("click",()=>renderPublicPredictions(c));
  }catch(error){c.innerHTML='<div class="section-head"><div><h2>WINPULSE · Risultati verificati</h2></div></div><div class="notice warn">Archivio condiviso non ancora configurato: '+esc(error.message)+'. Occorre collegare il database D1 su Cloudflare.</div><p class="small-note">Le analisi continuano a essere salvate localmente finché il database condiviso non è attivo.</p>'}
 }
+
+// Cloudflare Pages redeploy trigger: bounded odds feed is ready for production.
