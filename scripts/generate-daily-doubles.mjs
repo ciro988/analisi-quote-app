@@ -222,7 +222,6 @@ function consider(picks) {
   if (!best || score > best.score) best = { picks, total, score };
 }
 for (let i = 0; i < pool.length; i++) {
-  consider([pool[i]]);
   for (let j = i + 1; j < pool.length; j++) {
     if (pool[i].home === pool[j].home && pool[i].away === pool[j].away) continue;
     consider([pool[i], pool[j]]);
