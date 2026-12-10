@@ -136,3 +136,21 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
+
+/* Detailed match comparison */
+.match-comparison{margin:18px 0;padding:18px}
+.match-compare-head,.match-compare-row{display:grid;grid-template-columns:minmax(125px,1.5fr) minmax(75px,1fr) minmax(75px,1fr) minmax(95px,.8fr);gap:10px;align-items:center}
+.match-compare-head{padding:10px 12px;background:#f2f6f8;border-radius:8px;font:10px 'DM Mono',monospace;color:var(--muted)}
+.match-compare-head b{font:700 11px Manrope;color:var(--ink);overflow-wrap:anywhere}
+.match-compare-group{margin-top:14px}
+.match-compare-group h4{font:10px 'DM Mono',monospace;letter-spacing:.1em;color:#0c8e85;margin:0 0 7px}
+.match-compare-row{padding:10px 12px;border-bottom:1px solid var(--line);font-size:12px}
+.match-compare-row>b{text-align:center;font-size:13px;font-variant-numeric:tabular-nums}
+.match-compare-row small{color:var(--muted);font-size:10px;text-align:right}
+.match-coverage{display:grid;grid-template-columns:1fr 1.4fr;gap:18px;margin-top:20px;padding:14px;background:#f6f9fb;border-radius:10px}
+.match-coverage p,.match-form p{font-size:11px;color:var(--muted);line-height:1.6}
+.coverage-bars>div{display:grid;grid-template-columns:minmax(75px,1fr) 2fr 38px;gap:8px;align-items:center;margin:7px 0;font-size:10px}
+.coverage-bars i{height:7px;background:#dce7ec;border-radius:10px;overflow:hidden}
+.coverage-bars em{display:block;height:100%;background:linear-gradient(90deg,#13b8a6,#39c4d6);border-radius:10px}
+.match-form{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:12px}
+@media(max-width:620px){.match-comparison{padding:12px}.match-compare-head,.match-compare-row{grid-template-columns:minmax(100px,1.25fr) minmax(65px,.8fr) minmax(65px,.8fr)}.match-compare-head small,.match-compare-row small{grid-column:1/-1;text-align:left}.match-compare-head{font-size:9px}.match-coverage{grid-template-columns:1fr}.match-compare-row{gap:7px;padding:9px 5px}}
