@@ -9,7 +9,7 @@ BASE = "https://api.pitchapi.dev/v1"
 KEY = os.environ.get("PITCHAPI_API_KEY", "").strip()
 OUT = Path("site/data/pitchapi")
 MATCH_DIR = OUT / "matches"
-MAX_PLAYER_REQUESTS = int(os.environ.get("PITCHAPI_MAX_MATCH_REQUESTS", "14000"))
+MAX_PLAYER_REQUESTS = int(os.environ.get("PITCHAPI_MAX_MATCH_REQUESTS", "500"))
 REFRESH_DAYS = int(os.environ.get("PITCHAPI_REFRESH_DAYS", "4"))
 SESSION = requests.Session()
 SESSION.headers.update({"X-API-KEY": KEY, "Accept": "application/json", "User-Agent": "WINPULSE/1.0"})
@@ -93,16 +93,21 @@ def main():
                 if not path.exists() or recent:
                     item = dict(match)
                     item["_league"] = {"id":lid,"name":name,"country":league.get("country")}
-                    candidates[str(mid)] = (date, item, path)
+                    # Backfill delle partite mancanti prima degli aggiornamenti recenti.
+                    candidates[str(mid)] = (date, item, path, not path.exists())
         except requests.HTTPError as exc:
             league_summary.append({"id":lid,"name":name,"status":"http_error","error":str(exc)[:180]})
         except Exception as exc:
             league_summary.append({"id":lid,"name":name,"status":"error","error":str(exc)[:180]})
 
-    # Process newest fixtures first; older unarchived matches remain eligible next day.
-    ordered = sorted(candidates.items(), key=lambda pair: (pair[1][0], pair[0]), reverse=True)
+    # Prima le partite mai archiviate, dalla più vecchia; poi refresh recenti.
+    ordered = sorted(candidates.items(), key=lambda pair: (
+        0 if pair[1][3] else 1,
+        pair[1][0] or ("9999-99-99" if pair[1][3] else ""),
+        pair[0]
+    ))
     processed, skipped = 0, 0
-    for mid, (date, match, path) in ordered:
+    for mid, (date, match, path, is_new) in ordered:
         if processed >= MAX_PLAYER_REQUESTS or (quota_remaining is not None and quota_remaining < 50):
             skipped += 1
             continue
@@ -169,6 +174,7 @@ def main():
         "quotaRemainingHeader":quota_remaining,
         "refreshWindowDays":REFRESH_DAYS,
         "maxPlayerMatchRequests":MAX_PLAYER_REQUESTS,
+        "pendingNewMatches":sum(1 for _, (_, _, path, is_new) in ordered if is_new and not path.exists()),
         "competitions":league_summary,
         "note":"Ogni file contiene i dati per singola partita. I valori assenti non vengono trasformati in zero.",
     }
