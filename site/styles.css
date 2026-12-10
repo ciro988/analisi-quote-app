@@ -100,3 +100,12 @@
 .team-name-cell{display:inline-block;vertical-align:middle;margin-left:7px;font-weight:700}
 td .team-badge{width:25px;height:25px;flex-basis:25px;vertical-align:middle;border-radius:7px}
 @media(max-width:720px){td .team-badge{width:21px;height:21px;flex-basis:21px}.team-name-cell{margin-left:4px}}
+
+/* Country-first competition browser */
+.country-grid,.country-leagues{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))}
+.country-card,.league-card{display:flex;flex-direction:column;align-items:flex-start;text-align:left;cursor:pointer;min-height:132px;transition:transform .16s ease,border-color .16s ease,box-shadow .16s ease}
+.country-card:hover,.league-card:hover{transform:translateY(-2px);border-color:var(--teal);box-shadow:0 10px 24px rgba(7,24,39,.08)}
+.country-flag{font-size:28px;line-height:1.2;margin-bottom:8px}
+.country-card .metric-value,.league-card .metric-value{margin:5px 0}
+.country-leagues{margin-bottom:18px}
+@media(max-width:640px){.country-grid,.country-leagues{grid-template-columns:repeat(2,minmax(0,1fr))}.country-card,.league-card{min-height:118px;padding:13px}}
