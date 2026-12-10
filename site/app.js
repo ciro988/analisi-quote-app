@@ -644,7 +644,7 @@ async function refreshOddsForGenerator(selectedCompetitions,force=false){
  let response;try{response=await fetch("./api/odds",{credentials:"same-origin",cache:"no-store",signal:controller.signal})}catch(error){if(error.name==="AbortError")throw Error("Il feed quote non risponde entro 20 secondi. Riprova tra poco.");throw error}finally{clearTimeout(timeout)}
  const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.error||"Feed quote non disponibile (HTTP "+response.status+").");
  if(data.mock)throw Error("Il fornitore ha restituito dati dimostrativi, non quote reali.");
- if(data.truncated)throw Error("Il feed supera il limite di 5.000 righe per richiesta: restringere il periodo o il campionato prima di generare.");
+ // A bounded feed may be partial; keep the available real quotes and expose the partial-feed warning in the odds view.
  if(!Array.isArray(data.odds)||!data.odds.length)throw Error("Il feed non contiene quote reali disponibili per il periodo richiesto.");
  state.marketOdds=data;state.marketOddsFetchedAt=Date.now();return data;
 }
