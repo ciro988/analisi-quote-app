@@ -192,6 +192,7 @@ def main():
                 away = match.get("away_team") or match.get("away") or match.get("awayTeam") or match.get("away_name")
                 meta = {
                     "id": mid, "date": date or None, "home": home, "away": away,
+                    "status": match.get("status"),
                     "competition": name, "countryCode": country_code,
                     "competitionId": lid, "file": path.name,
                 }
@@ -228,12 +229,15 @@ def main():
                 "status": "error", "error": str(exc)[:180],
             })
 
-    # Missing archives first, oldest completed fixtures first; then recent refreshes.
+    # Prioritize the newest missing fixtures so current-form data becomes useful first.
     ordered = sorted(candidates.items(), key=lambda pair: (
         0 if pair[1][3] else 1,
-        pair[1][0] or "9999-99-99",
+        pair[1][0] or "",
         pair[0],
-    ))
+    ), reverse=False)
+    ordered = sorted(ordered, key=lambda pair: (0 if pair[1][3] else 1, pair[1][0] or ""), reverse=False)
+    # Within each new/refresh group, process the most recent match dates first.
+    ordered = sorted(ordered, key=lambda pair: (pair[1][3], pair[1][0] or ""), reverse=True)
     processed = 0
     skipped = 0
 
