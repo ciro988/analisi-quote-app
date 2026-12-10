@@ -401,7 +401,7 @@ function renderDailyReport(c){
   return;
  }
  if(state.matchCenterError){c.innerHTML='<div class="notice warn">Calendario non disponibile: '+esc(state.matchCenterError)+'</div><button class="secondary" id="matchCenterReload">Riprova</button>';return}
- const rows=reportFixtures(),ready=rows.map(f=>({f,m:estimate(f.home,f.away,state.results.filter(x=>x._competition===f._competition||!x._competition))}));
+ const rows=reportFixtures(),ready=rows.map(f=>({f,m:f._competition===state.competition?estimate(f.home,f.away,state.results):{ok:false,reason:"Storico della competizione non caricato per questa partita."}}));
  const solid=ready.filter(x=>x.m.ok&&Math.min(...x.m.sample)>=8),limited=ready.filter(x=>x.m.ok&&Math.min(...x.m.sample)<8),missing=ready.filter(x=>!x.m.ok);
  const byDay=new Map();for(const x of rows){const k=dateKey(x.date);if(!byDay.has(k))byDay.set(k,[]);byDay.get(k).push(x)}
  c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / DAILY INTELLIGENCE</div><h2>Daily Report</h2><p>Calendario multi-campionato · da oggi ai prossimi 6 giorni · solo incontri futuri pubblicati.</p></div><button class="secondary" id="matchCenterReload">↻ Aggiorna</button></div>'+
@@ -415,8 +415,8 @@ function renderOddsMovement(c){
  const latest=snapshots[0],previous=snapshots[1],changes=[];
  const key=(r,b,o)=>[r.event,r.competition,r.market,r.commence_time,b.name,o].join('|');
  if(latest&&previous){
-  const old=new Map();for(const r of previous.rows||[])for(const b of r.bookmakers||[])for(const [o,v] of Object.entries(b.outcomes||{})){const n=Number(typeof v==='object'?v.price??v.odds:v);if(n>1)old.set(key(r,b,o),n)}
-  for(const r of latest.rows||[])for(const b of r.bookmakers||[])for(const [o,v] of Object.entries(b.outcomes||{})){const now=Number(typeof v==='object'?v.price??v.odds:v),before=old.get(key(r,b,o));if(now>1&&before>1&&before!==now)changes.push({event:r.event,market:r.market,book:b.name,outcome:o,before,now,pct:(now/before-1)*100})}
+  const old=new Map();for(const r of previous.rows||[])for(const b of r.bookmakers||[])for(const [o,v] of Object.entries(b.outcomes||{})){const label=typeof v==='object'?(v.name||v.label||o):o,n=Number(typeof v==='object'?v.price??v.odds:v);if(n>1)old.set(key(r,b,label),n)}
+  for(const r of latest.rows||[])for(const b of r.bookmakers||[])for(const [o,v] of Object.entries(b.outcomes||{})){const label=typeof v==='object'?(v.name||v.label||o):o,now=Number(typeof v==='object'?v.price??v.odds:v),before=old.get(key(r,b,label));if(now>1&&before>1&&before!==now)changes.push({event:r.event,market:r.market,book:b.name,outcome:label,before,now,pct:(now/before-1)*100})}
  }
  changes.sort((a,b)=>Math.abs(b.pct)-Math.abs(a.pct));
  c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / ODDS INTELLIGENCE</div><h2>Odds Movement Tracker</h2><p>Confronto esclusivo tra quote realmente registrate in due rilevazioni diverse.</p></div><button class="secondary" id="captureOddsSnapshot" '+(!state.marketOdds?.odds?.length?'disabled':'')+'>Registra snapshot</button></div>'+
