@@ -1,4 +1,5 @@
 name: WINPULSE daily doubles
+# Re-run after generator updates on winpulse-web to validate today's publication.
 on:
   push:
     branches: [main]
