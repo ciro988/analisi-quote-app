@@ -224,10 +224,38 @@ def main():
                 "Europa League":"europa-league", "Conference League":"conference-league"
             }[name]
             filename = slug + ".json"
-            (output_dir / filename).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+            files = []
+            players = data.get("players", [])
+            # Cloudflare Pages rejects any single static asset larger than 25 MiB.
+            # Split large competition feeds into independently downloadable shards.
+            max_shard_bytes = 18 * 1024 * 1024
+            if players:
+                chunks, current, current_bytes = [], [], 0
+                for player in players:
+                    player_bytes = len(json.dumps(player, ensure_ascii=False, separators=(",", ":")).encode("utf-8")) + 1
+                    if current and current_bytes + player_bytes > max_shard_bytes:
+                        chunks.append(current)
+                        current, current_bytes = [], 0
+                    current.append(player)
+                    current_bytes += player_bytes
+                if current:
+                    chunks.append(current)
+                for part, chunk in enumerate(chunks, 1):
+                    shard_name = f"{slug}-{part:02d}.json" if len(chunks) > 1 else filename
+                    shard = {key: value for key, value in data.items() if key != "players"}
+                    shard["players"] = chunk
+                    (output_dir / shard_name).write_text(
+                        json.dumps(shard, ensure_ascii=False, separators=(",", ":")), encoding="utf-8"
+                    )
+                    files.append(shard_name)
+                if len(chunks) > 1 and (output_dir / filename).exists():
+                    (output_dir / filename).unlink()
+            else:
+                (output_dir / filename).write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+                files.append(filename)
             index["competitions"][name] = {
-                "file": filename, "available": data.get("available", False),
-                "season": data.get("season"), "playerCount": len(data.get("players", [])),
+                "file": filename, "files": files, "available": data.get("available", False),
+                "season": data.get("season"), "playerCount": len(players),
                 "matchesWithStats": data.get("matchesWithStats", 0), "reason": data.get("reason"), "stale": bool(data.get("stale", False)),
             }
     Path("site/data/players/index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
