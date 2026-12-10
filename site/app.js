@@ -376,7 +376,27 @@ function normTeamName(value){return String(value||"").normalize("NFD").replace(/
 function normLeagueName(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/&/g,"and").replace(/[^a-z0-9]/g,"")}
 function quoteRomeDate(row){const raw=row.commence_time||row.start_time||row.startTime||row.date;if(!raw)return "";const d=new Date(raw);if(Number.isNaN(d.getTime()))return dateKey(raw);const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(d);const p=Object.fromEntries(parts.filter(x=>x.type!=="literal").map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day}
 function quoteLeagueMatches(row,match){const expected=normLeagueName(match._competition||match.competition||match.league),actual=normLeagueName(row.league||row.competition||row.tournament);if(!expected||!actual)return false;if(expected===actual)return true;const aliases={seriea:["italianseriea","serieaitaly"],saudiproleague:["saudiprofessionalleague","saudiarabianproleague"],laliga:["spanishlaliga","primeraespana"],premierleague:["englishpremierleague"]};return (aliases[expected]||[]).includes(actual)||(aliases[actual]||[]).includes(expected)||(expected.length>8&&actual.length>8&&(expected.endsWith(actual)||actual.endsWith(expected)))}
-function quoteRowsForMatch(match){const rows=state.marketOdds?.odds||[],home=normTeamName(match.home),away=normTeamName(match.away),matchDay=dateKey(match.date);return rows.filter(row=>{if(!quoteLeagueMatches(row,match))return false;const quoteDay=quoteRomeDate(row);if(!matchDay||!quoteDay||quoteDay!==matchDay)return false;let h=normTeamName(row.home_team||row.home),a=normTeamName(row.away_team||row.away);if((!h||!a)&&row.event){const parts=String(row.event).split(/\s+(?:[-–—]|vs\.?)\s+/i);if(parts.length>=2){h=normTeamName(parts[0]);a=normTeamName(parts.slice(1).join(" - "))}}const same=(x,y)=>x===y||(x.length>5&&y.length>5&&(x.includes(y)||y.includes(x)));return same(h,home)&&same(a,away)}).filter(row=>(row.bookmakers||[]).length)}
+function quoteRowsForMatch(match){
+ const rows=state.marketOdds?.odds||[],home=normTeamName(match.home),away=normTeamName(match.away),matchDay=dateKey(match.date);
+ const dayNumber=value=>{const key=dateKey(value);if(!/^\d{4}-\d{2}-\d{2}$/.test(key))return NaN;return Date.parse(key+"T00:00:00Z")/86400000};
+ const targetDay=dayNumber(matchDay);
+ const same=(x,y)=>!!x&&!!y&&(x===y||(x.length>4&&y.length>4&&(x.includes(y)||y.includes(x))));
+ return rows.filter(row=>{
+  // Il nome del campionato nel feed quote può differire dal calendario:
+  // l'abbinamento si basa su entrambe le squadre e sulla data, non sul testo della lega.
+  let h=normTeamName(row.home_team||row.home),a=normTeamName(row.away_team||row.away);
+  if((!h||!a)&&row.event){
+   const parts=String(row.event).split(/\s+(?:[-–—]|vs\.?)\s+/i);
+   if(parts.length>=2){h=normTeamName(parts[0]);a=normTeamName(parts.slice(1).join(" - "))}
+  }
+  if(!same(h,home)||!same(a,away))return false;
+  const quoteDay=dayNumber(quoteRomeDate(row));
+  // Tolleranza di un giorno per differenze di fuso/orario tra feed,
+  // mantenendo obbligatoria la corrispondenza delle due squadre.
+  if(!Number.isFinite(targetDay)||!Number.isFinite(quoteDay)||Math.abs(quoteDay-targetDay)>1)return false;
+  return (row.bookmakers||[]).length>0;
+ });
+}
 function bestPriceForMarket(match,label){
  const rows=quoteRowsForMatch(match),firstHalf=String(label).startsWith("1T ");
  const name=String(label).replace(/^1T /,"");
