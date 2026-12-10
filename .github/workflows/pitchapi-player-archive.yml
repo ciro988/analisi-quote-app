@@ -5,6 +5,7 @@ on:
     branches: [winpulse-web]
     paths:
       - "scripts/build_pitchapi_player_archive.py"
+      - "scripts/build_pitchapi_season_players.py"
       - ".github/workflows/pitchapi-player-archive.yml"
   schedule:
     - cron: "17 2 * * *"
@@ -27,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     env:
       PITCHAPI_API_KEY: ${{ secrets.PITCHAPI_API_KEY }}
-      PITCHAPI_MAX_MATCH_REQUESTS: ${{ github.event_name == 'schedule' && '120' || (inputs.max_player_requests || '25') }}
+      PITCHAPI_MAX_MATCH_REQUESTS: ${{ github.event_name == 'schedule' && '120' || (inputs.max_player_requests || '120') }}
       PITCHAPI_QUOTA_RESERVE: "10"
       PITCHAPI_REFRESH_DAYS: "4"
       PITCHAPI_RETRY_UNAVAILABLE_DAYS: "7"
@@ -46,11 +47,13 @@ jobs:
         run: python -m py_compile scripts/build_pitchapi_player_archive.py
       - name: Refresh PitchAPI player archive
         run: python scripts/build_pitchapi_player_archive.py
+      - name: Build PitchAPI season player feed
+        run: python scripts/build_pitchapi_season_players.py
       - name: Commit only PitchAPI player archive
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add site/data/pitchapi/index.json site/data/pitchapi/leagues.json site/data/pitchapi/matches/
+          git add site/data/pitchapi/index.json site/data/pitchapi/leagues.json site/data/pitchapi/matches/ site/data/players/pitchapi-*.json
           if git diff --cached --quiet; then
             echo "Archivio PitchAPI invariato."
           else
