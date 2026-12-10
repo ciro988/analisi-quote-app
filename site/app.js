@@ -57,18 +57,21 @@ async function sourceLastUpdated(){
   if(!response.ok)throw Error("indice archivio non disponibile");
   const index=await response.json(),meta=index?.competitions?.[state.competition];
   const date=index?.sourceUpdatedAt?new Date(index.sourceUpdatedAt):null;
-  return {date:date&&!Number.isNaN(date.getTime())?date:null,fresh:!!index.fresh,ageDays:index.ageDays,available:!!meta?.available,stale:!!meta?.stale,latestMatchDate:meta?.latestMatchDate||null}
+  const archiveDate=index?.generatedAt?new Date(index.generatedAt):null;
+  return {date:date&&!Number.isNaN(date.getTime())?date:null,archiveDate:archiveDate&&!Number.isNaN(archiveDate.getTime())?archiveDate:null,fresh:!!index.fresh,ageDays:index.ageDays,available:!!meta?.available,stale:!!meta?.stale,latestMatchDate:meta?.latestMatchDate||null}
  }catch{return {date:null,fresh:false,ageDays:null,available:false,stale:true}}
 }
 async function loadCompetition(){
  setNotice("Lettura archivio locale e aggiornamenti della fonte…");
  try{
   const [r,f,source]=await Promise.all([load("results"),load("fixtures"),sourceLastUpdated()]);
-  state.results=r.filter(played);state.fixtures=f;state.table=makeTable(state.results);state.updated=source.date;state.sourceStatus=source;
-  $("#updated").textContent=source.date?"Archivio fonte "+source.date.toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit",year:"numeric"})+" · "+(source.stale||!source.fresh?"da verificare":"aggiornato"):"Aggiornamento fonte non verificato";
+  state.results=r.filter(played);state.fixtures=f;state.table=makeTable(state.results);state.updated=source.archiveDate||source.date;state.sourceStatus=source;
+  const archiveLabel=source.archiveDate?source.archiveDate.toLocaleString("it-IT"):"non verificato";
+  const sourceLabel=source.date?source.date.toLocaleString("it-IT"):"non verificato";
+  $("#updated").textContent="Archivio sincronizzato "+archiveLabel+" · fonte dati "+sourceLabel+" · "+(source.stale||!source.fresh?"da verificare":"dati fonte recenti");
   populateMatches();
-  const freshness=source.stale||!source.fresh?" ATTENZIONE: ultimo aggiornamento della fonte non recente o non verificato.":"";
-  setNotice(`Archivio WINPULSE: ${state.results.length} risultati conclusi e ${f.length} righe di calendario. Fonte Open Matchday; aggiornamento sorgente: ${source.date?source.date.toLocaleString("it-IT"):"non verificato"}.`+freshness,source.stale||!source.fresh);
+  const freshness=source.stale||!source.fresh?" ATTENZIONE: dati della fonte non recenti o non verificati.":"";
+  setNotice(`Archivio WINPULSE: ${state.results.length} risultati conclusi e ${f.length} righe di calendario. Ultima sincronizzazione archivio: ${archiveLabel}. Ultima pubblicazione Open Matchday: ${sourceLabel}.`+freshness,source.stale||!source.fresh);
   render()
  }catch(e){state.results=[];state.fixtures=[];state.table=[];state.updated=null;$("#updated").textContent="Dati non aggiornati";setNotice("Non riesco a leggere l'archivio: "+e.message+" · Le altre sezioni restano navigabili.",true);render()}
 }
