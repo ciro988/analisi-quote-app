@@ -311,6 +311,36 @@ function dataFreshnessPanel(){
  const sourceDate=s.date?s.date.toLocaleDateString("it-IT"):"N/D",archiveDate=s.archiveDate?s.archiveDate.toLocaleDateString("it-IT"):"N/D";
  return '<section class="panel data-quality-panel"><div class="section-head"><div><div class="auto-kicker">WINPULSE / DATA QUALITY</div><h2>Qualità e aggiornamento dei dati</h2><p>Fonte, sincronizzazione e copertura del campionato attivo.</p></div><span class="tag '+(fresh?"tag-good":"tag-warn")+'">'+(fresh?"DATI RECENTI":"DA VERIFICARE")+'</span></div><div class="grid"><div class="card"><div class="metric-label">FONTE RISULTATI</div><div class="metric-value" style="font-size:16px">Open Matchday</div><div class="metric-foot">Pubblicazione: '+sourceDate+'</div></div><div class="card"><div class="metric-label">ARCHIVIO LOCALE</div><div class="metric-value" style="font-size:16px">'+archiveDate+'</div><div class="metric-foot">Ultima sincronizzazione</div></div><div class="card"><div class="metric-label">ETÀ FONTE</div><div class="metric-value">'+(Number.isFinite(age)?age+" giorni":"N/D")+'</div><div class="metric-foot">'+(fresh?"Aggiornamento verificato":"Aggiornamento non verificato")+'</div></div><div class="card"><div class="metric-label">ULTIMA PARTITA ARCHIVIATA</div><div class="metric-value" style="font-size:16px">'+(s.latestMatchDate?fmtDate(s.latestMatchDate):"N/D")+'</div><div class="metric-foot">'+(s.available?"Archivio disponibile":"Copertura non verificata")+'</div></div></div><p class="small-note">La sincronizzazione locale non garantisce che il fornitore abbia pubblicato dati nuovi. Le statistiche giocatori restano su 11footy finché non sarà verificata una fonte alternativa completa.</p></section>';
 }
+
+function renderAdvancedStandings(c){
+ const rows=(state.results||[]).filter(played),stats=new Map();
+ const ensure=name=>{if(!stats.has(name))stats.set(name,{team:name,pg:0,gf:0,ga:0,homePg:0,homePts:0,homeGf:0,homeGa:0,awayPg:0,awayPts:0,awayGf:0,awayGa:0,htFor:0,htAgainst:0,htN:0,shFor:0,shAgainst:0,shN:0});return stats.get(name)};
+ for(const r of rows){
+  const h=String(r.home||"").trim(),a=String(r.away||"").trim(),hg=num(r.ft_home),ag=num(r.ft_away);
+  if(!h||!a||hg===null||ag===null)continue;
+  const hs=ensure(h),as=ensure(a);hs.pg++;as.pg++;hs.homePg++;as.awayPg++;
+  hs.gf+=hg;hs.ga+=ag;as.gf+=ag;as.ga+=hg;hs.homeGf+=hg;hs.homeGa+=ag;as.awayGf+=ag;as.awayGa+=hg;
+  const hp=hg>ag?3:hg===ag?1:0,ap=ag>hg?3:hg===ag?1:0;hs.homePts+=hp;as.awayPts+=ap;
+  const hth=num(r.ht_home),hta=num(r.ht_away);
+  if(hth!==null&&hta!==null){hs.htN++;as.htN++;hs.htFor+=hth;hs.htAgainst+=hta;as.htFor+=hta;as.htAgainst+=hth;
+   const h2=hg-hth,a2=ag-hta;if(h2>=0&&a2>=0){hs.shN++;as.shN++;hs.shFor+=h2;hs.shAgainst+=a2;as.shFor+=a2;as.shAgainst+=h2}}
+ }
+ const all=[...stats.values()].map(x=>({...x,gd:x.gf-x.ga,homeGD:x.homeGf-x.homeGa,awayGD:x.awayGf-x.awayGa}));
+ const sort=(key,desc=true)=>[...all].sort((a,b)=>(desc?b[key]-a[key]:a[key]-b[key])||a.team.localeCompare(b.team,"it"));
+ const avg=(n,d)=>d?(n/d).toFixed(2):"N/D";
+ const board=(title,note,key,format)=>{const list=sort(key).slice(0,10);return '<section class="panel advanced-table"><div class="section-head"><div><h3>'+title+'</h3><p>'+note+'</p></div></div>'+table(["#","SQUADRA","VALORE"],list.map((x,i)=>[i+1,teamBadge(x.team)+'<span class="team-name-cell">'+esc(x.team)+'</span>',format(x)]))+'</section>'};
+ if(!all.length){c.innerHTML='<div class="section-head"><div><h2>Classifiche statistiche avanzate · '+esc(state.competition)+'</h2><p>Elaborate dai risultati disponibili.</p></div></div><div class="empty">Non ci sono ancora risultati sufficienti per elaborare le classifiche.</div>';return}
+ c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / ADVANCED STATS</div><h2>Classifiche statistiche avanzate</h2><p>'+esc(state.competition)+' · '+rows.length+' risultati caricati · dati calcolati dai risultati effettivi.</p></div></div>'+
+ '<div class="grid"><div class="card"><div class="metric-label">SQUADRE ANALIZZATE</div><div class="metric-value">'+all.length+'</div><div class="metric-foot">Con almeno una partita conclusa</div></div><div class="card"><div class="metric-label">RISULTATI DISPONIBILI</div><div class="metric-value">'+rows.length+'</div><div class="metric-foot">Nel campionato selezionato</div></div></div>'+
+ '<div class="advanced-standings-grid">'+
+ board("Miglior attacco","Gol segnati totali","gf",x=>x.gf)+
+ board("Miglior difesa","Gol subiti totali · meno è meglio","ga",x=>x.ga)+
+ board("Rendimento in casa","Punti conquistati nelle gare casalinghe","homePts",x=>x.homePts+" pt · "+x.homePg+" gare")+
+ board("Rendimento in trasferta","Punti conquistati nelle gare esterne","awayPts",x=>x.awayPts+" pt · "+x.awayPg+" gare")+
+ board("Gol nel primo tempo","Gol segnati prima dell'intervallo","htFor",x=>x.htN?x.htFor+" · media "+avg(x.htFor,x.htN):"N/D")+
+ board("Gol nel secondo tempo","Gol segnati dopo l'intervallo","shFor",x=>x.shN?x.shFor+" · media "+avg(x.shFor,x.shN):"N/D")+
+ '</div><p class="small-note">Le classifiche per tempo usano soltanto partite con risultato all'intervallo disponibile. Il rendimento casa/trasferta è calcolato sul campione presente nell'archivio del campionato selezionato; non sono aggiunti dati stimati.</p>';
+}
 function setPage(p){state.page=p;document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===p));$("#crumb").textContent=({home:"PANORAMICA",leagues:"CAMPIONATI",standings:"CLASSIFICHE",teams:"STATISTICHE SQUADRE",trends:"TREND FINDER",fixturescout:"FIXTURE SCOUT",playerprops:"PLAYER PROPS FINDER",matchcenter:"MATCH CENTER",alerts:"AVVISI INTELLIGENTI",streaks:"SERIE & ANOMALIE",comparator:"CONFRONTO SQUADRE",players:"STATISTICHE GIOCATORI",matcharchive:"ARCHIVIO PARTITE",analysis:"ANALISI PARTITA",builder:"SCHEDINA",archive:"ARCHIVIO",publicarchive:"RISULTATI VERIFICATI",events:"TUTTI GLI EVENTI",auto:"GENERATORE STATISTICO",guide:"GUIDA GIOCATORE",dailydoubles:"I RADDOPPI DI GIORNATA",odds:"QUOTE SPORTIVE"})[p]||"WINPULSE";$("#sidebar").classList.remove("open");render();if(p==="home"&&!state.dataStatus&&!state.dataStatusLoading)loadDataStatus();if(p==="odds"&&(!state.marketOdds||Date.now()-state.marketOddsFetchedAt>21000000)&&!state.oddsLoading)loadOdds()}
 function table(headers,rows){return `<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c??"N/D"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
 function fixtureCard(r,i){return `<div class="fixture fixture-branded" data-fixture="${i}"><div class="fixture-teams"><div class="fixture-side">${teamBadge(r.home)}<strong>${esc(r.home)}</strong></div><span class="fixture-vs">VS</span><div class="fixture-side">${teamBadge(r.away)}<strong>${esc(r.away)}</strong></div><small>${fmtDate(r.date)} · ${r.time||"Orario N/D"}</small></div><div class="score">${r._played?num(r.ft_home)+" – "+num(r.ft_away):"›"}</div></div>`}
