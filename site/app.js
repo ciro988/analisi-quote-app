@@ -518,7 +518,7 @@ function renderSavedAutoHistory(c){
 
 function renderAuto(c){
  const comps=Object.keys(COMPS),history=readAutoHistory(),quoteRows=state.marketOdds?.odds?.length||0;
- const checks=comps.map(name=>'<label class="auto-comp-option"><input type="checkbox" data-auto-comp="'+esc(name)+'" checked> '+esc(name)+'</label>').join("");
+ const checks=comps.map(name=>'<label class="auto-comp-option"><input type="checkbox" data-auto-comp="'+esc(name)+'" '+(name==="Serie A"?"checked":"")+ '> '+esc(name)+'</label>').join("");
  const feedLabel=state.marketOdds?(quoteRows+' prezzi · '+(state.marketOdds.bookmakerCount||0)+' bookmaker'):'Non ancora caricato';
  c.innerHTML='<div class="auto-studio"><div class="auto-studio-head"><div><div class="auto-kicker">WINPULSE / MATCH INTELLIGENCE</div><h2>Generatore intelligente</h2><p>Analisi delle partite future, confronto con quote disponibili e selezione controllata dei mercati.</p></div><div class="auto-studio-mark">WP<span>AI</span></div></div>'+
  '<div class="auto-status-grid"><div class="auto-status-card"><small>COMPETIZIONI</small><b>'+comps.length+'</b><span>Campionati e coppe configurati</span></div><div class="auto-status-card"><small>FEED QUOTE</small><b>'+(state.marketOdds?'Connesso':'Da aggiornare')+'</b><span>'+esc(feedLabel)+'</span></div><div class="auto-status-card"><small>STORICO LOCALE</small><b>'+history.length+'</b><span>Analisi salvate su questo dispositivo</span></div></div>'+
@@ -636,9 +636,35 @@ async function runPlayerMarketAnalysis(selectedCompetitions,box){
  box.innerHTML='<div class="section-head"><div><h2>Proposte IA · mercati giocatori</h2><p>'+state.playerAutoCandidates.length+' proposte con statistiche abbinate a quote medie di mercato · '+totalPlayerQuotes+' righe player props nel feed.</p></div></div>'+warning+(html?'<div class="fixture-list">'+html+'</div>':'<div class="empty">Nessuna proposta abbinabile: servono nome giocatore e squadra corrispondenti, una statistica recente con almeno 3 osservazioni e un prezzo disponibile nel feed quote. Non vengono creati prezzi o giocatori ipotetici.</div>')+'<p class="small-note">La copertura dati considera numero di presenze osservate, fonti quota e aggiornamento dell’archivio (penalizzato se più vecchio di 8 giorni). Non è una probabilità di vincita né una valutazione della qualità del pronostico. Le frequenze recenti non sono probabilità predittive validate; verifica convocazione, titolarità e prezzo.</p>';
 }
 async function getAllUpcomingForAuto(competitions=Object.keys(COMPS),onProgress=()=>{}){
- const today=romeToday(),all=[],targets=competitions.map(name=>[name,COMPS[name]]).filter(([,slug])=>!!slug);
- const read=async(competition,slug,kind)=>{const key=competition+":"+kind;if(state.cache[key])return state.cache[key];const response=await fetch(`${ROOT}/${slug}/${kind}_2627.csv`,{cache:"no-store"});if(response.status===404){state.cache[key]=[];return []}if(!response.ok)throw Error(competition+": fonte "+kind+" non disponibile (HTTP "+response.status+")");const rows=csv(await response.text());state.cache[key]=rows;return rows};
- for(let start=0;start<targets.length;start+=10){const batch=targets.slice(start,start+10);const completed=await Promise.all(batch.map(async([competition,slug])=>{const [results,fixtures]=await Promise.all([read(competition,slug,"results"),read(competition,slug,"fixtures")]);const playedKeys=new Set(results.filter(played).map(r=>[dateKey(r.date),String(r.home||"").trim().toLowerCase(),String(r.away||"").trim().toLowerCase()].join("|")));const found=[];for(const r of fixtures){const key=[dateKey(r.date),String(r.home||"").trim().toLowerCase(),String(r.away||"").trim().toLowerCase()].join("|");if(dateKey(r.date)>=today&&!playedKeys.has(key)&&isFutureFixture(r))found.push({...r,_competition:competition,_played:false})}return found}));all.push(...completed.flat());onProgress(Math.min(start+batch.length,targets.length),targets.length)}
+ const today=romeToday(),all=[],failed=[],targets=competitions.map(name=>[name,COMPS[name]]).filter(([,slug])=>!!slug);
+ const read=async(competition,slug,kind)=>{
+  const key=competition+":"+kind;if(state.cache[key])return state.cache[key];
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
+  let response;try{response=await fetch(`${ROOT}/${slug}/${kind}_2627.csv`,{cache:"no-store",signal:controller.signal})}
+  catch(error){if(error.name==="AbortError")throw Error("timeout lettura "+kind);throw error}
+  finally{clearTimeout(timeout)}
+  if(response.status===404){state.cache[key]=[];return []}
+  if(!response.ok)throw Error("fonte "+kind+" HTTP "+response.status);
+  const rows=csv(await response.text());state.cache[key]=rows;return rows
+ };
+ let done=0;
+ for(let start=0;start<targets.length;start+=5){
+  const batch=targets.slice(start,start+5);
+  const completed=await Promise.all(batch.map(async([competition,slug])=>{
+   try{
+    const [results,fixtures]=await Promise.all([read(competition,slug,"results"),read(competition,slug,"fixtures")]);
+    const playedKeys=new Set(results.filter(played).map(r=>[dateKey(r.date),String(r.home||"").trim().toLowerCase(),String(r.away||"").trim().toLowerCase()].join("|")));
+    const found=[];
+    for(const r of fixtures){
+     const key=[dateKey(r.date),String(r.home||"").trim().toLowerCase(),String(r.away||"").trim().toLowerCase()].join("|");
+     if(dateKey(r.date)>=today&&!playedKeys.has(key)&&isFutureFixture(r))found.push({...r,_competition:competition,_played:false});
+    }
+    return found;
+   }catch(error){failed.push(competition+" ("+error.message+")");return []}
+  }));
+  all.push(...completed.flat());done+=batch.length;onProgress(Math.min(done,targets.length),targets.length);
+ }
+ state.autoCalendarFailures=failed;
  return all.sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));
 }
 async function refreshOddsForGenerator(selectedCompetitions,force=false){
