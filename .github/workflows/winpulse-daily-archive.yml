@@ -21,6 +21,7 @@ jobs:
         with:
           ref: winpulse-web
           token: ${{ secrets.GITHUB_TOKEN }}
+          fetch-depth: 0
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -38,7 +39,7 @@ jobs:
       - name: Build historical match archive
         run: python scripts/build_match_archive.py
       - name: Collect player match statistics from PitchAPI
-        if: ${{ env.PITCHAPI_API_KEY != '' }}
+        if: ${{ secrets.PITCHAPI_API_KEY != '' }}
         env:
           PITCHAPI_API_KEY: ${{ secrets.PITCHAPI_API_KEY }}
           PITCHAPI_MAX_MATCH_REQUESTS: "14000"
@@ -46,14 +47,33 @@ jobs:
         run: python scripts/build_pitchapi_player_archive.py
       - name: Validate player feed
         run: python scripts/validate_player_data.py
-      - name: Commit refreshed archive
+      - name: Preserve generated archive
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: winpulse-data-archive-${{ github.run_id }}
+          path: site/data/
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Commit and safely publish refreshed archive
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A site/data
           if git diff --cached --quiet; then
             echo "Archivio WINPULSE invariato."
-          else
-            git commit -m "data: refresh daily WINPULSE archives"
-            git push origin HEAD:winpulse-web
+            exit 0
           fi
+          git commit -m "data: refresh daily WINPULSE archives"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin winpulse-web
+            git rebase origin/winpulse-web
+            if git push origin HEAD:winpulse-web; then
+              echo "Archivio pubblicato correttamente."
+              exit 0
+            fi
+            echo "Push concorrente, nuovo tentativo $attempt/5..."
+            sleep $((attempt * 2))
+          done
+          echo "Impossibile pubblicare dopo 5 tentativi."
+          exit 1
