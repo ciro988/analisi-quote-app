@@ -682,67 +682,85 @@ async function runPlayerMarketAnalysis(selectedCompetitions,box){
 }
 async function getAllUpcomingForAuto(competitions=Object.keys(COMPS),onProgress=()=>{}){
  const today=romeToday(),all=[],targets=competitions.map(name=>[name,COMPS[name]]).filter(([,slug])=>!!slug),report={};
- const read=async(competition,slug,kind,timeoutMs=12000)=>{
-  const key=competition+":"+kind;if(state.cache[key])return state.cache[key];
+ let done=0;
+ const progress=(meta={})=>{try{onProgress(done,targets.length,{...report,...meta})}catch(error){console.warn("Calendar progress callback:",error)}};
+ const read=async(competition,slug,kind,timeoutMs=10000)=>{
+  const key=competition+":"+kind;
+  if(Object.prototype.hasOwnProperty.call(state.cache,key))return state.cache[key];
   const controller=new AbortController();let timer;
   try{
-   const result=await Promise.race([
+   const payload=await Promise.race([
     (async()=>{
      const response=await fetch(ROOT+"/"+slug+"/"+kind+"_2627.csv",{cache:"no-store",signal:controller.signal});
      if(response.status===404)return {missing:true};
      if(!response.ok)throw Error(kind+" HTTP "+response.status);
-     return {text:await response.text()};
+     const text=await response.text();
+     return {text};
     })(),
     new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error("timeout "+kind+" ("+Math.round(timeoutMs/1000)+"s)"))},timeoutMs)})
    ]);
-   if(result.missing){state.cache[key]=[];return []}
-   const rows=csv(result.text);state.cache[key]=rows;return rows;
+   if(payload.missing){state.cache[key]=[];return []}
+   const rows=csv(payload.text);state.cache[key]=rows;return rows;
   }catch(error){
    if(error.name==="AbortError")throw Error("timeout "+kind);
    throw error;
   }finally{clearTimeout(timer)}
  };
- const loadCompetition=async(competition,slug,timeoutMs=12000)=>{
-  // Limite esterno per competizione: anche se il browser o l'host non chiudono
-  // correttamente una risposta, il generatore non resta bloccato su 85/87.
+ const loadCompetition=async(competition,slug,timeoutMs=11000)=>{
   let timer;
   try{
    return await Promise.race([
     (async()=>{
-     const [results,fixtures]=await Promise.all([read(competition,slug,"results",timeoutMs),read(competition,slug,"fixtures",timeoutMs)]);
+     const [results,fixtures]=await Promise.all([
+      read(competition,slug,"results",timeoutMs),
+      read(competition,slug,"fixtures",timeoutMs)
+     ]);
      const playedKeys=new Set(results.filter(played).map(r=>[dateKey(r.date),String(r.home||"").trim().toLowerCase(),String(r.away||"").trim().toLowerCase()].join("|")));
-     const upcoming=fixtures.filter(r=>{const key=[dateKey(r.date),String(r.home||"").trim().toLowerCase(),String(r.away||"").trim().toLowerCase()].join("|");return dateKey(r.date)>=today&&!playedKeys.has(key)&&isFutureFixture(r)}).map(r=>({...r,_competition:competition,_played:false}));
+     const upcoming=fixtures.filter(r=>{
+      const key=[dateKey(r.date),String(r.home||"").trim().toLowerCase(),String(r.away||"").trim().toLowerCase()].join("|");
+      return dateKey(r.date)>=today&&!playedKeys.has(key)&&isFutureFixture(r);
+     }).map(r=>({...r,_competition:competition,_played:false}));
      return {fixtures:upcoming,fixtureRows:fixtures.length,resultRows:results.length};
     })(),
-    new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("timeout competizione (15s)")),15000)})
+    new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error("timeout competizione ("+Math.round((timeoutMs+1500)/1000)+"s)")),timeoutMs+1500)})
    ]);
   }finally{clearTimeout(timer)}
  };
- const runPool=async(items,limit,worker)=>{let cursor=0;await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(true){const i=cursor++;if(i>=items.length)return;await worker(items[i])}}))};
- const failed=[];
- let done=0;
+ const runPool=async(items,limit,worker)=>{
+  let cursor=0;
+  const workers=Array.from({length:Math.min(limit,items.length)},async()=>{
+   while(true){
+    const i=cursor++;if(i>=items.length)return;
+    try{await worker(items[i])}catch(error){console.error("Calendar worker failed:",error)}
+   }
+  });
+  await Promise.allSettled(workers);
+ };
  const process=async([competition,slug],retry=false)=>{
   try{
-   const data=await loadCompetition(competition,slug,retry?7000:12000);
+   const data=await loadCompetition(competition,slug,retry?6500:11000);
    all.push(...data.fixtures);
    report[competition]={status:data.fixtures.length?"ok":"empty",fixtures:data.fixtures.length,fixtureRows:data.fixtureRows,resultRows:data.resultRows,retried:retry};
   }catch(error){
-   report[competition]={status:"skipped",error:error.message,retried:retry};
-   if(!retry)failed.push([competition,slug]);
+   report[competition]={status:"skipped",error:error.message||"errore sconosciuto",retried:retry};
+  }finally{
+   done++;
+   progress({phase:retry?"retry":"initial",retryTotal:0,current:competition});
   }
-  done++;onProgress(done,targets.length,{...report,phase:retry?"retry":"initial",retryTotal:failed.length});
  };
- // Sei-dieci richieste simultanee possono saturare il feed CSV da mobile.
- await runPool(targets,6,item=>process(item,false));
- // Un solo tentativo breve per i calendari che hanno avuto timeout o errori.
- const retryList=failed.splice(0);
- if(retryList.length){
+ progress({phase:"initial",started:true});
+ // Pool più prudente per evitare saturazione di rete e blocchi del browser mobile.
+ await runPool(targets,4,item=>process(item,false));
+ const failed=targets.filter(([name])=>report[name]?.status==="skipped");
+ if(failed.length){
   let retryDone=0;
-  await runPool(retryList,3,async item=>{await process(item,true);retryDone++});
+  await runPool(failed,2,async item=>{await process(item,true);retryDone++});
  }
  const retryFailures=Object.entries(report).filter(([,v])=>v.status==="skipped").map(([name,v])=>name+" ("+v.error+")");
- state.autoCalendarReport=report;state.autoCalendarFailures=retryFailures;state.autoCalendarEmpty=Object.entries(report).filter(([,v])=>v.status==="empty").map(([name])=>name);
- onProgress(targets.length,targets.length,{...report,finished:true,phase:"finished",retryTotal:retryList.length,retryDone:retryList.length,failed:retryFailures});
+ state.autoCalendarReport=report;
+ state.autoCalendarFailures=retryFailures;
+ state.autoCalendarEmpty=Object.entries(report).filter(([,v])=>v.status==="empty").map(([name])=>name);
+ progress({finished:true,phase:"finished",retryTotal:failed.length,failed:retryFailures});
  return all.sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));
 }
 async function fetchOddsPages(content="match",maxPages=40,league="",targetEvents=30){
