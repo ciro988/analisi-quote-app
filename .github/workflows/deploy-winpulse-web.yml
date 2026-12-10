@@ -29,6 +29,7 @@ jobs:
           node --check site/app.js
           node --check site/sw.js
           node --check functions/api/odds.js
+          node --check functions/api/daily-doubles.js
           python - <<'PY'
           from pathlib import Path
           html = Path("site/index.html").read_text()
