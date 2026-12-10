@@ -64,7 +64,7 @@ async function loadCompetition(item,clock,horizon){
     const key=[d,String(r.home||"").trim().toLowerCase(),String(r.away||"").trim().toLowerCase()].join("|");
     return delta>=0&&delta<=horizon&&!playedKeys.has(key)&&isFuture(r,clock);
    }).map(r=>({...r,_competition:item.name,_played:false}));
-   return {name:item.name,fixtures,results,fixtureRows:fixturesData.rows.length,resultRows:resultsData.rows.length,attempt,status:fixtures.length?"ok":(fixturesData.missing?"missing":"empty"),missingFixtures:fixturesData.missing};
+   return {name:item.name,fixtures,fixtureRows:fixturesData.rows.length,resultRows:resultsData.rows.length,attempt,status:fixtures.length?"ok":(fixturesData.missing?"missing":"empty"),missingFixtures:fixturesData.missing};
   }catch(error){lastError=error}
  }
  return {name:item.name,fixtures:[],results:[],attempt:2,status:"failed",error:lastError?.message||"errore sconosciuto"};
@@ -74,7 +74,7 @@ self.onmessage=async event=>{
  if(data.type!=="start")return;
  const competitions=Array.isArray(data.competitions)?data.competitions:[];
  const horizon=Math.max(1,Math.min(14,Number(data.horizon)||7));
- const clock=nowRome(),resultsByCompetition={},fixtures=[],report={};
+ const clock=nowRome(),fixtures=[],report={};
  let cursor=0,done=0;
  const workers=Array.from({length:Math.min(5,competitions.length)},async()=>{
   while(true){
@@ -82,7 +82,7 @@ self.onmessage=async event=>{
    const item=competitions[index];
    const result=await loadCompetition(item,clock,horizon);
    report[item.name]={status:result.status,fixtures:result.fixtures.length,fixtureRows:result.fixtureRows||0,resultRows:result.resultRows||0,attempt:result.attempt,error:result.error||null};
-   if(result.fixtures.length){resultsByCompetition[item.name]=result.results;fixtures.push(...result.fixtures)}
+   if(result.fixtures.length)fixtures.push(...result.fixtures);
    done++;
    self.postMessage({type:"progress",done,total:competitions.length,current:item.name,status:result.status,fixtures:result.fixtures.length,attempt:result.attempt});
   }
@@ -90,5 +90,5 @@ self.onmessage=async event=>{
  await Promise.all(workers);
  const failed=Object.entries(report).filter(([,v])=>v.status==="failed").map(([name,v])=>name+" ("+v.error+")");
  const empty=Object.entries(report).filter(([,v])=>v.status==="empty"||v.status==="missing").map(([name])=>name);
- self.postMessage({type:"done",fixtures,resultsByCompetition,report,failed,empty,total:competitions.length,completed:done});
+ self.postMessage({type:"done",fixtures,report,failed,empty,total:competitions.length,completed:done});
 };
