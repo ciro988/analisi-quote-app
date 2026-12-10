@@ -637,43 +637,38 @@ async function runPlayerMarketAnalysis(selectedCompetitions,box){
  box.innerHTML='<div class="section-head"><div><h2>Proposte IA · mercati giocatori</h2><p>'+state.playerAutoCandidates.length+' proposte con statistiche abbinate a quote medie di mercato · '+totalPlayerQuotes+' righe player props nel feed.</p></div></div>'+warning+(html?'<div class="fixture-list">'+html+'</div>':'<div class="empty">Nessuna proposta abbinabile: servono nome giocatore e squadra corrispondenti, una statistica recente con almeno 3 osservazioni e un prezzo disponibile nel feed quote. Non vengono creati prezzi o giocatori ipotetici.</div>')+'<p class="small-note">La copertura dati considera numero di presenze osservate, fonti quota e aggiornamento dell’archivio (penalizzato se più vecchio di 8 giorni). Non è una probabilità di vincita né una valutazione della qualità del pronostico. Le frequenze recenti non sono probabilità predittive validate; verifica convocazione, titolarità e prezzo.</p>';
 }
 async function getAllUpcomingForAuto(competitions=Object.keys(COMPS),onProgress=()=>{}){
- const today=romeToday(),all=[],failed=[],targets=competitions.map(name=>[name,COMPS[name]]).filter(([,slug])=>!!slug);
+ const today=romeToday(),all=[],targets=competitions.map(name=>[name,COMPS[name]]).filter(([,slug])=>!!slug),report={};
  const read=async(competition,slug,kind)=>{
   const key=competition+":"+kind;if(state.cache[key])return state.cache[key];
-  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),12000);
-  let response;try{response=await fetch(`${ROOT}/${slug}/${kind}_2627.csv`,{cache:"no-store",signal:controller.signal})}
-  catch(error){if(error.name==="AbortError")throw Error("timeout lettura "+kind);throw error}
+  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),9000);
+  let response;try{response=await fetch(ROOT+"/"+slug+"/"+kind+"_2627.csv",{cache:"no-store",signal:controller.signal})}
+  catch(error){if(error.name==="AbortError")throw Error("timeout "+kind+" (9s)");throw Error(kind+": "+error.message)}
   finally{clearTimeout(timeout)}
   if(response.status===404){state.cache[key]=[];return []}
-  if(!response.ok)throw Error("fonte "+kind+" HTTP "+response.status);
+  if(!response.ok)throw Error(kind+" HTTP "+response.status);
   const rows=csv(await response.text());state.cache[key]=rows;return rows
  };
- let done=0;
  const loadCompetition=async(competition,slug)=>{
   const [results,fixtures]=await Promise.all([read(competition,slug,"results"),read(competition,slug,"fixtures")]);
   const playedKeys=new Set(results.filter(played).map(r=>[dateKey(r.date),String(r.home||"").trim().toLowerCase(),String(r.away||"").trim().toLowerCase()].join("|")));
-  return fixtures.filter(r=>{
-   const key=[dateKey(r.date),String(r.home||"").trim().toLowerCase(),String(r.away||"").trim().toLowerCase()].join("|");
-   return dateKey(r.date)>=today&&!playedKeys.has(key)&&isFutureFixture(r);
-  }).map(r=>({...r,_competition:competition,_played:false}));
+  const upcoming=fixtures.filter(r=>{const key=[dateKey(r.date),String(r.home||"").trim().toLowerCase(),String(r.away||"").trim().toLowerCase()].join("|");return dateKey(r.date)>=today&&!playedKeys.has(key)&&isFutureFixture(r)}).map(r=>({...r,_competition:competition,_played:false}));
+  return {fixtures:upcoming,fixtureRows:fixtures.length,resultRows:results.length};
  };
- const failedItems=[];
- for(let start=0;start<targets.length;start+=8){
-  const batch=targets.slice(start,start+8);
-  const completed=await Promise.all(batch.map(async([competition,slug])=>{
-   try{return {fixtures:await loadCompetition(competition,slug)}}
-   catch(error){return {fixtures:[],competition,slug,error:error.message}}
-  }));
-  all.push(...completed.flatMap(x=>x.fixtures));
-  for(const item of completed)if(item.error)failedItems.push(item);
-  done+=batch.length;onProgress(Math.min(done,targets.length),targets.length);
- }
+ let done=0;
+ const runPool=async(items,limit,worker)=>{let cursor=0;await Promise.all(Array.from({length:Math.min(limit,items.length)},async()=>{while(cursor<items.length){const item=items[cursor++];await worker(item)}}))};
+ const failed=[];
+ await runPool(targets,4,async([competition,slug])=>{
+  try{const data=await loadCompetition(competition,slug);all.push(...data.fixtures);report[competition]={status:data.fixtures.length?"ok":"empty",fixtures:data.fixtures.length,fixtureRows:data.fixtureRows,resultRows:data.resultRows}}
+  catch(error){failed.push([competition,slug]);report[competition]={status:"retry",error:error.message}}
+  done++;onProgress(done,targets.length,{...report});
+ });
  const retryFailures=[];
- for(const item of failedItems){
-  try{all.push(...await loadCompetition(item.competition,item.slug))}
-  catch(error){retryFailures.push(item.competition+" ("+error.message+")")}
- }
- state.autoCalendarFailures=retryFailures;
+ await runPool(failed,2,async([competition,slug])=>{
+  try{const data=await loadCompetition(competition,slug);all.push(...data.fixtures);report[competition]={status:data.fixtures.length?"ok":"empty",fixtures:data.fixtures.length,fixtureRows:data.fixtureRows,resultRows:data.resultRows,retried:true}}
+  catch(error){retryFailures.push(competition+" ("+error.message+")");report[competition]={status:"error",error:error.message,retried:true}}
+ });
+ state.autoCalendarReport=report;state.autoCalendarFailures=retryFailures;
+ onProgress(targets.length,targets.length,{...report,finished:true});
  return all.sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));
 }
 async function refreshOddsForGenerator(selectedCompetitions,force=false,content="match"){
