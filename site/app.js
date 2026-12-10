@@ -391,7 +391,24 @@ function reportFixtures(){
  const all=state.matchCenterRows||state.fixtures||[];
  const today=romeToday(),end=new Date(today+"T12:00:00");end.setDate(end.getDate()+6);
  const endKey=end.toISOString().slice(0,10);
- return all.filter(x=>dateKey(x.date)>=today&&dateKey(x.date)<=endKey&&!played(x)&&isFutureFixture(x)).slice(0,250);
+ return all.filter(x=>dateKey(x.date)>=today&&dateKey(x.date)<=endKey&&!played(x)&&isFutureFixture(x));
+}
+async function loadDailyCompetitionHistories(competitions){
+ state.cache=state.cache||{};
+ const entries=await Promise.all(competitions.map(async competition=>{
+  const key=competition+":results";
+  try{
+   let rows=state.cache[key];
+   if(!Array.isArray(rows)){
+    const slug=COMPS[competition];if(!slug)throw Error("Competizione non mappata");
+    const response=await fetch(`${ROOT}/${slug}/results_2627.csv`,{cache:"no-store"});
+    if(!response.ok)throw Error("Archivio non pubblicato");
+    rows=csv(await response.text());state.cache[key]=rows;
+   }
+   return [competition,rows.filter(x=>played(x)&&dateKey(x.date)<=romeToday())];
+  }catch(error){return [competition,null]}
+ }));
+ return Object.fromEntries(entries);
 }
 function renderDailyReport(c){
  if(!state.matchCenterRows&&!state.matchCenterLoading){
@@ -401,14 +418,23 @@ function renderDailyReport(c){
   return;
  }
  if(state.matchCenterError){c.innerHTML='<div class="notice warn">Calendario non disponibile: '+esc(state.matchCenterError)+'</div><button class="secondary" id="matchCenterReload">Riprova</button>';return}
- const rows=reportFixtures(),ready=rows.map(f=>({f,m:f._competition===state.competition?estimate(f.home,f.away,state.results):{ok:false,reason:"Storico della competizione non caricato per questa partita."}}));
+ const rows=reportFixtures();
+ const competitions=[...new Set(rows.map(f=>f._competition).filter(Boolean))];
+ if(!state.matchCenterHistoryByComp&&!state.matchCenterHistoryLoading){
+  state.matchCenterHistoryLoading=true;
+  c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / DAILY INTELLIGENCE</div><h2>Daily Report</h2><p>Caricamento degli archivi storici per ciascuna competizione…</p></div></div><div class="empty">Calendario caricato: '+rows.length+' partite. Sto verificando gli archivi senza mescolare campionati diversi.</div>';
+  loadDailyCompetitionHistories(competitions).then(data=>{state.matchCenterHistoryByComp=data}).finally(()=>{state.matchCenterHistoryLoading=false;if(state.page==="dailyreport")render()});
+  return;
+ }
+ if(state.matchCenterHistoryLoading){c.innerHTML='<div class="empty">Caricamento degli archivi storici per competizione…</div>';return}
+ const ready=rows.map(f=>{const history=state.matchCenterHistoryByComp?.[f._competition];const m=Array.isArray(history)?estimate(f.home,f.away,history):{ok:false,reason:"Archivio storico della competizione non disponibile."};return {f,m,historyAvailable:Array.isArray(history)}});
  const solid=ready.filter(x=>x.m.ok&&Math.min(...x.m.sample)>=8),limited=ready.filter(x=>x.m.ok&&Math.min(...x.m.sample)<8),missing=ready.filter(x=>!x.m.ok);
  const byDay=new Map();for(const x of rows){const k=dateKey(x.date);if(!byDay.has(k))byDay.set(k,[]);byDay.get(k).push(x)}
  c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / DAILY INTELLIGENCE</div><h2>Daily Report</h2><p>Calendario multi-campionato · da oggi ai prossimi 6 giorni · solo incontri futuri pubblicati.</p></div><button class="secondary" id="matchCenterReload">↻ Aggiorna</button></div>'+
  '<div class="grid"><div class="card"><div class="metric-label">PARTITE IN FINESTRA</div><div class="metric-value">'+rows.length+'</div></div><div class="card"><div class="metric-label">CAMPIONE DISCRETO</div><div class="metric-value">'+solid.length+'</div></div><div class="card"><div class="metric-label">CAMPIONE LIMITATO</div><div class="metric-value">'+limited.length+'</div></div><div class="card"><div class="metric-label">DATI INSUFFICIENTI</div><div class="metric-value">'+missing.length+'</div></div></div>'+
  [...byDay.entries()].map(([day,fixtures])=>'<section class="panel"><div class="section-head"><div><h3>'+esc(fmtDate(day))+'</h3><p>'+fixtures.length+' incontri pubblicati</p></div></div><div class="fixture-list">'+fixtures.map(f=>{const x=ready.find(z=>z.f===f),quality=!x||!x.m.ok?'DATI N/D':Math.min(...x.m.sample)>=8?'CAMPIONE DISCRETO':'CAMPIONE LIMITATO';return '<article class="fixture"><div><b>'+esc(f.home)+' – '+esc(f.away)+'</b><small>'+esc(f._competition||'Competizione N/D')+' · '+esc(f.time||'Orario N/D')+'</small><small>'+quality+(x?.m.ok?' · '+x.m.sample[0]+' casa / '+x.m.sample[1]+' trasferta':'')+'</small></div><button class="secondary" data-daily-open="'+rows.indexOf(f)+'">Apri analisi</button></article>'}).join('')+'</div></section>').join('')+
  (rows.length?'':'<div class="empty">Nessun incontro futuro pubblicato nella finestra dei prossimi 7 giorni.</div>')+
- '<p class="small-note">La qualità del campione usa lo storico della competizione attiva quando disponibile. Le percentuali non vengono mostrate se non è possibile associare con certezza lo storico alla partita. Nessun dato mancante viene stimato artificialmente.</p>';
+ '<p class="small-note">Ogni partita viene confrontata esclusivamente con lo storico della propria competizione. "Dati N/D" indica archivio non disponibile o campione insufficiente; non vengono mescolati risultati di campionati diversi. Tutte le partite pubblicate nei prossimi 7 giorni sono incluse, senza taglio fisso a 250.</p>';
 }
 function renderOddsMovement(c){
  const snapshots=readWpStore('winpulse-odds-snapshots').slice().sort((x,y)=>new Date(y.capturedAt)-new Date(x.capturedAt));
@@ -438,7 +464,7 @@ function renderModelAccuracy(c){
 function renderPerformanceTracker(c){
  const rows=(state.results||[]).filter(played).slice().sort((a,b)=>dateKey(b.date).localeCompare(dateKey(a.date)));
  const stats={n:rows.length,gf:0,ga:0,o15:0,o25:0,goal:0,htN:0,htGoals:0,secondN:0,secondGoals:0};
- const teams=new Map();const get=n=>{if(!teams.has(n))teams.set(n,{n:0,gf:0,ga:0,o25:0,goal:0,htN:0,htg:0,stN:0,stg:0});return teams.get(n)};
+ const teams=new Map();const get=name=>{if(!teams.has(name))teams.set(name,{name,n:0,gf:0,ga:0,o25:0,goal:0,htN:0,htg:0,stN:0,stg:0});return teams.get(name)};
  for(const r of rows){const h=num(r.ft_home),a=num(r.ft_away);stats.gf+=h;stats.ga+=a;if(h+a>=2)stats.o15++;if(h+a>=3)stats.o25++;if(h>0&&a>0)stats.goal++;
   const H=get(r.home),A=get(r.away);for(const [t,sc,con] of [[H,h,a],[A,a,h]]){t.n++;t.gf+=sc;t.ga+=con;if(h+a>=3)t.o25++;if(h>0&&a>0)t.goal++}
   const hh=num(r.ht_home),ha=num(r.ht_away);if(hh!==null&&ha!==null&&h>=hh&&a>=ha){stats.htN++;stats.htGoals+=hh+ha;stats.secondN++;stats.secondGoals+=(h-hh)+(a-ha);for(const t of [H,A]){t.htN++;t.htg+=hh+ha;t.stN++;t.stg+=(h-hh)+(a-ha)}}
@@ -446,7 +472,7 @@ function renderPerformanceTracker(c){
  const top=[...teams.values()].sort((a,b)=>b.gf/Math.max(1,b.n)-a.gf/Math.max(1,a.n)).slice(0,15);
  c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / PERFORMANCE LAB</div><h2>Performance Tracker</h2><p>Prestazioni osservate sui risultati conclusi del campionato selezionato. Nessun xG viene simulato se la fonte non lo fornisce.</p></div></div>'+
  '<div class="grid"><div class="card"><div class="metric-label">PARTITE ANALIZZATE</div><div class="metric-value">'+stats.n+'</div></div><div class="card"><div class="metric-label">OVER 2.5</div><div class="metric-value">'+(stats.n?(100*stats.o25/stats.n).toFixed(1)+'%':'N/D')+'</div></div><div class="card"><div class="metric-label">GOAL</div><div class="metric-value">'+(stats.n?(100*stats.goal/stats.n).toFixed(1)+'%':'N/D')+'</div></div><div class="card"><div class="metric-label">GOL MEDI / PARTITA</div><div class="metric-value">'+(stats.n?((stats.gf+stats.ga)/stats.n).toFixed(2):'N/D')+'</div></div></div>'+
- '<div class="panel"><h3>Produzione e concessione · squadre</h3>'+table(['SQUADRA','PG','GOL FATTI / PG','GOL SUBITI / PG','OVER 2.5','GOAL'],top.map(t=>[esc(t.n),t.n,(t.gf/t.n).toFixed(2),(t.ga/t.n).toFixed(2),(100*t.o25/t.n).toFixed(1)+'%',(100*t.goal/t.n).toFixed(1)+'%']))+'</div>'+
+ '<div class="panel"><h3>Produzione e concessione · squadre</h3>'+table(['SQUADRA','PG','GOL FATTI / PG','GOL SUBITI / PG','OVER 2.5','GOAL'],top.map(t=>[esc(t.name),t.n,(t.gf/t.n).toFixed(2),(t.ga/t.n).toFixed(2),(100*t.o25/t.n).toFixed(1)+'%',(100*t.goal/t.n).toFixed(1)+'%']))+'</div>'+
  '<div class="panel"><h3>Ripartizione temporale</h3><div class="grid"><div class="card"><div class="metric-label">CAMPIONI CON HT VALIDO</div><div class="metric-value">'+stats.htN+'</div></div><div class="card"><div class="metric-label">GOL MEDI 1° TEMPO</div><div class="metric-value">'+(stats.htN?(stats.htGoals/stats.htN).toFixed(2):'N/D')+'</div></div><div class="card"><div class="metric-label">GOL MEDI 2° TEMPO</div><div class="metric-value">'+(stats.secondN?(stats.secondGoals/stats.secondN).toFixed(2):'N/D')+'</div></div></div></div>'+
  '<p class="small-note">Il confronto prestazione/risultato è limitato ai dati effettivamente presenti: gol FT e, se disponibili, HT. xG, tiri e occasioni non sono inferiti dai punteggi. Dati relativi al campionato selezionato.</p>';
 }
