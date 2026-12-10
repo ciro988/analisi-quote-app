@@ -384,7 +384,7 @@ function bestPriceForMarket(match,label){
  if(["1","X","2"].includes(name))keys=[({"1":"HOME","X":"DRAW","2":"AWAY"})[name]];
  else if(["1X","X2","12"].includes(name)){market="dc";keys=[name,({"1X":"HOME_DRAW","X2":"DRAW_AWAY","12":"HOME_AWAY"})[name]]}
  else if(name==="Goal"||name==="No Goal"){market="btts";keys=[name==="Goal"?"YES":"NO"]}
- else if(/^Over \d+(?:\.\d+)?$/.test(name)){market="ou";line=Number(name.replace("Over ",""));keys=["OVER"]}
+ else if(/^(Over|Under) \d+(?:\.\d+)?$/.test(name)){market="ou";line=Number(name.replace(/^(?:Over|Under) /,""));keys=[name.startsWith("Under")?"UNDER":"OVER"]}
  else {
   const statMarket=[
    [/^Over ([\d.]+) corner$/i,"corners_ou"],
