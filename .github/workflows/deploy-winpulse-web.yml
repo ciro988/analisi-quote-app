@@ -6,6 +6,7 @@ on:
     paths:
       - "site/**"
       - "functions/**"
+      - "scripts/**"
       - ".github/workflows/deploy-winpulse-web.yml"
   workflow_dispatch:
 
@@ -31,6 +32,7 @@ jobs:
           node --check functions/api/odds.js
           node --check functions/api/predictions.js
           node --check functions/api/daily-doubles.js
+          node --check scripts/generate-daily-doubles.mjs
           python - <<'PY'
           from pathlib import Path
           html = Path("site/index.html").read_text()
