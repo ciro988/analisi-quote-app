@@ -90,7 +90,7 @@ function trendStats(matches,team,isHome,market,limit,venueMode="context"){
 function renderTrendLeagueOptions(container){
  if(!container)return;
  const q=(state.trendLeagueSearch||"").trim().toLocaleLowerCase("it");
- const choices=[{value:"active",label:"Campionato attivo · "+state.competition},{value:"all",label:"Tutti i campionati disponibili ("+Object.keys(COMPS).length+")"},...Object.keys(COMPS).sort((x,y)=>x.localeCompare(y,"it")).map(name=>({value:name,label:name}))];
+ const choices=[{value:"active",label:"Campionato attivo · "+state.competition},{value:"all",label:"Tutti i campionati disponibili ("+Object.keys(COMPS).length+")"},...(state.trendEligibleCompetitions||Object.keys(COMPS)).slice().sort((x,y)=>x.localeCompare(y,"it")).map(name=>({value:name,label:name}))];
  const filtered=choices.filter(x=>!q||x.label.toLocaleLowerCase("it").includes(q));
  container.innerHTML=filtered.map(x=>'<button type="button" class="trend-league-option '+(x.value===state.trendCompetition?"is-selected":"")+'" data-trend-competition="'+esc(x.value)+'"><span>'+esc(x.label)+'</span>'+(x.value===state.trendCompetition?'<b>✓</b>':'')+'</button>').join("")||'<div class="trend-league-empty">Nessun campionato trovato.</div>';
 }
@@ -100,7 +100,7 @@ async function renderTrendFinder(c){
  const heading='<div class="section-head"><div><h2>'+(state.page==="fixturescout"?"WINPULSE FIXTURE SCOUT":"WINPULSE TREND FINDER")+'</h2><p>Scanner delle ricorrenze storiche sulle prossime partite. Frequenze descrittive, non previsioni.</p></div><button class="secondary" id="trendRefresh">↻ Aggiorna</button></div>';
  const index=await trendIndex().catch(error=>{state.trendError=error.message;return null});
  if(token!==state.trendRequestToken||!["trends","fixturescout"].includes(state.page))return;
- const eligible=Object.entries(index?.competitions||{}).filter(([name,m])=>COMPS[name]&&m.available&&m.files?.results&&m.files?.fixtures).map(([name])=>name).sort((a,b)=>a.localeCompare(b,"it"));
+ const eligible=Object.entries(index?.competitions||{}).filter(([name,m])=>COMPS[name]&&m.available&&m.files?.results&&m.files?.fixtures).map(([name])=>name).sort((a,b)=>a.localeCompare(b,"it"));state.trendEligibleCompetitions=eligible;
  const leagueChoices=[{value:"active",label:"Campionato attivo · "+state.competition},{value:"all",label:"Tutti i campionati disponibili ("+eligible.length+")"},...eligible.map(name=>({value:name,label:name}))];
  const leagueSelected=leagueChoices.find(x=>x.value===state.trendCompetition)||leagueChoices[1];
  const leagueQuery=(state.trendLeagueSearch||"").trim().toLocaleLowerCase("it");
