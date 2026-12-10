@@ -1,5 +1,5 @@
 const API = "https://odss-api.com/api/v1";
-const PAGE_SIZE = 1000;
+const PAGE_SIZE = 5000;
 // One bounded page prevents large bookmaker feeds from exceeding the
 // Cloudflare Pages CPU budget. Each returned market row still includes all
 // bookmakers supplied by ODSS.
@@ -31,8 +31,10 @@ export async function onRequestGet(context) {
   }
 
   const requestedAfter = url.searchParams.get("after") || "";
+  // Keep the upstream cursor filters identical across all pages in a 15-minute window.
+  const windowStart = Math.floor(Date.now() / (15 * 60 * 1000)) * (15 * 60 * 1000);
   const requestedLeague = (url.searchParams.get("league") || "").trim();
-  const cacheUrl = new URL(url.origin + "/__winpulse_cache/odds?window=7d&content=" + requestedContent + "&league=" + encodeURIComponent(requestedLeague) + "&after=" + encodeURIComponent(requestedAfter));
+  const cacheUrl = new URL(url.origin + "/__winpulse_cache/odds?window=7d&window_start=" + windowStart + "&content=" + requestedContent + "&league=" + encodeURIComponent(requestedLeague) + "&after=" + encodeURIComponent(requestedAfter));
   const cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
   const edgeCache = typeof caches !== "undefined" ? caches.default : null;
   if (edgeCache) {
@@ -41,14 +43,13 @@ export async function onRequestGet(context) {
   }
 
   try {
-    const now = Date.now();
     const query = new URLSearchParams({
       sport: "calcio",
       state: "prematch",
       limit: String(PAGE_SIZE),
       content: requestedContent,
-      commence_from: new Date(now - 5 * 60 * 1000).toISOString(),
-      commence_to: new Date(now + 7 * 24 * 60 * 60 * 1000).toISOString()
+      commence_from: new Date(windowStart - 5 * 60 * 1000).toISOString(),
+      commence_to: new Date(windowStart + 7 * 24 * 60 * 60 * 1000).toISOString()
     });
     // Do not restrict playable_it: WINPULSE can compare every bookmaker
     // returned by the provider, including international books.
