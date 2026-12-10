@@ -885,21 +885,21 @@ async function runAuto(){
   if(!exact.length)throw Error("Le quote reali trovate non permettono di raggiungere l’obiettivo con "+effectiveMax+" eventi. Modifica il numero di eventi o la quota obiettivo.");
   exact.sort((a,b)=>{
    const da=Math.abs(a.logOdds-Math.log(needed)),db=Math.abs(b.logOdds-Math.log(needed));
-   const withinA=da<=Math.log(1.08),withinB=db<=Math.log(1.08);
+   const withinA=da<=Math.log(1.05),withinB=db<=Math.log(1.05);
    return (withinB?1:0)-(withinA?1:0)||da-db||b.score-a.score;
   });
   const selected=exact[0].picks.filter(x=>isFutureFixture(x.r));if(selected.length!==effectiveMax)throw Error("Una o più partite hanno raggiunto l'orario d'inizio durante l'analisi. Rigenera la proposta.");const combinedOdds=selected.reduce((v,x)=>v*x.odd,1),grossReturn=stake*combinedOdds;
   // Il ritorno richiesto è un vincolo, non un semplice ordinamento: mai mostrare
   // come "schedina completa" una combinazione lontana dall'obiettivo.
   const targetDeviation=Math.abs(Math.log(combinedOdds/needed));
-  if(!Number.isFinite(combinedOdds)||combinedOdds<=1||targetDeviation>Math.log(1.08)){
+  if(!Number.isFinite(combinedOdds)||combinedOdds<=1||targetDeviation>Math.log(1.05)){
    state.autoCandidates=[];state.autoCrazyCandidates=[];state.autoSavedId=null;
    const gapPct=((combinedOdds/needed)-1)*100;
    const gapText=(gapPct<0?"sotto":"sopra")+" l'obiettivo del "+Math.abs(gapPct).toFixed(1)+"%";
    box.innerHTML=calendarWarning+
     '<div class="section-head"><div><h2>Obiettivo non raggiunto · schedina non generata</h2><p>WINPULSE non presenta una combinazione incompleta come se rispettasse la richiesta.</p></div></div>'+
     '<div class="panel"><div class="grid"><div class="card"><div class="metric-label">QUOTA OBIETTIVO</div><div class="metric-value">'+needed.toFixed(2)+'</div><div class="metric-foot">Ritorno richiesto €'+target.toFixed(2)+' su €'+stake.toFixed(2)+'</div></div><div class="card"><div class="metric-label">MIGLIORE COMBINAZIONE INDIVIDUATA</div><div class="metric-value">'+combinedOdds.toFixed(2)+'</div><div class="metric-foot">Ritorno indicativo €'+grossReturn.toFixed(2)+'</div></div></div>'+
-    '<div class="notice warn">La combinazione individuata è '+gapText+'. Sono disponibili '+selected.length+' eventi idonei nella selezione attuale, ma non bastano per avvicinarsi alla quota richiesta entro la tolleranza dell’8%. Nessuna schedina è stata salvata o proposta.</div>'+
+    '<div class="notice warn">La combinazione individuata è '+gapText+'. Sono disponibili '+optionsByMatch.length+' eventi con quote abbinate; ne erano richiesti '+max+'. La combinazione selezionata resta fuori dalla tolleranza del 5%, quindi non viene salvata né proposta come schedina completa.</div>'+
     '<p class="small-note">WINPULSE ha utilizzato solo quote reali abbinate. Per rispettare l’obiettivo servono altri eventi con quote e dati statistici verificabili, oppure un orizzonte/numero massimo di eventi più ampio.</p></div>';
    return;
   }
@@ -1128,7 +1128,7 @@ competitionSelect.addEventListener("change",e=>{state.competition=e.target.value
 $("#matchSelect").addEventListener("change",e=>{if(e.target.value!=="")selectFixture(e.target.value)});$("#refresh").addEventListener("click",()=>{state.cache={};state.playerFeed=null;state.playerData=null;state.playerPage=0;state.playerFeedError=null;state.playerDataError=null;state.matchArchiveIndex=null;state.matchArchive=null;state.matchArchiveError=null;state.selectedArchiveMatch=null;state.pitchIndex=null;state.pitchIndexLoading=false;state.pitchLoadingMatch=false;state.pitchMatch=null;state.pitchSelectedId=null;state.pitchError=null;loadCompetition();if(["players","playerarchive","matcharchive"].includes(state.page))render()});const mobileMenu=$("#mobileMenu"),sidebar=$("#sidebar");const closeMobileMenu=()=>{sidebar.classList.remove("open");mobileMenu.setAttribute("aria-expanded","false")};mobileMenu.addEventListener("click",()=>{const open=sidebar.classList.toggle("open");mobileMenu.setAttribute("aria-expanded",String(open))});document.addEventListener("keydown",e=>{if(e.key==="Escape")closeMobileMenu()});document.addEventListener("click",e=>{if(sidebar.classList.contains("open")&&!sidebar.contains(e.target)&&!mobileMenu.contains(e.target))closeMobileMenu()});$("#navigation").addEventListener("click",e=>{if(e.target.closest("[data-page]"))closeMobileMenu()});loadCompetition();
 // Keep visible pre-match lists in sync with kickoff times (Europe/Rome).
 setInterval(()=>{populateMatches();if(state.page==="auto"&&state.autoCandidates?.some(x=>!isFutureFixture(x.r))){state.autoCandidates=[];const box=$("#autoResults");if(box)box.innerHTML='<div class="notice warn">Una o più partite hanno raggiunto l’orario d’inizio. La proposta è stata disattivata: genera nuovamente per usare solo partite future.</div>'}if(["home","leagues"].includes(state.page))render();if(state.page==="odds"&&!state.oddsLoading&&Date.now()-state.marketOddsFetchedAt>21000000)loadOdds()},30000);
-if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=20261210-probability-v2").catch(()=>{}))}
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=20261210-target-guard-v1").catch(()=>{}))}
 
 async function renderPublicPredictions(c){
  c.innerHTML='<div class="section-head"><div><h2>WINPULSE · Risultati verificati</h2><p>Archivio condiviso delle proposte registrate al momento della generazione.</p></div><button class="secondary" id="reloadPublicPredictions">Aggiorna</button></div><div class="empty">Caricamento archivio condiviso…</div>';
