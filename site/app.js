@@ -9,7 +9,7 @@ function competitionCountry(slug){return String(slug||"").split("_")[0]||"UEFA"}
 function countryCompetitions(){const groups={};for(const [name,slug] of Object.entries(COMPS)){const code=competitionCountry(slug);(groups[code]??=[]).push({name,slug})}return Object.entries(groups).map(([code,items])=>({code,name:COUNTRY_NAMES[code]||code,flag:COUNTRY_FLAGS[code]||"🌍",items:items.sort((a,b)=>a.name.localeCompare(b.name,"it"))})).sort((a,b)=>a.name.localeCompare(b.name,"it"))}
 
 const $=s=>document.querySelector(s);
-const state={competition:"Serie A",selectedCountry:null,page:"home",cache:{},fixtures:[],results:[],table:[],selected:null,updated:null,ticket:(()=>{try{const saved=JSON.parse(localStorage.getItem("winpulse-ticket")||"[]");return Array.isArray(saved)?saved:[]}catch{return []}})(),playerFeeds:{},playerLoading:{},playerPage:0,playerPhotoCache:{},dataStatus:null,dataStatusLoading:false,matchArchiveIndex:null,matchArchive:null,selectedArchiveMatch:null,matchArchiveLoading:false,pitchIndex:null,pitchIndexLoading:false,pitchMatch:null,pitchSelectedId:null,pitchError:null,pitchSort:{key:"name",dir:1},marketOdds:null,marketOddsFetchedAt:0,oddsLoading:false,oddsError:null,archiveToken:"",oddsMode:"real",oddsMarket:"all",oddsPeriod:"",oddsLeague:""};
+const state={competition:"Serie A",selectedCountry:null,page:"home",cache:{},fixtures:[],results:[],table:[],selected:null,updated:null,ticket:(()=>{try{const saved=JSON.parse(localStorage.getItem("winpulse-ticket")||"[]");return Array.isArray(saved)?saved:[]}catch{return []}})(),playerFeeds:{},playerLoading:{},playerPage:0,playerPhotoCache:{},dataStatus:null,dataStatusLoading:false,matchArchiveIndex:null,matchArchive:null,selectedArchiveMatch:null,matchArchiveLoading:false,pitchIndex:null,pitchIndexLoading:false,pitchMatch:null,pitchSelectedId:null,pitchError:null,pitchSort:{key:"name",dir:1},sourceStatus:null,marketOdds:null,marketOddsFetchedAt:0,oddsLoading:false,oddsError:null,archiveToken:"",oddsMode:"real",oddsMarket:"all",oddsPeriod:"",oddsLeague:""};
 
 function renderLeagueBrowser(c){
  const groups=countryCompetitions(),selected=groups.find(g=>g.code===state.selectedCountry);
@@ -64,7 +64,7 @@ async function loadCompetition(){
  setNotice("Lettura archivio locale e aggiornamenti della fonte…");
  try{
   const [r,f,source]=await Promise.all([load("results"),load("fixtures"),sourceLastUpdated()]);
-  state.results=r.filter(played);state.fixtures=f;state.table=makeTable(state.results);state.updated=source.date;
+  state.results=r.filter(played);state.fixtures=f;state.table=makeTable(state.results);state.updated=source.date;state.sourceStatus=source;
   $("#updated").textContent=source.date?"Archivio fonte "+source.date.toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit",year:"numeric"})+" · "+(source.stale||!source.fresh?"da verificare":"aggiornato"):"Aggiornamento fonte non verificato";
   populateMatches();
   const freshness=source.stale||!source.fresh?" ATTENZIONE: ultimo aggiornamento della fonte non recente o non verificato.":"";
