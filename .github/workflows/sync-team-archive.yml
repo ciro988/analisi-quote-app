@@ -1,0 +1,35 @@
+name: Sync WINPULSE team archive
+on:
+  schedule:
+    - cron: "30 5 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout WINPULSE
+        uses: actions/checkout@v4
+        with:
+          ref: winpulse-web
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install reader
+        run: python -m pip install requests
+      - name: Collect and validate team CSVs
+        run: python scripts/build_team_archive.py
+      - name: Commit refreshed team archive
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/teams
+          if git diff --cached --quiet; then
+            echo "Archivio squadre invariato."
+          else
+            git commit -m "data: refresh daily team archive"
+            git pull --rebase origin winpulse-web
+            git push
+          fi
