@@ -731,7 +731,7 @@ async function fetchOddsPages(content="match",maxPages=40,league="",targetEvents
   if(page.mock)throw Error("Il fornitore ha restituito dati dimostrativi, non quote reali.");
   if(!Array.isArray(page.odds))throw Error("Formato del feed quote non valido.");
   for(const row of page.odds){const key=[row.event_id||row.event,row.market,row.line??"",row.period||"",row.scope||"",row.player||""].join("|");if(!seen.has(key)){seen.add(key);all.push(row)}for(const b of row.bookmakers||[])if(b.key)books.add(b.key)}
-  pages++;last=page;after=page.next_after||"";const eventCount=new Set(all.map(row=>row.event_id||row.event).filter(Boolean)).size;if(!after||eventCount>=Math.max(10,Number(targetEvents)||30)+8)break;
+  pages++;last=page;after=page.next_after||"";const eventCount=new Set(all.map(row=>row.event_id||row.event).filter(Boolean)).size;const coverageTarget=Math.max(100,(Number(targetEvents)||30)*4);if(!after||eventCount>=coverageTarget)break;
  }
  if(!last||!all.length)throw Error("Il feed non contiene quote reali disponibili per il periodo richiesto.");
  return {...last,odds:all,returned:all.length,recordsFetched:all.length,pagesFetched:pages,bookmakerCount:books.size,bookmakers:[...books],truncated:!!after,clientPagination:true};
