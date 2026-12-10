@@ -546,7 +546,7 @@ function renderOdds(c){
 }
 async function loadOdds(){
  state.oddsLoading=true;state.oddsError=null;render();
- try{const response=await fetch("./api/odds",{credentials:"same-origin",cache:"no-store"});const data=await response.json();if(!response.ok)throw Error(data.error||"Errore durante il collegamento a ODSS API.");state.marketOdds=data;state.marketOddsFetchedAt=Date.now()}
+ try{const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);let response;try{response=await fetch("./api/odds",{credentials:"same-origin",cache:"no-store",signal:controller.signal})}catch(error){if(error.name==="AbortError")throw Error("Feed quote non raggiungibile entro 20 secondi.");throw error}finally{clearTimeout(timeout)}const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.error||"Errore durante il collegamento a ODSS API (HTTP "+response.status+").");state.marketOdds=data;state.marketOddsFetchedAt=Date.now()}
  catch(error){state.marketOdds=null;state.marketOddsFetchedAt=0;state.oddsError=error.message||"Errore di collegamento."}
  finally{state.oddsLoading=false;if(["odds","analysis","auto"].includes(state.page))render()}
 }
@@ -578,7 +578,7 @@ async function runPlayerMarketAnalysis(selectedCompetitions,box){
   box.innerHTML='<div class="notice warn">Il feed quote ha restituito solo mercati partita o nessun mercato giocatore. Controlla che la chiave odss-api consenta content=player e che gli bookmaker stiano quotando i player props per le competizioni selezionate.</div><p class="small-note">Le statistiche Champions League sono presenti nell’archivio; senza una quota giocatore reale non viene creata una selezione fittizia.</p>';
   return;
  }
- const upcoming=(await getAllUpcomingForAuto()).filter(r=>selectedCompetitions.includes(r._competition)&&isFutureFixture(r));
+ const upcoming=(await getAllUpcomingForAuto(selectedCompetitions)).filter(r=>selectedCompetitions.includes(r._competition)&&isFutureFixture(r));
  const feeds={};
  for(const competition of selectedCompetitions){
   const meta=index.competitions?.[competition];if(!meta?.available||!meta.file)continue;
@@ -637,9 +637,10 @@ async function runPlayerMarketAnalysis(selectedCompetitions,box){
  const totalPlayerQuotes=playerOdds.length;
  box.innerHTML='<div class="section-head"><div><h2>Proposte IA · mercati giocatori</h2><p>'+state.playerAutoCandidates.length+' proposte con statistiche abbinate a quote medie di mercato · '+totalPlayerQuotes+' righe player props nel feed.</p></div></div>'+warning+(html?'<div class="fixture-list">'+html+'</div>':'<div class="empty">Nessuna proposta abbinabile: servono nome giocatore e squadra corrispondenti, una statistica recente con almeno 3 osservazioni e un prezzo disponibile nel feed quote. Non vengono creati prezzi o giocatori ipotetici.</div>')+'<p class="small-note">La copertura dati considera numero di presenze osservate, fonti quota e aggiornamento dell’archivio (penalizzato se più vecchio di 8 giorni). Non è una probabilità di vincita né una valutazione della qualità del pronostico. Le frequenze recenti non sono probabilità predittive validate; verifica convocazione, titolarità e prezzo.</p>';
 }
-async function getAllUpcomingForAuto(){
+async function getAllUpcomingForAuto(competitions=Object.keys(COMPS)){
  const today=romeToday(),all=[];
- for(const [competition,slug] of Object.entries(COMPS)){
+ const targets=competitions.map(name=>[name,COMPS[name]]).filter(([,slug])=>!!slug);
+ for(const [competition,slug] of targets){
   const read=async kind=>{
    const key=competition+":"+kind;
    if(state.cache[key])return state.cache[key];
@@ -659,22 +660,24 @@ async function getAllUpcomingForAuto(){
 }
 async function refreshOddsForGenerator(selectedCompetitions,force=false){
  if(!force&&state.marketOdds&&Date.now()-state.marketOddsFetchedAt<60000)return state.marketOdds;
- const response=await fetch("./api/odds",{credentials:"same-origin",cache:"no-store"});
- const data=await response.json();if(!response.ok)throw Error(data.error||"Feed quote non disponibile");
+ const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
+ let response;try{response=await fetch("./api/odds",{credentials:"same-origin",cache:"no-store",signal:controller.signal})}catch(error){if(error.name==="AbortError")throw Error("Il feed quote non risponde entro 20 secondi. Riprova tra poco.");throw error}finally{clearTimeout(timeout)}
+ const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.error||"Feed quote non disponibile (HTTP "+response.status+").");
  state.marketOdds=data;state.marketOddsFetchedAt=Date.now();return data;
 }
 async function runAuto(){
  const category=$("#autoCategory").value,max=Number($("#autoMax").value),stake=Number($("#autoStake").value),target=Number($("#autoTarget").value),box=$("#autoResults"),risk=$("#autoRisk")?.value||"balanced",strategy=$("#autoStrategy")?.value||"prob",minProb=risk==="conservative"?65:risk==="exploratory"?40:52;
- const privateToken=($("#archiveToken")?.value||state.archiveToken||"").trim();if(privateToken)state.archiveToken=privateToken;
  const selectedCompetitions=[...document.querySelectorAll("[data-auto-comp]:checked")].map(x=>x.dataset.autoComp);
  if(!selectedCompetitions.length){box.innerHTML='<div class="empty">Seleziona almeno un campionato o una coppa da analizzare.</div>';return}
  const button=$("#runAuto"),savedResults=state.results;button.disabled=true;button.textContent="Analisi partite e confronto quote…";
- if(category==="players"){try{if(!privateToken)throw Error("Inserisci il token privato WINPULSE.");await refreshOddsForGenerator(selectedCompetitions);await runPlayerMarketAnalysis(selectedCompetitions,box)}catch(error){box.innerHTML='<div class="notice warn">Proposte giocatori non disponibili: '+esc(error.message)+'.</div>'}finally{button.disabled=false;button.textContent="Analizza e genera proposta"}return}
+ if(category==="players"){try{box.innerHTML='<div class="empty">Caricamento quote e statistiche giocatori delle competizioni selezionate…</div>';await refreshOddsForGenerator(selectedCompetitions);await runPlayerMarketAnalysis(selectedCompetitions,box)}catch(error){box.innerHTML='<div class="notice warn">Proposte giocatori non disponibili: '+esc(error.message)+'.</div>'}finally{button.disabled=false;button.textContent="Analizza e genera proposta"}return}
  try{
+  box.innerHTML='<div class="empty">1/3 · Collegamento automatico al feed quote…</div>';
   let quoteRefreshMessage="";
   try{await refreshOddsForGenerator(selectedCompetitions);quoteRefreshMessage="Fonte: aggregatore multi-bookmaker · migliore quota disponibile selezionata automaticamente."}
   catch(error){throw Error("Quote non disponibili: "+error.message)}
-  const today=new Date(romeToday()+"T00:00:00Z"),rows=(await getAllUpcomingForAuto()).filter(x=>{const d=new Date(dateKey(x.date)+"T00:00:00Z");const delta=(d-today)/86400000;return selectedCompetitions.includes(x._competition)&&delta>=0&&delta<=3&&isFutureFixture(x)}),optionsByMatch=[];
+  box.innerHTML='<div class="empty">2/3 · Lettura calendario delle competizioni selezionate…</div>';
+  const today=new Date(romeToday()+"T00:00:00Z"),rows=(await getAllUpcomingForAuto(selectedCompetitions)).filter(x=>{const d=new Date(dateKey(x.date)+"T00:00:00Z");const delta=(d-today)/86400000;return selectedCompetitions.includes(x._competition)&&delta>=0&&delta<=3&&isFutureFixture(x)}),optionsByMatch=[];
   for(const competition of selectedCompetitions){
    const slug=COMPS[competition];
    const results=await (async()=>{const key=competition+":results";if(state.cache[key])return state.cache[key];const response=await fetch(`${ROOT}/${slug}/results_2627.csv`,{cache:"no-store"});if(!response.ok)return [];const data=csv(await response.text());state.cache[key]=data;return data})().catch(()=>[]);
