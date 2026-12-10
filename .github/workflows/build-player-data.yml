@@ -1,5 +1,7 @@
 name: Build WINPULSE player statistics
 on:
+  schedule:
+    - cron: "17 3 * * *"
   push:
     branches: [winpulse-web]
     paths:
