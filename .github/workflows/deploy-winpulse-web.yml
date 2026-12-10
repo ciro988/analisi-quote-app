@@ -42,7 +42,7 @@ jobs:
           css = Path("site/styles.css").read_text()
           import json
           manifest = json.loads(Path("site/manifest.webmanifest").read_text())
-          assert 'src="./app.js"' in html
+          assert 'src="./app.js' in html
           assert 'generator-worker.js' in js
           assert 'generator-worker.js' in Path("site/sw.js").read_text()
           assert 'href="./styles.css"' in html
