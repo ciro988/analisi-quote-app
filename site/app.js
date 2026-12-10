@@ -35,6 +35,27 @@ function renderTeamStatistics(c){
 }
 
 function persistTicket(){try{localStorage.setItem("winpulse-ticket",JSON.stringify(state.ticket))}catch{}}
+async function csvAsync(text,chunkSize=65536){
+ const rows=[];let row=[],v="",q=false;
+ for(let i=0;i<text.length;i++){
+  const c=text[i];
+  if(q){if(c==='"'&&text[i+1]==='"'){v+='"';i++}else if(c==='"')q=false;else v+=c}
+  else if(c==='"')q=true;
+  else if(c===","){row.push(v);v=""}
+  else if(c==="\\n"){row.push(v.replace(/\\r$/,""));if(row.some(x=>x!==""))rows.push(row);row=[];v=""}
+  else v+=c;
+  if(i>0&&i%chunkSize===0)await new Promise(resolve=>setTimeout(resolve,0));
+ }
+ if(v||row.length){row.push(v);rows.push(row)}
+ const heads=rows.shift()||[];
+ const output=[];
+ for(let start=0;start<rows.length;start+=1000){
+  const end=Math.min(rows.length,start+1000);
+  for(let i=start;i<end;i++){const r=rows[i];output.push(Object.fromEntries(heads.map((h,j)=>[h,(r[j]??"").trim()])))}
+  await new Promise(resolve=>setTimeout(resolve,0));
+ }
+ return output;
+}
 function csv(text){const rows=[];let row=[],v="",q=false;for(let i=0;i<text.length;i++){const c=text[i];if(q){if(c==='"'&&text[i+1]==='"'){v+='"';i++}else if(c==='"')q=false;else v+=c}else if(c==='"')q=true;else if(c===","){row.push(v);v=""}else if(c==="\n"){row.push(v.replace(/\r$/,""));if(row.some(x=>x!==""))rows.push(row);row=[];v=""}else v+=c}if(v||row.length){row.push(v);rows.push(row)}const heads=rows.shift()||[];return rows.map(r=>Object.fromEntries(heads.map((h,i)=>[h,(r[i]??"").trim()])));}
 function num(x){if(x===null||x===undefined||String(x).trim()==="")return null;const n=Number(x);return Number.isFinite(n)?n:null}
 function fmtDate(x){if(!x)return "Data N/D";const d=new Date(x);return isNaN(d)?"Data N/D":d.toLocaleDateString("it-IT",{day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"})}
@@ -700,7 +721,7 @@ async function getAllUpcomingForAuto(competitions=Object.keys(COMPS),onProgress=
     new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error("timeout "+kind+" ("+Math.round(timeoutMs/1000)+"s)"))},timeoutMs)})
    ]);
    if(payload.missing){state.cache[key]=[];return []}
-   const rows=csv(payload.text);state.cache[key]=rows;return rows;
+   if(payload.text.length>12000000)throw Error("CSV troppo grande (oltre 12 MB): campionato saltato per proteggere il browser");const rows=await csvAsync(payload.text);state.cache[key]=rows;return rows;
   }catch(error){
    if(error.name==="AbortError")throw Error("timeout "+kind);
    throw error;
