@@ -55,7 +55,7 @@ async function mapLimit(items, limit, fn) {
 // lavora su una lista ridotta di sole coppe o su poche leghe selezionate.
 const appSource = await readFile("site/app.js", "utf8");
 const domesticSlugs = [...new Set([...appSource.matchAll(/:"([A-Z]{3}_\d+_[^"]+)"/g)].map(m => m[1]).filter(slug => !slug.startsWith("UEFA_")))];
-const competitionSlugs = [...new Set([...appSource.matchAll(/:"(UEFA_\d+_[^"]+)"/g)].map(m => m[1]))];
+const competitionSlugs = [...new Set([...appSource.matchAll(/:"([A-Z]{3}_\d+_[^"]+)"/g)].map(m => m[1]))];
 const domesticFeeds = await mapLimit(domesticSlugs, 10, async slug => {
   const response = await fetch(DATA + slug + "/results_2627.csv");
   if (!response.ok) return null;
