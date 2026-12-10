@@ -341,16 +341,26 @@ async function renderDataControl(c){
  const playerCount=playerComps.reduce((n,[,v])=>n+Number(v.playerCount||0),0),pitchPlayers=pitchComps.reduce((n,[,v])=>n+Number(v.playerCount||0),0),pitchStats=pitchComps.reduce((n,[,v])=>n+Number(v.matchesWithStats||0),0),pitchFresh=pitchComps.filter(([,v])=>!v.stale&&v.ready).length;
  const summary=[["Open Matchday · squadre",status(teams),teams.sourceUpdatedAt?fmtDate(teams.sourceUpdatedAt):"N/D",teamOk+"/"+teamComps.length+" competizioni aggiornate"],["11footy · giocatori",status(players,8),players.publishedAt?fmtDate(players.publishedAt):"N/D",playerCount.toLocaleString("it-IT")+" giocatori · "+playerComps.length+" competizioni"],["PitchAPI · giocatori",status(pitch,7),pitch.publishedAt?fmtDate(pitch.publishedAt):"N/D",pitchPlayers.toLocaleString("it-IT")+" giocatori · "+pitchStats+" gare con dati · "+pitchFresh+"/"+pitchComps.length+" pronte"],["PitchAPI · archivio partite",matchIndex.error?"NON DISPONIBILE":"LETTURA OK",matchIndex.generatedAt?fmtDate(matchIndex.generatedAt):"N/D",Number(matchIndex.catalogueCount||0)+" campionati · "+Number(matchIndex.matchFiles||0)+" file partita"]];
  const teamRows=teamComps.map(([name,v])=>[esc(name),v.available&&!v.stale?"OK":"ATTENZIONE",Number(v.sourceRows?.results||0),Number(v.sourceRows?.fixtures||0),v.latestMatchDate?fmtDate(v.latestMatchDate):"N/D",esc(v.warning||"")]);
- const playerRows=playerComps.map(([name,v])=>[esc(name),v.stale?"DATI VECCHI":v.available?"OK":"VUOTO",Number(v.playerCount||0),Number(v.matchesWithStats||0)]);
+ const playerRows=await Promise.all(playerComps.map(async([name,v])=>{
+  const files=Array.isArray(v.files)&&v.files.length?v.files:[v.file].filter(Boolean);
+  let latest=null;
+  for(const file of files){try{const data=await read("./data/players/"+file);for(const p of (data.players||[])){const d=p.ultimaPresenza;if(d&&(!latest||d>latest))latest=d}}catch(error){}}
+  const days=latest?Math.max(0,Math.floor((Date.now()-new Date(latest+"T00:00:00Z").getTime())/86400000)):null;
+  const freshness=days===null?"DATA NON RILEVATA":days<=8?"RECENTE":"DATI VECCHI";
+  return [esc(name),v.stale?"RELEASE VECCHIA":v.available?"OK":"VUOTO",Number(v.playerCount||0),Number(v.matchesWithStats||0),latest?fmtDate(latest):"N/D",days===null?"N/D":days+" gg · "+freshness];
+ }));
  const pitchRows=pitchComps.map(([name,v])=>[esc(name),v.ready&&!v.stale?"PRONTA":"NON PRONTA",Number(v.playerCount||0),Number(v.matchesWithStats||0),Number(v.finishedMatches||0),(100*Number(v.coverage||0)).toFixed(1)+"%",v.latestMatchDate?fmtDate(v.latestMatchDate):"N/D"]);
- const inconsistent=Number.isFinite(age(pitch))&&pitch.publishedAt&&Math.abs((Date.now()-new Date(pitch.publishedAt).getTime())/86400000-age(pitch))>3;
+ const pitchDates=pitchComps.map(([,v])=>v.latestMatchDate).filter(Boolean).sort();
+ const pitchLatest=pitchDates.length?pitchDates[pitchDates.length-1]:null;
+ const pitchCalculatedAge=pitchLatest?Math.max(0,Math.floor((Date.now()-new Date(pitchLatest+"T00:00:00Z").getTime())/86400000)):null;
+ const inconsistent=Number.isFinite(age(pitch))&&pitchCalculatedAge!==null&&Math.abs(pitchCalculatedAge-age(pitch))>3;
  c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / DATA CONTROL</div><h2>Controllo qualità delle fonti</h2><p>Controllo degli indici dati senza modificare o cancellare gli archivi.</p></div><button class="secondary" id="dataControlReload">↻ Ricontrolla</button></div>'+
  '<div class="grid">'+summary.map(x=>'<div class="card"><div class="metric-label">'+esc(x[0])+'</div><div class="metric-value" style="font-size:15px">'+badge(x[1])+'</div><div class="metric-foot">'+esc(x[2])+' · '+esc(x[3])+'</div></div>').join("")+'</div>'+
- (inconsistent?'<div class="notice warn">Anomalia metadati PitchAPI: ageDays dichiarato ('+age(pitch)+' giorni) non coincide con la data di pubblicazione ('+fmtDate(pitch.publishedAt)+'). La fonte resta da verificare.</div>':"")+
+ (inconsistent?'<div class="notice warn">Anomalia metadati PitchAPI: ageDays dichiarato ('+age(pitch)+' giorni) non coincide con l’età calcolata dall’ultima partita con statistiche ('+pitchCalculatedAge+' giorni, ultima gara '+fmtDate(pitchLatest)+').</div>':"")+
  '<div class="panel"><h3>Copertura campionati · statistiche squadre</h3>'+table(["CAMPIONATO","STATO","RISULTATI","CALENDARIO","ULTIMA GARA","NOTE"],teamRows)+'</div>'+
- '<div class="panel"><h3>Archivio giocatori · 11footy</h3>'+table(["CAMPIONATO","STATO","GIOCATORI","GARE CON STATISTICHE"],playerRows)+'</div>'+
+ '<div class="panel"><h3>Archivio giocatori · 11footy</h3>'+table(["CAMPIONATO","STATO RELEASE","GIOCATORI","GARE CON STATISTICHE","ULTIMA PRESENZA","FRESCHEZZA DATI"],playerRows)+'</div>'+
  '<div class="panel"><h3>Archivio giocatori · PitchAPI</h3>'+table(["CAMPIONATO","STATO","GIOCATORI","GARE CON DATI","GARE CONCLUSE","COPERTURA","ULTIMA GARA"],pitchRows)+'</div>'+
- '<p class="small-note">La copertura PitchAPI è pronta solo se raggiunge la soglia definita nell’indice e i dati risultano recenti. Il controllo legge i metadati pubblicati: non simula dati mancanti e non sostituisce una verifica diretta del fornitore. Nessun archivio è stato modificato.</p>';
+ '<p class="small-note">La copertura PitchAPI è pronta solo se raggiunge la soglia definita nell’indice e i dati risultano recenti. Per 11footy la freschezza è calcolata sull’ultima presenza effettiva dei giocatori in ciascun archivio; per PitchAPI ageDays è confrontato con l’ultima partita che contiene statistiche, non con la data di pubblicazione dell’indice. Il controllo non simula dati mancanti e non sostituisce una verifica diretta del fornitore. Nessun archivio è stato modificato.</p>';
 }
 function renderAdvancedStandings(c){
  const rows=(state.results||[]).filter(played),stats=new Map();
