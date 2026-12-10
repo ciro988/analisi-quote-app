@@ -256,14 +256,14 @@ function bestPriceForMarket(match,label){
  if(["1","X","2"].includes(name)){keys=[({"1":"HOME","X":"DRAW","2":"AWAY"})[name]]}
  else if(["1X","X2","12"].includes(name)){market="dc";keys=[name,({"1X":"HOME_DRAW","X2":"DRAW_AWAY","12":"HOME_AWAY"})[name]]}
  else if(name==="Goal"||name==="No Goal"){market="btts";keys=[name==="Goal"?"YES":"NO"]}
- else if(/^Over \\d+(?:\\.\\d+)?$/.test(name)){market="ou";line=Number(name.replace("Over ",""));keys=["OVER"]}
+ else if(/^Over \d+(?:\.\d+)?$/.test(name)){market="ou";line=Number(name.replace("Over ",""));keys=["OVER"]}
  else {
   const statMarket=[
-   [/^Over ([\\d.]+) corner$/i,"corners_ou"],
-   [/^Over ([\\d.]+) tiri in porta$/i,"shots_on_target_ou"],
-   [/^Over ([\\d.]+) tiri$/i,"shots_ou"],
-   [/^Over ([\\d.]+) falli$/i,"fouls_ou"],
-   [/^Over ([\\d.]+) ammonizioni$/i,"cards_ou"]
+   [/^Over ([\d.]+) corner$/i,"corners_ou"],
+   [/^Over ([\d.]+) tiri in porta$/i,"shots_on_target_ou"],
+   [/^Over ([\d.]+) tiri$/i,"shots_ou"],
+   [/^Over ([\d.]+) falli$/i,"fouls_ou"],
+   [/^Over ([\d.]+) ammonizioni$/i,"cards_ou"]
   ].find(([pattern])=>pattern.test(name));
   if(!statMarket)return null;
   const matchLine=name.match(statMarket[0]);line=Number(matchLine[1]);market=statMarket[1];keys=["OVER"];
