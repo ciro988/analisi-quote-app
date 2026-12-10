@@ -76,14 +76,13 @@ self.onmessage=async event=>{
  const horizon=Math.max(1,Math.min(14,Number(data.horizon)||7));
  const clock=nowRome(),resultsByCompetition={},fixtures=[],report={};
  let cursor=0,done=0;
- const workers=Array.from({length:Math.min(3,competitions.length)},async()=>{
+ const workers=Array.from({length:Math.min(5,competitions.length)},async()=>{
   while(true){
    const index=cursor++;if(index>=competitions.length)return;
    const item=competitions[index];
    const result=await loadCompetition(item,clock,horizon);
    report[item.name]={status:result.status,fixtures:result.fixtures.length,fixtureRows:result.fixtureRows||0,resultRows:result.resultRows||0,attempt:result.attempt,error:result.error||null};
-   if(result.results.length)resultsByCompetition[item.name]=result.results;
-   if(result.fixtures.length)fixtures.push(...result.fixtures);
+   if(result.fixtures.length){resultsByCompetition[item.name]=result.results;fixtures.push(...result.fixtures)}
    done++;
    self.postMessage({type:"progress",done,total:competitions.length,current:item.name,status:result.status,fixtures:result.fixtures.length,attempt:result.attempt});
   }
