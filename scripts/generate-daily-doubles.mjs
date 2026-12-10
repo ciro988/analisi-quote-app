@@ -1,22 +1,257 @@
-const BASE="https://winpulse.pages.dev",DATA="https://raw.githubusercontent.com/oladeeayo/open-matchday/master/data/";
-const COMPS={"Serie A":"ITA_1_serie-a","Premier League":"ENG_1_premier-league","Bundesliga":"GER_1_bundesliga","La Liga":"ESP_1_la-liga","Ligue 1":"FRA_1_ligue-1","Champions League":"UEFA_1_champions-league","Europa League":"UEFA_1_europa-league","Conference League":"UEFA_1_conference-league"};
-const token=process.env.WINPULSE_AUTOMATION_TOKEN;if(!token)throw Error("Missing GitHub secret WINPULSE_AUTOMATION_TOKEN");
-const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());const clock=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Rome",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date());const nowMinutes=Number(clock.slice(0,2))*60+Number(clock.slice(3,5));const isFutureToday=f=>{const m=String(f.time||f.kickoff||f.start_time||"").match(/([01]?\d|2[0-3])[:.]([0-5]\d)/);return !!m&&Number(m[1])*60+Number(m[2])>nowMinutes};
-const dateKey=v=>{const s=String(v??"").trim();if(/^\d{4}-\d{2}-\d{2}/.test(s))return s.slice(0,10);const m=s.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);return m?m[3]+"-"+m[2].padStart(2,"0")+"-"+m[1].padStart(2,"0"):s.slice(0,10)};
-const csv=t=>{const rows=[];let row=[],v="",q=false;for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c==='"'&&t[i+1]==='"'){v+='"';i++}else if(c==='"')q=false;else v+=c}else if(c==='"')q=true;else if(c===","){row.push(v);v=""}else if(c==="\n"){row.push(v.replace(/\r$/,""));if(row.some(x=>x!==""))rows.push(row);row=[];v=""}else v+=c}if(v||row.length){row.push(v);rows.push(row)}const h=rows.shift()||[];return rows.map(r=>Object.fromEntries(h.map((k,i)=>[k,(r[i]??"").trim()])))};
-const n=v=>v==null||String(v).trim()===""?null:Number.isFinite(Number(v))?Number(v):null,played=r=>n(r.ft_home)!==null&&n(r.ft_away)!==null;
-const norm=s=>String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]/g,"");
-const fact=k=>{let x=1;for(let i=2;i<=k;i++)x*=i;return x},pois=(l,k)=>Math.exp(-l)*Math.pow(l,k)/fact(k);
-function estimate(home,away,rs){const h=rs.filter(r=>r.home===home&&played(r)),a=rs.filter(r=>r.away===away&&played(r));if(h.length<3||a.length<3)return null;const avg=(rows,key)=>{const v=rows.map(r=>n(r[key])).filter(x=>x!==null);return v.length?v.reduce((x,y)=>x+y,0)/v.length:null};const lh0=avg(rs,"ft_home"),la0=avg(rs,"ft_away"),hs=avg(h,"ft_home"),hc=avg(h,"ft_away"),as=avg(a,"ft_away"),ac=avg(a,"ft_home");if(!lh0||!la0||[hs,hc,as,ac].some(x=>x===null))return null;const lh=Math.max(.15,Math.min(4.5,hs*ac/lh0)),la=Math.max(.15,Math.min(4.5,as*hc/la0));let p1=0,px=0,p2=0,o15=0,o25=0,u35=0,gg=0,mass=0;for(let i=0;i<12;i++)for(let j=0;j<12;j++){const p=pois(lh,i)*pois(la,j);mass+=p;if(i>j)p1+=p;else if(i===j)px+=p;else p2+=p;if(i+j>=2)o15+=p;if(i+j>=3)o25+=p;if(i+j<=3)u35+=p;if(i>0&&j>0)gg+=p}const k=100/mass;return {sample:Math.min(h.length,a.length),p:{"1":p1*k,"X":px*k,"2":p2*k,"1X":(p1+px)*k,"X2":(px+p2)*k,"12":(p1+p2)*k,"Over 1.5":o15*k,"Over 2.5":o25*k,"Under 3.5":u35*k,"Goal":gg*k,"No Goal":(mass-gg)*k}}}
-const feed={odds:[]};let cursor="",pages=0;const cursors=new Set();while(pages<6){const url=BASE+"/api/odds?content=match"+(cursor?"&after="+encodeURIComponent(cursor):"");const oddsResponse=await fetch(url,{cache:"no-store"});if(!oddsResponse.ok)throw Error("Odds endpoint HTTP "+oddsResponse.status);const page=await oddsResponse.json();if(!Array.isArray(page.odds))throw Error("Invalid odds feed");feed.odds.push(...page.odds);pages++;cursor=page.next_after||"";if(!cursor)break;if(cursors.has(cursor))throw Error("Repeated odds pagination cursor");cursors.add(cursor)}if(!feed.odds.length)throw Error("No real odds available; nothing published.");
-const groups=await Promise.all(Object.entries(COMPS).map(async([name,slug])=>{const [f,r]=await Promise.all([fetch(DATA+slug+"/fixtures_2627.csv"),fetch(DATA+slug+"/results_2627.csv")]);if(!f.ok||!r.ok)return null;return {name,fixtures:csv(await f.text()),results:csv(await r.text())}}));
-const alias={"1":["HOME","home","1","HOME_TEAM"],"X":["DRAW","draw","X"],"2":["AWAY","away","2","AWAY_TEAM"],"1X":["1X","HOME_DRAW","HOME_OR_DRAW"],"X2":["X2","DRAW_AWAY","DRAW_OR_AWAY"],"12":["12","HOME_AWAY","NO_DRAW"],"Over":["OVER","over","O"],"Under":["UNDER","under","U"],"Goal":["YES","yes"],"No Goal":["NO","no"]};
-function getPrice(f,market){const type=["1","X","2","1X","X2","12"].includes(market)?"1x2":["Goal","No Goal"].includes(market)?"btts":"ou";const allowed=type==="1x2"?["1x2","h2h","moneyline","matchresult","matchwinner","fulltimeresult"]:type==="btts"?["btts","bothteamstoscore","bothteamstoscoreyesno"]:["ou","totals","totalgoals","overunder","goalsou"];const rows=feed.odds.filter(r=>{let h=norm(r.home_team||r.home),a=norm(r.away_team||r.away);if((!h||!a)&&r.event){const z=String(r.event).split(/\s+(?:[-–—]|vs\.?)\s+/i);h=norm(z[0]);a=norm(z.slice(1).join(" "))}if(h!==norm(f.home)||a!==norm(f.away))return false;const d=String(r.commence_time||r.start_time||"").slice(0,10);if(d&&Math.abs(Date.parse(d)-Date.parse(dateKey(f.date)))/86400000>1)return false;const m=norm(r.market||r.market_key||r.market_name);if(!allowed.includes(m))return false;return ["fulltime","match","90minutes","ft",""].includes(norm(r.period||r.time_period||"full_time"))});let prices=[];for(const r of rows){if(type==="ou"&&Math.abs(Number(r.line)-Number(market.split(" ")[1]))>.011)continue;for(const b of r.bookmakers||[]){if(b.is_exchange)continue;const keys=market.startsWith("Over ")?alias.Over:market.startsWith("Under ")?alias.Under:alias[market]||[];for(const key of keys){const odd=Number((b.outcomes||{})[key]??(b.outcomes||{})[key.toLowerCase()]);if(Number.isFinite(odd)&&odd>1){prices.push({odd,bookmaker:b.name||b.title||b.key||"Bookmaker",updated:b.last_update||r.last_update||null});break}}}}return prices.sort((a,b)=>b.odd-a.odd)[0]||null}
-const candidates=[];
-for(const group of groups.filter(Boolean)){const rs=group.results.filter(played);for(const f of group.fixtures){if(dateKey(f.date)!==today||played(f)||!isFutureToday(f))continue;const model=estimate(f.home,f.away,rs);if(!model)continue;for(const market of Object.keys(model.p)){const prob=model.p[market];if(prob<55)continue;const price=getPrice(f,market);if(!price||price.odd<1.12||price.odd>1.75)continue;candidates.push({home:f.home,away:f.away,competition:group.name,date:dateKey(f.date),market,odd:price.odd,bookmaker:price.bookmaker,prob:Number(prob.toFixed(2)),sample:model.sample,quoteUpdated:price.updated,edge:prob/100*price.odd-1})}}}
-candidates.sort((a,b)=>b.prob-a.prob||b.edge-a.edge);const pool=candidates.slice(0,70);let best=null;
-function consider(picks){const total=picks.reduce((v,p)=>v*p.odd,1);if(total<2||total>3)return;const score=picks.reduce((v,p)=>v*p.prob/100,1);if(!best||score>best.score)best={picks,total,score}}
-for(let i=0;i<pool.length;i++){consider([pool[i]]);for(let j=i+1;j<pool.length;j++){if(pool[i].home===pool[j].home&&pool[i].away===pool[j].away)continue;consider([pool[i],pool[j]]);for(let k=j+1;k<pool.length;k++){if([pool[i],pool[j]].some(x=>x.home===pool[k].home&&x.away===pool[k].away))continue;consider([pool[i],pool[j],pool[k]])}}}
-if(!best){console.log("No valid 2-3 selection for "+today+"; candidates="+candidates.length+". Nothing published.");process.exit(0)}
-const payload={day:today,modelVersion:"WINPULSE-Poisson-season-v1",selections:best.picks.map(({edge,...p})=>p)};
-const post=await fetch(BASE+"/api/daily-doubles",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+token},body:JSON.stringify(payload)});const result=await post.json();if(!post.ok)throw Error(result.error||"Publish HTTP "+post.status);console.log(JSON.stringify({day:today,totalOdds:best.total.toFixed(3),selections:payload.selections.length,record:result.record,created:result.ok},null,2));
+import { readFile } from "node:fs/promises";
+
+const BASE = "https://winpulse.pages.dev";
+const DATA = "https://raw.githubusercontent.com/oladeeayo/open-matchday/master/data/";
+const token = process.env.WINPULSE_AUTOMATION_TOKEN;
+if (!token) throw new Error("Missing GitHub secret WINPULSE_AUTOMATION_TOKEN");
+
+const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
+const nowMinutes = Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
+const dateKey = value => {
+  const s = String(value ?? "").trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const m = s.match(/^(\d{1,2})[\/. -](\d{1,2})[\/. -](\d{4})$/);
+  return m ? m[3] + "-" + m[2].padStart(2, "0") + "-" + m[1].padStart(2, "0") : s.slice(0, 10);
+};
+const csv = text => {
+  const rows = []; let row = [], value = "", quoted = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (quoted) {
+      if (c === '"' && text[i + 1] === '"') { value += '"'; i++; }
+      else if (c === '"') quoted = false;
+      else value += c;
+    } else if (c === '"') quoted = true;
+    else if (c === ",") { row.push(value); value = ""; }
+    else if (c === "\n") { row.push(value.replace(/\r$/, "")); if (row.some(x => x !== "")) rows.push(row); row = []; value = ""; }
+    else value += c;
+  }
+  if (value || row.length) { row.push(value.replace(/\r$/, "")); rows.push(row); }
+  const headers = rows.shift() || [];
+  return rows.map(r => Object.fromEntries(headers.map((h, i) => [h, (r[i] ?? "").trim()])));
+};
+const num = v => v == null || String(v).trim() === "" ? null : Number.isFinite(Number(v)) ? Number(v) : null;
+const played = r => num(r.ft_home) !== null && num(r.ft_away) !== null && dateKey(r.date) <= today;
+const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]/g, "");
+const kickoffIsFuture = f => {
+  if (dateKey(f.date) > today) return true;
+  if (dateKey(f.date) < today) return false;
+  const m = String(f.time || f.kickoff || f.start_time || "").match(/([01]?\d|2[0-3])[:.]([0-5]\d)/);
+  return !!m && Number(m[1]) * 60 + Number(m[2]) > nowMinutes;
+};
+const fact = n => { let x = 1; for (let i = 2; i <= n; i++) x *= i; return x; };
+const poisson = (lambda, goals) => Math.exp(-lambda) * Math.pow(lambda, goals) / fact(goals);
+
+async function mapLimit(items, limit, fn) {
+  const out = new Array(items.length); let next = 0;
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, async () => {
+    while (true) { const i = next++; if (i >= items.length) return; out[i] = await fn(items[i], i); }
+  }));
+  return out;
+}
+
+// Legge la stessa anagrafica campionati usata dal sito: così il generatore non
+// lavora su una lista ridotta di sole coppe o su poche leghe selezionate.
+const appSource = await readFile("site/app.js", "utf8");
+const domesticSlugs = [...new Set([...appSource.matchAll(/:"([A-Z]{3}_\d+_[^"]+)"/g)].map(m => m[1]).filter(slug => !slug.startsWith("UEFA_")))];
+const competitionSlugs = [...new Set([...appSource.matchAll(/:"(UEFA_\d+_[^"]+)"/g)].map(m => m[1]))];
+const domesticFeeds = await mapLimit(domesticSlugs, 10, async slug => {
+  const response = await fetch(DATA + slug + "/results_2627.csv");
+  if (!response.ok) return null;
+  const rows = csv(await response.text()).filter(played);
+  if (!rows.length) return null;
+  const teams = new Set(rows.flatMap(r => [r.home, r.away]).filter(Boolean));
+  if (!teams.size) return null;
+  const homeAvg = rows.reduce((s, r) => s + num(r.ft_home), 0) / rows.length;
+  const awayAvg = rows.reduce((s, r) => s + num(r.ft_away), 0) / rows.length;
+  return { slug, rows, teams, homeAvg, awayAvg };
+});
+const usableFeeds = domesticFeeds.filter(Boolean);
+if (!usableFeeds.length) throw new Error("Nessun archivio stagionale nazionale leggibile: nessuna bolla pubblicata.");
+
+// Per ogni club si identifica il suo campionato nazionale e si usano TUTTI i
+// risultati stagionali disponibili, mai soltanto le ultime cinque partite.
+const profiles = new Map();
+for (const feed of usableFeeds) {
+  for (const team of feed.teams) {
+    const key = norm(team);
+    const home = feed.rows.filter(r => r.home === team);
+    const away = feed.rows.filter(r => r.away === team);
+    const previous = profiles.get(key);
+    const coverage = home.length + away.length;
+    if (previous && previous.coverage >= coverage) continue;
+    const avg = (rows, field) => rows.length ? rows.reduce((s, r) => s + num(r[field]), 0) / rows.length : null;
+    profiles.set(key, {
+      team, slug: feed.slug, coverage,
+      homeN: home.length, awayN: away.length,
+      homeFor: avg(home, "ft_home"), homeAgainst: avg(home, "ft_away"),
+      awayFor: avg(away, "ft_away"), awayAgainst: avg(away, "ft_home"),
+      leagueHome: feed.homeAvg, leagueAway: feed.awayAvg
+    });
+  }
+}
+function estimate(homeName, awayName) {
+  const h = profiles.get(norm(homeName)), a = profiles.get(norm(awayName));
+  if (!h || !a || h.homeN < 3 || a.awayN < 3) return null;
+  const values = [h.homeFor, h.homeAgainst, a.awayFor, a.awayAgainst, h.leagueHome, h.leagueAway, a.leagueHome, a.leagueAway];
+  if (values.some(v => v === null || !Number.isFinite(v)) || h.leagueHome <= 0 || h.leagueAway <= 0 || a.leagueHome <= 0 || a.leagueAway <= 0) return null;
+  // Attacco/difesa normalizzati sulla media del campionato di appartenenza
+  // di ciascuna squadra: consente di stimare anche le coppe europee.
+  const homeLambda = Math.max(.15, Math.min(4.5,
+    h.leagueHome * (h.homeFor / h.leagueHome) * (a.awayAgainst / a.leagueHome)));
+  const awayLambda = Math.max(.15, Math.min(4.5,
+    a.leagueAway * (a.awayFor / a.leagueAway) * (h.homeAgainst / h.leagueAway)));
+  let p1 = 0, px = 0, p2 = 0, over15 = 0, over25 = 0, under35 = 0, gg = 0, mass = 0;
+  for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) {
+    const p = poisson(homeLambda, i) * poisson(awayLambda, j); mass += p;
+    if (i > j) p1 += p; else if (i === j) px += p; else p2 += p;
+    if (i + j >= 2) over15 += p;
+    if (i + j >= 3) over25 += p;
+    if (i + j <= 3) under35 += p;
+    if (i > 0 && j > 0) gg += p;
+  }
+  const scale = 100 / mass;
+  return {
+    sample: Math.min(h.homeN, a.awayN),
+    homeSample: h.homeN, awaySample: a.awayN,
+    sourceHome: h.slug, sourceAway: a.slug,
+    p: {
+      "1": p1 * scale, "X": px * scale, "2": p2 * scale,
+      "1X": (p1 + px) * scale, "X2": (px + p2) * scale, "12": (p1 + p2) * scale,
+      "Over 1.5": over15 * scale, "Over 2.5": over25 * scale,
+      "Under 3.5": under35 * scale, "Goal": gg * scale, "No Goal": (mass - gg) * scale
+    }
+  };
+}
+
+// Le competizioni da analizzare sono tutte quelle UEFA pubblicate nel menu.
+const competitionFeeds = await mapLimit(competitionSlugs, 6, async slug => {
+  const [fixturesResponse, resultsResponse] = await Promise.all([
+    fetch(DATA + slug + "/fixtures_2627.csv"),
+    fetch(DATA + slug + "/results_2627.csv")
+  ]);
+  if (!fixturesResponse.ok) return null;
+  return { slug, fixtures: csv(await fixturesResponse.text()), results: resultsResponse.ok ? csv(await resultsResponse.text()) : [] };
+});
+const fixtures = competitionFeeds.filter(Boolean).flatMap(feed => feed.fixtures.map(f => ({ ...f, competition: feed.slug })));
+const todaysFixtures = fixtures.filter(f => dateKey(f.date) === today && !played(f) && kickoffIsFuture(f));
+if (!todaysFixtures.length) {
+  console.log("Nessuna partita futura oggi nei calendari UEFA. Nessuna bolla pubblicata.");
+  process.exit(0);
+}
+
+// Il feed quote è paginato: ogni pagina viene letta una sola volta e non si
+// utilizzano mai prezzi dimostrativi o quote inventate.
+const odds = []; let cursor = ""; const seen = new Set();
+for (let pageNo = 0; pageNo < 6; pageNo++) {
+  const url = BASE + "/api/odds?content=match" + (cursor ? "&after=" + encodeURIComponent(cursor) : "");
+  const response = await fetch(url, { cache: "no-store" });
+  if (!response.ok) throw new Error("Odds endpoint HTTP " + response.status);
+  const payload = await response.json();
+  if (!Array.isArray(payload.odds)) throw new Error("Feed quote non valido.");
+  odds.push(...payload.odds);
+  cursor = payload.next_after || "";
+  if (!cursor) break;
+  if (seen.has(cursor)) throw new Error("Cursore quote ripetuto.");
+  seen.add(cursor);
+}
+if (!odds.length) throw new Error("Nessuna quota reale disponibile: nessuna pubblicazione.");
+
+const aliases = {
+  "1": ["HOME", "home", "1", "HOME_TEAM"], "X": ["DRAW", "draw", "X"], "2": ["AWAY", "away", "2", "AWAY_TEAM"],
+  "1X": ["1X", "HOME_DRAW", "HOME_OR_DRAW"], "X2": ["X2", "DRAW_AWAY", "DRAW_OR_AWAY"], "12": ["12", "HOME_AWAY", "NO_DRAW"],
+  Over: ["OVER", "over", "O"], Under: ["UNDER", "under", "U"], Goal: ["YES", "yes"], "No Goal": ["NO", "no"]
+};
+function bestPrice(fixture, market) {
+  const type = ["1", "X", "2", "1X", "X2", "12"].includes(market) ? "1x2" : ["Goal", "No Goal"].includes(market) ? "btts" : "ou";
+  const allowed = type === "1x2" ? ["1x2", "h2h", "moneyline", "matchresult", "matchwinner", "fulltimeresult"]
+    : type === "btts" ? ["btts", "bothteamstoscore", "bothteamstoscoreyesno"] : ["ou", "totals", "totalgoals", "overunder", "goalsou"];
+  const rows = odds.filter(r => {
+    const home = norm(r.home_team || r.home), away = norm(r.away_team || r.away);
+    if (home !== norm(fixture.home) || away !== norm(fixture.away)) return false;
+    const d = String(r.commence_time || r.start_time || "").slice(0, 10);
+    if (d && d !== dateKey(fixture.date)) return false;
+    if (!allowed.includes(norm(r.market || r.market_key || r.market_name))) return false;
+    return ["fulltime", "match", "90minutes", "ft", ""].includes(norm(r.period || r.time_period || "full_time"));
+  });
+  const prices = [];
+  for (const row of rows) {
+    if (type === "ou" && Math.abs(Number(row.line) - Number(market.split(" ")[1])) > .011) continue;
+    for (const book of row.bookmakers || []) {
+      if (book.is_exchange) continue;
+      const keys = market.startsWith("Over ") ? aliases.Over : market.startsWith("Under ") ? aliases.Under : aliases[market] || [];
+      for (const key of keys) {
+        const odd = Number((book.outcomes || {})[key] ?? (book.outcomes || {})[key.toLowerCase()]);
+        if (Number.isFinite(odd) && odd > 1) {
+          prices.push({ odd, bookmaker: book.name || book.title || book.key || "Bookmaker", updated: book.last_update || row.last_update || null });
+          break;
+        }
+      }
+    }
+  }
+  return prices.sort((a, b) => b.odd - a.odd)[0] || null;
+}
+
+const candidates = [];
+for (const fixture of todaysFixtures) {
+  const model = estimate(fixture.home, fixture.away);
+  if (!model) continue;
+  for (const market of Object.keys(model.p)) {
+    const probability = model.p[market];
+    if (probability < 55) continue;
+    const price = bestPrice(fixture, market);
+    if (!price || price.odd < 1.12 || price.odd > 1.75) continue;
+    candidates.push({
+      home: fixture.home, away: fixture.away, competition: fixture.competition.replace(/^[A-Z]{3}_\d+_/, "").replace(/-/g, " "),
+      date: today, market, odd: price.odd, bookmaker: price.bookmaker,
+      prob: Number(probability.toFixed(2)), sample: model.sample,
+      homeSample: model.homeSample, awaySample: model.awaySample,
+      statsHomeSource: model.sourceHome, statsAwaySource: model.sourceAway,
+      quoteUpdated: price.updated, edge: probability / 100 * price.odd - 1
+    });
+  }
+}
+candidates.sort((a, b) => b.prob - a.prob || b.edge - a.edge);
+const pool = candidates.slice(0, 70);
+let best = null;
+function consider(picks) {
+  const total = picks.reduce((v, p) => v * p.odd, 1);
+  if (total < 2 || total > 3) return;
+  const score = picks.reduce((v, p) => v * p.prob / 100, 1);
+  if (!best || score > best.score) best = { picks, total, score };
+}
+for (let i = 0; i < pool.length; i++) {
+  consider([pool[i]]);
+  for (let j = i + 1; j < pool.length; j++) {
+    if (pool[i].home === pool[j].home && pool[i].away === pool[j].away) continue;
+    consider([pool[i], pool[j]]);
+    for (let k = j + 1; k < pool.length; k++) {
+      if ([pool[i], pool[j]].some(x => x.home === pool[k].home && x.away === pool[k].away)) continue;
+      consider([pool[i], pool[j], pool[k]]);
+    }
+  }
+}
+if (!best) {
+  console.log(JSON.stringify({
+    day: today, published: false, candidates: candidates.length,
+    fixturesToday: todaysFixtures.length, domesticLeaguesRead: usableFeeds.length,
+    teamsWithSeasonProfile: profiles.size,
+    reason: "Nessuna combinazione 2-3 selezioni con quote reali tra 2.00 e 3.00 e campioni stagionali sufficienti."
+  }, null, 2));
+  process.exit(0);
+}
+const selections = best.picks.map(({ edge, ...pick }) => pick);
+const payload = { day: today, modelVersion: "WINPULSE-Poisson-domestic-season-home-away-v2", selections };
+const post = await fetch(BASE + "/api/daily-doubles", {
+  method: "POST",
+  headers: { "content-type": "application/json", "authorization": "Bearer " + token },
+  body: JSON.stringify(payload)
+});
+const result = await post.json();
+if (!post.ok) throw new Error(result.error || "Pubblicazione HTTP " + post.status);
+console.log(JSON.stringify({
+  day: today, totalOdds: best.total.toFixed(3), selections: selections.length,
+  domesticLeaguesRead: usableFeeds.length, teamsWithSeasonProfile: profiles.size,
+  record: result.record, created: result.ok
+}, null, 2));
