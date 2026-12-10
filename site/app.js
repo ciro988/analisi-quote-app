@@ -134,7 +134,7 @@ function loadTeamLogos(){
  fetch("https://www.thesportsdb.com/api/v1/json/123/search_all_teams.php?l="+query,{cache:"force-cache"})
  .then(r=>{if(!r.ok)throw Error("bad response");return r.json()})
  .then(data=>{
-  const logos={};(data.teams||[]).forEach(team=>{const key=teamLogoKey(team.strTeam),url=team.strBadge||team.strTeamBadge;if(key&&url&&/^https:\\/\\//i.test(url))logos[key]=url});
+  const logos={};(data.teams||[]).forEach(team=>{const key=teamLogoKey(team.strTeam),url=team.strBadge||team.strTeamBadge;if(key&&url&&String(url).startsWith("https://"))logos[key]=url});
   Object.assign(state.teamLogos,logos);state.teamLogoDone[comp]=true;
   try{localStorage.setItem("winpulse-team-logos:"+comp,JSON.stringify({at:Date.now(),logos}))}catch{}
   if(state.page==="home"||state.page==="analysis"||state.page==="leagues"||state.page==="standings"||state.page==="teams")render();
