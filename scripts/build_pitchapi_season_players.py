@@ -111,7 +111,11 @@ def metric_values(player_row):
     return values
 
 def clean_role(player):
-    return player.get("position") or player.get("position_name") or player.get("position_id") or "Non disponibile"
+    for key in ("position", "position_name", "position_id"):
+        value = player.get(key)
+        if isinstance(value, str) and value.strip():
+            return value.strip()
+    return "Non disponibile"
 
 def match_status_finished(status):
     return str(status or "").strip().lower() in {
