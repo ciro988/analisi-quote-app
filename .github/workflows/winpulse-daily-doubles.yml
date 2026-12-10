@@ -2,6 +2,7 @@ name: WINPULSE daily doubles
 on:
   schedule:
     - cron: '15 6 * * *'
+    - cron: '15 13 * * *'
   workflow_dispatch:
 permissions:
   contents: read
