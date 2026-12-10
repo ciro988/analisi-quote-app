@@ -219,7 +219,7 @@ function fixtureKickoffPassed(r){const now=romeClock(),day=dateKey(r.date),today
 // Nessun modulo di analisi deve proporre incontri oltre questa finestra.
 function isWithinFixtureWindow(r){
  const day=dateKey(r.date),today=romeToday();
- if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(day)||day<today)return false;
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||day<today)return false;
  const limit=new Date(today+"T00:00:00Z");
  if(Number.isNaN(limit.getTime()))return false;
  limit.setUTCDate(limit.getUTCDate()+6);
