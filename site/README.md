@@ -11,7 +11,7 @@ Indirizzo pubblico: https://winpulse.pages.dev/
 ## Funzioni presenti
 
 - Fixture Scout: scanner multi-competizione basato sulle frequenze storiche e sui campioni disponibili.
-- Player Props Finder: incrocio fra mercati giocatore ODSS e statistiche 11footy; mostra solo prezzi restituiti dal feed, con avviso di obsolescenza dell'archivio.
+- Player Props Finder: incrocio fra mercati giocatore ODSS e statistiche 11footy; mostra solo prezzi restituiti dal feed, con avviso di obsolescenza dell'archivio.\n- Value Bet Scanner: confronta le probabilità Poisson con le probabilità bookmaker depurate dal margine quando il feed fornisce tutti gli esiti; calcola edge ed EV teorico sulla migliore quota reale disponibile.\n- Probability Engine sperimentale: affianca al Poisson un modello empirico casa/trasferta con prior del campionato e confronto combinato 50/50; non è ancora calibrato e non alimenta il Value Bet Scanner.
 - Match Center: calendario aggregato dei prossimi 14 giorni con accesso alla scheda analitica completa.
 - Avvisi intelligenti: regole statistiche salvate localmente e notifiche del browser mentre WINPULSE è aperto; non è ancora un servizio push in background.
 
@@ -23,7 +23,7 @@ Indirizzo pubblico: https://winpulse.pages.dev/
 - Calendario aggregato dei prossimi 3 giorni.
 - Generatore automatico che scansiona le competizioni supportate e filtra i mercati per categoria; mercati giocatori esclusi finché non è disponibile una titolarità affidabile.
 - Schedina manuale con quote inserite dall'utente e calcolo aritmetico del ritorno teorico.
-- Backtest cronologico 1X2 e Over 2.5 che usa solo partite con data precedente a quella valutata.
+- Backtest cronologico 1X2, Over 2.5 e primo tempo che usa solo partite con data precedente a quella valutata.\n- Model Accuracy Lab: Brier Score, Log Loss e fasce descrittive di calibrazione sulle previsioni registrate e verificate.
 - Service worker per cache della shell e dei dati statici già visitati.
 
 ## Fonti, aggiornamento e licenze
@@ -36,8 +36,8 @@ Indirizzo pubblico: https://winpulse.pages.dev/
 - Gli avvisi intelligenti della prima versione controllano le regole mentre il sito è aperto e visibile; non inviano notifiche quando il browser è chiuso.
 - Player Props Finder dipende dalla disponibilità effettiva dei mercati giocatore nel feed ODSS e dalla freschezza dei dati 11footy; non inventa prezzi e non certifica titolarità.
 
-- Le percentuali sono stime statistiche, non certezze e non probabilità calibrate. Il backtest è diagnostico, non dimostra redditività.
-- Quote bookmaker, infortuni verificati, formazioni ufficiali/probabili e notizie live non sono ancora integrate.
+- Le percentuali Poisson sono stime statistiche, non certezze e non probabilità calibrate. Il modello combinato è sperimentale e non ha ancora un backtest dedicato. Il backtest è diagnostico, non dimostra redditività.
+- Il feed ODSS fornisce quote prematch. Il Value Bet Scanner confronta soltanto mercati con prezzi reali completi e probabilità normalizzabili; non considera correlazioni, limiti bookmaker o movimenti successivi.\n- API-Football è attualmente verificata solo tramite endpoint di autenticazione; fixture, infortuni, formazioni ufficiali/probabili e notizie live non sono ancora integrate nel modello.
 - Le statistiche individuali storiche non confermano che un giocatore sarà titolare. Per questo non vengono trasformate automaticamente in pronostici marcatori/ammoniti.
 - La probabilità di una multipla non viene calcolata come prodotto ingenuo: gli eventi possono essere correlati.
 - La cache offline conserva la shell e i dati statici già scaricati; i CSV live esterni richiedono connessione.
