@@ -54,8 +54,8 @@ async function mapLimit(items, limit, fn) {
 // Legge la stessa anagrafica campionati usata dal sito: così il generatore non
 // lavora su una lista ridotta di sole coppe o su poche leghe selezionate.
 const appSource = await readFile("site/app.js", "utf8");
-const domesticSlugs = [...new Set([...appSource.matchAll(/:"([A-Z]{3}_\d+_[^"]+)"/g)].map(m => m[1]).filter(slug => !slug.startsWith("UEFA_")))];
-const competitionSlugs = [...new Set([...appSource.matchAll(/:"([A-Z]{3}_\d+_[^"]+)"/g)].map(m => m[1]))];
+const domesticSlugs = [...new Set([...appSource.matchAll(/:"([A-Z]{3,4}_\d+_[^"]+)"/g)].map(m => m[1]).filter(slug => !slug.startsWith("UEFA_")))];
+const competitionSlugs = [...new Set([...appSource.matchAll(/:"([A-Z]{3,4}_\d+_[^"]+)"/g)].map(m => m[1]))];
 const domesticFeeds = await mapLimit(domesticSlugs, 10, async slug => {
   const response = await fetch(DATA + slug + "/results_2627.csv");
   if (!response.ok) return null;
@@ -203,7 +203,7 @@ for (const fixture of todaysFixtures) {
     const price = bestPrice(fixture, market);
     if (!price || price.odd < 1.12 || price.odd > 1.75) continue;
     candidates.push({
-      home: fixture.home, away: fixture.away, competition: fixture.competition.replace(/^[A-Z]{3}_\d+_/, "").replace(/-/g, " "),
+      home: fixture.home, away: fixture.away, competition: fixture.competition.replace(/^[A-Z]{3,4}_\d+_/, "").replace(/-/g, " "),
       date: today, market, odd: price.odd, bookmaker: price.bookmaker,
       prob: Number(probability.toFixed(2)), sample: model.sample,
       homeSample: model.homeSample, awaySample: model.awaySample,
