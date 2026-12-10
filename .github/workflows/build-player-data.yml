@@ -4,6 +4,7 @@ on:
     branches: [winpulse-web]
     paths:
       - "scripts/build_player_data.py"
+      - "scripts/validate_player_data.py"
       - "scripts/build_match_archive.py"
       - ".github/workflows/build-player-data.yml"
   schedule:
