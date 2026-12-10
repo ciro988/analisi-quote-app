@@ -712,7 +712,7 @@ async function getAllUpcomingForAuto(competitions=Object.keys(COMPS),onProgress=
  const selected=competitions.map(name=>({name,slug:COMPS[name]})).filter(x=>x.slug);
  if(!selected.length)return [];
  if(typeof Worker==="undefined")throw Error("Questo browser non supporta il motore isolato WINPULSE. Apri il sito con Chrome aggiornato.");
- const worker=new Worker("./generator-worker.js?v=90cf492");
+ const worker=new Worker("./generator-worker.js?v=4c6af21");
  return await new Promise((resolve,reject)=>{
   let settled=false;
   const finish=(error,value)=>{
