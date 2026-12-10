@@ -1,5 +1,9 @@
 name: WINPULSE PitchAPI incremental archive
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/winpulse-pitchapi-archive.yml"
   workflow_dispatch:
   schedule:
     - cron: "0 7 * * *"
