@@ -755,8 +755,8 @@ function renderMatchComparison(match){
  const value=(row,team,def)=>{
   const home=row.home===team,own=home?0:1,opp=home?1:0;
   if(def.kind==="for")return num(row[def.keys[own]]);
-  if(def.kind==="against")return num(row[def.keys[opp]]);
-  if(def.kind==="clean"){const n=num(row[def.keys[opp]]);return n===null?null:(n===0?1:0)}
+  if(def.kind==="against")return num(row[def.keys[own]]);
+  if(def.kind==="clean"){const n=num(row[def.keys[own]]);return n===null?null:(n===0?1:0)}
   return null;
  };
  const metric=(rows,team,def)=>{
