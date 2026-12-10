@@ -24,10 +24,12 @@ jobs:
           test -s site/index.html
           test -s site/styles.css
           test -s site/app.js
+          test -s site/generator-worker.js
           test -s site/manifest.webmanifest
           test -s site/sw.js
           test -s site/icon.svg
           node --check site/app.js
+          node --check site/generator-worker.js
           node --check site/sw.js
           node --check functions/api/odds.js
           node --check functions/api/predictions.js
@@ -41,6 +43,8 @@ jobs:
           import json
           manifest = json.loads(Path("site/manifest.webmanifest").read_text())
           assert 'src="./app.js"' in html
+          assert 'generator-worker.js' in js
+          assert 'generator-worker.js' in Path("site/sw.js").read_text()
           assert 'href="./styles.css"' in html
           assert 'href="./manifest.webmanifest"' in html
           assert manifest["display"] == "standalone"
