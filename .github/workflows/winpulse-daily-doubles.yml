@@ -1,5 +1,9 @@
 name: WINPULSE daily doubles
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/winpulse-daily-doubles.yml"
   schedule:
     - cron: '15 6 * * *'
     - cron: '15 15 * * *'
