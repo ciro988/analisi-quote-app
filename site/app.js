@@ -410,7 +410,8 @@ async function runPlayerMarketAnalysis(selectedCompetitions,box){
   if(!fixture)continue;
   const feed=feeds[fixture._competition];if(!feed)continue;
   const metric=playerMetricForProp(row);if(!metric)continue;
-  const player=(feed.players||[]).find(p=>normTeamName(p.nome)===normTeamName(row.player)&&normTeamName(p.squadra)===normTeamName(row.home_team)||normTeamName(p.nome)===normTeamName(row.player)&&normTeamName(p.squadra)===normTeamName(row.away_team));
+  const namedPlayers=(feed.players||[]).filter(p=>normTeamName(p.nome)===normTeamName(row.player));
+  const player=namedPlayers.find(p=>[row.home_team,row.away_team].some(team=>normTeamName(p.squadra)===normTeamName(team)))||(namedPlayers.length===1?namedPlayers[0]:null);
   if(!player)continue;
   let stat=player.ultime10?.[metric]||player.ultime5?.[metric];
   let values=Array.isArray(stat?.ultimiValori)?stat.ultimiValori.map(Number).filter(Number.isFinite):[];
