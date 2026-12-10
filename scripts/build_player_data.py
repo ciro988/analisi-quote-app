@@ -6,7 +6,7 @@ Refreshes each competition independently to keep mobile downloads small.
 11footy is CC BY-NC 4.0: non-commercial use only, with attribution.
 Unknown values remain null; averages use only rows where the metric is known.
 """
-import io, json, lzma, sqlite3, tempfile
+import io, json, lzma, os, sqlite3, tempfile
 from collections import defaultdict
 from datetime import datetime, timezone
 from pathlib import Path
@@ -49,7 +49,11 @@ EVENTS = {
 }
 
 def latest_release():
-    response = requests.get(API, headers={"Accept": "application/vnd.github+json", "User-Agent": "WINPULSE"}, timeout=30)
+    headers = {"Accept": "application/vnd.github+json", "User-Agent": "WINPULSE"}
+    token = os.environ.get("GITHUB_TOKEN")
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    response = requests.get(API, headers=headers, timeout=30)
     response.raise_for_status()
     payload = response.json()
     assets = {a["name"]: a["browser_download_url"] for a in payload.get("assets", []) if a.get("name") and a.get("browser_download_url")}
