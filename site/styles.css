@@ -417,3 +417,43 @@ button:disabled{cursor:not-allowed;opacity:.62}
  .competition-country-card{padding:10px}
  .competition-league-option{font-size:10px}
 }
+
+
+/* Player statistics archive: searchable, readable match picker. */
+.pitch-match-picker{padding:16px;margin-bottom:14px}
+.pitch-picker-top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.pitch-picker-top label{display:block;color:#718794;font-size:9px}
+.pitch-picker-help{margin:5px 0 0;color:#7a8d98;font-size:10px;line-height:1.5}
+.pitch-picker-count{flex-shrink:0;padding:6px 9px;border-radius:20px;background:#e8f5f3;color:#087e78;font-size:10px;font-weight:800}
+.pitch-search-box{display:flex;align-items:center;gap:10px;min-height:47px;padding:0 13px;border:1px solid #d5e3e8;border-radius:10px;background:#f7fafb;color:#0b8d82}
+.pitch-search-box>span{font-size:23px;line-height:1}
+.pitch-search-box input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:var(--ink);font:600 13px Manrope}
+.pitch-search-box input::placeholder{color:#91a1aa;font-weight:400}
+.pitch-selected-match{display:grid;gap:4px;margin-top:12px;padding:11px 13px;border:1px solid #a9dcd5;border-radius:9px;background:#eff9f7}
+.pitch-selected-match small{font:800 8px 'DM Mono',monospace;letter-spacing:.1em;color:#087e78}
+.pitch-selected-match b{font-size:13px;color:#163d4e}
+.pitch-selected-match span{font-size:10px;color:#6d858f}
+.pitch-match-options{display:grid;gap:7px;margin-top:12px}
+.pitch-match-option{display:grid;grid-template-columns:78px minmax(0,1fr) 22px;gap:4px 10px;align-items:center;width:100%;padding:11px 12px;border:1px solid #e1e9ed;border-radius:10px;background:#fff;color:var(--ink);text-align:left;cursor:pointer;transition:border-color .15s,background .15s}
+.pitch-match-option:hover,.pitch-match-option.is-selected{border-color:#75c9bf;background:#f3fbf9}
+.pitch-match-date{grid-row:1/3;align-self:center;color:#718792;font:700 10px 'DM Mono',monospace;line-height:1.4}
+.pitch-match-teams{display:flex;align-items:center;gap:6px;min-width:0}
+.pitch-match-teams b{min-width:0;overflow-wrap:anywhere;font-size:12px;font-weight:800}
+.pitch-match-teams i{flex-shrink:0;color:#8da0aa;font-size:10px;font-style:normal}
+.pitch-match-meta{display:flex;align-items:center;gap:8px;min-width:0;color:#81929c;font-size:9px}
+.pitch-match-meta>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pitch-match-meta strong{flex-shrink:0;color:#087e78;font-size:9px}
+.pitch-match-arrow{grid-column:3;grid-row:1/3;justify-self:end;color:#8ba0aa;font-size:22px}
+.pitch-load-more{min-height:42px;border:1px dashed #b9d1d8;border-radius:9px;background:#f6fafb;color:#176d70;font-size:11px;font-weight:800}
+.pitch-no-results{padding:22px 10px;text-align:center;color:#788d98;font-size:11px}
+.pitch-picker-foot{margin:10px 2px 0}
+@media(max-width:560px){
+ .pitch-match-picker{padding:12px}
+ .pitch-match-option{grid-template-columns:65px minmax(0,1fr) 16px;gap:4px 7px;padding:10px 8px}
+ .pitch-match-date{font-size:9px}
+ .pitch-match-teams{gap:4px}
+ .pitch-match-teams b{font-size:11px}
+ .pitch-match-meta{font-size:8px;gap:5px}
+ .pitch-match-meta strong{font-size:8px}
+ .pitch-picker-help{max-width:31ch}
+}
