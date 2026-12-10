@@ -1,0 +1,60 @@
+name: WINPULSE PitchAPI player archive
+
+on:
+  push:
+    branches: [winpulse-web]
+    paths:
+      - "scripts/build_pitchapi_player_archive.py"
+      - ".github/workflows/pitchapi-player-archive.yml"
+  schedule:
+    - cron: "17 2 * * *"
+  workflow_dispatch:
+    inputs:
+      max_player_requests:
+        description: "Numero massimo di partite da interrogare in questo avvio"
+        required: true
+        default: "25"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: winpulse-pitchapi-player-archive
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    env:
+      PITCHAPI_API_KEY: ${{ secrets.PITCHAPI_API_KEY }}
+      PITCHAPI_MAX_MATCH_REQUESTS: ${{ github.event_name == 'schedule' && '120' || (inputs.max_player_requests || '25') }}
+      PITCHAPI_QUOTA_RESERVE: "10"
+      PITCHAPI_REFRESH_DAYS: "4"
+      PITCHAPI_RETRY_UNAVAILABLE_DAYS: "7"
+    steps:
+      - name: Checkout WINPULSE
+        uses: actions/checkout@v4
+        with:
+          ref: winpulse-web
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install API client
+        run: python -m pip install requests
+      - name: Validate archive script
+        run: python -m py_compile scripts/build_pitchapi_player_archive.py
+      - name: Refresh PitchAPI player archive
+        run: python scripts/build_pitchapi_player_archive.py
+      - name: Commit only PitchAPI player archive
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/pitchapi/index.json site/data/pitchapi/leagues.json site/data/pitchapi/matches/
+          if git diff --cached --quiet; then
+            echo "Archivio PitchAPI invariato."
+          else
+            git commit -m "data: refresh PitchAPI player archive"
+            git pull --rebase origin winpulse-web
+            git push origin HEAD:winpulse-web
+          fi
