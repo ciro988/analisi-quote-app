@@ -676,8 +676,8 @@ async function runAuto(){
 }
 function renderPitchApiArchive(c){
  if(!state.pitchIndex){
-  c.innerHTML='<div class="section-head"><div><h2>Statistiche giocatori · archivio PitchAPI</h2><p>Partite archiviate dal raccoglitore WINPULSE. I dati compaiono dopo il completamento della raccolta.</p></div><button class="secondary" id="pitchReload">Aggiorna</button></div><div class="empty">Caricamento indice PitchAPI…</div>';
-  if(!state.pitchIndexLoading){state.pitchIndexLoading=true;fetch("./data/pitchapi/index.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Archivio PitchAPI non ancora pubblicato");return r.json()}).then(x=>{state.pitchIndex=x;state.pitchError=null}).catch(e=>{state.pitchError=e.message}).finally(()=>{state.pitchIndexLoading=false;if(state.page==="playerarchive")render()})}
+  c.innerHTML='<div class="section-head"><div><h2>Statistiche giocatori · archivio PitchAPI</h2><p>Partite archiviate dal raccoglitore WINPULSE. I dati compaiono dopo il completamento della raccolta.</p></div><button class="secondary" id="pitchReload">Aggiorna</button></div>'+(state.pitchError?'<div class="empty"><strong>Archivio non ancora disponibile.</strong><p>'+esc(state.pitchError)+'. La raccolta deve terminare e i file devono essere pubblicati su WINPULSE.</p><button class="secondary" id="pitchReload">Riprova</button></div>':'<div class="empty">Caricamento indice PitchAPI…</div>');
+  if(!state.pitchIndexLoading&&!state.pitchError){state.pitchIndexLoading=true;fetch("./data/pitchapi/index.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Indice non trovato (HTTP "+r.status+")");return r.json()}).then(x=>{state.pitchIndex=x;state.pitchError=null}).catch(e=>{state.pitchError=e.message}).finally(()=>{state.pitchIndexLoading=false;if(state.page==="playerarchive")render()})}
   return;
  }
  if(state.pitchError){c.innerHTML='<div class="section-head"><div><h2>Statistiche giocatori · PitchAPI</h2></div><button class="secondary" id="pitchReload">Riprova</button></div><div class="empty">'+esc(state.pitchError)+'. Il raccoglitore deve terminare e pubblicare l’archivio.</div>';return}
