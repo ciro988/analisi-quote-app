@@ -367,20 +367,20 @@ function renderMarketAnalysis(r){
  const specs={fulltime:{label:"Gol partita · 90 minuti",home:"ft_home",away:"ft_away"},firsthalf:{label:"Primo tempo · gol",home:"ht_home",away:"ht_away"},multigol_home:{label:"Multigol squadra casa",home:"ft_home",away:"ft_away"},multigol_away:{label:"Multigol squadra ospite",home:"ft_home",away:"ft_away"},corners:{label:"Calci d'angolo",home:"home_corners",away:"away_corners"},shots:{label:"Tiri totali",home:"home_shots",away:"away_shots"},shots_on_target:{label:"Tiri in porta",home:"home_target",away:"away_target"},fouls:{label:"Falli",home:"home_fouls",away:"away_fouls"},yellow:{label:"Ammonizioni",home:"home_yellow",away:"away_yellow"},red:{label:"Espulsioni",home:"home_red",away:"away_red"}};
  const s=specs[state.analysisMarket||"fulltime"]||specs.fulltime,hs=statSummary(homeRows,s.home),as=statSummary(awayRows,s.away);
  const fmt=v=>v===null?"N/D":v.toFixed(2);
- const box=(name,x)=>'<div class="card"><div class="metric-label">'+name+'</div><div class="metric-value">'+fmt(x.avg)+'</div><div class="metric-foot">Media per gara · campione '+x.n+'</div><div class="metric-foot">Ultime 5: '+fmt(x.recent)+'</div></div>';
+ const box=(name,x)=>'<div class="card"><div class="metric-label">'+name+'</div><div class="metric-value">'+fmt(x.avg)+'</div><div class="metric-foot">Media per gara</div><div class="metric-foot">Ultime 5: '+fmt(x.recent)+'</div></div>';
  let extra="";
  if(["fulltime","firsthalf","multigol_home","multigol_away"].includes(state.analysisMarket||"fulltime")){
   const lines=[["0 gol",0,0],["1 gol",1,1],["Multigol 1–2",1,2],["Multigol 1–3",1,3],["Multigol 2–4",2,4],["2–3 gol",2,3],["4+ gol",4,99]];
   extra='<div class="panel"><h3>Distribuzione dei gol segnati</h3><div class="table-wrap"><table><thead><tr><th>SQUADRA</th>'+lines.map(x=>'<th>'+x[0]+'</th>').join("")+'</tr></thead><tbody><tr><td>'+esc(r.home)+' · in casa</td>'+lines.map(x=>'<td>'+(rangeRate(homeRows,s.home,x[1],x[2])===null?"N/D":rangeRate(homeRows,s.home,x[1],x[2]).toFixed(1)+"%")+'</td>').join("")+'</tr><tr><td>'+esc(r.away)+' · in trasferta</td>'+lines.map(x=>'<td>'+(rangeRate(awayRows,s.away,x[1],x[2])===null?"N/D":rangeRate(awayRows,s.away,x[1],x[2]).toFixed(1)+"%")+'</td>').join("")+'</tr></tbody></table></div><p class="small-note">Percentuali calcolate solo sulle gare con il dato effettivamente pubblicato.</p></div>';
  }
- const averageCard=(name,summary)=>'<div class="card"><div class="metric-label">'+name+'</div><div class="metric-value">'+fmt(summary.avg)+'</div><div class="metric-foot">Media per gara · campione '+summary.n+'</div><div class="metric-foot">Ultime 5: '+fmt(summary.recent)+'</div></div>';
- const eventRows='<div class="panel"><h3>Medie angoli e tiri delle due squadre</h3><p class="small-note">Statistiche storiche: squadra casa nelle gare casalinghe e squadra ospite nelle trasferte. Mostriamo solo i valori presenti nella fonte.</p><div class="grid">'+
+ const averageCard=(name,summary)=>'<div class="card"><div class="metric-label">'+name+'</div><div class="metric-value">'+fmt(summary.avg)+'</div><div class="metric-foot">Media per gara</div><div class="metric-foot">Ultime 5: '+fmt(summary.recent)+'</div></div>';
+ const eventRows='<div class="panel"><h3>Statistiche di corner e tiri</h3><p class="small-note">Statistiche storiche: squadra casa nelle gare casalinghe e squadra ospite nelle trasferte. Mostriamo solo i valori presenti nella fonte.</p><div class="grid">'+
   averageCard(esc(r.home)+' · Corner in casa',statSummary(homeRows,"home_corners"))+
   averageCard(esc(r.away)+' · Corner in trasferta',statSummary(awayRows,"away_corners"))+
-  averageCard(esc(r.home)+' · Tiri in casa',statSummary(homeRows,"home_shots"))+
-  averageCard(esc(r.away)+' · Tiri in trasferta',statSummary(awayRows,"away_shots"))+
-  averageCard(esc(r.home)+' · Tiri in porta casa',statSummary(homeRows,"home_target"))+
-  averageCard(esc(r.away)+' · Tiri in porta trasferta',statSummary(awayRows,"away_target"))+
+  averageCard(esc(r.home)+' · Tiri totali in casa',statSummary(homeRows,"home_shots"))+
+  averageCard(esc(r.away)+' · Tiri totali in trasferta',statSummary(awayRows,"away_shots"))+
+  averageCard(esc(r.home)+' · Tiri in porta in casa',statSummary(homeRows,"home_target"))+
+  averageCard(esc(r.away)+' · Tiri in porta in trasferta',statSummary(awayRows,"away_target"))+
   '</div></div>';
  return '<div class="section-head"><div><h2>'+s.label+'</h2><p>Medie storiche della squadra di casa nelle gare casalinghe e della squadra ospite in trasferta.</p></div></div><div class="grid">'+box(esc(r.home)+' · CASA',hs)+box(esc(r.away)+' · TRASFERTA',as)+'</div>'+eventRows+extra;
 }
