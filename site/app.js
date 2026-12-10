@@ -504,7 +504,7 @@ async function runAuto(){
     const model=estimate(r.home,r.away);if(!model.ok)continue;
     const allowed=category==="result"?["1","X","2","1X","X2","12"]:category==="goals"?["Over 1.5","Over 2.5","Over 3.5","Goal","No Goal"]:category==="firsthalf"?["1T 1","1T X","1T 2","1T 1X","1T X2","1T 12","1T Over 0.5","1T Over 1.5","1T Over 2.5","1T Goal","1T No Goal"]:category==="corners"?model.markets.filter(x=>x[0].includes("corner")).map(x=>x[0]):category==="shots"?model.markets.filter(x=>x[0].includes("tiri")).map(x=>x[0]):category==="cards"?model.markets.filter(x=>x[0].includes("ammonizioni")).map(x=>x[0]):category==="discipline"?model.markets.filter(x=>x[0].includes("falli")).map(x=>x[0]):null;
     const markets=model.markets.filter(([market])=>!allowed||allowed.includes(market)).sort((a,b)=>b[1]-a[1]);
-    const eventOptions=markets.map(([market,prob])=>{const price=bestPriceForMarket(r,market);return price?{r,market,prob,sample:model.marketSamples?.[market]??Math.min(...model.sample),odd:price.odd,bookmaker:price.bookmaker,quoteUpdated:price.updated}:null}).filter(Boolean).sort((a,b)=>b.prob-a.prob).slice(0,8);
+    const eventOptions=markets.map(([market,prob])=>{const price=bestPriceForMarket(r,market);return price?{r,market,prob,sample:model.marketSamples?.[market]??Math.min(...model.sample),odd:price.odd,bookmaker:price.bookmaker,bookmakerCount:price.bookmakerCount,minOdd:price.minOdd,maxOdd:price.maxOdd,quoteUpdated:price.updated}:null}).filter(Boolean).sort((a,b)=>b.prob-a.prob).slice(0,8);
     if(eventOptions.length)optionsByMatch.push(eventOptions);
    }
   }
