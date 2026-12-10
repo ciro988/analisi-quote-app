@@ -230,3 +230,30 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
  .auto-config-grid{grid-template-columns:1fr;gap:12px}
 }
 @media(max-width:380px){.auto-status-grid{grid-template-columns:1fr}.auto-status-card{display:grid;grid-template-columns:1fr auto;align-items:center}.auto-status-card span{grid-column:1/-1}}
+
+
+/* WINPULSE match intelligence */
+.match-intelligence{overflow:hidden;border-radius:15px}
+.match-intelligence>.section-head{align-items:flex-start}
+.match-intelligence .auto-kicker{margin-bottom:5px}
+.mi-summary{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0 20px}
+.mi-summary>div{display:flex;flex-direction:column;gap:5px;padding:15px;border:1px solid #dfe9ed;border-radius:11px;background:linear-gradient(145deg,#f8fbfc,#edf5f6);min-width:0}
+.mi-summary small{font:9px 'DM Mono',monospace;letter-spacing:.08em;color:#6b828e}
+.mi-summary b{font-size:25px;letter-spacing:-.04em;color:#0c5360}
+.mi-summary span{font-size:10px;color:#718591;overflow-wrap:anywhere}
+.mi-columns{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.mi-columns>div{min-width:0}
+.mi-columns h3{margin:8px 0 10px;font-size:12px;color:#173c50}
+.mi-columns p{margin:7px 0;font-size:11px;line-height:1.55;color:#5f7581}
+.mi-venue-row{display:flex;flex-direction:column;gap:4px;padding:9px 0;border-top:1px solid #e8eef0}
+.mi-venue-row b{font-size:11px;color:#24495b}
+.mi-venue-row span{font-size:10px;color:#718591}
+.mi-prob{display:grid;grid-template-columns:1fr auto;gap:7px 10px;align-items:center;margin:10px 0}
+.mi-prob span{font-size:11px;color:#486270}
+.mi-prob b{font-size:12px;color:#087e78;font-variant-numeric:tabular-nums}
+.mi-prob i{grid-column:1/-1;height:6px;border-radius:20px;background:#e8eff1;overflow:hidden}
+.mi-prob i em{display:block;height:100%;border-radius:20px;background:linear-gradient(90deg,#16a99b,#4ec8b7)}
+.mi-explanation{margin-top:17px;padding:13px 15px;border:1px solid #deeaed;border-left:3px solid #16a99b;border-radius:9px;background:#f7fafb}
+.mi-explanation b{font-size:11px;color:#1b4658}
+.mi-explanation p{margin:6px 0 0;font-size:10px;line-height:1.65;color:#647b87}
+@media(max-width:640px){.mi-summary{gap:6px}.mi-summary>div{padding:10px 8px}.mi-summary small{font-size:8px}.mi-summary b{font-size:20px}.mi-summary span{font-size:9px}.mi-columns{grid-template-columns:1fr;gap:9px}}
