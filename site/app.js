@@ -570,23 +570,61 @@ function teamBadge(name){
  return '<span class="team-badge'+(url?' has-logo':'')+'" aria-label="'+esc(name)+'">'+(url?'<img loading="lazy" decoding="async" src="'+esc(url)+'" alt="">':'<span aria-hidden="true">⚽</span>')+'</span>';
 }
 function loadTeamLogos(){
- const comp=state.competition,league=TEAM_LEAGUES[comp];if(!league||state.teamLogoLoading?.[comp]||state.teamLogoDone?.[comp])return;
+ const comp=state.competition,league=TEAM_LEAGUES[comp];
+ if(!league||state.teamLogoLoading?.[comp]||state.teamLogoDone?.[comp])return;
  state.teamLogoLoading=state.teamLogoLoading||{};state.teamLogoDone=state.teamLogoDone||{};state.teamLogos=state.teamLogos||{};
- try{const saved=JSON.parse(localStorage.getItem("winpulse-team-logos:"+comp)||"null");if(saved&&Date.now()-saved.at<30*86400000&&saved.logos){Object.assign(state.teamLogos,saved.logos);state.teamLogoDone[comp]=true;return}}catch{}
+ const names=[...new Set((state.results||[]).concat(state.fixtures||[]).flatMap(r=>[r.home,r.away]).filter(Boolean))];
+ const keys=names.map(teamLogoKey);
+ try{
+  const saved=JSON.parse(localStorage.getItem("winpulse-team-logos:"+comp)||"null");
+  if(saved?.logos)Object.assign(state.teamLogos,saved.logos);
+  if(saved?.checkedTeams&&Date.now()-Number(saved.at||0)<7*86400000&&keys.every(k=>saved.checkedTeams.includes(k))){
+   state.teamLogoDone[comp]=true;return;
+  }
+ }catch{}
  state.teamLogoLoading[comp]=true;
- const query=encodeURIComponent(league);
- fetch("https://www.thesportsdb.com/api/v1/json/123/search_all_teams.php?l="+query,{cache:"force-cache"})
- .then(r=>{if(!r.ok)throw Error("bad response");return r.json()})
- .then(data=>{
-  const logos={};(data.teams||[]).forEach(team=>{const key=teamLogoKey(team.strTeam),url=team.strBadge||team.strTeamBadge;if(key&&url&&String(url).startsWith("https://"))logos[key]=url});
-  Object.assign(state.teamLogos,logos);state.teamLogoDone[comp]=true;
-  try{localStorage.setItem("winpulse-team-logos:"+comp,JSON.stringify({at:Date.now(),logos}))}catch{}
-  if(state.page==="home"||state.page==="analysis"||state.page==="leagues"||state.page==="standings"||state.page==="teams")render();
+ const logos={...(state.teamLogos||{})};let sourceResponded=false;
+ const readTeams=url=>fetch(url,{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("bad response");sourceResponded=true;return r.json()});
+ const addMatches=data=>(data?.teams||[]).forEach(team=>{
+  const key=teamLogoKey(team.strTeam),url=team.strBadge||team.strTeamBadge;
+  if(key&&url&&String(url).startsWith("https://"))logos[key]=url;
+ });
+ const searchOne=async name=>{
+  try{
+   const data=await readTeams("https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t="+encodeURIComponent(name));
+   const exact=(data.teams||[]).find(t=>teamLogoKey(t.strTeam)===teamLogoKey(name)&&(t.strBadge||t.strTeamBadge));
+   if(exact){const url=exact.strBadge||exact.strTeamBadge;if(String(url).startsWith("https://"))logos[teamLogoKey(name)]=url}
+  }catch{}
+ };
+ readTeams("https://www.thesportsdb.com/api/v1/json/123/search_all_teams.php?l="+encodeURIComponent(league))
+ .then(async data=>{
+  addMatches(data);
+  const missing=names.filter(name=>!logos[teamLogoKey(name)]);
+  let cursor=0;
+  const workers=Array.from({length:Math.min(3,missing.length)},async()=>{
+   while(cursor<missing.length){const name=missing[cursor++];await searchOne(name)}
+  });
+  await Promise.all(workers);
  })
- .catch(()=>{state.teamLogoDone[comp]=true;try{localStorage.setItem("winpulse-team-logos:"+comp,JSON.stringify({at:Date.now(),logos:{}}))}catch{}})
- .finally(()=>{state.teamLogoLoading[comp]=false});
+ .catch(async()=>{
+  const missing=names.filter(name=>!logos[teamLogoKey(name)]);
+  let cursor=0;
+  const workers=Array.from({length:Math.min(3,missing.length)},async()=>{
+   while(cursor<missing.length){const name=missing[cursor++];await searchOne(name)}
+  });
+  await Promise.all(workers);
+ })
+ .finally(()=>{
+  Object.assign(state.teamLogos,logos);
+  state.teamLogoDone[comp]=true;
+  try{
+   const record={at:Date.now(),logos,checkedTeams:sourceResponded?keys:[]};
+   localStorage.setItem("winpulse-team-logos:"+comp,JSON.stringify(record));
+  }catch{}
+  if(state.page==="home"||state.page==="analysis"||state.page==="leagues"||state.page==="standings"||state.page==="teams"||state.page==="matchcenter")render();
+  state.teamLogoLoading[comp]=false;
+ });
 }
-
 function metricValue(p,label,scope="stagione"){const m=p&&p[scope]&&p[scope][label];return m&&Number.isFinite(Number(m.media))?Number(m.media).toFixed(2):"N/D"}
 function photoKey(s){return String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim()}
 function loadOnePlayerPhoto(img){
