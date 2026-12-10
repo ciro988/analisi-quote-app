@@ -457,3 +457,32 @@ button:disabled{cursor:not-allowed;opacity:.62}
  .pitch-match-meta strong{font-size:8px}
  .pitch-picker-help{max-width:31ch}
 }
+
+
+/* WINPULSE Trend Finder */
+.trend-controls{padding:16px;margin-bottom:14px}
+.trend-filter-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.trend-filter-grid label{display:grid;gap:6px;color:#718794;font-size:9px;font-weight:800;letter-spacing:.06em}
+.trend-filter-grid select{width:100%;min-width:0;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);font:600 11px Manrope}
+.trend-search{display:flex;align-items:center;gap:9px;margin-top:13px;padding:0 12px;min-height:44px;border:1px solid var(--line);border-radius:9px;background:#f7fafb;color:#087e78}
+.trend-search>span{font-size:22px}
+.trend-search input{width:100%;border:0;outline:0;background:transparent;color:var(--ink);font:600 12px Manrope}
+.trend-summary{margin-bottom:18px}
+.trend-date{font-size:15px!important;line-height:1.35}
+.trend-list-head{margin-top:20px}
+.trend-results-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.trend-result{min-width:0;padding:14px;border:1px solid var(--line);border-radius:12px;background:#fff;box-shadow:0 3px 12px rgba(8,30,45,.035)}
+.trend-result-top{display:flex;justify-content:space-between;align-items:center;gap:8px;color:#82939d;font-size:9px}
+.trend-result-top b{color:#087e78;font-size:10px;white-space:nowrap}
+.trend-match{display:flex;align-items:center;gap:6px;min-width:0;margin:13px 0 10px}
+.trend-match strong{min-width:0;overflow-wrap:anywhere;font-size:12px}
+.trend-match>span:not(.team-badge){color:#9aaab2}
+.trend-market{font-size:13px;font-weight:900;color:var(--ink)}
+.trend-team-stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.trend-team-stats>div{display:grid;gap:5px;padding:9px;border-radius:8px;background:#f3f8f9}
+.trend-team-stats small{color:#81939d;font-size:8px;line-height:1.4;font-weight:800}
+.trend-team-stats b{color:#087e78;font-size:13px}
+.trend-open{width:100%;margin-top:3px;padding:9px;font-size:10px}
+.trend-loading{margin-top:14px}
+@media(max-width:700px){.trend-filter-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.trend-results-grid{grid-template-columns:1fr}.trend-controls{padding:12px}.trend-result{padding:12px}}
+@media(max-width:380px){.trend-team-stats{grid-template-columns:1fr}.trend-result-top{align-items:flex-start;flex-direction:column}}
