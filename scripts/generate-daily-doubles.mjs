@@ -127,12 +127,9 @@ function estimate(homeName, awayName) {
 
 // Le competizioni da analizzare sono tutte quelle UEFA pubblicate nel menu.
 const competitionFeeds = await mapLimit(competitionSlugs, 6, async slug => {
-  const [fixturesResponse, resultsResponse] = await Promise.all([
-    fetch(DATA + slug + "/fixtures_2627.csv"),
-    fetch(DATA + slug + "/results_2627.csv")
-  ]);
+  const fixturesResponse = await fetch(DATA + slug + "/fixtures_2627.csv");
   if (!fixturesResponse.ok) return null;
-  return { slug, fixtures: csv(await fixturesResponse.text()), results: resultsResponse.ok ? csv(await resultsResponse.text()) : [] };
+  return { slug, fixtures: csv(await fixturesResponse.text()) };
 });
 const fixtures = competitionFeeds.filter(Boolean).flatMap(feed => feed.fixtures.map(f => ({ ...f, competition: feed.slug })));
 const todaysFixtures = fixtures.filter(f => dateKey(f.date) === today && !played(f) && kickoffIsFuture(f));
@@ -144,7 +141,7 @@ if (!todaysFixtures.length) {
 // Il feed quote è paginato: ogni pagina viene letta una sola volta e non si
 // utilizzano mai prezzi dimostrativi o quote inventate.
 const odds = []; let cursor = ""; const seen = new Set();
-for (let pageNo = 0; pageNo < 6; pageNo++) {
+for (let pageNo = 0; pageNo < 4; pageNo++) {
   const url = BASE + "/api/odds?content=match" + (cursor ? "&after=" + encodeURIComponent(cursor) : "");
   const response = await fetch(url, { cache: "no-store" });
   if (!response.ok) throw new Error("Odds endpoint HTTP " + response.status);
