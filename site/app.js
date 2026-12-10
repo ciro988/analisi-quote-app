@@ -90,7 +90,7 @@ function trendStats(matches,team,isHome,market,limit,venueMode="context"){
 function renderTrendLeagueOptions(container){
  if(!container)return;
  const q=(state.trendLeagueSearch||"").trim().toLocaleLowerCase("it");
- const choices=[{value:"active",label:"Campionato attivo · "+state.competition},{value:"all",label:"Tutti i campionati disponibili ("+Object.keys(COMPS).length+")"},...(state.trendEligibleCompetitions||Object.keys(COMPS)).slice().sort((x,y)=>x.localeCompare(y,"it")).map(name=>({value:name,label:name}))];
+ const choices=[{value:"active",label:"Campionato attivo · "+state.competition},{value:"all",label:"Tutti i campionati disponibili ("+(state.trendEligibleCompetitions||Object.keys(COMPS)).length+")"},...(state.trendEligibleCompetitions||Object.keys(COMPS)).slice().sort((x,y)=>x.localeCompare(y,"it")).map(name=>({value:name,label:name}))];
  const filtered=choices.filter(x=>!q||x.label.toLocaleLowerCase("it").includes(q));
  container.innerHTML=filtered.map(x=>'<button type="button" class="trend-league-option '+(x.value===state.trendCompetition?"is-selected":"")+'" data-trend-competition="'+esc(x.value)+'"><span>'+esc(x.label)+'</span>'+(x.value===state.trendCompetition?'<b>✓</b>':'')+'</button>').join("")||'<div class="trend-league-empty">Nessun campionato trovato.</div>';
 }
@@ -1244,7 +1244,6 @@ function renderTeamComparator(c){
 
 
 function renderFixtureScout(c){
- if(state.trendCompetition==="active")state.trendCompetition="all";
  return renderTrendFinder(c);
 }
 function renderPlayerProps(c){
