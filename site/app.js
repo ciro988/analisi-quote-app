@@ -658,9 +658,8 @@ async function getAllUpcomingForAuto(){
  return all.sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));
 }
 async function refreshOddsForGenerator(selectedCompetitions,force=false){
- const token=$("#archiveToken")?.value||state.archiveToken||"";if(token)state.archiveToken=token.trim();
  if(!force&&state.marketOdds&&Date.now()-state.marketOddsFetchedAt<60000)return state.marketOdds;
- const response=await fetch("./api/odds",{headers:{"x-winpulse-token":state.archiveToken},cache:"no-store"});
+ const response=await fetch("./api/odds",{credentials:"same-origin",cache:"no-store"});
  const data=await response.json();if(!response.ok)throw Error(data.error||"Feed quote non disponibile");
  state.marketOdds=data;state.marketOddsFetchedAt=Date.now();return data;
 }
