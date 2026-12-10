@@ -846,36 +846,52 @@ function downloadAutoPdf(){
 }
 
 function renderPitchApiArchive(c){
+ const teamName=v=>typeof v==="string"?v:(v&&typeof v==="object"?String(v.name||v.short_name||v.id||""):"");
+ const heading='<div class="section-head"><div><h2>Statistiche partita · giocatori</h2><p>Seleziona una partita con statistiche disponibili per aprire direttamente tutti i dati individuali.</p></div><button class="secondary" id="pitchReload">Aggiorna</button></div>';
  if(!state.pitchIndex){
-  c.innerHTML='<div class="section-head"><div><h2>Statistiche giocatori · archivio PitchAPI</h2><p>Partite archiviate dal raccoglitore WINPULSE. I dati compaiono dopo il completamento della raccolta.</p></div><button class="secondary" id="pitchReload">Aggiorna</button></div>'+(state.pitchError?'<div class="empty"><strong>Archivio non ancora disponibile.</strong><p>'+esc(state.pitchError)+'. La raccolta deve terminare e i file devono essere pubblicati su WINPULSE.</p><button class="secondary" id="pitchReload">Riprova</button></div>':'<div class="empty">Caricamento indice PitchAPI…</div>');
+  c.innerHTML=heading+(state.pitchError?'<div class="empty"><strong>Archivio non disponibile.</strong><p>'+esc(state.pitchError)+'</p><button class="secondary" id="pitchReload">Riprova</button></div>':'<div class="empty">Caricamento partite con statistiche…</div>');
   if(!state.pitchIndexLoading&&!state.pitchError){state.pitchIndexLoading=true;fetch("./data/pitchapi/index.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Indice non trovato (HTTP "+r.status+")");return r.json()}).then(x=>{state.pitchIndex=x;state.pitchError=null}).catch(e=>{state.pitchError=e.message}).finally(()=>{state.pitchIndexLoading=false;if(state.page==="playerarchive")render()})}
   return;
  }
- if(state.pitchError){c.innerHTML='<div class="section-head"><div><h2>Statistiche giocatori · PitchAPI</h2></div><button class="secondary" id="pitchReload">Riprova</button></div><div class="empty">'+esc(state.pitchError)+'. Il raccoglitore deve terminare e pubblicare l’archivio.</div>';return}
- const items=Array.isArray(state.pitchIndex.matches)?state.pitchIndex.matches:[];
- if(state.pitchSelectedId){
-  const item=items.find(x=>String(x.id)===String(state.pitchSelectedId));
-  if(!item){state.pitchSelectedId=null;renderPitchApiArchive(c);return}
-  if(!state.pitchMatch||String(state.pitchMatch.matchId)!==String(item.id)){
-   c.innerHTML='<div class="section-head"><div><h2>'+esc(item.home||"Partita")+' – '+esc(item.away||"")+'</h2><p>'+fmtDate(item.date)+' · Caricamento statistiche giocatori…</p></div><button class="secondary" id="pitchBack">← Elenco</button></div><div class="empty">Lettura dati della partita…</div>';
-   fetch("./data/pitchapi/matches/"+encodeURIComponent(item.file),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("File partita non disponibile");return r.json()}).then(x=>{state.pitchMatch=x;state.pitchError=null}).catch(e=>{state.pitchError=e.message}).finally(()=>{if(state.page==="playerarchive")render()});
-   return;
-  }
-  const data=state.pitchMatch, rows=Array.isArray(data.playerStats)?data.playerStats:[];
-  const flatten=(obj,prefix="")=>{const out={};if(obj&&typeof obj==="object"&&!Array.isArray(obj)){for(const [k,v] of Object.entries(obj)){const key=prefix?prefix+" · "+k:k;if(v&&typeof v==="object"&&!Array.isArray(v))Object.assign(out,flatten(v,key));else out[key]=Array.isArray(v)?v.join(", "):v}}return out};
-  const flat=rows.map((r,i)=>({raw:r,values:flatten(r),i}));
-  const keys=[...new Set(flat.flatMap(x=>Object.keys(x.values)))];
-  const preferred=keys.sort((x,y)=>{const rank=k=>/name|player|team|position|role|minutes|rating|goal|assist/i.test(k)?0:1;return rank(x)-rank(y)||x.localeCompare(y)});
-  const sort=state.pitchSort||{key:preferred[0],dir:1};
-  const sorted=[...flat].sort((x,y)=>{const A=x.values[sort.key],B=y.values[sort.key];const na=Number(A),nb=Number(B);let d;if(A==null)d=1;else if(B==null)d=-1;else if(A!==""&&B!==""&&Number.isFinite(na)&&Number.isFinite(nb))d=na-nb;else d=String(A).localeCompare(String(B),"it");return d*sort.dir});
-  const cols=preferred.slice(0,14);
-  const cell=v=>v==null||v===""?"N/D":typeof v==="object"?JSON.stringify(v):String(v);
-  c.innerHTML='<div class="section-head"><div><h2>'+esc(item.home||"")+' – '+esc(item.away||"")+'</h2><p>'+fmtDate(item.date)+' · '+esc(item.competition||"")+' · Fonte PitchAPI</p></div><button class="secondary" id="pitchBack">← Elenco</button></div><div class="grid"><div class="card"><div class="metric-label">GIOCATORI CON DATI</div><div class="metric-value">'+rows.length+'</div></div><div class="card"><div class="metric-label">STATO DATI</div><div class="metric-value" style="font-size:17px">'+(data.available?"Disponibili":"Non disponibili")+'</div></div><div class="card"><div class="metric-label">RACCOLTA</div><div class="metric-value" style="font-size:14px">'+esc(data.fetchedAt||"N/D")+'</div></div></div>'+(rows.length?'<div class="panel"><h3>Statistiche individuali · clicca sulle intestazioni per ordinare</h3><div class="table-wrap"><table><thead><tr>'+cols.map(k=>'<th><button class="fixture-player-sort" data-pitch-sort="'+esc(k)+'">'+esc(k)+(sort.key===k?(sort.dir===1?" ↑":" ↓"):"")+'</button></th>').join("")+'</tr></thead><tbody>'+sorted.map(x=>'<tr>'+cols.map(k=>'<td>'+esc(cell(x.values[k]))+'</td>').join("")+'</tr>').join("")+'</tbody></table></div></div>':'<div class="empty">'+esc(data.reason||"La fonte non ha pubblicato statistiche individuali per questa partita.")+'</div>')+'<p class="small-note">I campi sono mostrati con i nomi restituiti da PitchAPI. Un valore assente resta N/D e non viene interpretato come zero.</p>';
+ const all=Array.isArray(state.pitchIndex.matches)?state.pitchIndex.matches:[];
+ const items=all.filter(x=>x.available&&Number(x.playerCount)>0).sort((a,b)=>String(b.date||"").localeCompare(String(a.date||"")));
+ const selected=items.find(x=>String(x.id)===String(state.pitchSelectedId));
+ const selector='<div class="panel"><label for="pitchMatchSelect">SELEZIONA PARTITA</label><select id="pitchMatchSelect" style="width:100%;margin-top:8px"><option value="">Scegli una partita con statistiche disponibili ('+items.length+')</option>'+items.map(x=>'<option value="'+esc(x.id)+'" '+(String(x.id)===String(state.pitchSelectedId)?"selected":"")+'>'+esc(fmtDate(x.date))+' · '+esc(teamName(x.home)||"Casa")+' – '+esc(teamName(x.away)||"Trasferta")+' · '+esc(x.competition||"")+' ('+Number(x.playerCount)+' gioc.)</option>').join("")+'</select><p class="small-note">Sono mostrate solo le partite per cui l’archivio contiene statistiche individuali reali. Le partite senza dati vengono escluse.</p></div>';
+ if(!selected){
+  state.pitchMatch=null;
+  c.innerHTML=heading+selector+'<div class="empty">Seleziona una partita dal menu qui sopra: le statistiche delle due squadre e dei singoli giocatori compariranno direttamente in questa pagina.</div><p class="small-note">'+items.length+' partite con statistiche disponibili · Archivio aggiornato '+esc(state.pitchIndex.generatedAt||"N/D")+'</p>';
   return;
  }
- const q=(document.querySelector("#pitchSearch")?.value||"").toLocaleLowerCase("it");
- const list=items.filter(x=>[x.home,x.away,x.competition,x.date].some(v=>String(v||"").toLocaleLowerCase("it").includes(q)));
- c.innerHTML='<div class="section-head"><div><h2>Statistiche giocatori · archivio PitchAPI</h2><p>'+items.length+' partite nell’indice · '+(state.pitchIndex.playerMatchesProcessedThisRun||0)+' elaborate nell’ultimo aggiornamento</p></div><button class="secondary" id="pitchReload">Aggiorna</button></div><div class="player-controls"><input id="pitchSearch" type="search" placeholder="Cerca squadra, campionato o data" value="'+esc(q)+'"></div><div class="fixture-list">'+(list.map(x=>'<div class="fixture"><div><b>'+esc(x.home||"Squadra casa")+' – '+esc(x.away||"Squadra ospite")+'</b><small>'+fmtDate(x.date)+' · '+esc(x.competition||"")+' · '+(x.available?(x.playerCount||0)+" giocatori":"statistiche non disponibili")+'</small></div><button class="secondary" data-pitch-match="'+esc(x.id)+'">Apri statistiche</button></div>').join("")||'<div class="empty">Nessuna partita trovata. L’indice può ancora essere in preparazione.</div>')+'</div><p class="small-note">Fonte: PitchAPI. Ultimo aggiornamento archivio: '+esc(state.pitchIndex.generatedAt||"N/D")+'.</p>';
+ if(!state.pitchMatch||String(state.pitchMatch.matchId)!==String(selected.id)){
+  c.innerHTML=heading+selector+'<div class="empty">Caricamento di tutte le statistiche di '+esc(teamName(selected.home))+' – '+esc(teamName(selected.away))+'…</div>';
+  if(!state.pitchLoadingMatch){state.pitchLoadingMatch=true;fetch("./data/pitchapi/matches/"+encodeURIComponent(selected.file),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("File statistiche non disponibile (HTTP "+r.status+")");return r.json()}).then(x=>{state.pitchMatch=x;state.pitchError=null}).catch(e=>{state.pitchError=e.message}).finally(()=>{state.pitchLoadingMatch=false;if(state.page==="playerarchive")render()})}
+  return;
+ }
+ const data=state.pitchMatch, rows=Array.isArray(data.playerStats)?data.playerStats:[];
+ const teamMap={};
+ const home=data.match?.home_team||selected.home,away=data.match?.away_team||selected.away;
+ if(home?.id)teamMap[home.id]=teamName(home);
+ if(away?.id)teamMap[away.id]=teamName(away);
+ const normalized=rows.map((r,i)=>{
+  const values={"Giocatore":teamName(r.player)||r.player?.name||"N/D","Squadra":teamMap[r.team_id]||"N/D"};
+  for(const group of (Array.isArray(r.stats)?r.stats:[])){
+   const category=group.title||group.key||"Statistiche";
+   for(const [label,item] of Object.entries(group.stats||{})){
+    const stat=item?.stat||{},v=stat.value;
+    let shown=v;
+    if(stat.total!==undefined&&v!==undefined)shown=String(v)+"/"+String(stat.total);
+    if(shown===undefined||shown===null)shown="N/D";
+    values[category+" · "+label]=shown;
+   }
+  }
+  return values;
+ });
+ const columns=["Giocatore","Squadra",...new Set(normalized.flatMap(x=>Object.keys(x).filter(k=>k!=="Giocatore"&&k!=="Squadra")))];
+ const sort=state.pitchSort||{key:"Giocatore",dir:1};
+ const sorted=[...normalized].sort((a,b)=>String(a[sort.key]??"").localeCompare(String(b[sort.key]??""),"it")*sort.dir);
+ const score=data.match&&data.match.score_home!==undefined?Number(data.match.score_home)+" – "+Number(data.match.score_away):"Risultato N/D";
+ const error=state.pitchError?'<div class="notice warn">'+esc(state.pitchError)+'</div>':"";
+ c.innerHTML=heading+selector+error+'<div class="grid"><div class="card"><div class="metric-label">PARTITA</div><div class="metric-value" style="font-size:17px">'+esc(score)+'</div><div class="metric-foot">'+esc(fmtDate(selected.date))+' · '+esc(selected.competition||"")+'</div></div><div class="card"><div class="metric-label">GIOCATORI CON DATI</div><div class="metric-value">'+rows.length+'</div></div><div class="card"><div class="metric-label">STATISTICHE RILEVATE</div><div class="metric-value">'+Math.max(0,columns.length-2)+'</div></div></div>'+(rows.length?'<div class="panel"><h3>Tutte le statistiche individuali · '+esc(teamName(home))+' e '+esc(teamName(away))+'</h3><div class="table-wrap"><table><thead><tr>'+columns.map(k=>'<th><button class="fixture-player-sort" data-pitch-sort="'+esc(k)+'">'+esc(k)+(sort.key===k?(sort.dir===1?" ↑":" ↓"):"")+'</button></th>').join("")+'</tr></thead><tbody>'+sorted.map(x=>'<tr>'+columns.map(k=>'<td>'+esc(x[k]===undefined||x[k]===null||x[k]===""?"N/D":String(x[k]))+'</td>').join("")+'</tr>').join("")+'</tbody></table></div></div>':'<div class="empty">La fonte non ha restituito statistiche individuali per questa partita.</div>')+'<p class="small-note">Fonte: PitchAPI. Sono visualizzati i valori effettivamente archiviati; i campi non forniti dalla fonte non vengono inventati.</p>';
 }
 function renderMatchArchive(c){
  if(!state.matchArchiveIndex){
