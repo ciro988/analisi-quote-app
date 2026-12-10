@@ -519,6 +519,7 @@ function renderSavedAutoHistory(c){
 function renderAuto(c){
  const comps=Object.keys(COMPS),history=readAutoHistory(),quoteRows=state.marketOdds?.odds?.length||0;
  const checks=comps.map(name=>'<label class="auto-comp-option"><input type="checkbox" data-auto-comp="'+esc(name)+'" '+(name==="Serie A"?"checked":"")+ '> '+esc(name)+'</label>').join("");
+ const initialSelected=comps.includes("Serie A")?1:0;
  const feedLabel=state.marketOdds?(quoteRows+' prezzi · '+(state.marketOdds.bookmakerCount||0)+' bookmaker'):'Non ancora caricato';
  c.innerHTML='<div class="auto-studio"><div class="auto-studio-head"><div><div class="auto-kicker">WINPULSE / MATCH INTELLIGENCE</div><h2>Generatore intelligente</h2><p>Analisi delle partite future, confronto con quote disponibili e selezione controllata dei mercati.</p></div><div class="auto-studio-mark">WP<span>AI</span></div></div>'+
  '<div class="auto-status-grid"><div class="auto-status-card"><small>COMPETIZIONI</small><b>'+comps.length+'</b><span>Campionati e coppe configurati</span></div><div class="auto-status-card"><small>FEED QUOTE</small><b>'+(state.marketOdds?'Connesso':'Da aggiornare')+'</b><span>'+esc(feedLabel)+'</span></div><div class="auto-status-card"><small>STORICO LOCALE</small><b>'+history.length+'</b><span>Analisi salvate su questo dispositivo</span></div></div>'+
@@ -529,7 +530,7 @@ function renderAuto(c){
  '<label>Importo simulato (€)<input id="autoStake" type="number" min="0.01" step=".01" value="10"></label><label>Ritorno lordo obiettivo (€)<input id="autoTarget" type="number" min="0.01" step=".01" value="30"></label>'+
  '<label>Profilo di selezione<select id="autoRisk"><option value="balanced">Bilanciato · almeno 52% stimato</option><option value="conservative">Selettivo · almeno 65% stimato</option><option value="exploratory">Esplorativo · almeno 40% stimato</option></select></label>'+
  '<label>Ordinamento<select id="autoStrategy"><option value="prob">Probabilità stimata</option><option value="coverage">Qualità e copertura dati</option><option value="value">Discrepanza teorica quota/modello</option></select></label></div>'+
- '<details class="auto-competition-details"><summary>Seleziona competizioni <span>'+comps.length+' disponibili</span></summary><div class="actions" style="margin:10px 0"><button class="secondary" id="autoSelectAll" type="button">Seleziona tutte</button><button class="secondary" id="autoSelectNone" type="button">Deseleziona tutte</button></div><div class="auto-competition-grid">'+checks+'</div></details>'+
+ '<div class="auto-competition-toolbar"><span id="autoCompCount">'+initialSelected+'/'+comps.length+' selezionate</span><button class="secondary" id="autoSelectAll" type="button">Seleziona tutte</button><button class="secondary" id="autoSelectSerieA" type="button">Solo Serie A</button><button class="secondary" id="autoSelectNone" type="button">Deseleziona tutte</button></div><details class="auto-competition-details"><summary>Mostra / modifica campionati e coppe <span>'+comps.length+' disponibili</span></summary><div class="auto-competition-grid">'+checks+'</div></details>'+
  '<details class="auto-advanced"><summary>Impostazioni avanzate e accesso quote</summary><div class="auto-config-grid auto-advanced-grid"><div class="small-note">Accesso quote automatico: credenziali protette sul server Cloudflare.</div><label>Filtro mercati giocatore<select id="autoPlayerMarket"><option value="all">Tutti i mercati giocatore</option><option value="goals">Marcatori</option><option value="shots">Tiri</option><option value="shots_on_target">Tiri in porta</option><option value="assists">Assist</option><option value="cards">Ammonizioni</option><option value="fouls">Falli</option></select></label></div><div class="actions"><button class="secondary" id="refreshOdds" type="button">↻ Aggiorna quote reali</button><small class="small-note">Feed multi-bookmaker: confronto automatico dei bookmaker disponibili; nessun marchio fisso.</small></div></details>'+
  '<div class="auto-disclaimer"><b>Trasparenza del modello</b><p>WINPULSE utilizza modelli statistici e frequenze storiche: non è un’intelligenza artificiale generativa né un sistema predittivo già certificato. Le probabilità sono stime, la copertura dati non misura la precisione e il confronto quota/modello è teorico. I mercati vengono proposti solo quando sono presenti dati e prezzi utilizzabili.</p></div>'+
  '<button class="primary auto-run-button" id="runAuto" type="button">Avvia analisi completa <span>→</span></button></div>'+
@@ -648,41 +649,48 @@ async function getAllUpcomingForAuto(competitions=Object.keys(COMPS),onProgress=
   const rows=csv(await response.text());state.cache[key]=rows;return rows
  };
  let done=0;
- for(let start=0;start<targets.length;start+=5){
-  const batch=targets.slice(start,start+5);
+ const loadCompetition=async(competition,slug)=>{
+  const [results,fixtures]=await Promise.all([read(competition,slug,"results"),read(competition,slug,"fixtures")]);
+  const playedKeys=new Set(results.filter(played).map(r=>[dateKey(r.date),String(r.home||"").trim().toLowerCase(),String(r.away||"").trim().toLowerCase()].join("|")));
+  return fixtures.filter(r=>{
+   const key=[dateKey(r.date),String(r.home||"").trim().toLowerCase(),String(r.away||"").trim().toLowerCase()].join("|");
+   return dateKey(r.date)>=today&&!playedKeys.has(key)&&isFutureFixture(r);
+  }).map(r=>({...r,_competition:competition,_played:false}));
+ };
+ const failedItems=[];
+ for(let start=0;start<targets.length;start+=8){
+  const batch=targets.slice(start,start+8);
   const completed=await Promise.all(batch.map(async([competition,slug])=>{
-   try{
-    const [results,fixtures]=await Promise.all([read(competition,slug,"results"),read(competition,slug,"fixtures")]);
-    const playedKeys=new Set(results.filter(played).map(r=>[dateKey(r.date),String(r.home||"").trim().toLowerCase(),String(r.away||"").trim().toLowerCase()].join("|")));
-    const found=[];
-    for(const r of fixtures){
-     const key=[dateKey(r.date),String(r.home||"").trim().toLowerCase(),String(r.away||"").trim().toLowerCase()].join("|");
-     if(dateKey(r.date)>=today&&!playedKeys.has(key)&&isFutureFixture(r))found.push({...r,_competition:competition,_played:false});
-    }
-    return found;
-   }catch(error){failed.push(competition+" ("+error.message+")");return []}
+   try{return {fixtures:await loadCompetition(competition,slug)}}
+   catch(error){return {fixtures:[],competition,slug,error:error.message}}
   }));
-  all.push(...completed.flat());done+=batch.length;onProgress(Math.min(done,targets.length),targets.length);
+  all.push(...completed.flatMap(x=>x.fixtures));
+  for(const item of completed)if(item.error)failedItems.push(item);
+  done+=batch.length;onProgress(Math.min(done,targets.length),targets.length);
  }
- state.autoCalendarFailures=failed;
+ const retryFailures=[];
+ for(const item of failedItems){
+  try{all.push(...await loadCompetition(item.competition,item.slug))}
+  catch(error){retryFailures.push(item.competition+" ("+error.message+")")}
+ }
+ state.autoCalendarFailures=retryFailures;
  return all.sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));
 }
-async function refreshOddsForGenerator(selectedCompetitions,force=false){
- if(!force&&state.marketOdds&&Date.now()-state.marketOddsFetchedAt<300000)return state.marketOdds;
+async function refreshOddsForGenerator(selectedCompetitions,force=false,content="match"){
+ if(!force&&state.marketOdds&&state.marketOddsContent===content&&Date.now()-state.marketOddsFetchedAt<300000)return state.marketOdds;
  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),20000);
- let response;try{response=await fetch("./api/odds",{credentials:"same-origin",cache:"no-store",signal:controller.signal})}catch(error){if(error.name==="AbortError")throw Error("Il feed quote non risponde entro 20 secondi. Riprova tra poco.");throw error}finally{clearTimeout(timeout)}
+ let response;try{response=await fetch("./api/odds?content="+encodeURIComponent(content),{credentials:"same-origin",cache:"no-store",signal:controller.signal})}catch(error){if(error.name==="AbortError")throw Error("Il feed quote non risponde entro 20 secondi. Riprova tra poco.");throw error}finally{clearTimeout(timeout)}
  const data=await response.json().catch(()=>({}));if(!response.ok)throw Error(data.error||"Feed quote non disponibile (HTTP "+response.status+").");
  if(data.mock)throw Error("Il fornitore ha restituito dati dimostrativi, non quote reali.");
- // A bounded feed may be partial; keep the available real quotes and expose the partial-feed warning in the odds view.
  if(!Array.isArray(data.odds)||!data.odds.length)throw Error("Il feed non contiene quote reali disponibili per il periodo richiesto.");
- state.marketOdds=data;state.marketOddsFetchedAt=Date.now();return data;
+ state.marketOdds=data;state.marketOddsContent=content;state.marketOddsFetchedAt=Date.now();return data;
 }
 async function runAuto(){
  const category=$("#autoCategory").value,max=Number($("#autoMax").value),stake=Number($("#autoStake").value),target=Number($("#autoTarget").value),box=$("#autoResults"),risk=$("#autoRisk")?.value||"balanced",strategy=$("#autoStrategy")?.value||"prob",minProb=risk==="conservative"?65:risk==="exploratory"?40:52;
  const selectedCompetitions=[...document.querySelectorAll("[data-auto-comp]:checked")].map(x=>x.dataset.autoComp);
  if(!selectedCompetitions.length){box.innerHTML='<div class="empty">Seleziona almeno un campionato o una coppa da analizzare.</div>';return}
  const button=$("#runAuto"),savedResults=state.results;button.disabled=true;button.textContent="Analisi partite e confronto quote…";
- if(category==="players"){try{box.innerHTML='<div class="empty">Caricamento quote e statistiche giocatori delle competizioni selezionate…</div>';await refreshOddsForGenerator(selectedCompetitions);await runPlayerMarketAnalysis(selectedCompetitions,box)}catch(error){box.innerHTML='<div class="notice warn">Proposte giocatori non disponibili: '+esc(error.message)+'.</div>'}finally{button.disabled=false;button.textContent="Analizza e genera proposta"}return}
+ if(category==="players"){try{box.innerHTML='<div class="empty">Caricamento quote e statistiche giocatori delle competizioni selezionate…</div>';await refreshOddsForGenerator(selectedCompetitions,false,"player");await runPlayerMarketAnalysis(selectedCompetitions,box)}catch(error){box.innerHTML='<div class="notice warn">Proposte giocatori non disponibili: '+esc(error.message)+'.</div>'}finally{button.disabled=false;button.textContent="Analizza e genera proposta"}return}
  try{
   box.innerHTML='<div class="empty">1/3 · Collegamento automatico al feed quote…</div>';
   let quoteRefreshMessage="";
@@ -738,9 +746,10 @@ async function runAuto(){
   });
   const selected=exact[0].picks.filter(x=>isFutureFixture(x.r));if(selected.length!==max)throw Error("Una o più partite hanno raggiunto l'orario d'inizio durante l'analisi. Rigenera la proposta.");const combinedOdds=selected.reduce((v,x)=>v*x.odd,1),grossReturn=stake*combinedOdds;
   state.autoCandidates=selected;state.autoSavedId=null;
-  box.innerHTML='<div class="section-head"><div><h2>Schedina automatica completa</h2><p>'+selected.length+' eventi distinti · '+selectedCompetitions.length+' competizioni · prossimi 3 giorni</p></div></div><div class="panel"><div class="grid"><div class="card"><div class="metric-label">QUOTA TOTALE INDICATIVA</div><div class="metric-value">'+combinedOdds.toFixed(2)+'</div><div class="metric-foot">Obiettivo '+needed.toFixed(2)+'</div></div><div class="card"><div class="metric-label">RITORNO LORDO STIMATO</div><div class="metric-value">€'+grossReturn.toFixed(2)+'</div><div class="metric-foot">Su puntata €'+stake.toFixed(2)+'</div></div></div><p>'+quoteRefreshMessage+' La combinazione cerca di avvicinarsi alla quota obiettivo senza inserire prezzi manualmente.</p><button class="primary" id="createFullAutoTicket" type="button">Crea schedina completa con tutti gli eventi</button><button class="secondary" id="saveAutoHistory" type="button">Salva nello storico</button><span id="autoHistoryNotice" class="small-note" style="margin-left:10px"></span><div class="fixture-list">'+selected.map((x,i)=>'<div class="fixture auto-pick"><div class="auto-pick-main"><b>'+esc(x.r.home)+' – '+esc(x.r.away)+'</b><small>'+esc(x.r._competition)+' · '+fmtDate(x.r.date)+'</small><strong class="auto-market">'+esc(x.market)+'</strong><small>Campione: '+x.sample+' gare comparabili</small><small>Copertura dati: '+x.coverage.level+' · '+x.coverage.score+'/100</small></div><div class="auto-pick-prob"><strong>'+x.prob.toFixed(1)+'%</strong><small>Probabilità stimata</small><b class="auto-odd">'+x.odd.toFixed(2)+'</b><small>Migliore quota · '+esc(x.bookmaker||'Bookmaker N/D')+' · '+Number(x.bookmakerCount||0)+' offerte</small><small>Intervallo '+(Number(x.minOdd)||x.odd).toFixed(2)+'–'+(Number(x.maxOdd)||x.odd).toFixed(2)+'</small><small>Agg. '+esc(x.quoteUpdated||"N/D")+'</small></div><button class="secondary auto-add" data-index="'+i+'">Aggiungi</button></div>').join("")+'</div><p class="small-note">La quota totale è il prodotto delle quote medie indicative dei singoli eventi. Le percentuali sono stime del modello, non garanzie; la moltiplicazione delle probabilità non è una stima calibrata della probabilità di vincita. Verifica sempre le quote e la disponibilità presso il bookmaker prima di qualsiasi decisione.</p></div>';
+  const calendarWarning=state.autoCalendarFailures?.length?'<div class="notice warn">Calendario non disponibile dopo un nuovo tentativo per '+state.autoCalendarFailures.length+' competizioni: '+esc(state.autoCalendarFailures.join(" · "))+'. Le altre competizioni sono state analizzate.</div>':'';
+  box.innerHTML=calendarWarning+'<div class="section-head"><div><h2>Schedina automatica completa</h2><p>'+selected.length+' eventi distinti · '+selectedCompetitions.length+' competizioni selezionate · prossimi 3 giorni</p></div></div><div class="panel"><div class="grid"><div class="card"><div class="metric-label">QUOTA TOTALE INDICATIVA</div><div class="metric-value">'+combinedOdds.toFixed(2)+'</div><div class="metric-foot">Obiettivo '+needed.toFixed(2)+'</div></div><div class="card"><div class="metric-label">RITORNO LORDO STIMATO</div><div class="metric-value">€'+grossReturn.toFixed(2)+'</div><div class="metric-foot">Su puntata €'+stake.toFixed(2)+'</div></div></div><p>'+quoteRefreshMessage+' La combinazione cerca di avvicinarsi alla quota obiettivo senza inserire prezzi manualmente.</p><button class="primary" id="createFullAutoTicket" type="button">Crea schedina completa con tutti gli eventi</button><button class="secondary" id="saveAutoHistory" type="button">Salva nello storico</button><span id="autoHistoryNotice" class="small-note" style="margin-left:10px"></span><div class="fixture-list">'+selected.map((x,i)=>'<div class="fixture auto-pick"><div class="auto-pick-main"><b>'+esc(x.r.home)+' – '+esc(x.r.away)+'</b><small>'+esc(x.r._competition)+' · '+fmtDate(x.r.date)+'</small><strong class="auto-market">'+esc(x.market)+'</strong><small>Campione: '+x.sample+' gare comparabili</small><small>Copertura dati: '+x.coverage.level+' · '+x.coverage.score+'/100</small></div><div class="auto-pick-prob"><strong>'+x.prob.toFixed(1)+'%</strong><small>Probabilità stimata</small><b class="auto-odd">'+x.odd.toFixed(2)+'</b><small>Migliore quota · '+esc(x.bookmaker||'Bookmaker N/D')+' · '+Number(x.bookmakerCount||0)+' offerte</small><small>Intervallo '+(Number(x.minOdd)||x.odd).toFixed(2)+'–'+(Number(x.maxOdd)||x.odd).toFixed(2)+'</small><small>Agg. '+esc(x.quoteUpdated||"N/D")+'</small></div><button class="secondary auto-add" data-index="'+i+'">Aggiungi</button></div>').join("")+'</div><p class="small-note">La quota totale è il prodotto delle quote medie indicative dei singoli eventi. Le percentuali sono stime del modello, non garanzie; la moltiplicazione delle probabilità non è una stima calibrata della probabilità di vincita. Verifica sempre le quote e la disponibilità presso il bookmaker prima di qualsiasi decisione.</p></div>';
   await saveAutoHistory();
- }catch(error){box.innerHTML='<div class="empty">Generazione non completata: '+esc(error.message)+'.</div>'}
+ }catch(error){const failed=state.autoCalendarFailures?.length?'<div class="notice warn">Competizioni non caricate dopo il nuovo tentativo: '+esc(state.autoCalendarFailures.join(" · "))+'.</div>':'';box.innerHTML='<div class="empty">Generazione non completata: '+esc(error.message)+'.</div>'+failed}
  finally{state.results=savedResults;button.disabled=false;button.textContent="Analizza e genera proposta"}
 }
 function renderPitchApiArchive(c){
@@ -883,7 +892,7 @@ else if(state.page==="publicarchive"){renderPublicPredictions(c)}
 }
 function selectFixture(i){const r=matchOptions()[Number(i)];if(!r)return;state.selected=r;setPage("analysis")}
 document.addEventListener("change",e=>{if(e.target.matches("[data-odd]")){const index=Number(e.target.dataset.odd);if(state.ticket[index]){state.ticket[index].odd=Number(e.target.value)||"";persistTicket()}}});
-document.addEventListener("input",e=>{if(e.target.id==="pitchSearch"&&state.page==="playerarchive"&&!state.pitchSelectedId){const v=e.target.value;render();const n=document.querySelector("#pitchSearch");if(n){n.focus();n.value=v;n.setSelectionRange(v.length,v.length)}}if(e.target.id==="archiveSearch"&&state.page==="matcharchive"&&!state.selectedArchiveMatch){const v=e.target.value;render();const n=document.querySelector("#archiveSearch");if(n){n.focus();n.value=v;n.setSelectionRange(v.length,v.length)}}if(e.target.id==="playerSearch"&&state.page==="players"){state.playerPage=0;const v=e.target.value;render();const n=document.querySelector("#playerSearch");if(n){n.focus();n.value=v;n.setSelectionRange(v.length,v.length)}}});document.addEventListener("change",e=>{if(["playerTeam","playerRole","playerSort"].includes(e.target.id)&&state.page==="players"){state.playerPage=0;render()}if(e.target.id==="analysisMarket"){state.analysisMarket=e.target.value;render()}if(e.target.id==="oddsMarket"){state.oddsMarket=e.target.value;render()}if(e.target.id==="oddsPeriod"){state.oddsPeriod=e.target.value;render()}});
+document.addEventListener("input",e=>{if(e.target.id==="pitchSearch"&&state.page==="playerarchive"&&!state.pitchSelectedId){const v=e.target.value;render();const n=document.querySelector("#pitchSearch");if(n){n.focus();n.value=v;n.setSelectionRange(v.length,v.length)}}if(e.target.id==="archiveSearch"&&state.page==="matcharchive"&&!state.selectedArchiveMatch){const v=e.target.value;render();const n=document.querySelector("#archiveSearch");if(n){n.focus();n.value=v;n.setSelectionRange(v.length,v.length)}}if(e.target.id==="playerSearch"&&state.page==="players"){state.playerPage=0;const v=e.target.value;render();const n=document.querySelector("#playerSearch");if(n){n.focus();n.value=v;n.setSelectionRange(v.length,v.length)}}});document.addEventListener("change",e=>{if(["playerTeam","playerRole","playerSort"].includes(e.target.id)&&state.page==="players"){state.playerPage=0;render()}if(e.target.matches("[data-auto-comp]")){const count=document.querySelectorAll("[data-auto-comp]:checked").length,total=document.querySelectorAll("[data-auto-comp]").length;const label=$("#autoCompCount");if(label)label.textContent=count+"/"+total+" selezionate"}if(e.target.id==="analysisMarket"){state.analysisMarket=e.target.value;render()}if(e.target.id==="oddsMarket"){state.oddsMarket=e.target.value;render()}if(e.target.id==="oddsPeriod"){state.oddsPeriod=e.target.value;render()}});
 document.addEventListener("click",e=>{
 if(e.target.id==="playerPrev"&&state.page==="players"){state.playerPage=Math.max(0,state.playerPage-1);render();return}
 if(e.target.id==="playerNext"&&state.page==="players"){state.playerPage++;render();return}
@@ -892,7 +901,7 @@ if(e.target.id==="pitchBack"){state.pitchSelectedId=null;state.pitchMatch=null;s
 if(e.target.id==="pitchReload"){state.pitchIndex=null;state.pitchMatch=null;state.pitchSelectedId=null;state.pitchError=null;render();return}
 if(e.target.id==="selectAllEvents"){document.querySelectorAll("[data-event]").forEach(x=>x.checked=true);return}
 if(e.target.id==="evaluateEvents"){evaluateSelectedEvents();return}
-if(e.target.id==="autoSelectAll"||e.target.id==="autoSelectNone"){document.querySelectorAll("[data-auto-comp]").forEach(x=>x.checked=e.target.id==="autoSelectAll");return}if(e.target.id==="saveAutoHistory"){saveAutoHistory();return}if(e.target.id==="clearAutoHistory"){if(confirm("Cancellare tutto lo storico salvato su questo dispositivo?")){localStorage.removeItem("winpulse-auto-history");render()}return}if(e.target.id==="refreshOdds"||e.target.id==="refreshOdds"){loadOdds();return}if(e.target.id==="runAuto"){runAuto();return}
+if(["autoSelectAll","autoSelectNone","autoSelectSerieA"].includes(e.target.id)){document.querySelectorAll("[data-auto-comp]").forEach(x=>x.checked=e.target.id==="autoSelectAll"||(e.target.id==="autoSelectSerieA"&&x.dataset.autoComp==="Serie A"));const count=document.querySelectorAll("[data-auto-comp]:checked").length,total=document.querySelectorAll("[data-auto-comp]").length;const label=$("#autoCompCount");if(label)label.textContent=count+"/"+total+" selezionate";return}if(e.target.id==="saveAutoHistory"){saveAutoHistory();return}if(e.target.id==="clearAutoHistory"){if(confirm("Cancellare tutto lo storico salvato su questo dispositivo?")){localStorage.removeItem("winpulse-auto-history");render()}return}if(e.target.id==="refreshOdds"||e.target.id==="refreshOdds"){loadOdds();return}if(e.target.id==="runAuto"){runAuto();return}
 const playerAdd=e.target.closest(".player-prop-add");if(playerAdd){const p=state.playerAutoCandidates?.[Number(playerAdd.dataset.playerAdd)];if(!p||!isFutureFixture(p.fixture)){playerAdd.textContent="Partita iniziata";playerAdd.disabled=true;return}const market=p.playerName+" · "+p.market+" · "+p.selection;const exists=state.ticket.some(t=>t.home===p.fixture.home&&t.away===p.fixture.away&&t.market===market);if(!exists){state.ticket.push({home:p.fixture.home,away:p.fixture.away,market,prob:p.prob,odd:p.odd,bookmaker:p.bookmaker,player:p.playerName});persistTicket();playerAdd.textContent="Aggiunto ✓";playerAdd.disabled=true}else{playerAdd.textContent="Già aggiunto ✓";playerAdd.disabled=true}return}const ai=e.target.closest(".auto-add");if(ai){const x=state.autoCandidates[Number(ai.dataset.index)];if(!x||!isFutureFixture(x.r)){ai.textContent="Partita iniziata";ai.disabled=true;return}if(x){const exists=state.ticket.some(t=>t.home===x.r.home&&t.away===x.r.away&&t.market===x.market);if(!exists){state.ticket.push({home:x.r.home,away:x.r.away,market:x.market,prob:x.prob,odd:x.odd||"",bookmaker:x.bookmaker||""});persistTicket();ai.textContent="Aggiunto ✓";ai.disabled=true}else{ai.textContent="Già aggiunto ✓";ai.disabled=true}}return}
 const pitchMatch=e.target.closest("[data-pitch-match]");if(pitchMatch){state.pitchSelectedId=pitchMatch.dataset.pitchMatch;state.pitchMatch=null;state.pitchError=null;render();return}
 const pitchSort=e.target.closest("[data-pitch-sort]");if(pitchSort){const key=pitchSort.dataset.pitchSort;state.pitchSort={key,dir:state.pitchSort?.key===key?-state.pitchSort.dir:1};render();return}
