@@ -146,7 +146,7 @@ def main():
         "generatedAt":datetime.now(timezone.utc).isoformat(),
         "catalogueCount":len(leagues),
         "leagueRequests":len(league_summary),
-        "matchFiles":archived,
+        "matchFiles":archived,\n        "matches":manifest,
         "playerMatchesProcessedThisRun":processed,
         "pendingOrSkippedThisRun":skipped,
         "requestsUsedThisRun":used,
