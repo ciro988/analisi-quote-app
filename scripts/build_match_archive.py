@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Build per-match historical archives from 11footy. CC BY-NC 4.0, non-commercial."""
 import io, json, lzma, sqlite3, tempfile
+from datetime import datetime, timezone
 from pathlib import Path
 import requests
 
@@ -106,8 +107,17 @@ def main():
     release.raise_for_status(); payload=release.json()
     assets={a["name"]:a["browser_download_url"] for a in payload.get("assets",[]) if a.get("name") and a.get("browser_download_url")}
     tag=payload.get("tag_name") or payload.get("published_at") or "N/D"
+    published=payload.get("published_at")
+    age_days=None
+    if published:
+        try:
+            published_dt=datetime.fromisoformat(published.replace("Z","+00:00"))
+            age_days=max(0.0,(datetime.now(timezone.utc)-published_dt).total_seconds()/86400)
+        except ValueError:
+            pass
+    fresh=age_days is not None and age_days<=8
     outdir=Path("site/data/matches"); outdir.mkdir(parents=True,exist_ok=True)
-    index={"source":"11footy","license":"CC BY-NC 4.0","attribution":"Dati: 11footy","release":tag,"publishedAt":payload.get("published_at"),"competitions":{}}
+    index={"source":"11footy","license":"CC BY-NC 4.0","attribution":"Dati: 11footy","release":tag,"publishedAt":published,"ageDays":round(age_days,1) if age_days is not None else None,"fresh":fresh,"generatedAt":datetime.now(timezone.utc).isoformat(),"competitions":{}}
     with tempfile.TemporaryDirectory(prefix="winpulse-matches-") as tmp:
         folder=Path(tmp)
         for slug,asset in COMPS.items():
@@ -134,6 +144,9 @@ def main():
                         data={"available":False,"reason":"Archivio partite non disponibile.","matches":[]}
                 else:
                     data={"available":False,"reason":"Archivio partite non disponibile in questa release.","matches":[]}
+            if not fresh and data.get("available"):
+                data["stale"]=True
+                data["refreshWarning"]=f"Release 11footy vecchia di {round(age_days,1) if age_days is not None else 'N/D'} giorni; archivio conservato ma non aggiornato."
             filename=slug+".json"
             (outdir/filename).write_text(json.dumps(data,ensure_ascii=False,separators=(",",":")),encoding="utf-8")
             index["competitions"][slug]={"file":filename,"available":data.get("available",False),"season":data.get("season"),"matchCount":data.get("matchCount",len(data.get("matches",[]))),"reason":data.get("reason"),"stale":bool(data.get("stale",False))}
