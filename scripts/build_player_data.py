@@ -86,7 +86,7 @@ def summarize(rows, mapping):
                 "media": round(sum(values) / len(values), 2),
                 "per90": round(sum(values) * 90 / valid_minutes, 2) if valid_minutes > 0 else None,
                 "campione": len(values),
-                "ultimiValori": [round(v, 2) for v in values[-5:]],
+                "ultimiValori": [round(v, 2) for v in values[-10:]],
             }
     return result
 
