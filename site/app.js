@@ -224,20 +224,61 @@ function loadFixturePlayerData(competition){
 }
 function renderFixturePlayerStats(match){
  const competition=state.competition,home=match.home,away=match.away;
+ let sortState={};
+ const roleRank=value=>{
+  const role=String(value||"").toLowerCase();
+  if(/portier|goalkeeper|keeper|\\bgk\\b/.test(role))return 0;
+  if(/difensor|defender|terzino|centrale|\\bback\\b/.test(role))return 1;
+  if(/centrocamp|midfield|mediano|trequartista/.test(role))return 2;
+  if(/attacc|forward|striker|punta|ala|winger/.test(role))return 3;
+  return 2;
+ };
+ const metric=(p,key)=>{const x=p.stagione?.[key];return x&&Number.isFinite(Number(x.media))?Number(x.media):null};
+ const sortPlayers=(list,team)=>{
+  const cfg=sortState[team]||{key:"role",dir:1};
+  return [...list].sort((a,b)=>{
+   let result=0;
+   if(cfg.key==="role"){
+    result=roleRank(ruoloItaliano(a.ruolo))-roleRank(ruoloItaliano(b.ruolo));
+    if(!result)result=ruoloItaliano(a.ruolo).localeCompare(ruoloItaliano(b.ruolo),"it");
+   }else if(cfg.key==="name")result=String(a.nome||"").localeCompare(String(b.nome||""),"it");
+   else if(cfg.key==="pres")result=(Number(a.presenze)||0)-(Number(b.presenze)||0);
+   else result=(metric(a,cfg.key)??-Infinity)-(metric(b,cfg.key)??-Infinity);
+   return result*cfg.dir||String(a.nome||"").localeCompare(String(b.nome||""),"it");
+  });
+ };
+ const renderTeam=(team,players)=>{
+  const cfg=sortState[team]||{key:"role",dir:1};
+  const columns=[["name","GIOCATORE"],["role","RUOLO"],["pres","PRES."],["Gol","GOL/PRES."],["Tiri","TIRI/PRES."],["Tiri in porta","IN PORTA/PRES."],["Ammonizioni","GIALLO/PRES."]];
+  const head=columns.map(([key,label])=>{
+   const active=cfg.key===key,arrow=active?(cfg.dir===1?" ↑":" ↓"):" ↕";
+   return '<th><button type="button" class="fixture-player-sort'+(active?' active':'')+'" data-player-team="'+esc(team)+'" data-player-sort="'+esc(key)+'" aria-label="Ordina '+esc(label)+'">'+label+arrow+'</button></th>';
+  }).join("");
+  const rows=sortPlayers(players.filter(p=>p.squadra===team),team).map(p=>'<tr><td>'+esc(p.nome)+'</td><td>'+esc(ruoloItaliano(p.ruolo))+'</td><td>'+esc(p.presenze??"N/D")+'</td><td>'+fmtPlayerStat(metric(p,"Gol"))+'</td><td>'+fmtPlayerStat(metric(p,"Tiri"))+'</td><td>'+fmtPlayerStat(metric(p,"Tiri in porta"))+'</td><td>'+fmtPlayerStat(metric(p,"Ammonizioni"))+'</td></tr>').join("");
+  return '<section class="fixture-player-team"><h4>'+esc(team)+' <span>'+players.filter(p=>p.squadra===team).length+' giocatori</span></h4><div class="fixture-player-table-wrap"><table class="fixture-player-sort-table"><thead><tr>'+head+'</tr></thead><tbody>'+(rows||'<tr><td colspan="7">Nessun giocatore disponibile.</td></tr>')+'</tbody></table></div></section>';
+ };
+ const renderBox=(box,players,index)=>{
+  const stale=index.fresh===false?'<div class="notice warn">Feed storico: release '+esc(index.release||"N/D")+'. Queste medie non certificano convocazione o titolarità.</div>':'';
+  box.innerHTML='<h3>Statistiche giocatori delle due squadre</h3><p class="small-note">Le squadre sono separate. Ordine iniziale: portiere → difensori → centrocampisti → attaccanti. Tocca una colonna per ordinare; tocca RUOLO per invertire l’ordine dei ruoli.</p>'+stale+'<div class="fixture-player-columns">'+renderTeam(home,players)+renderTeam(away,players)+'</div><p class="small-note">Fonte: 11footy · licenza CC BY-NC 4.0, uso non commerciale.</p>';
+ };
  loadFixturePlayerData(competition).then(({index,data})=>{
   const box=document.querySelector("#fixturePlayerStats");if(!box||state.page!=="analysis"||state.selected?.home!==home||state.selected?.away!==away)return;
   const players=(data.players||[]).filter(p=>p.squadra===home||p.squadra===away);
-  const metric=(p,key,scope="stagione")=>{const x=p[scope]?.[key];return x&&Number.isFinite(Number(x.media))?Number(x.media).toFixed(2):"N/D"};
-  const teamPanel=(team)=>{
-   const list=players.filter(p=>p.squadra===team).sort((a,b)=>(Number(b.stagione?.Gol?.totale??0)-Number(a.stagione?.Gol?.totale??0))||(Number(b.stagione?.['Tiri in porta']?.totale??0)-Number(a.stagione?.['Tiri in porta']?.totale??0)));
-   const rows=list.map(p=>[esc(p.nome),esc(ruoloItaliano(p.ruolo)),p.presenze??"N/D",metric(p,"Gol"),metric(p,"Tiri"),metric(p,"Tiri in porta"),metric(p,"Ammonizioni")]);
-   return '<section class="fixture-player-team"><h4>'+esc(team)+' <span>'+list.length+' giocatori</span></h4>'+(rows.length?table(["GIOCATORE","RUOLO","PRES.","GOL/PRES.","TIRI/PRES.","IN PORTA/PRES.","GIALLO/PRES."],rows):'<div class="empty">Nessun giocatore disponibile per questa squadra.</div>')+'</section>';
-  };
-  const stale=index.fresh===false?'<div class="notice warn">Feed storico: release '+esc(index.release||"N/D")+'. Queste medie non certificano convocazione o titolarità.</div>':'';
-  box.innerHTML='<h3>Statistiche giocatori delle due squadre</h3><p class="small-note">Elenco separato per squadra. Medie individuali per presenza; non indica convocazione o titolarità.</p>'+stale+'<div class="fixture-player-columns">'+teamPanel(home)+teamPanel(away)+'</div><p class="small-note">Fonte: 11footy · licenza CC BY-NC 4.0, uso non commerciale.</p>';
+  if(!box.dataset.sortBound){
+   box.dataset.sortBound="1";
+   box.addEventListener("click",event=>{
+    const button=event.target.closest("[data-player-sort]");if(!button)return;
+    const team=button.dataset.playerTeam,key=button.dataset.playerSort,current=sortState[team]||{key:"role",dir:1};
+    sortState[team]={key,dir:current.key===key?-current.dir:(key==="role"?-1:1)};
+    renderBox(box,players,index);
+   });
+  }
+  renderBox(box,players,index);
  }).catch(error=>{const box=document.querySelector("#fixturePlayerStats");if(box)box.innerHTML='<h3>Statistiche giocatori</h3><div class="empty">'+esc(error.message)+'</div>'});
  return '<div class="panel" id="fixturePlayerStats"><h3>Statistiche giocatori delle due squadre</h3><div class="empty">Caricamento statistiche individuali…</div></div>';
 }
+function fmtPlayerStat(value){return value==null?"N/D":value.toFixed(2)}
+
 function statSummary(rows,key){const vals=rows.map(r=>num(r[key])).filter(v=>v!==null);const recent=vals.slice(-5);return{avg:vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null,n:vals.length,recent:recent.length?recent.reduce((a,b)=>a+b,0)/recent.length:null}}
 function rangeRate(rows,key,min,max){const vals=rows.map(r=>num(r[key])).filter(v=>v!==null);return vals.length?100*vals.filter(v=>v>=min&&v<=max).length/vals.length:null}
 function normTeamName(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\b(fc|afc|cf|sc|ac)\b/g,"").replace(/[^a-z0-9]/g,"")}
