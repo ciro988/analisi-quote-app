@@ -73,7 +73,7 @@ self.onmessage=async event=>{
  const data=event.data||{};
  if(data.type!=="start")return;
  const competitions=Array.isArray(data.competitions)?data.competitions:[];
- const horizon=Math.max(1,Math.min(14,Number(data.horizon)||7));
+ const horizon=Math.max(1,Math.min(7,Number(data.horizon)||7));
  const clock=nowRome(),fixtures=[],report={};
  let cursor=0,done=0;
  const workers=Array.from({length:Math.min(5,competitions.length)},async()=>{
