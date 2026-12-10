@@ -105,7 +105,7 @@ async function renderTrendFinder(c){
    const h=trendStats(fixture._results,fixture.home,true,market,state.trendHistory);
    const a=trendStats(fixture._results,fixture.away,false,market,state.trendHistory);
    if(h.sample<state.trendMinSample||a.sample<state.trendMinSample||h.pct===null||a.pct===null)continue;
-   if(h.pct>=state.trendThreshold&&a.pct>=state.trendThreshold)candidates.push({fixture,market,h,a,score:(h.pct+a.pct)/2});
+   if(h.pct>=state.trendThreshold&&a.pct>=state.trendThreshold){const cleanFixture={...fixture};delete cleanFixture._results;candidates.push({fixture:cleanFixture,market,h,a,score:(h.pct+a.pct)/2})}
   }
  }
  candidates.sort((a,b)=>b.score-a.score||dateKey(a.fixture.date).localeCompare(dateKey(b.fixture.date)));
