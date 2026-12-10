@@ -14,11 +14,9 @@ export async function onRequestGet({ request, env }) {
     return json({ ...payload, mock: true, provider: "ODSS API", notice: "DATI SINTETICI: non sono quote reali e non vanno usati per scommettere." }, upstream.status);
   }
 
-  if (!env.WINPULSE_PRIVATE_TOKEN) {
-    return json({ error: "Configurazione incompleta: aggiungi WINPULSE_PRIVATE_TOKEN tra i segreti Cloudflare Pages." }, 503);
-  }
-  if (request.headers.get("x-winpulse-token") !== env.WINPULSE_PRIVATE_TOKEN) {
-    return json({ error: "Token privato non valido." }, 401);
+  const origin = request.headers.get("Origin");
+  if (origin && origin !== url.origin) {
+    return json({ error: "Richiesta non consentita." }, 403);
   }
   if (!env.ODSS_API_KEY) {
     return json({ error: "Chiave quote non configurata. Aggiungi ODSS_API_KEY tra i segreti Cloudflare Pages." }, 503);
