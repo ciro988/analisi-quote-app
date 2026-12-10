@@ -27,12 +27,15 @@ export async function onRequestGet({ request, env }) {
   try {
     // One authenticated call only: /odds already includes bookmaker metadata and
     // playable_it filtering, so a separate /bookmakers request would waste quota.
+    const now = Date.now();
     const query = new URLSearchParams({
       sport: "calcio",
       state: "prematch",
       limit: "5000",
       content: "all",
-      playable_it: "true"
+      playable_it: "true",
+      commence_from: new Date(now - 5 * 60 * 1000).toISOString(),
+      commence_to: new Date(now + 4 * 24 * 60 * 60 * 1000).toISOString()
     });
     const league = url.searchParams.get("league");
     if (league) query.set("league", league);
