@@ -17,10 +17,6 @@
 .player-pagination .small-note{flex:1;text-align:center;min-width:150px}
 @media(max-width:520px){.player-pagination{gap:8px}.player-pagination button{flex:1;min-width:110px}.player-pagination .small-note{order:3;flex-basis:100%}}
 
-/* Player archive pagination: keep controls usable on narrow mobile screens. */
-.player-pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:16px 0}
-.player-pagination .small-note{flex:1;text-align:center;min-width:150px}
-@media(max-width:520px){.player-pagination{gap:8px}.player-pagination button{flex:1;min-width:110px}.player-pagination .small-note{order:3;flex-basis:100%}}
 
 
 /* Player list: two columns grouped by club/team. */
@@ -109,3 +105,9 @@ td .team-badge{width:25px;height:25px;flex-basis:25px;vertical-align:middle;bord
 .country-card .metric-value,.league-card .metric-value{margin:5px 0}
 .country-leagues{margin-bottom:18px}
 @media(max-width:640px){.country-grid,.country-leagues{grid-template-columns:repeat(2,minmax(0,1fr))}.country-card,.league-card{min-height:118px;padding:13px}}
+
+
+/* Mobile navigation and keyboard accessibility */
+.nav-item{min-height:42px}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid rgba(17,169,155,.45);outline-offset:2px}
+@media(max-width:720px){body:has(.sidebar.open):before{content:"";position:fixed;inset:0;background:rgba(4,17,28,.48);z-index:19}.sidebar{overflow-y:auto;overscroll-behavior:contain}.mobile-menu{min-width:42px;min-height:42px;display:grid;place-items:center}.refresh{min-height:42px}}
