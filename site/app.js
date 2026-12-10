@@ -42,17 +42,36 @@ function csv(text){const rows=[];let row=[],v="",q=false;for(let i=0;i<text.leng
 function num(x){if(x===null||x===undefined||String(x).trim()==="")return null;const n=Number(x);return Number.isFinite(n)?n:null}
 function fmtDate(x){if(!x)return "Data N/D";const d=new Date(x);return isNaN(d)?"Data N/D":d.toLocaleDateString("it-IT",{day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"})}
 function played(r){return num(r.ft_home)!==null&&num(r.ft_away)!==null}
-async function load(kind){const key=state.competition+":"+kind;if(state.cache[key])return state.cache[key];const url=`${ROOT}/${COMPS[state.competition]}/${kind}_2627.csv`;const res=await fetch(url,{cache:"no-store"});if(res.status===404)return [];if(!res.ok)throw Error("Fonte non disponibile (HTTP "+res.status+")");const data=csv(await res.text());state.cache[key]=data;return data}
-async function sourceLastUpdated(){
- const slug=COMPS[state.competition],path="data/"+slug+"/results_2627.csv";
- try{
-  const response=await fetch("https://api.github.com/repos/oladeeayo/open-matchday/commits?path="+encodeURIComponent(path)+"&per_page=1",{headers:{Accept:"application/vnd.github+json"},cache:"no-store"});
-  if(!response.ok)throw Error("metadata non disponibile");
-  const commits=await response.json(),date=commits?.[0]?.commit?.committer?.date;
-  return date?new Date(date):null;
- }catch{return null}
+async function load(kind){
+ const key=state.competition+":"+kind;if(state.cache[key])return state.cache[key];
+ const slug=COMPS[state.competition],localUrl="./data/teams/"+slug+"/"+kind+"_2627.csv";
+ let res=await fetch(localUrl,{cache:"no-store"});
+ if(!res.ok)res=await fetch(`${ROOT}/${slug}/${kind}_2627.csv`,{cache:"no-store"});
+ if(res.status===404)return [];
+ if(!res.ok)throw Error("Fonte non disponibile (HTTP "+res.status+")");
+ const data=csv(await res.text());state.cache[key]=data;return data
 }
-async function loadCompetition(){setNotice("Lettura calendario e risultati della fonte pubblica…");try{const [r,f,sourceDate]=await Promise.all([load("results"),load("fixtures"),sourceLastUpdated()]);state.results=r.filter(played);state.fixtures=f;state.table=makeTable(state.results);state.updated=sourceDate;$("#updated").textContent=sourceDate?"Fonte aggiornata il "+sourceDate.toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit",year:"numeric"})+" alle "+sourceDate.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"}):"Aggiornamento fonte non verificato";populateMatches();setNotice(`Fonte gratuita Open Matchday: ${state.results.length} risultati conclusi e ${f.length} righe di calendario. Ultimo aggiornamento della fonte: ${sourceDate?sourceDate.toLocaleString("it-IT"):"non verificato"}.`);render()}catch(e){state.results=[];state.fixtures=[];state.table=[];state.updated=null;$("#updated").textContent="Dati non aggiornati";setNotice("Non riesco a leggere questa fonte: "+e.message+" · Le altre sezioni restano navigabili.",true);render()}}
+async function sourceLastUpdated(){
+ try{
+  const response=await fetch("./data/teams/index.json",{cache:"no-store"});
+  if(!response.ok)throw Error("indice archivio non disponibile");
+  const index=await response.json(),meta=index?.competitions?.[state.competition];
+  const date=index?.sourceUpdatedAt?new Date(index.sourceUpdatedAt):null;
+  return {date:date&&!Number.isNaN(date.getTime())?date:null,fresh:!!index.fresh,ageDays:index.ageDays,available:!!meta?.available,stale:!!meta?.stale,latestMatchDate:meta?.latestMatchDate||null}
+ }catch{return {date:null,fresh:false,ageDays:null,available:false,stale:true}}
+}
+async function loadCompetition(){
+ setNotice("Lettura archivio locale e aggiornamenti della fonte…");
+ try{
+  const [r,f,source]=await Promise.all([load("results"),load("fixtures"),sourceLastUpdated()]);
+  state.results=r.filter(played);state.fixtures=f;state.table=makeTable(state.results);state.updated=source.date;
+  $("#updated").textContent=source.date?"Archivio fonte "+source.date.toLocaleDateString("it-IT",{day:"2-digit",month:"2-digit",year:"numeric"})+" · "+(source.stale||!source.fresh?"da verificare":"aggiornato"):"Aggiornamento fonte non verificato";
+  populateMatches();
+  const freshness=source.stale||!source.fresh?" ATTENZIONE: ultimo aggiornamento della fonte non recente o non verificato.":"";
+  setNotice(`Archivio WINPULSE: ${state.results.length} risultati conclusi e ${f.length} righe di calendario. Fonte Open Matchday; aggiornamento sorgente: ${source.date?source.date.toLocaleString("it-IT"):"non verificato"}.`+freshness,source.stale||!source.fresh);
+  render()
+ }catch(e){state.results=[];state.fixtures=[];state.table=[];state.updated=null;$("#updated").textContent="Dati non aggiornati";setNotice("Non riesco a leggere l'archivio: "+e.message+" · Le altre sezioni restano navigabili.",true);render()}
+}
 function setNotice(t,w=false){const n=$("#notice");n.textContent=t;n.className="notice"+(w?" warn":"")}
 function makeTable(rows){const t={};for(const r of rows){const h=r.home,a=r.away,hg=num(r.ft_home),ag=num(r.ft_away);if(!h||!a||hg===null||ag===null)continue;for(const team of [h,a])t[team]??={team,PG:0,V:0,N:0,P:0,GF:0,GS:0,Pt:0};const x=t[h],y=t[a];x.PG++;y.PG++;x.GF+=hg;x.GS+=ag;y.GF+=ag;y.GS+=hg;if(hg>ag){x.V++;y.P++;x.Pt+=3}else if(hg<ag){y.V++;x.P++;y.Pt+=3}else{x.N++;y.N++;x.Pt++;y.Pt++}}return Object.values(t).map(x=>({...x,DR:x.GF-x.GS})).sort((a,b)=>b.Pt-a.Pt||b.DR-a.DR||b.GF-a.GF||a.team.localeCompare(b.team))}
 function dateKey(value){const raw=String(value??"").trim();if(/^\d{4}-\d{2}-\d{2}/.test(raw))return raw.slice(0,10);const it=raw.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);if(it)return it[3]+"-"+it[2].padStart(2,"0")+"-"+it[1].padStart(2,"0");const d=new Date(raw);return Number.isNaN(d.getTime())?raw.slice(0,10):d.toISOString().slice(0,10)}
