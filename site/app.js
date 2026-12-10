@@ -640,13 +640,23 @@ async function getAllUpcomingForAuto(competitions=Object.keys(COMPS),onProgress=
  const today=romeToday(),all=[],targets=competitions.map(name=>[name,COMPS[name]]).filter(([,slug])=>!!slug),report={};
  const read=async(competition,slug,kind)=>{
   const key=competition+":"+kind;if(state.cache[key])return state.cache[key];
-  const controller=new AbortController(),timeout=setTimeout(()=>controller.abort(),9000);
-  let response;try{response=await fetch(ROOT+"/"+slug+"/"+kind+"_2627.csv",{cache:"no-store",signal:controller.signal})}
-  catch(error){if(error.name==="AbortError")throw Error("timeout "+kind+" (9s)");throw Error(kind+": "+error.message)}
-  finally{clearTimeout(timeout)}
-  if(response.status===404){state.cache[key]=[];return []}
-  if(!response.ok)throw Error(kind+" HTTP "+response.status);
-  const rows=csv(await response.text());state.cache[key]=rows;return rows
+  const controller=new AbortController();let timeout;
+  try{
+   const result=await Promise.race([
+    (async()=>{
+     const response=await fetch(ROOT+"/"+slug+"/"+kind+"_2627.csv",{cache:"no-store",signal:controller.signal});
+     if(response.status===404)return {missing:true};
+     if(!response.ok)throw Error(kind+" HTTP "+response.status);
+     return {text:await response.text()};
+    })(),
+    new Promise((_,reject)=>{timeout=setTimeout(()=>{controller.abort();reject(Error("timeout "+kind+" (9s, download completo)"))},9000)})
+   ]);
+   if(result.missing){state.cache[key]=[];return []}
+   const rows=csv(result.text);state.cache[key]=rows;return rows;
+  }catch(error){
+   if(error.name==="AbortError")throw Error("timeout "+kind+" (9s, download completo)");
+   throw Error(kind+": "+error.message);
+  }finally{clearTimeout(timeout)}
  };
  const loadCompetition=async(competition,slug)=>{
   const [results,fixtures]=await Promise.all([read(competition,slug,"results"),read(competition,slug,"fixtures")]);
@@ -660,15 +670,17 @@ async function getAllUpcomingForAuto(competitions=Object.keys(COMPS),onProgress=
  await runPool(targets,4,async([competition,slug])=>{
   try{const data=await loadCompetition(competition,slug);all.push(...data.fixtures);report[competition]={status:data.fixtures.length?"ok":"empty",fixtures:data.fixtures.length,fixtureRows:data.fixtureRows,resultRows:data.resultRows}}
   catch(error){failed.push([competition,slug]);report[competition]={status:"retry",error:error.message}}
-  done++;onProgress(done,targets.length,{...report});
+  done++;onProgress(done,targets.length,{...report,phase:"initial"});
  });
- const retryFailures=[];
+ const retryFailures=[];let retryDone=0;
+ if(failed.length)onProgress(done,targets.length,{...report,phase:"retry",retryDone,retryTotal:failed.length});
  await runPool(failed,2,async([competition,slug])=>{
   try{const data=await loadCompetition(competition,slug);all.push(...data.fixtures);report[competition]={status:data.fixtures.length?"ok":"empty",fixtures:data.fixtures.length,fixtureRows:data.fixtureRows,resultRows:data.resultRows,retried:true}}
   catch(error){retryFailures.push(competition+" ("+error.message+")");report[competition]={status:"error",error:error.message,retried:true}}
+  retryDone++;onProgress(done,targets.length,{...report,phase:"retry",retryDone,retryTotal:failed.length});
  });
  state.autoCalendarReport=report;state.autoCalendarFailures=retryFailures;state.autoCalendarEmpty=Object.entries(report).filter(([,v])=>v.status==="empty").map(([name])=>name);
- onProgress(targets.length,targets.length,{...report,finished:true});
+ onProgress(targets.length,targets.length,{...report,finished:true,phase:"finished",retryTotal:failed.length,retryDone});
  return all.sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));
 }
 async function refreshOddsForGenerator(selectedCompetitions,force=false,content="match"){
@@ -692,8 +704,10 @@ async function runAuto(){
   try{await refreshOddsForGenerator(selectedCompetitions);quoteRefreshMessage="Fonte: aggregatore multi-bookmaker · migliore quota disponibile selezionata automaticamente."}
   catch(error){throw Error("Quote non disponibili: "+error.message)}
   box.innerHTML='<div class="empty">2/3 · Lettura calendario delle competizioni selezionate…</div>';
-  const today=new Date(romeToday()+"T00:00:00Z"),rows=(await getAllUpcomingForAuto(selectedCompetitions,(done,total)=>{box.innerHTML='<div class="empty">2/3 · Lettura calendari: '+done+'/'+total+' competizioni…</div>'})).filter(x=>{const d=new Date(dateKey(x.date)+"T00:00:00Z");const delta=(d-today)/86400000;return selectedCompetitions.includes(x._competition)&&delta>=0&&delta<=3&&isFutureFixture(x)}),optionsByMatch=[];
-  for(const competition of selectedCompetitions){
+  const today=new Date(romeToday()+"T00:00:00Z"),rows=(await getAllUpcomingForAuto(selectedCompetitions,(done,total,meta={})=>{const label=meta.phase==="retry"?"Verifica campionati lenti: "+meta.retryDone+"/"+meta.retryTotal:meta.finished?"Calendari letti: "+done+"/"+total+" · preparazione analisi": "Lettura calendari: "+done+"/"+total+" competizioni";box.innerHTML='<div class="empty">2/3 · '+label+'…</div>'})).filter(x=>{const d=new Date(dateKey(x.date)+"T00:00:00Z");const delta=(d-today)/86400000;return selectedCompetitions.includes(x._competition)&&delta>=0&&delta<=3&&isFutureFixture(x)}),optionsByMatch=[];
+  for(let competitionIndex=0;competitionIndex<selectedCompetitions.length;competitionIndex++){
+   const competition=selectedCompetitions[competitionIndex];
+   box.innerHTML='<div class="empty">3/3 · Calcolo modelli: '+(competitionIndex+1)+'/'+selectedCompetitions.length+' · '+esc(competition)+'…</div>';
    const slug=COMPS[competition];
    const results=await (async()=>{const key=competition+":results";if(state.cache[key])return state.cache[key];const response=await fetch(`${ROOT}/${slug}/results_2627.csv`,{cache:"no-store"});if(!response.ok)return [];const data=csv(await response.text());state.cache[key]=data;return data})().catch(()=>[]);
    state.results=results.filter(played);
