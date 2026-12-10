@@ -32,7 +32,7 @@ export async function onRequestGet(context) {
 
   const requestedAfter = url.searchParams.get("after") || "";
   const requestedLeague = (url.searchParams.get("league") || "").trim();
-  const cacheUrl = new URL(url.origin + "/__winpulse_cache/odds?content=" + requestedContent + "&league=" + encodeURIComponent(requestedLeague) + "&after=" + encodeURIComponent(requestedAfter));
+  const cacheUrl = new URL(url.origin + "/__winpulse_cache/odds?window=7d&content=" + requestedContent + "&league=" + encodeURIComponent(requestedLeague) + "&after=" + encodeURIComponent(requestedAfter));
   const cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
   const edgeCache = typeof caches !== "undefined" ? caches.default : null;
   if (edgeCache) {
