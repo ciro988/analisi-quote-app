@@ -540,7 +540,7 @@ function renderSavedAutoHistory(c){
 function readSharedSlip(){
  try{
   const match=location.hash.match(/^#wp-slip=([A-Za-z0-9_-]+)$/);if(!match)return null;
-  const raw=decodeURIComponent(escape(atob(match[1].replace(/-/g,"+").replace(/_/g,"/"))));
+  const token=match[1].replace(/-/g,"+").replace(/_/g,"/");const padded=token+"=".repeat((4-token.length%4)%4);const raw=decodeURIComponent(escape(atob(padded)));
   const data=JSON.parse(raw);
   if(data.v!==1||!Array.isArray(data.picks)||!data.picks.length||data.picks.length>30)return null;
   return data;
@@ -551,7 +551,7 @@ function shareAutoSlip(){
  if(!picks.length){alert("Genera prima una schedina.");return}
  const payload={v:1,at:new Date().toISOString(),stake:Number($("#autoStake")?.value||0),total:picks.reduce((v,x)=>v*Number(x.odd||1),1),picks:picks.map(x=>({h:x.r.home,a:x.r.away,c:x.r._competition,d:x.r.date,m:x.market,o:Number(x.odd||0),p:Number(x.prob||0),b:x.bookmaker||""}))};
  const bytes=unescape(encodeURIComponent(JSON.stringify(payload)));
- const token=btoa(bytes).replace(/\\+/g,"-").replace(/\\//g,"_").replace(/=+$/,"");
+ const token=btoa(bytes).replaceAll("+","-").replaceAll("/","_").replace(/=+$/,"");
  const url=location.origin+location.pathname+"#wp-slip="+token;
  if(url.length>12000){alert("La schedina è troppo lunga per creare un link condivisibile. Riduci il numero di eventi.");return}
  const done=()=>{const notice=$("#autoHistoryNotice");if(notice)notice.textContent="Link della schedina copiato: puoi inviarlo all’esterno.";};
