@@ -34,6 +34,7 @@ export async function onRequestGet({ request, env }) {
       commence_from: new Date(now - 5 * 60 * 1000).toISOString(),
       commence_to: new Date(now + 4 * 24 * 60 * 60 * 1000).toISOString()
     });
+    query.set("playable_it", "true");
     const league = url.searchParams.get("league");
     if (league) query.set("league", league);
 
@@ -50,7 +51,7 @@ export async function onRequestGet({ request, env }) {
     const filteredOdds = odds.map(row => ({
       ...row,
       bookmakers: (Array.isArray(row.bookmakers) ? row.bookmakers : []).filter(book => {
-        if (book.is_exchange === true) return false;
+        if (book.is_exchange === true || book.playable_it === false) return false;
         if (book.key) books.set(book.key, {
           key: book.key,
           name: book.name || book.title || book.key,
