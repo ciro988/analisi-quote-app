@@ -9,7 +9,7 @@ function competitionCountry(slug){return String(slug||"").split("_")[0]||"UEFA"}
 function countryCompetitions(){const groups={};for(const [name,slug] of Object.entries(COMPS)){const code=competitionCountry(slug);(groups[code]??=[]).push({name,slug})}const priority=["ITA","ENG","ESP","GER","FRA","POR","NED","BEL","SCO","TUR","GRE","UEFA"];return Object.entries(groups).map(([code,items])=>({code,name:COUNTRY_NAMES[code]||code,flag:COUNTRY_FLAGS[code]||"🌍",items:items.sort((a,b)=>a.name.localeCompare(b.name,"it"))})).sort((a,b)=>{const ai=priority.indexOf(a.code),bi=priority.indexOf(b.code);if(ai!==-1||bi!==-1)return (ai===-1?999:ai)-(bi===-1?999:bi);return a.name.localeCompare(b.name,"it")})}
 
 const $=s=>document.querySelector(s);
-const state={competition:"Serie A",selectedCountry:null,page:location.hash.startsWith("#wp-slip=")?"auto":"home",cache:{},fixtures:[],results:[],table:[],selected:null,updated:null,ticket:(()=>{try{const saved=JSON.parse(localStorage.getItem("winpulse-ticket")||"[]");return Array.isArray(saved)?saved:[]}catch{return []}})(),playerFeeds:{},playerLoading:{},playerPage:0,playerPhotoCache:{},dataStatus:null,dataStatusLoading:false,matchArchiveIndex:null,matchArchive:null,selectedArchiveMatch:null,matchArchiveLoading:false,pitchIndex:null,pitchIndexLoading:false,pitchMatch:null,pitchSelectedId:null,pitchError:null,pitchSort:{key:"Giocatore",dir:1},sourceStatus:null,marketOdds:null,marketOddsFetchedAt:0,oddsLoading:false,oddsError:null,oddsMode:"real",oddsMarket:"all",oddsPeriod:"",oddsLeague:""};
+const state={competition:"Serie A",selectedCountry:null,page:location.hash.startsWith("#wp-slip=")?"auto":"home",cache:{},fixtures:[],results:[],table:[],selected:null,updated:null,ticket:(()=>{try{const saved=JSON.parse(localStorage.getItem("winpulse-ticket")||"[]");return Array.isArray(saved)?saved:[]}catch{return []}})(),playerFeeds:{},playerLoading:{},playerPage:0,playerPhotoCache:{},dataStatus:null,dataStatusLoading:false,matchArchiveIndex:null,matchArchive:null,selectedArchiveMatch:null,matchArchiveLoading:false,pitchIndex:null,pitchIndexLoading:false,pitchMatch:null,pitchSelectedId:null,pitchError:null,pitchSort:{key:"Giocatore",dir:1},sourceStatus:null,marketOdds:null,marketOddsFetchedAt:0,oddsLoading:false,oddsError:null,oddsMode:"real",oddsMarket:"all",oddsPeriod:"",oddsLeague:"",trendCompetition:"active",trendHistory:10,trendMinSample:4,trendThreshold:70,trendMarket:"all",trendHorizon:7,trendSearch:"",trendIndex:null,trendCache:{},trendCandidates:[],trendRequestToken:0,trendLoading:false,trendError:null};
 
 function renderLeagueBrowser(c){
  const groups=countryCompetitions(),selected=groups.find(g=>g.code===state.selectedCountry);
@@ -32,6 +32,97 @@ function renderTeamStatistics(c){
  const common=["SQUADRA","GF","GS","GF 1T","GS 1T","TIRI","TIRI PORTA","CORNER","FALLI","GIALLI","ROSSI"];
  const homeHeaders=["SQUADRA","PG CASA",...common.slice(1)],awayHeaders=["SQUADRA","PG TRASFERTA",...common.slice(1)];
  c.innerHTML='<div class="section-head"><div><h2>Statistiche squadre · '+esc(state.competition)+'</h2><p>Medie dell’intera stagione fino ad oggi, per tutte le squadre del campionato. Nessun filtro sulle ultime 5: una tabella usa esclusivamente le gare in casa, l’altra esclusivamente le trasferte. Tra parentesi il numero di osservazioni valide per ciascuna statistica.</p></div><span class="tag">STAGIONE COMPLETA</span></div><div class="panel"><div class="team-stats-block"><h3>🏠 Rendimento in casa · tutte le gare casalinghe</h3><p class="small-note">Gol fatti/subiti, primo tempo e statistiche di gara calcolati sulle partite concluse in casa fino ad oggi.</p>'+table(homeHeaders,homeRows)+'</div><div class="team-stats-block"><h3>✈️ Rendimento in trasferta · tutte le trasferte</h3><p class="small-note">Gol fatti/subiti, primo tempo e statistiche di gara calcolati sulle partite concluse in trasferta fino ad oggi.</p>'+table(awayHeaders,awayRows)+'</div><p class="small-note">Su telefono, scorri orizzontalmente ciascuna tabella. N/D significa dato non disponibile, mai zero. Per consultare un altro campionato selezionalo dal menu in alto: vengono mostrate tutte le sue squadre.</p></div><p class="small-note">Fonte: archivio stagionale completo WINPULSE. Ogni media include tutte le partite concluse disponibili fino alla data odierna; non viene applicato un limite alle ultime 5 partite.</p>';
+}
+
+
+const TREND_MARKETS=[
+ {id:"o05",label:"Over 0,5 gol",test:r=>{const h=num(r.ft_home),a=num(r.ft_away);return h===null||a===null?null:h+a>=1}},
+ {id:"o15",label:"Over 1,5 gol",test:r=>{const h=num(r.ft_home),a=num(r.ft_away);return h===null||a===null?null:h+a>=2}},
+ {id:"o25",label:"Over 2,5 gol",test:r=>{const h=num(r.ft_home),a=num(r.ft_away);return h===null||a===null?null:h+a>=3}},
+ {id:"o35",label:"Over 3,5 gol",test:r=>{const h=num(r.ft_home),a=num(r.ft_away);return h===null||a===null?null:h+a>=4}},
+ {id:"goal",label:"Goal",test:r=>{const h=num(r.ft_home),a=num(r.ft_away);return h===null||a===null?null:h>0&&a>0}},
+ {id:"nogoal",label:"No Goal",test:r=>{const h=num(r.ft_home),a=num(r.ft_away);return h===null||a===null?null:h===0||a===0}},
+ {id:"ht05",label:"Over 0,5 gol 1° tempo",test:r=>{const h=num(r.ht_home),a=num(r.ht_away);return h===null||a===null?null:h+a>=1}},
+ {id:"corner85",label:"Over 8,5 corner",test:r=>{const h=num(r.home_corners),a=num(r.away_corners);return h===null||a===null?null:h+a>=9}},
+ {id:"yellow35",label:"Over 3,5 cartellini gialli",test:r=>{const h=num(r.home_yellow),a=num(r.away_yellow);return h===null||a===null?null:h+a>=4}},
+ {id:"shots215",label:"Over 21,5 tiri",test:r=>{const h=num(r.home_shots),a=num(r.away_shots);return h===null||a===null?null:h+a>=22}},
+ {id:"target75",label:"Over 7,5 tiri in porta",test:r=>{const h=num(r.home_target),a=num(r.away_target);return h===null||a===null?null:h+a>=8}}
+];
+async function trendIndex(){
+ if(state.trendIndex)return state.trendIndex;
+ const response=await fetch("./data/teams/index.json",{cache:"no-store"});
+ if(!response.ok)throw Error("Indice delle competizioni non disponibile.");
+ state.trendIndex=await response.json();return state.trendIndex;
+}
+async function trendFetchCsv(slug,kind){
+ let response=await fetch("./data/teams/"+slug+"/"+kind+"_2627.csv",{cache:"no-store"});
+ if(!response.ok&&response.status!==404)response=await fetch(ROOT+"/"+slug+"/"+kind+"_2627.csv",{cache:"no-store"});
+ if(!response.ok)return [];
+ return csvAsync(await response.text());
+}
+async function trendLoadCompetition(name){
+ if(state.trendCache[name])return state.trendCache[name];
+ const slug=COMPS[name];if(!slug)return null;
+ const [results,fixtures]=await Promise.all([trendFetchCsv(slug,"results"),trendFetchCsv(slug,"fixtures")]);
+ const playedRows=results.filter(r=>played(r)&&dateKey(r.date)<=romeToday()).sort((a,b)=>dateKey(b.date).localeCompare(dateKey(a.date)));
+ const upcoming=fixtures.filter(r=>r.home&&r.away&&dateKey(r.date)>=romeToday()&&isFutureFixture(r)).map(r=>({...r,_competition:name,_played:false})).sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));
+ const entry={name,results:playedRows,fixtures:upcoming};
+ state.trendCache[name]=entry;return entry;
+}
+async function trendLoadMany(names){
+ const output=[];let cursor=0;
+ const workers=Array.from({length:Math.min(5,names.length)},async()=>{
+  while(cursor<names.length){const name=names[cursor++];try{const item=await trendLoadCompetition(name);if(item&&item.results.length&&item.fixtures.length)output.push(item)}catch(error){console.warn("Trend Finder · "+name,error)}}
+ });
+ await Promise.all(workers);return output;
+}
+function trendStats(matches,team,isHome,market,limit){
+ const rows=matches.filter(r=>isHome?r.home===team:r.away===team).slice(0,limit);
+ const values=rows.map(r=>market.test(r)).filter(v=>v!==null);
+ return {hits:values.filter(Boolean).length,sample:values.length,pct:values.length?values.filter(Boolean).length/values.length*100:null};
+}
+async function renderTrendFinder(c){
+ const token=++state.trendRequestToken;
+ const selected=state.trendCompetition==="active"?state.competition:state.trendCompetition;
+ const heading='<div class="section-head"><div><h2>WINPULSE TREND FINDER</h2><p>Scanner delle ricorrenze storiche sulle prossime partite. Frequenze descrittive, non previsioni.</p></div><button class="secondary" id="trendRefresh">↻ Aggiorna</button></div>';
+ const index=await trendIndex().catch(error=>{state.trendError=error.message;return null});
+ if(token!==state.trendRequestToken||state.page!=="trends")return;
+ const eligible=Object.entries(index?.competitions||{}).filter(([name,m])=>COMPS[name]&&m.available&&m.files?.results&&m.files?.fixtures).map(([name])=>name).sort((a,b)=>a.localeCompare(b,"it"));
+ const options='<option value="active" '+(state.trendCompetition==="active"?"selected":"")+'>Campionato attivo · '+esc(state.competition)+'</option><option value="all" '+(state.trendCompetition==="all"?"selected":"")+'>Tutti i campionati disponibili ('+eligible.length+')</option>'+eligible.map(name=>'<option value="'+esc(name)+'" '+(state.trendCompetition===name?"selected":"")+'>'+esc(name)+'</option>').join("");
+ const controls='<div class="panel trend-controls"><div class="trend-filter-grid"><label>COMPETIZIONE<select id="trendCompetition">'+options+'</select></label><label>ULTIME PARTITE<select id="trendHistory"><option value="5" '+(state.trendHistory===5?"selected":"")+'>5</option><option value="10" '+(state.trendHistory===10?"selected":"")+'>10</option><option value="15" '+(state.trendHistory===15?"selected":"")+'>15</option></select></label><label>CAMPIONE MINIMO<select id="trendMinSample"><option value="3" '+(state.trendMinSample===3?"selected":"")+'>3</option><option value="4" '+(state.trendMinSample===4?"selected":"")+'>4</option><option value="5" '+(state.trendMinSample===5?"selected":"")+'>5</option><option value="7" '+(state.trendMinSample===7?"selected":"")+'>7</option></select></label><label>FREQUENZA MINIMA<select id="trendThreshold"><option value="60" '+(state.trendThreshold===60?"selected":"")+'>60%</option><option value="70" '+(state.trendThreshold===70?"selected":"")+'>70%</option><option value="80" '+(state.trendThreshold===80?"selected":"")+'>80%</option><option value="90" '+(state.trendThreshold===90?"selected":"")+'>90%</option></select></label><label>MERCATO<select id="trendMarket"><option value="all" '+(state.trendMarket==="all"?"selected":"")+'>Tutti i mercati</option>'+TREND_MARKETS.map(m=>'<option value="'+m.id+'" '+(state.trendMarket===m.id?"selected":"")+'>'+esc(m.label)+'</option>').join("")+'</select></label><label>ORIZZONTE<select id="trendHorizon"><option value="7" '+(state.trendHorizon===7?"selected":"")+'>Prossimi 7 giorni</option><option value="14" '+(state.trendHorizon===14?"selected":"")+'>Prossimi 14 giorni</option><option value="30" '+(state.trendHorizon===30?"selected":"")+'>Prossimi 30 giorni</option></select></label></div><label class="trend-search"><span>⌕</span><input id="trendSearch" type="search" value="'+esc(state.trendSearch)+'" placeholder="Cerca squadra o campionato…"></label><p class="small-note">Il confronto usa le ultime partite concluse in casa per la squadra ospitante e in trasferta per quella ospite. Le osservazioni senza il dato richiesto vengono escluse dal campione.</p></div>';
+ c.innerHTML=heading+controls+'<div class="empty trend-loading">Caricamento delle competizioni e analisi delle frequenze storiche…</div>';
+ const names=state.trendCompetition==="all"?eligible:(selected&&eligible.includes(selected)?[selected]:[]);
+ if(!names.length){c.querySelector(".trend-loading").textContent="Nessun archivio completo disponibile per la competizione selezionata.";return}
+ const datasets=await trendLoadMany(names);
+ if(token!==state.trendRequestToken||state.page!=="trends")return;
+ const horizonEnd=new Date(romeToday()+"T00:00:00Z");horizonEnd.setUTCDate(horizonEnd.getUTCDate()+Number(state.trendHorizon));
+ const future=datasets.flatMap(d=>d.fixtures.filter(f=>dateKey(f.date)<=horizonEnd.toISOString().slice(0,10)).map(f=>({...f,_results:d.results})));
+ const candidates=[];
+ for(const fixture of future){
+  const homeRows=fixture._results.filter(r=>r.home===fixture.home);
+  const awayRows=fixture._results.filter(r=>r.away===fixture.away);
+  for(const market of TREND_MARKETS.filter(m=>state.trendMarket==="all"||m.id===state.trendMarket)){
+   const h=trendStats(fixture._results,fixture.home,true,market,state.trendHistory);
+   const a=trendStats(fixture._results,fixture.away,false,market,state.trendHistory);
+   if(h.sample<state.trendMinSample||a.sample<state.trendMinSample||h.pct===null||a.pct===null)continue;
+   if(h.pct>=state.trendThreshold&&a.pct>=state.trendThreshold)candidates.push({fixture,market,h,a,score:(h.pct+a.pct)/2});
+  }
+ }
+ candidates.sort((a,b)=>b.score-a.score||dateKey(a.fixture.date).localeCompare(dateKey(b.fixture.date)));
+ state.trendCandidates=candidates;
+ const q=state.trendSearch.trim().toLocaleLowerCase("it");
+ const filtered=candidates.filter(x=>[x.fixture.home,x.fixture.away,x.fixture._competition].join(" ").toLocaleLowerCase("it").includes(q));
+ const totalMatches=future.length,covered=datasets.length;
+ const freshness=index?.generatedAt?new Date(index.generatedAt).toLocaleString("it-IT"):"N/D";
+ const stale=index?.fresh===false||index?.ageDays>2;
+ const warning=stale?'<div class="notice warn">Attenzione: l’indice della fonte segnala dati non recenti. Controlla la data di aggiornamento prima di usare i risultati.</div>':"";
+ const stats='<div class="grid trend-summary"><div class="card"><div class="metric-label">COMPETIZIONI LETTE</div><div class="metric-value">'+covered+'/'+names.length+'</div><div class="metric-foot">Archivi caricati</div></div><div class="card"><div class="metric-label">PARTITE FUTURE</div><div class="metric-value">'+totalMatches+'</div><div class="metric-foot">Entro '+state.trendHorizon+' giorni</div></div><div class="card"><div class="metric-label">TREND TROVATI</div><div class="metric-value">'+filtered.length+'</div><div class="metric-foot">Entrambe le squadre sopra soglia</div></div><div class="card"><div class="metric-label">AGGIORNAMENTO ARCHIVIO</div><div class="metric-value trend-date">'+esc(freshness)+'</div><div class="metric-foot">Indice dati Open Matchday</div></div></div>';
+ const cards=filtered.slice(0,80).map(x=>{
+  const i=candidates.indexOf(x),f=x.fixture;
+  return '<article class="trend-result"><div class="trend-result-top"><span>'+esc(fmtDate(f.date))+' · '+esc(f._competition)+'</span><b>'+x.score.toFixed(0)+'% media storica</b></div><div class="trend-match">'+teamBadge(f.home)+'<strong>'+esc(f.home)+'</strong><span>–</span>'+teamBadge(f.away)+'<strong>'+esc(f.away)+'</strong></div><div class="trend-market">'+esc(x.market.label)+'</div><div class="trend-team-stats"><div><small>CASA · ULTIME PARTITE IN CASA</small><b>'+x.h.hits+'/'+x.h.sample+' · '+x.h.pct.toFixed(0)+'%</b></div><div><small>TRASFERTA · ULTIME PARTITE FUORI</small><b>'+x.a.hits+'/'+x.a.sample+' · '+x.a.pct.toFixed(0)+'%</b></div></div><button type="button" class="secondary trend-open" data-trend-open="'+i+'">Apri analisi partita →</button></article>';
+ }).join("");
+ const noResults='<div class="empty">Nessun trend soddisfa tutti i criteri. Puoi abbassare la frequenza minima, ridurre il campione minimo o ampliare l’orizzonte.</div>';
+ c.innerHTML=heading+controls+warning+stats+'<div class="section-head trend-list-head"><div><h2>Trend individuati</h2><p>Visualizzati '+Math.min(filtered.length,80)+' di '+filtered.length+' risultati · frequenze storiche casa/trasferta</p></div></div><div class="trend-results-grid">'+(cards||noResults)+'</div><p class="small-note">Metodo: ogni squadra viene valutata sulle proprie ultime partite concluse nella stessa sede della prossima gara. Il campione indicato esclude le osservazioni senza il dato del mercato. La media mostrata è una sintesi descrittiva delle due frequenze, non una probabilità prevista. Fonte: Open Matchday. Aggiornamento archivio: '+esc(freshness)+'.</p>';
 }
 
 function persistTicket(){try{localStorage.setItem("winpulse-ticket",JSON.stringify(state.ticket))}catch{}}
@@ -198,7 +289,7 @@ function renderBacktestPanel(history){
 }
 function loadDataStatus(){}
 function dataFreshnessPanel(){return ""}
-function setPage(p){state.page=p;document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===p));$("#crumb").textContent=({home:"PANORAMICA",leagues:"CAMPIONATI",standings:"CLASSIFICHE",teams:"STATISTICHE SQUADRE",players:"STATISTICHE GIOCATORI",matcharchive:"ARCHIVIO PARTITE",analysis:"ANALISI PARTITA",builder:"SCHEDINA",archive:"ARCHIVIO",publicarchive:"RISULTATI VERIFICATI",events:"TUTTI GLI EVENTI",auto:"GENERATORE STATISTICO",guide:"GUIDA GIOCATORE",dailydoubles:"I RADDOPPI DI GIORNATA",odds:"QUOTE SPORTIVE"})[p]||"WINPULSE";$("#sidebar").classList.remove("open");render();if(p==="odds"&&(!state.marketOdds||Date.now()-state.marketOddsFetchedAt>21000000)&&!state.oddsLoading)loadOdds()}
+function setPage(p){state.page=p;document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===p));$("#crumb").textContent=({home:"PANORAMICA",leagues:"CAMPIONATI",standings:"CLASSIFICHE",teams:"STATISTICHE SQUADRE",trends:"TREND FINDER",players:"STATISTICHE GIOCATORI",matcharchive:"ARCHIVIO PARTITE",analysis:"ANALISI PARTITA",builder:"SCHEDINA",archive:"ARCHIVIO",publicarchive:"RISULTATI VERIFICATI",events:"TUTTI GLI EVENTI",auto:"GENERATORE STATISTICO",guide:"GUIDA GIOCATORE",dailydoubles:"I RADDOPPI DI GIORNATA",odds:"QUOTE SPORTIVE"})[p]||"WINPULSE";$("#sidebar").classList.remove("open");render();if(p==="odds"&&(!state.marketOdds||Date.now()-state.marketOddsFetchedAt>21000000)&&!state.oddsLoading)loadOdds()}
 function table(headers,rows){return `<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c??"N/D"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
 function fixtureCard(r,i){return `<div class="fixture fixture-branded" data-fixture="${i}"><div class="fixture-teams"><div class="fixture-side">${teamBadge(r.home)}<strong>${esc(r.home)}</strong></div><span class="fixture-vs">VS</span><div class="fixture-side">${teamBadge(r.away)}<strong>${esc(r.away)}</strong></div><small>${fmtDate(r.date)} · ${r.time||"Orario N/D"}</small></div><div class="score">${r._played?num(r.ft_home)+" – "+num(r.ft_away):"›"}</div></div>`}
 function esc(v){return String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
@@ -1093,6 +1184,7 @@ function render(){const c=$("#content");if(!c)return;loadTeamLogos();const match
 else if(state.page==="leagues"){renderLeagueBrowser(c)}
 else if(state.page==="standings"){c.innerHTML=`<div class="section-head"><div><h2>Classifica · ${state.competition}</h2><p>Calcolo su partite con risultato finale disponibile.</p></div></div><div class="panel">${state.table.length?table(["POS","SQUADRA","PG","V","N","P","GF","GS","DR","PT"],state.table.map((r,i)=>[`<b class="rank">${i+1}</b>`,teamBadge(r.team)+'<span class="team-name-cell">'+esc(r.team)+'</span>',r.PG,r.V,r.N,r.P,r.GF,r.GS,r.DR,`<b>${r.Pt}</b>`])):'<div class="empty">Dati classifica non disponibili.</div>'}</div>`}
 else if(state.page==="teams"){renderTeamStatistics(c)}
+ else if(state.page==="trends"){renderTrendFinder(c)}
 else if(state.page==="players"){renderPlayers(c)}
 else if(state.page==="matcharchive"){renderMatchArchive(c)}
 else if(state.page==="playerarchive"){renderPitchApiArchive(c)}
@@ -1108,9 +1200,9 @@ else if(state.page==="publicarchive"){renderPublicPredictions(c)}
 }
 function selectFixture(i){const r=matchOptions()[Number(i)];if(!r)return;state.selected=r;setPage("analysis")}
 document.addEventListener("change",e=>{if(e.target.id==="pitchMatchSelect"){state.pitchSelectedId=e.target.value||null;state.pitchMatch=null;state.pitchError=null;state.pitchSort={key:"Giocatore",dir:1};render();return}if(e.target.matches("[data-odd]")){const index=Number(e.target.dataset.odd);if(state.ticket[index]){state.ticket[index].odd=Number(e.target.value)||"";persistTicket()}}});
-document.addEventListener("input",e=>{if(e.target.id==="pitchSearch"&&state.page==="playerarchive"&&!state.pitchSelectedId){const v=e.target.value;render();const n=document.querySelector("#pitchSearch");if(n){n.focus();n.value=v;n.setSelectionRange(v.length,v.length)}}if(e.target.id==="archiveSearch"&&state.page==="matcharchive"&&!state.selectedArchiveMatch){const v=e.target.value;render();const n=document.querySelector("#archiveSearch");if(n){n.focus();n.value=v;n.setSelectionRange(v.length,v.length)}}if(e.target.id==="playerSearch"&&state.page==="players"){state.playerPage=0;const v=e.target.value;render();const n=document.querySelector("#playerSearch");if(n){n.focus();n.value=v;n.setSelectionRange(v.length,v.length)}}});document.addEventListener("change",e=>{if(["playerTeam","playerRole","playerSort"].includes(e.target.id)&&state.page==="players"){state.playerPage=0;render()}if(e.target.matches("[data-auto-comp]")){const count=document.querySelectorAll("[data-auto-comp]:checked").length,total=document.querySelectorAll("[data-auto-comp]").length;const label=$("#autoCompCount");if(label)label.textContent=count+"/"+total+" selezionate"}if(e.target.id==="analysisMarket"){state.analysisMarket=e.target.value;render()}if(e.target.id==="oddsMarket"){state.oddsMarket=e.target.value;render()}if(e.target.id==="oddsPeriod"){state.oddsPeriod=e.target.value;render()}});
+document.addEventListener("input",e=>{if(e.target.id==="trendSearch"&&state.page==="trends"){state.trendSearch=e.target.value;renderTrendFinder($("#content"));return}if(e.target.id==="pitchSearch"&&state.page==="playerarchive"&&!state.pitchSelectedId){const v=e.target.value;render();const n=document.querySelector("#pitchSearch");if(n){n.focus();n.value=v;n.setSelectionRange(v.length,v.length)}}if(e.target.id==="archiveSearch"&&state.page==="matcharchive"&&!state.selectedArchiveMatch){const v=e.target.value;render();const n=document.querySelector("#archiveSearch");if(n){n.focus();n.value=v;n.setSelectionRange(v.length,v.length)}}if(e.target.id==="playerSearch"&&state.page==="players"){state.playerPage=0;const v=e.target.value;render();const n=document.querySelector("#playerSearch");if(n){n.focus();n.value=v;n.setSelectionRange(v.length,v.length)}}});document.addEventListener("change",e=>{if(["playerTeam","playerRole","playerSort"].includes(e.target.id)&&state.page==="players"){state.playerPage=0;render()}if(e.target.matches("[data-auto-comp]")){const count=document.querySelectorAll("[data-auto-comp]:checked").length,total=document.querySelectorAll("[data-auto-comp]").length;const label=$("#autoCompCount");if(label)label.textContent=count+"/"+total+" selezionate"}if(e.target.id==="trendCompetition"){state.trendCompetition=e.target.value;renderTrendFinder($("#content"));return}if(e.target.id==="trendHistory"){state.trendHistory=Number(e.target.value);renderTrendFinder($("#content"));return}if(e.target.id==="trendMinSample"){state.trendMinSample=Number(e.target.value);renderTrendFinder($("#content"));return}if(e.target.id==="trendThreshold"){state.trendThreshold=Number(e.target.value);renderTrendFinder($("#content"));return}if(e.target.id==="trendMarket"){state.trendMarket=e.target.value;renderTrendFinder($("#content"));return}if(e.target.id==="trendHorizon"){state.trendHorizon=Number(e.target.value);renderTrendFinder($("#content"));return}if(e.target.id==="analysisMarket"){state.analysisMarket=e.target.value;render()}if(e.target.id==="oddsMarket"){state.oddsMarket=e.target.value;render()}if(e.target.id==="oddsPeriod"){state.oddsPeriod=e.target.value;render()}});
 document.addEventListener("click",e=>{
-if(e.target.id==="playerPrev"&&state.page==="players"){state.playerPage=Math.max(0,state.playerPage-1);render();return}
+if(e.target.id==="trendRefresh"&&state.page==="trends"){state.trendCache={};state.trendIndex=null;state.trendError=null;renderTrendFinder($("#content"));return}const trendOpen=e.target.closest("[data-trend-open]");if(trendOpen&&state.page==="trends"){const item=state.trendCandidates[Number(trendOpen.dataset.trendOpen)];if(!item)return;const fixture=item.fixture,comp=fixture._competition;state.selected={...fixture};if(comp!==state.competition){state.competition=comp;$("#competition").value=comp;$("#competitionCurrent").textContent=comp;loadCompetition().then(()=>setPage("analysis"))}else setPage("analysis");return}if(e.target.id==="playerPrev"&&state.page==="players"){state.playerPage=Math.max(0,state.playerPage-1);render();return}
 if(e.target.id==="playerNext"&&state.page==="players"){state.playerPage++;render();return}
 if(e.target.id==="archiveBack"){state.selectedArchiveMatch=null;render();return}
 if(e.target.id==="pitchBack"){state.pitchSelectedId=null;state.pitchMatch=null;state.pitchError=null;render();return}
