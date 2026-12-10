@@ -25,14 +25,8 @@ export async function onRequestGet({ request, env }) {
   }
 
   try {
-    const auth = { "x-api-key": env.ODSS_API_KEY, "accept": "application/json" };
-    const catalogResponse = await fetch(API + "/bookmakers", { headers: auth });
-    const catalog = await catalogResponse.json().catch(() => ({}));
-    if (!catalogResponse.ok) return json({ error: catalog.error || "Impossibile leggere l'elenco bookmaker." }, catalogResponse.status);
-    const books = Array.isArray(catalog.bookmakers) ? catalog.bookmakers : [];
-    const playable = books.filter(b => b.playable_it === true && !b.is_exchange);
-    if (!playable.length) return json({ error: "Nessun bookmaker ADM attivo disponibile nel feed." }, 424);
-
+    // One authenticated call only: /odds already includes bookmaker metadata and
+    // playable_it filtering, so a separate /bookmakers request would waste quota.
     const query = new URLSearchParams({
       sport: "calcio",
       state: "prematch",
@@ -43,25 +37,50 @@ export async function onRequestGet({ request, env }) {
     const league = url.searchParams.get("league");
     if (league) query.set("league", league);
 
-    const oddsResponse = await fetch(API + "/odds?" + query.toString(), { headers: auth });
+    const oddsResponse = await fetch(API + "/odds?" + query.toString(), {
+      headers: { "x-api-key": env.ODSS_API_KEY, "accept": "application/json" }
+    });
     const payload = await oddsResponse.json().catch(() => ({}));
-    if (!oddsResponse.ok) return json({ error: payload.error || "Il fornitore non ha restituito le quote." }, oddsResponse.status);
+    if (!oddsResponse.ok) {
+      return json({ error: payload.error || "Il fornitore non ha restituito le quote." }, oddsResponse.status);
+    }
+
     const odds = Array.isArray(payload.odds) ? payload.odds : [];
-    const bookmakerKeys = new Set(playable.map(b => b.key));
+    const books = new Map();
     const filteredOdds = odds.map(row => ({
       ...row,
-      bookmakers: (row.bookmakers || []).filter(book => bookmakerKeys.has(book.key))
+      bookmakers: (Array.isArray(row.bookmakers) ? row.bookmakers : []).filter(book => {
+        if (book.playable_it === false || book.is_exchange === true) return false;
+        if (book.key) books.set(book.key, {
+          key: book.key,
+          name: book.name || book.title || book.key,
+          country: book.country || "IT",
+          playable_it: book.playable_it !== false
+        });
+        return true;
+      })
     })).filter(row => row.bookmakers.length);
+
+    const playerOddsCount = filteredOdds.filter(row =>
+      row.player || String(row.scope || "").toLowerCase() === "player"
+    ).length;
+    const quotaRemaining = oddsResponse.headers.get("X-Quota-Remaining")
+      || oddsResponse.headers.get("X-RateLimit-Remaining");
+    const quotaLimit = oddsResponse.headers.get("X-Quota-Limit")
+      || oddsResponse.headers.get("X-RateLimit-Limit");
+
     return json({
       ...payload,
       odds: filteredOdds,
       provider: "odss-api",
-      bookmakerCount: playable.length,
-      bookmakers: playable.map(b => ({ key: b.key, name: b.name || b.title, country: b.country, playable_it: true })),
-      playerOddsCount: filteredOdds.filter(row => row.player || String(row.scope || "").toLowerCase() === "player").length,
+      bookmakerCount: books.size,
+      bookmakers: [...books.values()],
+      playerOddsCount,
       content: payload.content || "all",
-      quotaRemaining: oddsResponse.headers.get("X-Quota-Remaining"),
-      quotaLimit: oddsResponse.headers.get("X-Quota-Limit"),
+      quotaRemaining,
+      quotaLimit,
+      fetchedAt: new Date().toISOString(),
+      truncated: Boolean(payload.next_after) || (Number(payload.count) > filteredOdds.length),
       mock: false
     });
   } catch (error) {
