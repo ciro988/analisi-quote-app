@@ -48,7 +48,7 @@ export async function onRequestGet(context) {
       limit: String(PAGE_SIZE),
       content: requestedContent,
       commence_from: new Date(now - 5 * 60 * 1000).toISOString(),
-      commence_to: new Date(now + 3 * 24 * 60 * 60 * 1000).toISOString()
+      commence_to: new Date(now + 7 * 24 * 60 * 60 * 1000).toISOString()
     });
     // Do not restrict playable_it: WINPULSE can compare every bookmaker
     // returned by the provider, including international books.
