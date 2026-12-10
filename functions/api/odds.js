@@ -1,4 +1,9 @@
 const API = "https://odss-api.com/api/v1";
+const PAGE_SIZE = 5000;
+// The upstream API caps every response at 5,000 records. Keep pagination
+// bounded so one UI action cannot consume an unbounded monthly API quota.
+const MAX_PAGES = 10;
+
 const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(body), {
   status,
   headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra }
@@ -23,64 +28,99 @@ export async function onRequestGet({ request, env }) {
   }
 
   try {
-    // One authenticated call only: /odds already includes bookmaker metadata and
-    // playable_it filtering, so a separate /bookmakers request would waste quota.
     const now = Date.now();
     const query = new URLSearchParams({
       sport: "calcio",
       state: "prematch",
-      limit: "5000",
+      limit: String(PAGE_SIZE),
       content: "all",
       commence_from: new Date(now - 5 * 60 * 1000).toISOString(),
       commence_to: new Date(now + 4 * 24 * 60 * 60 * 1000).toISOString()
     });
-    query.set("playable_it", "true");
+    // Do not restrict playable_it: WINPULSE can compare every bookmaker
+    // returned by the provider, including international books.
     const league = url.searchParams.get("league");
     if (league) query.set("league", league);
 
-    const oddsResponse = await fetch(API + "/odds?" + query.toString(), {
-      headers: { "x-api-key": env.ODSS_API_KEY, "accept": "application/json" }
-    });
-    const payload = await oddsResponse.json().catch(() => ({}));
-    if (!oddsResponse.ok) {
-      return json({ error: payload.error || "Il fornitore non ha restituito le quote." }, oddsResponse.status);
+    const allOdds = [];
+    const books = new Map();
+    const seenCursors = new Set();
+    let firstPayload = null;
+    let lastResponse = null;
+    let nextAfter = "";
+    let pagesFetched = 0;
+
+    while (pagesFetched < MAX_PAGES) {
+      const pageQuery = new URLSearchParams(query);
+      pageQuery.set("after", nextAfter);
+      const oddsResponse = await fetch(API + "/odds?" + pageQuery.toString(), {
+        headers: { "x-api-key": env.ODSS_API_KEY, "accept": "application/json" }
+      });
+      const payload = await oddsResponse.json().catch(() => ({}));
+      lastResponse = oddsResponse;
+
+      if (!oddsResponse.ok) {
+        return json({
+          error: payload.error || "Il fornitore non ha restituito le quote.",
+          code: payload.code || "upstream_error",
+          pagesFetched,
+          recordsFetched: allOdds.length
+        }, oddsResponse.status);
+      }
+
+      if (!firstPayload) firstPayload = payload;
+      pagesFetched += 1;
+
+      const pageOdds = Array.isArray(payload.odds) ? payload.odds : [];
+      for (const row of pageOdds) {
+        const bookmakers = (Array.isArray(row.bookmakers) ? row.bookmakers : [])
+          .filter(book => book.is_exchange !== true);
+        for (const book of bookmakers) {
+          if (book.key) books.set(book.key, {
+            key: book.key,
+            name: book.name || book.title || book.key,
+            country: book.country || null
+          });
+        }
+        if (bookmakers.length) allOdds.push({ ...row, bookmakers });
+      }
+
+      nextAfter = payload.next_after || null;
+      if (!nextAfter) break;
+      if (seenCursors.has(nextAfter)) {
+        return json({
+          error: "Il fornitore ha restituito un cursore di paginazione ripetuto. Aggiorna il feed e riprova.",
+          code: "pagination_cursor_repeated",
+          pagesFetched,
+          recordsFetched: allOdds.length
+        }, 502);
+      }
+      seenCursors.add(nextAfter);
     }
 
-    const odds = Array.isArray(payload.odds) ? payload.odds : [];
-    const books = new Map();
-    const filteredOdds = odds.map(row => ({
-      ...row,
-      bookmakers: (Array.isArray(row.bookmakers) ? row.bookmakers : []).filter(book => {
-        if (book.is_exchange === true || book.playable_it === false) return false;
-        if (book.key) books.set(book.key, {
-          key: book.key,
-          name: book.name || book.title || book.key,
-          country: book.country || null
-        });
-        return true;
-      })
-    })).filter(row => row.bookmakers.length);
-
-    const playerOddsCount = filteredOdds.filter(row =>
+    const playerOddsCount = allOdds.filter(row =>
       row.player || String(row.scope || "").toLowerCase() === "player"
     ).length;
-    const quotaRemaining = oddsResponse.headers.get("X-Quota-Remaining")
-      || oddsResponse.headers.get("X-RateLimit-Remaining");
-    const quotaLimit = oddsResponse.headers.get("X-Quota-Limit")
-      || oddsResponse.headers.get("X-RateLimit-Limit");
+    const quotaRemaining = lastResponse.headers.get("X-Quota-Remaining")
+      || lastResponse.headers.get("X-RateLimit-Remaining");
+    const quotaLimit = lastResponse.headers.get("X-Quota-Limit")
+      || lastResponse.headers.get("X-RateLimit-Limit");
 
     return json({
-      ...payload,
-      odds: filteredOdds,
+      ...firstPayload,
+      odds: allOdds,
+      next_after: nextAfter,
       provider: "odss-api",
       bookmakerCount: books.size,
       bookmakers: [...books.values()],
       playerOddsCount,
-      content: payload.content || "all",
+      content: firstPayload.content || "all",
       quotaRemaining,
       quotaLimit,
+      pagesFetched,
+      recordsFetched: allOdds.length,
       fetchedAt: new Date().toISOString(),
-      truncated: Boolean(payload.next_after) || (Number(payload.count) > filteredOdds.length),
+      truncated: Boolean(nextAfter),
       mock: false
     });
   } catch (error) {
