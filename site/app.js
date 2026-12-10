@@ -227,8 +227,8 @@ function renderFixturePlayerStats(match){
  let sortState={};
  const roleRank=value=>{
   const role=String(value||"").toLowerCase();
-  if(/portier|goalkeeper|keeper|\\bgk\\b/.test(role))return 0;
-  if(/difensor|defender|terzino|centrale|\\bback\\b/.test(role))return 1;
+  if(/portier|goalkeeper|keeper|gk/.test(role))return 0;
+  if(/difensor|defender|terzino|centrale|back/.test(role))return 1;
   if(/centrocamp|midfield|mediano|trequartista/.test(role))return 2;
   if(/attacc|forward|striker|punta|ala|winger/.test(role))return 3;
   return 2;
