@@ -1,6 +1,8 @@
 name: WINPULSE PitchAPI player archive
 
 on:
+  schedule:
+    - cron: "41 */6 * * *"
   workflow_dispatch:
     inputs:
       max_player_requests:
