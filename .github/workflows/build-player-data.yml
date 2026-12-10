@@ -6,9 +6,10 @@ on:
       - "scripts/build_player_data.py"
       - "scripts/validate_player_data.py"
       - "scripts/build_match_archive.py"
+      - "scripts/build_team_archive.py"
       - ".github/workflows/build-player-data.yml"
   schedule:
-    - cron: "55 5 * * *"
+    - cron: "30 5 * * *"
   workflow_dispatch:
 permissions:
   contents: write
@@ -24,6 +25,10 @@ jobs:
           python-version: "3.11"
       - name: Install reader
         run: python -m pip install requests
+      - name: Check archive collectors
+        run: python -m py_compile scripts/build_team_archive.py scripts/build_player_data.py scripts/build_match_archive.py
+      - name: Build team archive
+        run: python scripts/build_team_archive.py
       - name: Build player feed
         env:
           GITHUB_TOKEN: ${{ github.token }}
@@ -40,7 +45,7 @@ jobs:
           if git diff --cached --quiet; then
             echo "Dati giocatori e archivio partite invariati."
           else
-            git commit -m "data: refresh player and match statistics"
+            git commit -m "data: refresh team, player and match archives"
             git pull --rebase origin winpulse-web
             git push
           fi
