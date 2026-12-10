@@ -1,0 +1,104 @@
+gw,date,time,home,away
+6,2026-12-12,15:00,Cardiff Draconians,Pontardawe
+3,2026-12-12,15:00,Ynyshir Albions,Aberystwyth
+18,2026-12-18,20:30,Afan Lido,Carmarthen Town
+18,2026-12-18,20:30,Baglan Dragons,Cardiff Draconians
+18,2026-12-18,20:30,Llanelli,Llantwit Major
+18,2026-12-18,20:30,Newport City,Caerphilly
+18,2026-12-18,20:30,Pontypridd,Ynyshir Albions
+18,2026-12-18,20:30,Pure Swansea,Caerau Ely
+18,2026-12-18,20:45,Trethomas Bluebirds,Treowen
+18,2026-12-19,15:00,Pontardawe,Aberystwyth
+19,2026-12-26,12:00,Caerau Ely,Cardiff Draconians
+19,2026-12-26,15:00,Afan Lido,Baglan Dragons
+19,2026-12-26,15:00,Carmarthen Town,Pontardawe
+19,2026-12-26,15:00,Llanelli,Pure Swansea
+19,2026-12-26,15:00,Llantwit Major,Pontypridd
+19,2026-12-26,15:00,Treowen,Aberystwyth
+19,2026-12-26,15:00,Ynyshir Albions,Newport City
+19,2026-12-27,15:00,Caerphilly,Trethomas Bluebirds
+20,2027-01-02,15:00,Baglan Dragons,Llantwit Major
+20,2027-01-02,15:00,Cardiff Draconians,Caerphilly
+20,2027-01-02,15:00,Pontardawe,Llanelli
+20,2027-01-02,15:00,Pontypridd,Treowen
+20,2027-01-02,15:00,Pure Swansea,Afan Lido
+20,2027-01-02,15:00,Trethomas Bluebirds,Newport City
+20,2027-01-02,15:00,Ynyshir Albions,Caerau Ely
+20,2027-01-02,15:30,Aberystwyth,Carmarthen Town
+12,2027-01-09,15:00,Baglan Dragons,Aberystwyth
+12,2027-01-09,15:30,Pontardawe,Ynyshir Albions
+7,2027-01-16,15:00,Pure Swansea,Carmarthen Town
+21,2027-01-22,20:30,Afan Lido,Cardiff Draconians
+21,2027-01-22,20:30,Carmarthen Town,Pontypridd
+21,2027-01-22,20:30,Llanelli,Aberystwyth
+21,2027-01-22,20:30,Newport City,Llantwit Major
+21,2027-01-22,20:30,Pure Swansea,Ynyshir Albions
+21,2027-01-22,20:45,Caerau Ely,Trethomas Bluebirds
+21,2027-01-22,20:45,Caerphilly,Pontardawe
+21,2027-01-23,15:00,Treowen,Baglan Dragons
+7,2027-01-30,15:00,Llantwit Major,Cardiff Draconians
+8,2027-01-30,15:00,Newport City,Trethomas Bluebirds
+7,2027-01-30,15:00,Ynyshir Albions,Pontypridd
+22,2027-02-05,20:30,Pontypridd,Caerphilly
+22,2027-02-06,15:00,Cardiff Draconians,Pure Swansea
+22,2027-02-06,15:00,Llantwit Major,Caerau Ely
+22,2027-02-06,15:00,Pontardawe,Afan Lido
+22,2027-02-06,15:00,Treowen,Newport City
+22,2027-02-06,15:00,Trethomas Bluebirds,Llanelli
+22,2027-02-06,15:00,Ynyshir Albions,Carmarthen Town
+22,2027-02-06,15:30,Aberystwyth,Baglan Dragons
+23,2027-02-12,20:30,Afan Lido,Trethomas Bluebirds
+23,2027-02-12,20:30,Llanelli,Pontypridd
+23,2027-02-12,20:30,Pure Swansea,Llantwit Major
+23,2027-02-12,20:45,Caerau Ely,Baglan Dragons
+23,2027-02-12,20:45,Caerphilly,Treowen
+23,2027-02-13,15:00,Carmarthen Town,Cardiff Draconians
+23,2027-02-13,15:00,Newport City,Aberystwyth
+23,2027-02-13,15:00,Ynyshir Albions,Pontardawe
+24,2027-02-19,20:30,Pontypridd,Newport City
+24,2027-02-20,15:00,Baglan Dragons,Llanelli
+24,2027-02-20,15:00,Cardiff Draconians,Ynyshir Albions
+24,2027-02-20,15:00,Llantwit Major,Afan Lido
+24,2027-02-20,15:00,Pontardawe,Pure Swansea
+24,2027-02-20,15:00,Treowen,Caerau Ely
+24,2027-02-20,15:00,Trethomas Bluebirds,Carmarthen Town
+24,2027-02-20,15:30,Aberystwyth,Caerphilly
+6,2027-02-24,20:30,Newport City,Pure Swansea
+5,2027-02-27,15:00,Llantwit Major,Caerphilly
+7,2027-02-27,15:00,Pontardawe,Caerau Ely
+5,2027-02-27,15:00,Treowen,Cardiff Draconians
+7,2027-02-27,15:30,Aberystwyth,Newport City
+25,2027-03-12,20:30,Afan Lido,Pontypridd
+25,2027-03-12,20:30,Newport City,Llanelli
+25,2027-03-12,20:30,Pure Swansea,Aberystwyth
+25,2027-03-12,20:45,Caerau Ely,Pontardawe
+25,2027-03-12,20:45,Caerphilly,Llantwit Major
+25,2027-03-13,15:00,Cardiff Draconians,Trethomas Bluebirds
+25,2027-03-13,15:00,Carmarthen Town,Baglan Dragons
+25,2027-03-13,15:00,Ynyshir Albions,Treowen
+26,2027-03-19,20:30,Baglan Dragons,Newport City
+26,2027-03-19,20:30,Llanelli,Caerphilly
+26,2027-03-19,20:30,Pontypridd,Caerau Ely
+26,2027-03-20,15:00,Llantwit Major,Ynyshir Albions
+26,2027-03-20,15:00,Pontardawe,Cardiff Draconians
+26,2027-03-20,15:00,Treowen,Carmarthen Town
+26,2027-03-20,15:00,Trethomas Bluebirds,Pure Swansea
+26,2027-03-20,15:30,Aberystwyth,Afan Lido
+27,2027-03-26,20:30,Afan Lido,Llanelli
+27,2027-03-27,15:00,Caerau Ely,Aberystwyth
+27,2027-03-27,15:00,Cardiff Draconians,Treowen
+27,2027-03-27,15:00,Carmarthen Town,Newport City
+27,2027-03-27,15:00,Pontardawe,Llantwit Major
+27,2027-03-27,15:00,Pure Swansea,Baglan Dragons
+27,2027-03-27,15:00,Trethomas Bluebirds,Pontypridd
+27,2027-03-27,15:00,Ynyshir Albions,Caerphilly
+28,2027-04-02,19:30,Baglan Dragons,Pontardawe
+28,2027-04-02,19:30,Llanelli,Caerau Ely
+28,2027-04-02,19:30,Newport City,Afan Lido
+28,2027-04-02,19:30,Pontypridd,Cardiff Draconians
+28,2027-04-02,19:45,Caerphilly,Carmarthen Town
+28,2027-04-03,14:30,Aberystwyth,Ynyshir Albions
+28,2027-04-03,14:30,Llantwit Major,Trethomas Bluebirds
+28,2027-04-03,14:30,Treowen,Pure Swansea
+29,2027-04-09,19:30,Afan Lido,Treowen
+29,2027-04-09,19:45,Caerau Ely,Caerphilly

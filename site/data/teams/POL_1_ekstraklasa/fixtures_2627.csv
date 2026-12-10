@@ -1,0 +1,111 @@
+gw,date,time,home,away
+18,2026-12-11,18:00,Wisla Plock,Rakow
+18,2026-12-11,20:30,Legia,Pogon Szczecin
+18,2026-12-12,14:45,Wieczysta Krakow,Radomiak Radom
+18,2026-12-12,17:30,Motor Lublin,Widzew Lodz
+18,2026-12-12,20:15,Slask Wroclaw,Gornik Zabrze
+18,2026-12-13,12:15,Korona Kielce,Jagiellonia
+18,2026-12-13,14:45,Cracovia,Lech Poznan
+18,2026-12-13,17:30,GKS Katowice,Wisla
+18,2026-12-14,19:00,Piast Gliwice,Zaglebie
+4,2026-12-16,20:00,Jagiellonia,Pogon Szczecin
+4,2026-12-17,20:00,Wisla Plock,Lech Poznan
+19,2027-01-29,18:00,Radomiak Radom,GKS Katowice
+19,2027-01-29,20:30,Wisla,Piast Gliwice
+19,2027-01-30,14:45,Gornik Zabrze,Korona Kielce
+19,2027-01-30,17:30,Pogon Szczecin,Cracovia
+19,2027-01-30,20:15,Zaglebie,Legia
+19,2027-01-31,12:15,Rakow,Slask Wroclaw
+19,2027-01-31,14:45,Widzew Lodz,Wisla Plock
+19,2027-01-31,17:30,Lech Poznan,Wieczysta Krakow
+19,2027-02-01,19:00,Jagiellonia,Motor Lublin
+20,2027-02-06,18:00,Cracovia,Slask Wroclaw
+20,2027-02-06,18:00,Gornik Zabrze,Radomiak Radom
+20,2027-02-06,18:00,Legia,Korona Kielce
+20,2027-02-06,18:00,Motor Lublin,Pogon Szczecin
+20,2027-02-06,18:00,Piast Gliwice,Lech Poznan
+20,2027-02-06,18:00,Widzew Lodz,Jagiellonia
+20,2027-02-06,18:00,Wieczysta Krakow,GKS Katowice
+20,2027-02-06,18:00,Wisla Plock,Wisla
+20,2027-02-06,18:00,Zaglebie,Rakow
+21,2027-02-13,18:00,GKS Katowice,Motor Lublin
+21,2027-02-13,18:00,Korona Kielce,Widzew Lodz
+21,2027-02-13,18:00,Lech Poznan,Wisla Plock
+21,2027-02-13,18:00,Pogon Szczecin,Jagiellonia
+21,2027-02-13,18:00,Radomiak Radom,Legia
+21,2027-02-13,18:00,Rakow,Cracovia
+21,2027-02-13,18:00,Slask Wroclaw,Zaglebie
+21,2027-02-13,18:00,Wieczysta Krakow,Piast Gliwice
+21,2027-02-13,18:00,Wisla,Gornik Zabrze
+22,2027-02-20,18:00,Gornik Zabrze,Rakow
+22,2027-02-20,18:00,Jagiellonia,Lech Poznan
+22,2027-02-20,18:00,Legia,Piast Gliwice
+22,2027-02-20,18:00,Motor Lublin,Korona Kielce
+22,2027-02-20,18:00,Widzew Lodz,Slask Wroclaw
+22,2027-02-20,18:00,Wieczysta Krakow,Cracovia
+22,2027-02-20,18:00,Wisla,Pogon Szczecin
+22,2027-02-20,18:00,Wisla Plock,GKS Katowice
+22,2027-02-20,18:00,Zaglebie,Radomiak Radom
+23,2027-02-27,18:00,Cracovia,Radomiak Radom
+23,2027-02-27,18:00,GKS Katowice,Gornik Zabrze
+23,2027-02-27,18:00,Jagiellonia,Rakow
+23,2027-02-27,18:00,Korona Kielce,Wisla Plock
+23,2027-02-27,18:00,Lech Poznan,Widzew Lodz
+23,2027-02-27,18:00,Piast Gliwice,Motor Lublin
+23,2027-02-27,18:00,Pogon Szczecin,Zaglebie
+23,2027-02-27,18:00,Slask Wroclaw,Legia
+23,2027-02-27,18:00,Wieczysta Krakow,Wisla
+24,2027-03-06,18:00,GKS Katowice,Piast Gliwice
+24,2027-03-06,18:00,Gornik Zabrze,Cracovia
+24,2027-03-06,18:00,Legia,Motor Lublin
+24,2027-03-06,18:00,Radomiak Radom,Widzew Lodz
+24,2027-03-06,18:00,Rakow,Lech Poznan
+24,2027-03-06,18:00,Slask Wroclaw,Jagiellonia
+24,2027-03-06,18:00,Wisla,Korona Kielce
+24,2027-03-06,18:00,Wisla Plock,Pogon Szczecin
+24,2027-03-06,18:00,Zaglebie,Wieczysta Krakow
+25,2027-03-13,18:00,Cracovia,Wisla Plock
+25,2027-03-13,18:00,GKS Katowice,Zaglebie
+25,2027-03-13,18:00,Jagiellonia,Wisla
+25,2027-03-13,18:00,Korona Kielce,Slask Wroclaw
+25,2027-03-13,18:00,Lech Poznan,Gornik Zabrze
+25,2027-03-13,18:00,Motor Lublin,Rakow
+25,2027-03-13,18:00,Piast Gliwice,Radomiak Radom
+25,2027-03-13,18:00,Widzew Lodz,Legia
+25,2027-03-13,18:00,Wieczysta Krakow,Pogon Szczecin
+26,2027-03-20,18:00,Cracovia,GKS Katowice
+26,2027-03-20,18:00,Gornik Zabrze,Motor Lublin
+26,2027-03-20,18:00,Legia,Jagiellonia
+26,2027-03-20,18:00,Pogon Szczecin,Piast Gliwice
+26,2027-03-20,18:00,Radomiak Radom,Lech Poznan
+26,2027-03-20,18:00,Rakow,Korona Kielce
+26,2027-03-20,18:00,Slask Wroclaw,Wisla
+26,2027-03-20,18:00,Wieczysta Krakow,Widzew Lodz
+26,2027-03-20,18:00,Wisla Plock,Zaglebie
+27,2027-04-03,17:00,GKS Katowice,Rakow
+27,2027-04-03,17:00,Gornik Zabrze,Jagiellonia
+27,2027-04-03,17:00,Korona Kielce,Pogon Szczecin
+27,2027-04-03,17:00,Lech Poznan,Slask Wroclaw
+27,2027-04-03,17:00,Motor Lublin,Radomiak Radom
+27,2027-04-03,17:00,Widzew Lodz,Piast Gliwice
+27,2027-04-03,17:00,Wisla,Legia
+27,2027-04-03,17:00,Wisla Plock,Wieczysta Krakow
+27,2027-04-03,17:00,Zaglebie,Cracovia
+28,2027-04-10,17:00,Jagiellonia,Zaglebie
+28,2027-04-10,17:00,Korona Kielce,Lech Poznan
+28,2027-04-10,17:00,Legia,Cracovia
+28,2027-04-10,17:00,Piast Gliwice,Gornik Zabrze
+28,2027-04-10,17:00,Pogon Szczecin,GKS Katowice
+28,2027-04-10,17:00,Radomiak Radom,Wisla Plock
+28,2027-04-10,17:00,Rakow,Wieczysta Krakow
+28,2027-04-10,17:00,Slask Wroclaw,Motor Lublin
+28,2027-04-10,17:00,Wisla,Widzew Lodz
+29,2027-04-17,17:00,Cracovia,Piast Gliwice
+29,2027-04-17,17:00,GKS Katowice,Korona Kielce
+29,2027-04-17,17:00,Gornik Zabrze,Widzew Lodz
+29,2027-04-17,17:00,Lech Poznan,Legia
+29,2027-04-17,17:00,Radomiak Radom,Pogon Szczecin
+29,2027-04-17,17:00,Rakow,Wisla
+29,2027-04-17,17:00,Wieczysta Krakow,Slask Wroclaw
+29,2027-04-17,17:00,Wisla Plock,Jagiellonia
+29,2027-04-17,17:00,Zaglebie,Motor Lublin

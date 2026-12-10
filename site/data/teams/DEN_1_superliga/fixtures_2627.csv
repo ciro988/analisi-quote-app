@@ -1,0 +1,31 @@
+gw,date,time,home,away
+18,2027-02-21,18:00,FC Copenhagen,Viborg
+18,2027-02-21,18:00,Lyngby,Brondby
+18,2027-02-21,18:00,Midtjylland,Odense
+18,2027-02-21,18:00,Nordsjaelland,Horsens
+18,2027-02-21,18:00,Silkeborg,Randers FC
+18,2027-02-21,18:00,Sonderjyske,Aarhus
+19,2027-02-28,18:00,Aarhus,FC Copenhagen
+19,2027-02-28,18:00,Brondby,Nordsjaelland
+19,2027-02-28,18:00,Horsens,Midtjylland
+19,2027-02-28,18:00,Odense,Lyngby
+19,2027-02-28,18:00,Randers FC,Sonderjyske
+19,2027-02-28,18:00,Viborg,Silkeborg
+20,2027-03-07,18:00,FC Copenhagen,Randers FC
+20,2027-03-07,18:00,Lyngby,Horsens
+20,2027-03-07,18:00,Midtjylland,Viborg
+20,2027-03-07,18:00,Nordsjaelland,Sonderjyske
+20,2027-03-07,18:00,Odense,Aarhus
+20,2027-03-07,18:00,Silkeborg,Brondby
+21,2027-03-14,18:00,Aarhus,Nordsjaelland
+21,2027-03-14,18:00,FC Copenhagen,Silkeborg
+21,2027-03-14,18:00,Horsens,Odense
+21,2027-03-14,18:00,Randers FC,Midtjylland
+21,2027-03-14,18:00,Sonderjyske,Lyngby
+21,2027-03-14,18:00,Viborg,Brondby
+22,2027-03-21,18:00,Brondby,Horsens
+22,2027-03-21,18:00,Lyngby,FC Copenhagen
+22,2027-03-21,18:00,Midtjylland,Aarhus
+22,2027-03-21,18:00,Nordsjaelland,Viborg
+22,2027-03-21,18:00,Odense,Randers FC
+22,2027-03-21,18:00,Silkeborg,Sonderjyske

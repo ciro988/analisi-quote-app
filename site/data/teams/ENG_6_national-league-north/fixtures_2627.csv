@@ -1,0 +1,115 @@
+gw,date,time,home,away
+21,2026-12-12,16:00,Chester,Chorley
+35,2026-12-12,16:00,Hereford,Harborough
+16,2026-12-12,16:00,Macclesfield,Worksop
+22,2026-12-19,16:00,AFC Telford,Worksop
+22,2026-12-19,16:00,Buxton,Southport
+22,2026-12-19,16:00,Chorley,South Shields
+22,2026-12-19,16:00,Darlington,Bedford
+22,2026-12-19,16:00,Hebburn Town,Brackley Town
+22,2026-12-19,16:00,King’s Lynn,Chester
+22,2026-12-19,16:00,Marine,Hereford
+22,2026-12-19,16:00,Merthyr Town,Spennymoor
+22,2026-12-19,16:00,Morecambe,Harborough
+22,2026-12-19,16:00,Oxford City,Spalding United
+22,2026-12-19,16:00,Radcliffe,Macclesfield
+22,2026-12-19,16:00,Scarborough,Hednesford
+23,2026-12-26,13:30,Hebburn Town,South Shields
+23,2026-12-26,14:00,Brackley Town,Oxford City
+23,2026-12-26,16:00,Chester,AFC Telford
+23,2026-12-26,16:00,Chorley,Morecambe
+23,2026-12-26,16:00,Darlington,Scarborough
+23,2026-12-26,16:00,Harborough,Bedford
+23,2026-12-26,16:00,Hereford,Merthyr Town
+23,2026-12-26,16:00,King’s Lynn,Spalding United
+23,2026-12-26,16:00,Macclesfield,Buxton
+23,2026-12-26,16:00,Marine,Southport
+23,2026-12-26,16:00,Radcliffe,Spennymoor
+23,2026-12-26,16:00,Worksop,Hednesford
+24,2026-12-28,16:00,AFC Telford,Macclesfield
+24,2026-12-28,16:00,Bedford,King’s Lynn
+24,2026-12-28,16:00,Buxton,Radcliffe
+24,2026-12-28,16:00,Hednesford,Chorley
+24,2026-12-28,16:00,Merthyr Town,Brackley Town
+24,2026-12-28,16:00,Morecambe,Marine
+24,2026-12-28,16:00,Oxford City,Hereford
+24,2026-12-28,16:00,Scarborough,Worksop
+24,2026-12-28,16:00,Southport,Chester
+24,2026-12-28,16:00,Spalding United,Harborough
+24,2026-12-28,16:00,Spennymoor,Hebburn Town
+24,2026-12-29,20:45,South Shields,Darlington
+25,2027-01-02,16:00,AFC Telford,Marine
+25,2027-01-02,16:00,Bedford,Brackley Town
+25,2027-01-02,16:00,Buxton,Darlington
+25,2027-01-02,16:00,Hednesford,Macclesfield
+25,2027-01-02,16:00,Merthyr Town,Harborough
+25,2027-01-02,16:00,Morecambe,Hebburn Town
+25,2027-01-02,16:00,Oxford City,King’s Lynn
+25,2027-01-02,16:00,Scarborough,Chester
+25,2027-01-02,16:00,South Shields,Radcliffe
+25,2027-01-02,16:00,Southport,Chorley
+25,2027-01-02,16:00,Spalding United,Hereford
+25,2027-01-02,16:00,Spennymoor,Worksop
+26,2027-01-09,16:00,Brackley Town,Hednesford
+26,2027-01-09,16:00,Chester,Spennymoor
+26,2027-01-09,16:00,Chorley,Bedford
+26,2027-01-09,16:00,Darlington,AFC Telford
+26,2027-01-09,16:00,Harborough,South Shields
+26,2027-01-09,16:00,Hebburn Town,Spalding United
+26,2027-01-09,16:00,Hereford,Morecambe
+26,2027-01-09,16:00,King’s Lynn,Merthyr Town
+26,2027-01-09,16:00,Macclesfield,Oxford City
+26,2027-01-09,16:00,Marine,Scarborough
+26,2027-01-09,16:00,Radcliffe,Southport
+26,2027-01-09,16:00,Worksop,Buxton
+14,2027-01-12,20:45,Southport,Macclesfield
+27,2027-01-16,16:00,AFC Telford,Harborough
+27,2027-01-16,16:00,Bedford,Spalding United
+27,2027-01-16,16:00,Brackley Town,Morecambe
+27,2027-01-16,16:00,Chester,Buxton
+27,2027-01-16,16:00,Chorley,King’s Lynn
+27,2027-01-16,16:00,Darlington,Marine
+27,2027-01-16,16:00,Hednesford,Hebburn Town
+27,2027-01-16,16:00,Macclesfield,Spennymoor
+27,2027-01-16,16:00,Merthyr Town,Scarborough
+27,2027-01-16,16:00,Oxford City,Radcliffe
+27,2027-01-16,16:00,South Shields,Hereford
+27,2027-01-16,16:00,Southport,Worksop
+12,2027-01-19,20:45,South Shields,Harborough
+21,2027-01-19,20:45,Southport,Hebburn Town
+28,2027-01-23,16:00,Buxton,South Shields
+28,2027-01-23,16:00,Harborough,Macclesfield
+28,2027-01-23,16:00,Hebburn Town,Darlington
+28,2027-01-23,16:00,Hereford,Bedford
+28,2027-01-23,16:00,King’s Lynn,AFC Telford
+28,2027-01-23,16:00,Marine,Merthyr Town
+28,2027-01-23,16:00,Morecambe,Oxford City
+28,2027-01-23,16:00,Radcliffe,Hednesford
+28,2027-01-23,16:00,Scarborough,Brackley Town
+28,2027-01-23,16:00,Spalding United,Chorley
+28,2027-01-23,16:00,Spennymoor,Southport
+28,2027-01-23,16:00,Worksop,Chester
+29,2027-01-26,20:45,Bedford,Merthyr Town
+29,2027-01-26,20:45,Buxton,AFC Telford
+29,2027-01-26,20:45,Chester,Harborough
+29,2027-01-26,20:45,Hebburn Town,Chorley
+29,2027-01-26,20:45,Hereford,Brackley Town
+29,2027-01-26,20:45,Morecambe,Macclesfield
+29,2027-01-26,20:45,Oxford City,Hednesford
+29,2027-01-26,20:45,Radcliffe,King’s Lynn
+29,2027-01-26,20:45,Southport,Darlington
+29,2027-01-26,20:45,Spalding United,Scarborough
+29,2027-01-26,20:45,Spennymoor,Marine
+29,2027-01-26,20:45,Worksop,South Shields
+30,2027-01-30,16:00,AFC Telford,Radcliffe
+30,2027-01-30,16:00,Brackley Town,Southport
+30,2027-01-30,16:00,Chorley,Worksop
+30,2027-01-30,16:00,Darlington,Hereford
+30,2027-01-30,16:00,Harborough,Spennymoor
+30,2027-01-30,16:00,Hednesford,Buxton
+30,2027-01-30,16:00,King’s Lynn,Morecambe
+30,2027-01-30,16:00,Macclesfield,Chester
+30,2027-01-30,16:00,Marine,Hebburn Town
+30,2027-01-30,16:00,Merthyr Town,Spalding United
+30,2027-01-30,16:00,Scarborough,Oxford City
+30,2027-01-30,16:00,South Shields,Bedford

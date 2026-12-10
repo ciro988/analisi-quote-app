@@ -1,0 +1,101 @@
+gw,date,time,home,away
+17,2026-12-12,15:00,Gorica,Istra 1961
+17,2026-12-12,18:00,Slaven Belupo,Rudes
+17,2026-12-13,15:00,Hajduk Split,Rijeka
+17,2026-12-13,18:00,Osijek,Varazdin
+17,2026-12-14,18:00,Lok. Zagreb,Din. Zagreb
+18,2026-12-18,18:00,Istra 1961,Osijek
+18,2026-12-19,12:30,Rudes,Gorica
+18,2026-12-19,15:00,Varazdin,Lok. Zagreb
+18,2026-12-19,18:00,Rijeka,Slaven Belupo
+18,2026-12-20,15:00,Din. Zagreb,Hajduk Split
+19,2027-01-23,17:00,Din. Zagreb,Slaven Belupo
+19,2027-01-23,17:00,Gorica,Osijek
+19,2027-01-23,17:00,Istra 1961,Lok. Zagreb
+19,2027-01-23,17:00,Rijeka,Rudes
+19,2027-01-23,17:00,Varazdin,Hajduk Split
+20,2027-01-30,17:00,Hajduk Split,Istra 1961
+20,2027-01-30,17:00,Lok. Zagreb,Gorica
+20,2027-01-30,17:00,Rijeka,Din. Zagreb
+20,2027-01-30,17:00,Rudes,Osijek
+20,2027-01-30,17:00,Slaven Belupo,Varazdin
+21,2027-02-06,17:00,Din. Zagreb,Rudes
+21,2027-02-06,17:00,Gorica,Hajduk Split
+21,2027-02-06,17:00,Istra 1961,Slaven Belupo
+21,2027-02-06,17:00,Osijek,Lok. Zagreb
+21,2027-02-06,17:00,Varazdin,Rijeka
+22,2027-02-13,17:00,Din. Zagreb,Varazdin
+22,2027-02-13,17:00,Hajduk Split,Osijek
+22,2027-02-13,17:00,Rijeka,Istra 1961
+22,2027-02-13,17:00,Rudes,Lok. Zagreb
+22,2027-02-13,17:00,Slaven Belupo,Gorica
+23,2027-02-20,17:00,Gorica,Rijeka
+23,2027-02-20,17:00,Istra 1961,Din. Zagreb
+23,2027-02-20,17:00,Lok. Zagreb,Hajduk Split
+23,2027-02-20,17:00,Osijek,Slaven Belupo
+23,2027-02-20,17:00,Varazdin,Rudes
+24,2027-02-27,17:00,Din. Zagreb,Gorica
+24,2027-02-27,17:00,Rijeka,Osijek
+24,2027-02-27,17:00,Rudes,Hajduk Split
+24,2027-02-27,17:00,Slaven Belupo,Lok. Zagreb
+24,2027-02-27,17:00,Varazdin,Istra 1961
+25,2027-03-06,17:00,Gorica,Varazdin
+25,2027-03-06,17:00,Hajduk Split,Slaven Belupo
+25,2027-03-06,17:00,Istra 1961,Rudes
+25,2027-03-06,17:00,Lok. Zagreb,Rijeka
+25,2027-03-06,17:00,Osijek,Din. Zagreb
+26,2027-03-13,17:00,Din. Zagreb,Lok. Zagreb
+26,2027-03-13,17:00,Istra 1961,Gorica
+26,2027-03-13,17:00,Rijeka,Hajduk Split
+26,2027-03-13,17:00,Rudes,Slaven Belupo
+26,2027-03-13,17:00,Varazdin,Osijek
+27,2027-03-20,17:00,Gorica,Rudes
+27,2027-03-20,17:00,Hajduk Split,Din. Zagreb
+27,2027-03-20,17:00,Lok. Zagreb,Varazdin
+27,2027-03-20,17:00,Osijek,Istra 1961
+27,2027-03-20,17:00,Slaven Belupo,Rijeka
+28,2027-04-03,16:00,Hajduk Split,Varazdin
+28,2027-04-03,16:00,Lok. Zagreb,Istra 1961
+28,2027-04-03,16:00,Osijek,Gorica
+28,2027-04-03,16:00,Rudes,Rijeka
+28,2027-04-03,16:00,Slaven Belupo,Din. Zagreb
+29,2027-04-10,16:00,Din. Zagreb,Rijeka
+29,2027-04-10,16:00,Gorica,Lok. Zagreb
+29,2027-04-10,16:00,Istra 1961,Hajduk Split
+29,2027-04-10,16:00,Osijek,Rudes
+29,2027-04-10,16:00,Varazdin,Slaven Belupo
+30,2027-04-17,16:00,Hajduk Split,Gorica
+30,2027-04-17,16:00,Lok. Zagreb,Osijek
+30,2027-04-17,16:00,Rijeka,Varazdin
+30,2027-04-17,16:00,Rudes,Din. Zagreb
+30,2027-04-17,16:00,Slaven Belupo,Istra 1961
+31,2027-04-24,16:00,Gorica,Slaven Belupo
+31,2027-04-24,16:00,Istra 1961,Rijeka
+31,2027-04-24,16:00,Lok. Zagreb,Rudes
+31,2027-04-24,16:00,Osijek,Hajduk Split
+31,2027-04-24,16:00,Varazdin,Din. Zagreb
+32,2027-05-01,16:00,Din. Zagreb,Istra 1961
+32,2027-05-01,16:00,Hajduk Split,Lok. Zagreb
+32,2027-05-01,16:00,Rijeka,Gorica
+32,2027-05-01,16:00,Rudes,Varazdin
+32,2027-05-01,16:00,Slaven Belupo,Osijek
+33,2027-05-08,16:00,Gorica,Din. Zagreb
+33,2027-05-08,16:00,Hajduk Split,Rudes
+33,2027-05-08,16:00,Istra 1961,Varazdin
+33,2027-05-08,16:00,Lok. Zagreb,Slaven Belupo
+33,2027-05-08,16:00,Osijek,Rijeka
+34,2027-05-12,16:00,Din. Zagreb,Osijek
+34,2027-05-12,16:00,Rijeka,Lok. Zagreb
+34,2027-05-12,16:00,Rudes,Istra 1961
+34,2027-05-12,16:00,Slaven Belupo,Hajduk Split
+34,2027-05-12,16:00,Varazdin,Gorica
+35,2027-05-15,16:00,Gorica,Istra 1961
+35,2027-05-15,16:00,Hajduk Split,Rijeka
+35,2027-05-15,16:00,Lok. Zagreb,Din. Zagreb
+35,2027-05-15,16:00,Osijek,Varazdin
+35,2027-05-15,16:00,Slaven Belupo,Rudes
+36,2027-05-22,16:00,Din. Zagreb,Hajduk Split
+36,2027-05-22,16:00,Istra 1961,Osijek
+36,2027-05-22,16:00,Rijeka,Slaven Belupo
+36,2027-05-22,16:00,Rudes,Gorica
+36,2027-05-22,16:00,Varazdin,Lok. Zagreb

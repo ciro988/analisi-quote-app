@@ -1,0 +1,112 @@
+gw,date,time,home,away
+11,2026-12-09,12:00,Kolos Kovalivka,Polissya Zhytomyr
+16,2026-12-12,12:00,LNZ Cherkasy,Bukovyna
+16,2026-12-13,12:00,Kolos Kovalivka,FK Zorya Luhansk
+16,2026-12-13,12:00,Polissya Zhytomyr,Ch. Odesa
+16,2026-12-13,12:00,Veres-Rivne,FC Kharkiv
+16,2026-12-14,12:00,Obolon,Epitsentr
+16,2026-12-14,17:00,Karpaty Lviv,Kryvbas
+17,2027-02-27,17:00,Dyn. Kyiv,Veres-Rivne
+17,2027-02-27,17:00,FC Kharkiv,Polissya Zhytomyr
+17,2027-02-27,17:00,Kolos Kovalivka,Ch. Odesa
+17,2027-02-27,17:00,Kryvbas,FK Zorya Luhansk
+17,2027-02-27,17:00,Kudrivka,Livyi Bereg
+17,2027-02-27,17:00,LNZ Cherkasy,Karpaty Lviv
+17,2027-02-27,17:00,Obolon,Bukovyna
+17,2027-02-27,17:00,Shakhtar Donetsk,Epitsentr
+18,2027-03-06,17:00,Bukovyna,Karpaty Lviv
+18,2027-03-06,17:00,Ch. Odesa,LNZ Cherkasy
+18,2027-03-06,17:00,FK Zorya Luhansk,Polissya Zhytomyr
+18,2027-03-06,17:00,Kolos Kovalivka,Dyn. Kyiv
+18,2027-03-06,17:00,Livyi Bereg,Kryvbas
+18,2027-03-06,17:00,Obolon,Kudrivka
+18,2027-03-06,17:00,Shakhtar Donetsk,FC Kharkiv
+18,2027-03-06,17:00,Veres-Rivne,Epitsentr
+19,2027-03-13,17:00,Dyn. Kyiv,Bukovyna
+19,2027-03-13,17:00,Epitsentr,Kudrivka
+19,2027-03-13,17:00,FC Kharkiv,FK Zorya Luhansk
+19,2027-03-13,17:00,Karpaty Lviv,Livyi Bereg
+19,2027-03-13,17:00,Kryvbas,Ch. Odesa
+19,2027-03-13,17:00,Obolon,Kolos Kovalivka
+19,2027-03-13,17:00,Polissya Zhytomyr,Shakhtar Donetsk
+19,2027-03-13,17:00,Veres-Rivne,LNZ Cherkasy
+20,2027-03-20,17:00,Bukovyna,Epitsentr
+20,2027-03-20,17:00,FK Zorya Luhansk,Veres-Rivne
+20,2027-03-20,17:00,Kolos Kovalivka,Kryvbas
+20,2027-03-20,17:00,Kudrivka,Polissya Zhytomyr
+20,2027-03-20,17:00,LNZ Cherkasy,Dyn. Kyiv
+20,2027-03-20,17:00,Livyi Bereg,Ch. Odesa
+20,2027-03-20,17:00,Obolon,FC Kharkiv
+20,2027-03-20,17:00,Shakhtar Donetsk,Karpaty Lviv
+21,2027-04-03,16:00,Ch. Odesa,Shakhtar Donetsk
+21,2027-04-03,16:00,Epitsentr,Dyn. Kyiv
+21,2027-04-03,16:00,FC Kharkiv,Kryvbas
+21,2027-04-03,16:00,FK Zorya Luhansk,Bukovyna
+21,2027-04-03,16:00,Karpaty Lviv,Kolos Kovalivka
+21,2027-04-03,16:00,Kudrivka,Veres-Rivne
+21,2027-04-03,16:00,Livyi Bereg,Polissya Zhytomyr
+21,2027-04-03,16:00,Obolon,LNZ Cherkasy
+22,2027-04-10,16:00,Bukovyna,FC Kharkiv
+22,2027-04-10,16:00,Dyn. Kyiv,FK Zorya Luhansk
+22,2027-04-10,16:00,Kolos Kovalivka,Kudrivka
+22,2027-04-10,16:00,Kryvbas,Polissya Zhytomyr
+22,2027-04-10,16:00,LNZ Cherkasy,Shakhtar Donetsk
+22,2027-04-10,16:00,Livyi Bereg,Epitsentr
+22,2027-04-10,16:00,Obolon,Ch. Odesa
+22,2027-04-10,16:00,Veres-Rivne,Karpaty Lviv
+23,2027-04-17,16:00,Epitsentr,Kolos Kovalivka
+23,2027-04-17,16:00,FC Kharkiv,Ch. Odesa
+23,2027-04-17,16:00,FK Zorya Luhansk,Livyi Bereg
+23,2027-04-17,16:00,Karpaty Lviv,Dyn. Kyiv
+23,2027-04-17,16:00,Kryvbas,Obolon
+23,2027-04-17,16:00,Kudrivka,LNZ Cherkasy
+23,2027-04-17,16:00,Polissya Zhytomyr,Bukovyna
+23,2027-04-17,16:00,Shakhtar Donetsk,Veres-Rivne
+24,2027-04-24,16:00,Bukovyna,Kudrivka
+24,2027-04-24,16:00,Ch. Odesa,FK Zorya Luhansk
+24,2027-04-24,16:00,Dyn. Kyiv,Polissya Zhytomyr
+24,2027-04-24,16:00,Epitsentr,Karpaty Lviv
+24,2027-04-24,16:00,Kolos Kovalivka,Shakhtar Donetsk
+24,2027-04-24,16:00,LNZ Cherkasy,Kryvbas
+24,2027-04-24,16:00,Livyi Bereg,FC Kharkiv
+24,2027-04-24,16:00,Veres-Rivne,Obolon
+25,2027-05-01,16:00,FC Kharkiv,Epitsentr
+25,2027-05-01,16:00,FK Zorya Luhansk,Shakhtar Donetsk
+25,2027-05-01,16:00,Karpaty Lviv,Ch. Odesa
+25,2027-05-01,16:00,Kolos Kovalivka,Veres-Rivne
+25,2027-05-01,16:00,Kryvbas,Bukovyna
+25,2027-05-01,16:00,Kudrivka,Dyn. Kyiv
+25,2027-05-01,16:00,LNZ Cherkasy,Livyi Bereg
+25,2027-05-01,16:00,Obolon,Polissya Zhytomyr
+26,2027-05-08,16:00,Bukovyna,Livyi Bereg
+26,2027-05-08,16:00,Ch. Odesa,Veres-Rivne
+26,2027-05-08,16:00,Dyn. Kyiv,Kryvbas
+26,2027-05-08,16:00,Epitsentr,FK Zorya Luhansk
+26,2027-05-08,16:00,FC Kharkiv,LNZ Cherkasy
+26,2027-05-08,16:00,Kudrivka,Karpaty Lviv
+26,2027-05-08,16:00,Obolon,Shakhtar Donetsk
+26,2027-05-08,16:00,Polissya Zhytomyr,Kolos Kovalivka
+27,2027-05-15,16:00,Ch. Odesa,Kudrivka
+27,2027-05-15,16:00,Dyn. Kyiv,Shakhtar Donetsk
+27,2027-05-15,16:00,Karpaty Lviv,FC Kharkiv
+27,2027-05-15,16:00,Kolos Kovalivka,Bukovyna
+27,2027-05-15,16:00,Kryvbas,Epitsentr
+27,2027-05-15,16:00,LNZ Cherkasy,FK Zorya Luhansk
+27,2027-05-15,16:00,Livyi Bereg,Obolon
+27,2027-05-15,16:00,Veres-Rivne,Polissya Zhytomyr
+28,2027-05-22,16:00,Bukovyna,Veres-Rivne
+28,2027-05-22,16:00,Epitsentr,Ch. Odesa
+28,2027-05-22,16:00,FC Kharkiv,Kolos Kovalivka
+28,2027-05-22,16:00,FK Zorya Luhansk,Karpaty Lviv
+28,2027-05-22,16:00,Kudrivka,Kryvbas
+28,2027-05-22,16:00,Livyi Bereg,Shakhtar Donetsk
+28,2027-05-22,16:00,Obolon,Dyn. Kyiv
+28,2027-05-22,16:00,Polissya Zhytomyr,LNZ Cherkasy
+29,2027-05-29,16:00,Bukovyna,Shakhtar Donetsk
+29,2027-05-29,16:00,Ch. Odesa,Dyn. Kyiv
+29,2027-05-29,16:00,FC Kharkiv,Kudrivka
+29,2027-05-29,16:00,FK Zorya Luhansk,Obolon
+29,2027-05-29,16:00,Kolos Kovalivka,Livyi Bereg
+29,2027-05-29,16:00,LNZ Cherkasy,Epitsentr
+29,2027-05-29,16:00,Polissya Zhytomyr,Karpaty Lviv
+29,2027-05-29,16:00,Veres-Rivne,Kryvbas

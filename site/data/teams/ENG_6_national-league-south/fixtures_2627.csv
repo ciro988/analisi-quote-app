@@ -1,0 +1,120 @@
+gw,date,time,home,away
+21,2026-12-12,16:00,AFC Totton,Farnham
+21,2026-12-12,16:00,Farnborough,Maidstone
+18,2026-12-12,16:00,Folkestone,Dorking
+18,2026-12-12,16:00,Hemel Hempstead,Braintree
+16,2026-12-15,20:45,Salisbury,Dorking
+16,2026-12-15,20:45,Torquay,Dover
+13,2026-12-15,20:45,Weston-super-Mare,Billericay
+22,2026-12-19,16:00,Billericay,AFC Totton
+22,2026-12-19,16:00,Chesham,Braintree
+22,2026-12-19,16:00,Dorking,Maidenhead
+22,2026-12-19,16:00,Farnham,Dag & Red
+22,2026-12-19,16:00,Folkestone,Ebbsfleet
+22,2026-12-19,16:00,Hampton & Richmond,Weston-super-Mare
+22,2026-12-19,16:00,Hemel Hempstead,Farnborough
+22,2026-12-19,16:00,Maidstone,Walton & Hersham
+22,2026-12-19,16:00,Salisbury,Horsham FC
+22,2026-12-19,16:00,Slough,Dover
+22,2026-12-19,16:00,Torquay,Tonbridge
+22,2026-12-19,16:00,Truro,Chelmsford
+23,2026-12-26,14:00,Ebbsfleet,Dag & Red
+23,2026-12-26,14:00,Folkestone,Dover
+23,2026-12-26,14:00,Maidstone,Billericay
+23,2026-12-26,15:00,Hemel Hempstead,Chesham
+23,2026-12-26,16:00,Chelmsford,Braintree
+23,2026-12-26,16:00,Dorking,Horsham FC
+23,2026-12-26,16:00,Farnborough,Farnham
+23,2026-12-26,16:00,Salisbury,Weston-super-Mare
+23,2026-12-26,16:00,Slough,Maidenhead
+23,2026-12-26,16:00,Tonbridge,AFC Totton
+23,2026-12-26,16:00,Truro,Torquay
+23,2026-12-26,16:00,Walton & Hersham,Hampton & Richmond
+24,2026-12-28,16:00,AFC Totton,Farnborough
+24,2026-12-28,16:00,Billericay,Chelmsford
+24,2026-12-28,16:00,Braintree,Folkestone
+24,2026-12-28,16:00,Chesham,Slough
+24,2026-12-28,16:00,Dag & Red,Maidstone
+24,2026-12-28,16:00,Dover,Ebbsfleet
+24,2026-12-28,16:00,Farnham,Dorking
+24,2026-12-28,16:00,Hampton & Richmond,Hemel Hempstead
+24,2026-12-28,16:00,Horsham FC,Tonbridge
+24,2026-12-28,16:00,Maidenhead,Walton & Hersham
+24,2026-12-28,16:00,Torquay,Salisbury
+24,2026-12-28,16:00,Weston-super-Mare,Truro
+25,2027-01-02,16:00,AFC Totton,Truro
+25,2027-01-02,16:00,Billericay,Folkestone
+25,2027-01-02,16:00,Braintree,Ebbsfleet
+25,2027-01-02,16:00,Chesham,Dorking
+25,2027-01-02,16:00,Dag & Red,Chelmsford
+25,2027-01-02,16:00,Dover,Maidstone
+25,2027-01-02,16:00,Farnham,Walton & Hersham
+25,2027-01-02,16:00,Hampton & Richmond,Tonbridge
+25,2027-01-02,16:00,Horsham FC,Hemel Hempstead
+25,2027-01-02,16:00,Maidenhead,Salisbury
+25,2027-01-02,16:00,Torquay,Farnborough
+25,2027-01-02,16:00,Weston-super-Mare,Slough
+26,2027-01-09,16:00,Chelmsford,Chesham
+26,2027-01-09,16:00,Dorking,Dover
+26,2027-01-09,16:00,Ebbsfleet,Hampton & Richmond
+26,2027-01-09,16:00,Farnborough,Billericay
+26,2027-01-09,16:00,Folkestone,Weston-super-Mare
+26,2027-01-09,16:00,Hemel Hempstead,Dag & Red
+26,2027-01-09,16:00,Maidstone,Horsham FC
+26,2027-01-09,16:00,Salisbury,Farnham
+26,2027-01-09,16:00,Slough,Torquay
+26,2027-01-09,16:00,Tonbridge,Maidenhead
+26,2027-01-09,16:00,Truro,Braintree
+26,2027-01-09,16:00,Walton & Hersham,AFC Totton
+20,2027-01-12,20:45,Chesham,Salisbury
+16,2027-01-12,20:45,Folkestone,Truro
+12,2027-01-12,20:45,Walton & Hersham,Dover
+27,2027-01-16,16:00,AFC Totton,Dover
+27,2027-01-16,16:00,Braintree,Dorking
+27,2027-01-16,16:00,Ebbsfleet,Tonbridge
+27,2027-01-16,16:00,Farnborough,Walton & Hersham
+27,2027-01-16,16:00,Folkestone,Salisbury
+27,2027-01-16,16:00,Hampton & Richmond,Dag & Red
+27,2027-01-16,16:00,Hemel Hempstead,Slough
+27,2027-01-16,16:00,Horsham FC,Chelmsford
+27,2027-01-16,16:00,Maidenhead,Chesham
+27,2027-01-16,16:00,Torquay,Billericay
+27,2027-01-16,16:00,Truro,Maidstone
+27,2027-01-16,16:00,Weston-super-Mare,Farnham
+21,2027-01-19,20:45,Dover,Billericay
+21,2027-01-19,20:45,Hampton & Richmond,Salisbury
+28,2027-01-23,16:00,Billericay,Maidenhead
+28,2027-01-23,16:00,Chelmsford,Hampton & Richmond
+28,2027-01-23,16:00,Chesham,Horsham FC
+28,2027-01-23,16:00,Dag & Red,Weston-super-Mare
+28,2027-01-23,16:00,Dorking,Torquay
+28,2027-01-23,16:00,Dover,Farnborough
+28,2027-01-23,16:00,Farnham,Folkestone
+28,2027-01-23,16:00,Maidstone,Braintree
+28,2027-01-23,16:00,Salisbury,Ebbsfleet
+28,2027-01-23,16:00,Slough,AFC Totton
+28,2027-01-23,16:00,Walton & Hersham,Truro
+29,2027-01-26,20:45,AFC Totton,Salisbury
+29,2027-01-26,20:45,Billericay,Ebbsfleet
+29,2027-01-26,20:45,Braintree,Hemel Hempstead
+29,2027-01-26,20:45,Chesham,Torquay
+29,2027-01-26,20:45,Dorking,Folkestone
+29,2027-01-26,20:45,Dover,Hampton & Richmond
+29,2027-01-26,20:45,Maidenhead,Farnham
+29,2027-01-26,20:45,Maidstone,Chelmsford
+29,2027-01-26,20:45,Tonbridge,Dag & Red
+29,2027-01-26,20:45,Truro,Horsham FC
+29,2027-01-26,20:45,Walton & Hersham,Weston-super-Mare
+29,2027-01-27,20:45,Farnborough,Slough
+30,2027-01-30,16:00,Chelmsford,Walton & Hersham
+30,2027-01-30,16:00,Dag & Red,AFC Totton
+30,2027-01-30,16:00,Ebbsfleet,Dorking
+30,2027-01-30,16:00,Farnham,Maidstone
+30,2027-01-30,16:00,Folkestone,Maidenhead
+30,2027-01-30,16:00,Hampton & Richmond,Chesham
+30,2027-01-30,16:00,Hemel Hempstead,Truro
+30,2027-01-30,16:00,Horsham FC,Dover
+30,2027-01-30,16:00,Salisbury,Farnborough
+30,2027-01-30,16:00,Slough,Billericay
+30,2027-01-30,16:00,Torquay,Braintree
+30,2027-01-30,16:00,Weston-super-Mare,Tonbridge

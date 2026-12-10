@@ -1,0 +1,113 @@
+gw,date,time,home,away
+15,2026-12-10,18:00,Zawisza,Tychy
+20,2027-02-20,17:00,Hutnik Krakow,Podhale Nowy Targ
+20,2027-02-20,17:00,Kleczew,Zielona Gora
+20,2027-02-20,17:00,Leczna,Slask Wroclaw II
+20,2027-02-20,17:00,Ol. Grudziadz,Tychy
+20,2027-02-20,17:00,Pruszkow,Chojniczanka
+20,2027-02-20,17:00,R. Rzeszow,Zawisza
+20,2027-02-20,17:00,S. Wola,Bielsko-Biala
+20,2027-02-20,17:00,Sandecja Nowy S.,Avia Swidnik
+20,2027-02-20,17:00,Swit Szczecin,Legia II
+21,2027-02-27,17:00,Avia Swidnik,S. Wola
+21,2027-02-27,17:00,Bielsko-Biala,Kleczew
+21,2027-02-27,17:00,Chojniczanka,Slask Wroclaw II
+21,2027-02-27,17:00,Legia II,Hutnik Krakow
+21,2027-02-27,17:00,Ol. Grudziadz,Pruszkow
+21,2027-02-27,17:00,Podhale Nowy Targ,Leczna
+21,2027-02-27,17:00,Sandecja Nowy S.,Swit Szczecin
+21,2027-02-27,17:00,Tychy,R. Rzeszow
+21,2027-02-27,17:00,Zielona Gora,Zawisza
+19,2027-03-03,13:00,Slask Wroclaw II,R. Rzeszow
+22,2027-03-06,17:00,Hutnik Krakow,Zielona Gora
+22,2027-03-06,17:00,Kleczew,Legia II
+22,2027-03-06,17:00,Leczna,Sandecja Nowy S.
+22,2027-03-06,17:00,Ol. Grudziadz,Bielsko-Biala
+22,2027-03-06,17:00,R. Rzeszow,Podhale Nowy Targ
+22,2027-03-06,17:00,S. Wola,Chojniczanka
+22,2027-03-06,17:00,Slask Wroclaw II,Tychy
+22,2027-03-06,17:00,Swit Szczecin,Pruszkow
+22,2027-03-06,17:00,Zawisza,Avia Swidnik
+23,2027-03-13,17:00,Bielsko-Biala,Leczna
+23,2027-03-13,17:00,Chojniczanka,Kleczew
+23,2027-03-13,17:00,Legia II,Zawisza
+23,2027-03-13,17:00,Podhale Nowy Targ,Ol. Grudziadz
+23,2027-03-13,17:00,Pruszkow,Slask Wroclaw II
+23,2027-03-13,17:00,S. Wola,Hutnik Krakow
+23,2027-03-13,17:00,Sandecja Nowy S.,R. Rzeszow
+23,2027-03-13,17:00,Tychy,Swit Szczecin
+23,2027-03-13,17:00,Zielona Gora,Avia Swidnik
+19,2027-03-17,13:00,Swit Szczecin,Hutnik Krakow
+19,2027-03-17,15:00,Legia II,Pruszkow
+24,2027-03-20,17:00,Avia Swidnik,Tychy
+24,2027-03-20,17:00,Bielsko-Biala,Legia II
+23,2027-03-20,17:00,Hutnik Krakow,Pruszkow
+24,2027-03-20,17:00,Leczna,Kleczew
+24,2027-03-20,17:00,Ol. Grudziadz,Slask Wroclaw II
+24,2027-03-20,17:00,R. Rzeszow,Chojniczanka
+24,2027-03-20,17:00,Sandecja Nowy S.,Podhale Nowy Targ
+24,2027-03-20,17:00,Swit Szczecin,Zielona Gora
+24,2027-03-20,17:00,Zawisza,S. Wola
+25,2027-03-27,17:00,Bielsko-Biala,Avia Swidnik
+25,2027-03-27,17:00,Chojniczanka,Swit Szczecin
+25,2027-03-27,17:00,Legia II,Leczna
+25,2027-03-27,17:00,Ol. Grudziadz,Kleczew
+25,2027-03-27,17:00,S. Wola,Podhale Nowy Targ
+25,2027-03-27,17:00,Slask Wroclaw II,Sandecja Nowy S.
+25,2027-03-27,17:00,Tychy,Pruszkow
+25,2027-03-27,17:00,Zawisza,Hutnik Krakow
+25,2027-03-27,17:00,Zielona Gora,R. Rzeszow
+26,2027-04-03,16:00,Avia Swidnik,Kleczew
+26,2027-04-03,16:00,Hutnik Krakow,Slask Wroclaw II
+26,2027-04-03,16:00,Leczna,Zawisza
+26,2027-04-03,16:00,Ol. Grudziadz,Chojniczanka
+26,2027-04-03,16:00,Podhale Nowy Targ,Legia II
+26,2027-04-03,16:00,Pruszkow,Zielona Gora
+26,2027-04-03,16:00,R. Rzeszow,S. Wola
+26,2027-04-03,16:00,Sandecja Nowy S.,Tychy
+26,2027-04-03,16:00,Swit Szczecin,Bielsko-Biala
+27,2027-04-10,16:00,Avia Swidnik,R. Rzeszow
+27,2027-04-10,16:00,Bielsko-Biala,Podhale Nowy Targ
+27,2027-04-10,16:00,Chojniczanka,Leczna
+27,2027-04-10,16:00,Kleczew,Swit Szczecin
+27,2027-04-10,16:00,Legia II,Slask Wroclaw II
+27,2027-04-10,16:00,Ol. Grudziadz,Zawisza
+27,2027-04-10,16:00,S. Wola,Pruszkow
+27,2027-04-10,16:00,Tychy,Hutnik Krakow
+27,2027-04-10,16:00,Zielona Gora,Sandecja Nowy S.
+28,2027-04-17,16:00,Hutnik Krakow,Kleczew
+28,2027-04-17,16:00,Leczna,Tychy
+28,2027-04-17,16:00,Legia II,Zielona Gora
+28,2027-04-17,16:00,Podhale Nowy Targ,Chojniczanka
+28,2027-04-17,16:00,Pruszkow,Zawisza
+28,2027-04-17,16:00,R. Rzeszow,Ol. Grudziadz
+28,2027-04-17,16:00,Sandecja Nowy S.,Bielsko-Biala
+28,2027-04-17,16:00,Slask Wroclaw II,S. Wola
+28,2027-04-17,16:00,Swit Szczecin,Avia Swidnik
+29,2027-04-24,16:00,Avia Swidnik,Slask Wroclaw II
+29,2027-04-24,16:00,Bielsko-Biala,Pruszkow
+29,2027-04-24,16:00,Chojniczanka,Hutnik Krakow
+29,2027-04-24,16:00,Kleczew,R. Rzeszow
+29,2027-04-24,16:00,Ol. Grudziadz,Swit Szczecin
+29,2027-04-24,16:00,S. Wola,Leczna
+29,2027-04-24,16:00,Tychy,Legia II
+29,2027-04-24,16:00,Zawisza,Sandecja Nowy S.
+29,2027-04-24,16:00,Zielona Gora,Podhale Nowy Targ
+30,2027-05-01,16:00,Leczna,Zielona Gora
+30,2027-05-01,16:00,Legia II,Chojniczanka
+30,2027-05-01,16:00,Ol. Grudziadz,Hutnik Krakow
+30,2027-05-01,16:00,Podhale Nowy Targ,Tychy
+30,2027-05-01,16:00,Pruszkow,Avia Swidnik
+30,2027-05-01,16:00,R. Rzeszow,Bielsko-Biala
+30,2027-05-01,16:00,Sandecja Nowy S.,S. Wola
+30,2027-05-01,16:00,Slask Wroclaw II,Kleczew
+30,2027-05-01,16:00,Swit Szczecin,Zawisza
+31,2027-05-08,16:00,Avia Swidnik,Chojniczanka
+31,2027-05-08,16:00,Bielsko-Biala,Hutnik Krakow
+31,2027-05-08,16:00,Kleczew,S. Wola
+31,2027-05-08,16:00,Ol. Grudziadz,Sandecja Nowy S.
+31,2027-05-08,16:00,Pruszkow,Leczna
+31,2027-05-08,16:00,R. Rzeszow,Legia II
+31,2027-05-08,16:00,Swit Szczecin,Podhale Nowy Targ
+31,2027-05-08,16:00,Zawisza,Slask Wroclaw II
+31,2027-05-08,16:00,Zielona Gora,Tychy

@@ -1,0 +1,91 @@
+gw,date,time,home,away
+19,2027-01-30,18:00,Aluminij,Maribor
+19,2027-01-30,18:00,Celje,Mura
+19,2027-01-30,18:00,Nafta,Koper
+19,2027-01-30,18:00,O. Ljubljana,Bravo
+19,2027-01-30,18:00,Radomlje,Grosuplje
+20,2027-02-06,18:00,Aluminij,Celje
+20,2027-02-06,18:00,Bravo,Nafta
+20,2027-02-06,18:00,Koper,Radomlje
+20,2027-02-06,18:00,Maribor,Grosuplje
+20,2027-02-06,18:00,Mura,O. Ljubljana
+21,2027-02-10,18:00,Celje,Maribor
+21,2027-02-10,18:00,Grosuplje,Koper
+21,2027-02-10,18:00,Nafta,Mura
+21,2027-02-10,18:00,O. Ljubljana,Aluminij
+21,2027-02-10,18:00,Radomlje,Bravo
+22,2027-02-13,18:00,Aluminij,Nafta
+22,2027-02-13,18:00,Bravo,Grosuplje
+22,2027-02-13,18:00,Celje,O. Ljubljana
+22,2027-02-13,18:00,Maribor,Koper
+22,2027-02-13,18:00,Mura,Radomlje
+23,2027-02-20,18:00,Grosuplje,Mura
+23,2027-02-20,18:00,Koper,Bravo
+23,2027-02-20,18:00,Nafta,Celje
+23,2027-02-20,18:00,O. Ljubljana,Maribor
+23,2027-02-20,18:00,Radomlje,Aluminij
+24,2027-02-27,18:00,Aluminij,Grosuplje
+24,2027-02-27,18:00,Celje,Radomlje
+24,2027-02-27,18:00,Maribor,Bravo
+24,2027-02-27,18:00,Mura,Koper
+24,2027-02-27,18:00,O. Ljubljana,Nafta
+25,2027-03-06,18:00,Bravo,Mura
+25,2027-03-06,18:00,Grosuplje,Celje
+25,2027-03-06,18:00,Koper,Aluminij
+25,2027-03-06,18:00,Nafta,Maribor
+25,2027-03-06,18:00,Radomlje,O. Ljubljana
+26,2027-03-13,18:00,Aluminij,Bravo
+26,2027-03-13,18:00,Celje,Koper
+26,2027-03-13,18:00,Maribor,Mura
+26,2027-03-13,18:00,Nafta,Radomlje
+26,2027-03-13,18:00,O. Ljubljana,Grosuplje
+27,2027-03-20,18:00,Bravo,Celje
+27,2027-03-20,18:00,Grosuplje,Nafta
+27,2027-03-20,18:00,Koper,O. Ljubljana
+27,2027-03-20,18:00,Mura,Aluminij
+27,2027-03-20,18:00,Radomlje,Maribor
+28,2027-04-03,17:00,Bravo,O. Ljubljana
+28,2027-04-03,17:00,Grosuplje,Radomlje
+28,2027-04-03,17:00,Koper,Nafta
+28,2027-04-03,17:00,Maribor,Aluminij
+28,2027-04-03,17:00,Mura,Celje
+29,2027-04-10,17:00,Celje,Aluminij
+29,2027-04-10,17:00,Grosuplje,Maribor
+29,2027-04-10,17:00,Nafta,Bravo
+29,2027-04-10,17:00,O. Ljubljana,Mura
+29,2027-04-10,17:00,Radomlje,Koper
+30,2027-04-14,17:00,Aluminij,O. Ljubljana
+30,2027-04-14,17:00,Bravo,Radomlje
+30,2027-04-14,17:00,Koper,Grosuplje
+30,2027-04-14,17:00,Maribor,Celje
+30,2027-04-14,17:00,Mura,Nafta
+31,2027-04-17,17:00,Grosuplje,Bravo
+31,2027-04-17,17:00,Koper,Maribor
+31,2027-04-17,17:00,Nafta,Aluminij
+31,2027-04-17,17:00,O. Ljubljana,Celje
+31,2027-04-17,17:00,Radomlje,Mura
+32,2027-04-24,17:00,Aluminij,Radomlje
+32,2027-04-24,17:00,Bravo,Koper
+32,2027-04-24,17:00,Celje,Nafta
+32,2027-04-24,17:00,Maribor,O. Ljubljana
+32,2027-04-24,17:00,Mura,Grosuplje
+33,2027-05-01,17:00,Bravo,Maribor
+33,2027-05-01,17:00,Grosuplje,Aluminij
+33,2027-05-01,17:00,Koper,Mura
+33,2027-05-01,17:00,Nafta,O. Ljubljana
+33,2027-05-01,17:00,Radomlje,Celje
+34,2027-05-08,17:00,Aluminij,Koper
+34,2027-05-08,17:00,Celje,Grosuplje
+34,2027-05-08,17:00,Maribor,Nafta
+34,2027-05-08,17:00,Mura,Bravo
+34,2027-05-08,17:00,O. Ljubljana,Radomlje
+35,2027-05-15,17:00,Bravo,Aluminij
+35,2027-05-15,17:00,Grosuplje,O. Ljubljana
+35,2027-05-15,17:00,Koper,Celje
+35,2027-05-15,17:00,Mura,Maribor
+35,2027-05-15,17:00,Radomlje,Nafta
+36,2027-05-22,17:00,Aluminij,Mura
+36,2027-05-22,17:00,Celje,Bravo
+36,2027-05-22,17:00,Maribor,Radomlje
+36,2027-05-22,17:00,Nafta,Grosuplje
+36,2027-05-22,17:00,O. Ljubljana,Koper
