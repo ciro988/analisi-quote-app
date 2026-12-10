@@ -111,7 +111,7 @@ function estimate(home,away,history=state.results){
   const norm=100/hmass,firstHalf=[
    ["1T 1",h1*norm],["1T X",hx*norm],["1T 2",h2*norm],
    ["1T 1X",(h1+hx)*norm],["1T X2",(hx+h2)*norm],["1T 12",(h1+h2)*norm],
-   ["1T Over 0.5",hO05*norm],["1T Over 1.5",hO15*norm],["1T Over 2.5",hO25*norm],
+   ["1T Over 0.5",hO05*norm],["1T Under 0.5",(hmass-hO05)*norm],["1T Over 1.5",hO15*norm],["1T Under 1.5",(hmass-hO15)*norm],["1T Over 2.5",hO25*norm],["1T Under 2.5",(hmass-hO25)*norm],
    ["1T Goal",hgg*norm],["1T No Goal",(hmass-hgg)*norm]
   ];
   markets.push(...firstHalf);for(const [name] of firstHalf)marketSamples[name]=Math.min(htHome.length,htAway.length);
@@ -138,6 +138,14 @@ function estimate(home,away,history=state.results){
   const totals=[...hm,...am].map(r=>{const x=num(r[def.keys[0]]),y=num(r[def.keys[1]]);return x===null||y===null?null:x+y}).filter(v=>v!==null);
   if(totals.length>=5){const hits=totals.filter(v=>v>=def.threshold).length;markets.push([def.label,100*(hits+2)/(totals.length+4)]);marketSamples[def.label]=totals.length}
  }
+
+ const poissonTotal=(limit)=>{let p=0;for(let i=0;i<12;i++)for(let j=0;j<12;j++)if(i+j<=limit)p+=poisson(lh,i)*poisson(la,j);return 100*p/mass};
+ const poissonTeam=(lambda,limit)=>{let p=0;for(let i=0;i<=limit;i++)p+=poisson(lambda,i);return 100*p};
+ const extra=[["Over 0.5",100-poissonTotal(0)],["Under 0.5",poissonTotal(0)],["Under 1.5",poissonTotal(1)],["Under 2.5",poissonTotal(2)],["Under 3.5",poissonTotal(3)],["Over 0.5 gol casa",100-poissonTeam(lh,0)],["Under 0.5 gol casa",poissonTeam(lh,0)],["Over 1.5 gol casa",100-poissonTeam(lh,1)],["Under 1.5 gol casa",poissonTeam(lh,1)],["Over 2.5 gol casa",100-poissonTeam(lh,2)],["Under 2.5 gol casa",poissonTeam(lh,2)],["Over 0.5 gol ospite",100-poissonTeam(la,0)],["Under 0.5 gol ospite",poissonTeam(la,0)],["Over 1.5 gol ospite",100-poissonTeam(la,1)],["Under 1.5 gol ospite",poissonTeam(la,1)],["Over 2.5 gol ospite",100-poissonTeam(la,2)],["Under 2.5 gol ospite",poissonTeam(la,2)]];
+ let multi13=0,multi24=0;for(let i=0;i<12;i++)for(let j=0;j<12;j++){const p=poisson(lh,i)*poisson(la,j),g=i+j;if(g>=1&&g<=3)multi13+=p;if(g>=2&&g<=4)multi24+=p}
+ extra.push(["Multigol 1-3",100*multi13/mass],["Multigol 2-4",100*multi24/mass],["Handicap europeo casa -1",100*p1/mass],["Handicap europeo ospite +1",100*(p2+px)/mass]);
+ for(let i=0;i<=4;i++)for(let j=0;j<=4;j++)extra.push(["Risultato esatto "+i+"-"+j,100*poisson(lh,i)*poisson(la,j)/mass]);
+ for(const item of extra){if(!markets.some(x=>x[0]===item[0])){markets.push(item);marketSamples[item[0]]=Math.min(hm.length,am.length)}}
  return{ok:true,lh,la,sample:[hm.length,am.length],quality:Math.min(hm.length,am.length)>=3?"adeguato":"ridotto",marketSamples,markets};
 }
 function modelBacktest(history){
