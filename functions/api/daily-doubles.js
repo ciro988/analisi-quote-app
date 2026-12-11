@@ -77,8 +77,8 @@ async function loadFootballDataResults(env,rows){
     if(m.status!=="FINISHED")continue;
     const h=scoreValue(m.score?.fullTime?.home),a=scoreValue(m.score?.fullTime?.away);
     if(h===null||a===null||!m.homeTeam?.name||!m.awayTeam?.name)continue;
-    const date=m.utcDate?new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(m.utcDate)):dateKey(m.utcDate);
-    found.set([date,teamKey(m.homeTeam.name),teamKey(m.awayTeam.name)].join("|"),{ft_home:h,ft_away:a,source:"football-data.org",sourceUrl:"https://www.football-data.org/"});
+    const date=m.utcDate?(()=>{const parts=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(m.utcDate));const values=Object.fromEntries(parts.filter(x=>x.type!=="literal").map(x=>[x.type,x.value]));return values.year+"-"+values.month+"-"+values.day})():dateKey(m.utcDate);
+    found.set([date,teamKey(m.homeTeam.name),teamKey(m.awayTeam.name)].join("|"),{ft_home:h,ft_away:a,source:"Data provided by football-data.org",sourceUrl:"https://www.football-data.org/"});
    }
   }catch{}
  }));
