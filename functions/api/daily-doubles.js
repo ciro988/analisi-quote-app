@@ -167,8 +167,8 @@ async function updateResults(env,rows,request){
    const slug=p.competitionSlug||COMP_SLUG[p.competition],feed=feeds[slug]||[];
    let match=feed.find(x=>teamKey(x.home)===teamKey(p.home)&&teamKey(x.away)===teamKey(p.away)&&dateKey(x.date)===dateKey(p.date));
    let resultSource="Open Matchday",resultSourceUrl="https://github.com/oladeeayo/open-matchday";
+   const key=[dateKey(p.date),teamKey(p.home),teamKey(p.away)].join("|");
    if(!match||scoreValue(match.ft_home)===null||scoreValue(match.ft_away)===null){
-    const key=[dateKey(p.date),teamKey(p.home),teamKey(p.away)].join("|");
     const secondary=sportScore.get(key);
     if(secondary){match=secondary;resultSource=secondary.source;resultSourceUrl=secondary.sourceUrl;}
    }
