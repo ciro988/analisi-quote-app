@@ -1,0 +1,65 @@
+name: WINPULSE scheduled odds refresh
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: winpulse-odds-refresh
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    # Deliberately gated: ODSS Free permits internal use only. Enable these
+    # repository variables only after display redistribution rights and
+    # sufficient monthly quota are confirmed for WINPULSE.
+    if: ${{ vars.ODSS_DISPLAY_LICENSE_CONFIRMED == 'true' && vars.ODSS_QUOTA_CONFIRMED == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Refresh real match odds (next 7 days)
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 2 --retry-delay 10 \
+            "https://winpulse.pages.dev/api/odds?content=match" -o /tmp/winpulse-match-odds.json
+          python - <<'PY'
+          import json
+          p=json.load(open("/tmp/winpulse-match-odds.json", encoding="utf-8"))
+          if p.get("mock") is not False or not isinstance(p.get("odds"), list):
+              raise SystemExit("Feed quote non reale o formato non valido")
+          print(json.dumps({
+              "provider": p.get("provider"),
+              "content": p.get("content"),
+              "fetchedAt": p.get("fetchedAt"),
+              "records": len(p["odds"]),
+              "bookmakers": p.get("bookmakerCount"),
+              "quotaRemaining": p.get("quotaRemaining"),
+              "quotaLimit": p.get("quotaLimit"),
+              "truncated": p.get("truncated")
+          }, ensure_ascii=False))
+          PY
+
+      - name: Refresh real player props (next 7 days)
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --retry 2 --retry-delay 10 \
+            "https://winpulse.pages.dev/api/odds?content=player" -o /tmp/winpulse-player-odds.json
+          python - <<'PY'
+          import json
+          p=json.load(open("/tmp/winpulse-player-odds.json", encoding="utf-8"))
+          if p.get("mock") is not False or not isinstance(p.get("odds"), list):
+              raise SystemExit("Feed player props non reale o formato non valido")
+          print(json.dumps({
+              "provider": p.get("provider"),
+              "content": p.get("content"),
+              "fetchedAt": p.get("fetchedAt"),
+              "records": len(p["odds"]),
+              "playerOddsCount": p.get("playerOddsCount"),
+              "bookmakers": p.get("bookmakerCount"),
+              "quotaRemaining": p.get("quotaRemaining"),
+              "quotaLimit": p.get("quotaLimit")
+          }, ensure_ascii=False))
+          PY
