@@ -39,18 +39,17 @@ jobs:
         shell: bash
         run: |
           node --input-type=module <<'NODE'
-          const urls=[
-            'https://match.uefa.com/v5/matches?competitionId=2019&seasonYear=2027&limit=100&offset=0',
-            'https://match.uefa.com/v5/matches?competitionId=2019&seasonYear=2027&dateFrom=2026-12-10&dateTo=2026-12-10&limit=100&offset=0'
-          ];
-          for(const url of urls){
+          for(const offset of [0,100,200,300,400]){
+            const url='https://match.uefa.com/v5/matches?competitionId=2019&seasonYear=2027&limit=100&offset='+offset;
             try{
               const response=await fetch(url,{headers:{accept:'application/json'}});
               const data=await response.json();
               const matches=Array.isArray(data)?data:Array.isArray(data.matches)?data.matches:[];
-              const day=matches.filter(m=>String(m.date||m.utcDate||m.kickOffTime||'').slice(0,10)==='2026-12-10');
-              console.log(JSON.stringify({http:response.status,count:matches.length,dec10:day.length,sample:day.slice(0,3).map(m=>({status:m.status,home:m.homeTeam?.internationalName,away:m.awayTeam?.internationalName,score:m.score?.total||m.score}))},null,2));
-            }catch(error){console.log(JSON.stringify({url,error:String(error)}))}
+              const dateOf=m=>String(m.kickOffTime?.date||m.kickOffTime?.dateTime||m.kickOffTime?.dateTimeUtc||m.date||m.utcDate||'').slice(0,10);
+              const day=matches.filter(m=>dateOf(m)==='2026-12-10');
+              const first=matches[0]||{};
+              console.log(JSON.stringify({offset,http:response.status,count:matches.length,firstKeys:Object.keys(first),firstKickOff:first.kickOffTime||null,dec10:day.length,sample:day.slice(0,5).map(m=>({status:m.status,home:m.homeTeam?.internationalName,away:m.awayTeam?.internationalName,score:m.score?.total||m.score}))},null,2));
+            }catch(error){console.log(JSON.stringify({offset,error:String(error)}))}
           }
           NODE
       - name: Refresh and validate saved prediction outcomes
