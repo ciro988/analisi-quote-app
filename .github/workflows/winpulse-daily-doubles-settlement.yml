@@ -1,7 +1,7 @@
 name: WINPULSE daily doubles settlement
 on:
   schedule:
-    - cron: '17 */2 * * *'
+    - cron: '*/30 * * * *'
   workflow_dispatch:
 permissions:
   contents: read
@@ -9,5 +9,31 @@ jobs:
   settle:
     runs-on: ubuntu-latest
     steps:
-      - name: Refresh verified results and archive status
-        run: curl --fail --silent --show-error --retry 3 --retry-delay 10 https://winpulse.pages.dev/api/daily-doubles
+      - name: Verify and settle published daily doubles
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error \
+            --retry 3 --retry-delay 10 --retry-all-errors \
+            "https://winpulse.pages.dev/api/daily-doubles" \
+            -o /tmp/daily-doubles.json
+          node <<'NODE'
+          const fs = require('node:fs');
+          const payload = JSON.parse(fs.readFileSync('/tmp/daily-doubles.json', 'utf8'));
+          if (!Array.isArray(payload.dailyDoubles)) {
+            throw new Error('Risposta archivio non valida: dailyDoubles assente.');
+          }
+          const rows = payload.dailyDoubles;
+          const count = status => rows.filter(row => row.status === status).length;
+          const picks = rows.flatMap(row => Array.isArray(row.selections) ? row.selections : []);
+          const settled = picks.filter(pick => pick.result === 'won' || pick.result === 'lost').length;
+          console.log(JSON.stringify({
+            checkedAt: new Date().toISOString(),
+            archivedTickets: rows.length,
+            wonTickets: count('won'),
+            lostTickets: count('lost'),
+            pendingTickets: count('pending'),
+            settledSelections: settled,
+            pendingSelections: picks.length - settled,
+            latestSettlementCheck: rows.map(row => row.settlement_checked_at).filter(Boolean).sort().at(-1) || null
+          }, null, 2));
+          NODE
