@@ -61,6 +61,36 @@ async function sportScoreResults(picks){
  }));
  return found;
 }
+async function espnConferenceResults(picks){
+ const groups=new Map();
+ for(const p of picks){
+  if(p.competition!=="Conference League")continue;
+  const date=dateValue(p.date);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))continue;
+  const list=groups.get(date)||[];list.push(p);groups.set(date,list);
+ }
+ const found=new Map();
+ await Promise.all([...groups.entries()].map(async([date,items])=>{
+  try{
+   const response=await fetch("https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.europa.conference/scoreboard?dates="+date.replace(/-/g,"")+"&limit=500",{headers:{accept:"application/json"}});
+   if(!response.ok)return;
+   const payload=await response.json();
+   for(const event of payload.events||[]){
+    const comp=(event.competitions||[])[0],teams=comp?.competitors||[];
+    const home=teams.find(x=>x.homeAway==="home"),away=teams.find(x=>x.homeAway==="away"),status=comp?.status?.type||event.status?.type||{};
+    if(!home||!away||status.completed!==true||String(status.state||"").toLowerCase()!=="post")continue;
+    const h=scoreValue(home.score),a=scoreValue(away.score);if(h===null||a===null)continue;
+    const parts=event.date?new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(event.date)):[];
+    const values=Object.fromEntries(parts.filter(x=>x.type!=="literal").map(x=>[x.type,x.value]));
+    const eventDate=parts.length?values.year+"-"+values.month+"-"+values.day:date;if(eventDate!==date)continue;
+    const sourceUrl=(event.links||[]).find(x=>x.href)?.href||"https://www.espn.com/soccer/";
+    for(const p of items)if(similarTeam(home.team?.displayName||home.team?.name,p.home)&&similarTeam(away.team?.displayName||away.team?.name,p.away)){
+     found.set([dateValue(p.date),teamValue(p.home),teamValue(p.away)].join("|"),{ft_home:h,ft_away:a,source:"ESPN",sourceUrl});
+    }
+   }
+  }catch{}
+ }));
+ return found;
+}
 async function manualOverrides(request){
  try{
   const response=await fetch(new URL("/data/daily-doubles-result-overrides.json",request.url),{cache:"no-store"});
@@ -76,11 +106,11 @@ export async function onRequestPost({request}){
   if(!input.length||input.length>50)return new Response(JSON.stringify({ok:false,error:"Provide between 1 and 50 matches"}),{status:400,headers:{"content-type":"application/json","cache-control":"no-store"}});
   const matches=input.filter(p=>p&&/^\d{4}-\d{2}-\d{2}$/.test(dateValue(p.date))&&typeof p.home==="string"&&p.home.trim()&&typeof p.away==="string"&&p.away.trim()&&typeof p.competition==="string");
   if(matches.length!==input.length)return new Response(JSON.stringify({ok:false,error:"Invalid match entry"}),{status:400,headers:{"content-type":"application/json","cache-control":"no-store"}});
-  const [sportScore,overrides]=await Promise.all([sportScoreResults(matches),manualOverrides(request)]);
+  const [sportScore,espnResults,overrides]=await Promise.all([sportScoreResults(matches),espnConferenceResults(matches),manualOverrides(request)]);
   const results=[];
   for(const p of matches){
    const key=[dateValue(p.date),teamValue(p.home),teamValue(p.away)].join("|");
-   let result=sportScore.get(key);
+   let result=sportScore.get(key)||espnResults.get(key);
    if(!result){
     const override=overrides.find(x=>dateValue(x.date)===dateValue(p.date)&&teamValue(x.home)===teamValue(p.home)&&teamValue(x.away)===teamValue(p.away)&&scoreValue(x.ft_home)!==null&&scoreValue(x.ft_away)!==null&&typeof x.source==="string"&&typeof x.sourceUrl==="string"&&/^https?:\/\//i.test(x.sourceUrl));
     if(override)result={ft_home:scoreValue(override.ft_home),ft_away:scoreValue(override.ft_away),source:override.source,sourceUrl:override.sourceUrl};
