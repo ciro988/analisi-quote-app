@@ -9,7 +9,7 @@ const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome", year: 
 const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
 const nowMinutes = Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
 const slot = nowMinutes < 12 * 60 ? "morning" : "afternoon";
-const kickoffMinutes = f => { const m=String(f.time||f.kickoff||f.start_time||"").match(/^([01]?\\d|2[0-3]):([0-5]\\d)$/); return m ? Number(m[1])*60+Number(m[2]) : null; };
+const kickoffMinutes = f => { const m=String(f.time||f.kickoff||f.start_time||"").match(/^([01]?\d|2[0-3]):([0-5]\d)$/); return m ? Number(m[1])*60+Number(m[2]) : null; };
 const dateKey = value => {
   const s = String(value ?? "").trim();
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
