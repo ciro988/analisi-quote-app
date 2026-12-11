@@ -25,7 +25,7 @@ jobs:
       - name: Check public data indexes
         run: |
           set -euo pipefail
-          for path in data/teams/index.json data/players/index.json data/players/pitchapi-index.json data/pitchapi/index.json data/matches/index.json; do
+          for path in site/data/teams/index.json site/data/players/index.json site/data/players/pitchapi-index.json site/data/pitchapi/index.json site/data/matches/index.json; do
             code="$(curl --silent --show-error --output /tmp/winpulse-check.json --write-out '%{http_code}' --retry 2 "https://winpulse.pages.dev/$path")"
             if [ "$code" != "200" ]; then
               echo "::error::Indice non disponibile: $path (HTTP $code)"
