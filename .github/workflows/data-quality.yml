@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: winpulse-data-quality
+  group: winpulse-data-archives
   cancel-in-progress: false
 jobs:
   audit:
