@@ -10,12 +10,14 @@ const stored = {
   created_at: "2026-12-10T12:00:00.000Z",
   stake: 10,
   target: 20,
-  competitions_json: JSON.stringify(["Serie B"]),
+  competitions_json: JSON.stringify(["Serie B", "Europa League", "Conference League"]),
   picks_json: JSON.stringify([
     { home: "Palermo", away: "Sampdoria", date: "2026-12-10", competition: "Serie B", market: "Over 1.5", prob: 72, sample: 8, model: "Poisson", odd: 1.8, bookmaker: "TestBook", result: "pending" },
     { home: "Palermo", away: "Sampdoria", date: "2026-12-10", competition: "Serie B", market: "1T 1", prob: 65, result: "pending" },
     { home: "Palermo", away: "Sampdoria", date: "2026-12-10", competition: "Serie B", market: "1T X", prob: 20, result: "pending" },
-    { home: "Palermo", away: "Sampdoria", date: "2026-12-10", competition: "Serie B", market: "1T Over 0.5", prob: 75, result: "pending" }
+    { home: "Palermo", away: "Sampdoria", date: "2026-12-10", competition: "Serie B", market: "1T Over 0.5", prob: 75, result: "pending" },
+    { home: "Jagiellonia", away: "Crystal Palace", date: "2026-12-10", competition: "Europa League", market: "Over 1.5", prob: 74, result: "pending" },
+    { home: "Test United", away: "Test City", date: "2026-12-10", competition: "Conference League", market: "1X", prob: 66, result: "pending" }
   ]),
   status: "pending"
 };
@@ -50,10 +52,27 @@ globalThis.fetch = async input => {
       { status: 200, headers: { "content-type": "text/csv" } }
     );
   }
+  if (url.includes("/UEFA_1_europa-league/results_2627.csv") || url.includes("/UEFA_1_conference-league/results_2627.csv")) {
+    return new Response("not found", { status: 404 });
+  }
+  if (url.includes("sportscore.com/api/v1/fixtures/")) {
+    const parsed = new URL(url);
+    const competition = parsed.searchParams.get("competition");
+    const matches = competition === "uefa-europa-conference-league"
+      ? [{ status:"finished", home:"Test United", away:"Test City", home_score:0, away_score:1, url:"/match/test-conference" }]
+      : [];
+    return new Response(JSON.stringify({ matches }), { status: 200, headers: { "content-type":"application/json" } });
+  }
+  if (url.endsWith("/data/daily-doubles-result-overrides.json")) {
+    return new Response(JSON.stringify({ overrides: [
+      { date:"2026-12-10", home:"Jagiellonia", away:"Crystal Palace", ft_home:2, ft_away:2, source:"DFB test", sourceUrl:"https://datencenter.dfb.de/test" }
+    ] }), { status:200, headers: { "content-type":"application/json" } });
+  }
   throw new Error("Unexpected fetch in prediction settlement test: " + url);
 };
 
 const response = await onRequestGet({
+  request: new Request("https://winpulse.pages.dev/api/predictions"),
   env: { WINPULSE_DB: db }
 });
 assert.equal(response.status, 200, "prediction archive should return HTTP 200");
@@ -65,4 +84,8 @@ assert.equal(body.predictions[0].picks[0].score, "2-1");
 assert.equal(body.predictions[0].picks[1].result, "won", "1T 1 must win at half-time 1-0");
 assert.equal(body.predictions[0].picks[2].result, "lost", "1T X must lose at half-time 1-0");
 assert.equal(body.predictions[0].picks[3].result, "won", "1T Over 0.5 must win at half-time 1-0");
-console.log("PASS: public prediction archive settles a Serie B Over 1.5 selection.");
+assert.equal(body.predictions[0].picks[4].result, "won", "verified Europa League override must settle Over 1.5");
+assert.equal(body.predictions[0].picks[4].resultSource, "DFB test");
+assert.equal(body.predictions[0].picks[5].result, "lost", "SportScore Conference League result must settle 1X");
+assert.equal(body.predictions[0].picks[5].resultSource, "SportScore");
+console.log("PASS: prediction archive settles Serie B, first-half markets, Europa League override and Conference League SportScore fallback.");
