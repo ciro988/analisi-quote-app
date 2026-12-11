@@ -2,9 +2,9 @@ name: WINPULSE Daily Doubles scheduler
 
 on:
   # GitHub cron is UTC and does not follow daylight-saving time.
-  # Run hourly, then gate execution using Europe/Rome inside the job.
+  # Run shortly after each hour to reduce top-of-hour queue delays, then gate using Europe/Rome.
   schedule:
-    - cron: "0 * * * *"
+    - cron: "5 * * * *"
 
 permissions:
   contents: read
