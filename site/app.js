@@ -1315,7 +1315,8 @@ async function evaluateSelectedEvents(){
    ["Primo tempo",m=>m.startsWith("1T ")],
    ["Corner",m=>m.toLowerCase().includes("corner")],
    ["Tiri",m=>m.toLowerCase().includes("tiri")],
-   ["Disciplina",m=>m.toLowerCase().includes("falli")||m.toLowerCase().includes("ammonizioni")]
+   ["Disciplina",m=>m.toLowerCase().includes("falli")||m.toLowerCase().includes("ammonizioni")],
+   ["Altri mercati",m=>/^(Multigol|Handicap europeo|Risultato esatto|Over|Under).*?(gol casa|gol ospite|Multigol|Handicap europeo|Risultato esatto)/i.test(m)]
   ];
   const sections=[];
   for(const r of picked){
