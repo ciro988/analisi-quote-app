@@ -23,6 +23,12 @@ const underCorner=sandbox.bestPrice({},"Under 8.5 corner");
 const overCorner=sandbox.bestPrice({},"Over 8.5 corner");
 assert.equal(underCorner.odd,2.1);
 assert.equal(overCorner.odd,1.75);
+
+sandbox.quoteRowsForMatch=()=>[{market:"total_corners",line:8.5,period:"match",scope:"match",bookmakers:[{key:"book-b",name:"Book B",outcomes:{"OVER 8.5":1.82,"UNDER 8.5":2.02}}]}];
+assert.equal(sandbox.bestPrice({},"Over 8.5 corner").odd,1.82);
+assert.equal(sandbox.bestPrice({},"Under 8.5 corner").odd,2.02);
+sandbox.quoteRowsForMatch=()=>[{market:"total_shots",line:19.5,period:"match",scope:"match",bookmakers:[{key:"book-c",name:"Book C",outcomes:{"OVER 19.5":1.91,"UNDER 19.5":1.91}}]}];
+assert.equal(sandbox.bestPrice({},"Over 19.5 tiri").odd,1.91);
 console.log("WINPULSE quote mapping tests passed: statistical Under/Over markets match the correct provider outcomes.");
 
 const modelHistory=[];
