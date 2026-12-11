@@ -1606,17 +1606,17 @@ function mergeOddsResponses(responses){
 }
 async function refreshOddsForGenerator(selectedCompetitions,force=false,content="match"){
  const names=[...new Set((selectedCompetitions||[]).filter(name=>COMPS[name]))],selectionKey=names.length===Object.keys(COMPS).length?"__all__":names.slice().sort().join("|");
+ if(!names.length)throw Error("Seleziona almeno una competizione.");
  if(!force&&state.marketOdds&&state.marketOddsContent===content&&state.marketOddsFetchedFor===selectionKey&&Date.now()-state.marketOddsFetchedAt<21000000)return state.marketOdds;
- const requestedEvents=Number($("#autoMax")?.value||30);let data;
- if(names.length===1){data=await fetchOddsPages(content,8,names[0],requestedEvents)}
- else if(names.length>1&&names.length<=8){
-  const responses=[],failures=[];let cursor=0;
-  await Promise.all(Array.from({length:Math.min(3,names.length)},async()=>{while(cursor<names.length){const league=names[cursor++];try{responses.push(await fetchOddsPages(content,8,league,requestedEvents))}catch(error){failures.push({league,error:error.message||String(error)})}}}));
-  if(failures.length){try{responses.push(await fetchOddsPages(content,24,"",Math.min(300,requestedEvents*failures.length)))}catch(error){if(!responses.length)throw Error("Quote non disponibili per le competizioni selezionate: "+failures.map(x=>x.league).join(", ")+". Feed generale: "+error.message)}}
-  if(!responses.length)throw Error("Nessuna quota reale disponibile per le competizioni selezionate.");
-  data=mergeOddsResponses(responses);
- }else{data=await fetchOddsPages(content,40,"",Math.min(300,requestedEvents*Math.min(names.length,10)))}
- data.selectedCompetitions=names;state.marketOdds=data;state.marketOddsContent=content;state.marketOddsFetchedFor=selectionKey;state.marketOddsFetchedAt=Date.now();return data;
+ // Il filtro league del provider non corrisponde in modo affidabile ai nomi
+ // visualizzati da WINPULSE. Scarichiamo il feed globale e abbiniamo le quote
+ // alle partite selezionate usando squadre e data in quoteRowsForMatch().
+ // La selezione delle competizioni resta applicata al calendario in runAuto().
+ const requestedEvents=Number($("#autoMax")?.value||30);
+ const targetEvents=Math.min(300,Math.max(150,requestedEvents*Math.min(names.length,10)));
+ const data=await fetchOddsPages(content,40,"",targetEvents);
+ data.selectedCompetitions=names;data.selectionAppliedClientSide=true;
+ state.marketOdds=data;state.marketOddsContent=content;state.marketOddsFetchedFor=selectionKey;state.marketOddsFetchedAt=Date.now();return data;
 }
 async function runAuto(){
  const category=$("#autoCategory").value,max=Number($("#autoMax").value),horizon=7,selectedDates=new Set([...document.querySelectorAll("[data-auto-date]:checked")].map(x=>x.dataset.autoDate)),stake=Number($("#autoStake").value),target=Number($("#autoTarget").value),box=$("#autoResults"),risk=$("#autoRisk")?.value||"balanced",strategy=$("#autoStrategy")?.value||"prob",minProb=risk==="conservative"?65:risk==="exploratory"?40:52;
