@@ -737,7 +737,7 @@ async function renderModelAccuracy(c){
   if(!response.ok||!Array.isArray(data.predictions))throw Error(data.error||"Archivio condiviso non disponibile");
   shared=data.predictions.flatMap(ticket=>(ticket.picks||[]).map(p=>({...p,status:p.result||"pending",savedAt:ticket.savedAt,source:"Archivio condiviso"})));
  }catch(error){sourceNotice="Archivio condiviso non raggiungibile: "+error.message+". Sono mostrate solo le registrazioni locali."}
- const key=x=>[x.competition||"",String(x.date||"").slice(0,10),x.home||"",x.away||"",x.market||""].join("|").toLocaleLowerCase("it");
+ const key=x=>[x.competition||"",String(x.date||"").slice(0,10),x.home||"",x.away||"",x.market||"",x.prob??"",x.odd??"",x.model||""].join("|").toLocaleLowerCase("it");
  const seen=new Set(),records=[];
  for(const x of [...shared,...readPredictionLog().map(p=>({...p,source:"Registro locale"}))]){
   const id=key(x);if(seen.has(id))continue;seen.add(id);records.push(x);
@@ -2119,7 +2119,7 @@ if(navSearch){navSearch.addEventListener("input",()=>{const q=navSearch.value.tr
 loadCompetition();
 // Keep visible pre-match lists in sync with kickoff times (Europe/Rome).
 setInterval(()=>{populateMatches();if(state.page==="auto"&&state.autoCandidates?.some(x=>!isFutureFixture(x.r))){state.autoCandidates=[];const box=$("#autoResults");if(box)box.innerHTML='<div class="notice warn">Una o più partite hanno raggiunto l’orario d’inizio. La proposta è stata disattivata: genera nuovamente per usare solo partite future.</div>'}if(["home","leagues"].includes(state.page))render();if(["odds","oddsoutliers","valuescanner"].includes(state.page)&&!state.oddsLoading&&Date.now()-state.marketOddsFetchedAt>21000000)loadOdds()},30000);
-if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=20261210-mobile-drawer-v2").catch(()=>{}))}
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=20261211-odds-outliers-v1").catch(()=>{}))}
 
 async function renderPublicPredictions(c){
  c.innerHTML='<div class="section-head"><div><h2>WINPULSE · Risultati verificati</h2><p>Archivio condiviso delle proposte registrate al momento della generazione.</p></div><button class="secondary" id="reloadPublicPredictions">Aggiorna</button></div><div class="empty">Caricamento archivio condiviso…</div>';
