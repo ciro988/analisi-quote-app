@@ -41,7 +41,7 @@ try {
   await page.waitForSelector("#autoDateAll", { timeout: 15000 });
   const dateChecks = page.locator("[data-auto-date]");
   assert.equal(await dateChecks.count(), 7, "Generator must offer exactly seven calendar dates");
-  assert.equal(await page.locator("[data-auto-date]:checked").count(), 7, "All seven dates should be selected by default");
+  assert.equal(await dateChecks.evaluateAll(items => items.filter(item => item.checked).length), 7, "All seven dates should be selected by default");
   await page.locator("#autoDateToday").click();
   assert.equal(await dateChecks.filter({ checked: true }).count(), 1, "Oggi must select exactly one date");
   const todayValue = await dateChecks.filter({ checked: true }).getAttribute("data-auto-date");
