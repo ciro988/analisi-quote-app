@@ -1,6 +1,10 @@
 name: WINPULSE data health check
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/winpulse-data-health.yml"
   schedule:
     - cron: "10 */6 * * *"
   workflow_dispatch:
