@@ -329,6 +329,7 @@ function isFutureFixture(r){return !played(r)&&isWithinFixtureWindow(r)&&!fixtur
 function populateMatches(){const playedKeys=new Set(state.results.map(r=>[dateKey(r.date),String(r.home||"").trim().toLocaleLowerCase(),String(r.away||"").trim().toLocaleLowerCase()].join("|")));const clock=romeClock(),today=clock.year+"-"+clock.month+"-"+clock.day;const rows=state.fixtures.filter(r=>{const k=[dateKey(r.date),String(r.home||"").trim().toLocaleLowerCase(),String(r.away||"").trim().toLocaleLowerCase()].join("|");return dateKey(r.date)>=today&&!playedKeys.has(k)&&isFutureFixture(r)}).map(r=>({...r,_played:false})).sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));const s=$("#matchSelect");s.innerHTML='<option value="">Seleziona una partita</option>'+rows.map((r,i)=>`<option value="${i}">${fmtDate(r.date)} · ${r.home} – ${r.away}</option>`).join("");s.dataset.rows=JSON.stringify(rows);state.allMatches=rows}
 function matchOptions(){return (state.allMatches||[]).filter(isFutureFixture)}
 function poisson(l,k){return Math.exp(-l)*Math.pow(l,k)/fact(k)}function fact(n){let a=1;for(let i=2;i<=n;i++)a*=i;return a}
+function addComplementMarkets(markets,marketSamples,pairs){const existing=new Set(markets.map(x=>x[0]));for(const [over,under] of pairs){const found=markets.find(x=>x[0]===over);if(found&&!existing.has(under)){markets.push([under,Math.max(0,Math.min(100,100-found[1]))]);marketSamples[under]=marketSamples[over];existing.add(under)}}return markets}
 function estimate(home,away,history=state.results){
  const hm=history.filter(r=>r.home===home&&played(r)),am=history.filter(r=>r.away===away&&played(r));
  if(hm.length<1||am.length<1)return{ok:false,reason:"Storico insufficiente: serve almeno una gara conclusa in casa e una in trasferta per ciascuna squadra."};
@@ -339,9 +340,9 @@ function estimate(home,away,history=state.results){
  if([h.scored,h.conceded,a.scored,a.conceded].some(v=>v===null))return{ok:false,reason:"Dati gol insufficienti per una delle due squadre."};
  const lh=Math.max(.15,Math.min(4.5,leagueH*(h.scored/leagueH)*(a.conceded/leagueH)));
  const la=Math.max(.15,Math.min(4.5,leagueA*(a.scored/leagueA)*(h.conceded/leagueA)));
- let p1=0,px=0,p2=0,o15=0,o25=0,o35=0,gg=0,mass=0;
- for(let i=0;i<12;i++)for(let j=0;j<12;j++){const p=poisson(lh,i)*poisson(la,j);mass+=p;if(i>j)p1+=p;else if(i===j)px+=p;else p2+=p;if(i+j>=2)o15+=p;if(i+j>=3)o25+=p;if(i+j>=4)o35+=p;if(i>0&&j>0)gg+=p}
- const markets=[["1",p1],["X",px],["2",p2],["1X",p1+px],["X2",px+p2],["12",p1+p2],["Over 1.5",o15],["Over 2.5",o25],["Over 3.5",o35],["Goal",gg],["No Goal",mass-gg]].map(([name,value])=>[name,100*value/mass]);const marketSamples={};for(const [name] of markets)marketSamples[name]=Math.min(hm.length,am.length);
+ let p1=0,px=0,p2=0,o05=0,o15=0,o25=0,o35=0,gg=0,mass=0;
+ for(let i=0;i<12;i++)for(let j=0;j<12;j++){const p=poisson(lh,i)*poisson(la,j);mass+=p;if(i>j)p1+=p;else if(i===j)px+=p;else p2+=p;if(i+j>=1)o05+=p;if(i+j>=2)o15+=p;if(i+j>=3)o25+=p;if(i+j>=4)o35+=p;if(i>0&&j>0)gg+=p}
+ const markets=[["1",p1],["X",px],["2",p2],["1X",p1+px],["X2",px+p2],["12",p1+p2],["Over 0.5",o05],["Over 1.5",o15],["Over 2.5",o25],["Over 3.5",o35],["Goal",gg],["No Goal",mass-gg]].map(([name,value])=>[name,100*value/mass]);const marketSamples={};for(const [name] of markets)marketSamples[name]=Math.min(hm.length,am.length);addComplementMarkets(markets,marketSamples,[["Over 0.5","Under 0.5"],["Over 1.5","Under 1.5"],["Over 2.5","Under 2.5"],["Over 3.5","Under 3.5"]]);
  const htHome=hm.map(r=>num(r.ht_home)).filter(v=>v!==null),htAway=am.map(r=>num(r.ht_away)).filter(v=>v!==null);
  if(htHome.length>=1&&htAway.length>=1){
   const lh1=htHome.reduce((x,y)=>x+y,0)/htHome.length,la1=htAway.reduce((x,y)=>x+y,0)/htAway.length;
@@ -379,7 +380,7 @@ function estimate(home,away,history=state.results){
  ];
  for(const def of metricDefs){
   const totals=[...hm,...am].map(r=>{const x=num(r[def.keys[0]]),y=num(r[def.keys[1]]);return x===null||y===null?null:x+y}).filter(v=>v!==null);
-  if(totals.length>=5){const hits=totals.filter(v=>v>=def.threshold).length;markets.push([def.label,100*(hits+2)/(totals.length+4)]);marketSamples[def.label]=totals.length}
+  if(totals.length>=5){const hits=totals.filter(v=>v>=def.threshold).length;markets.push([def.label,100*(hits+2)/(totals.length+4)]);marketSamples[def.label]=totals.length;addComplementMarkets(markets,marketSamples,[[def.label,def.label.replace(/^Over /,"Under ")]])}
  }
 
  const poissonTotal=(limit)=>{let p=0;for(let i=0;i<12;i++)for(let j=0;j<12;j++)if(i+j<=limit)p+=poisson(lh,i)*poisson(la,j);return 100*p/mass};
@@ -1188,14 +1189,14 @@ function bestPriceForMarket(match,label){
  else if(/^(Over|Under) \d+(?:\.\d+)?$/.test(name)){market="ou";line=Number(name.replace(/^(?:Over|Under) /,""));keys=[name.startsWith("Under")?"UNDER":"OVER"]}
  else {
   const statMarket=[
-   [/^Over ([\d.]+) corner$/i,"corners_ou"],
-   [/^Over ([\d.]+) tiri in porta$/i,"shots_on_target_ou"],
-   [/^Over ([\d.]+) tiri$/i,"shots_ou"],
-   [/^Over ([\d.]+) falli$/i,"fouls_ou"],
-   [/^Over ([\d.]+) ammonizioni$/i,"cards_ou"]
+   [/^(Over|Under) ([\\d.]+) corner$/i,"corners_ou"],
+   [/^(Over|Under) ([\\d.]+) tiri in porta$/i,"shots_on_target_ou"],
+   [/^(Over|Under) ([\\d.]+) tiri$/i,"shots_ou"],
+   [/^(Over|Under) ([\\d.]+) falli$/i,"fouls_ou"],
+   [/^(Over|Under) ([\\d.]+) ammonizioni$/i,"cards_ou"]
   ].find(([pattern])=>pattern.test(name));
   if(!statMarket)return null;
-  line=Number(name.match(statMarket[0])[1]);market=statMarket[1];keys=["OVER"];
+  const statMatch=name.match(statMarket[0]);line=Number(statMatch[2]);market=statMarket[1];keys=[statMatch[1].toUpperCase()];
  }
  const normMarket=value=>String(value||"").toLowerCase().replace(/[^a-z0-9]/g,"");
  const marketAliases={
@@ -1304,16 +1305,27 @@ function renderEvents(c){
 async function evaluateSelectedEvents(){
  const picked=[...document.querySelectorAll("[data-event]:checked")].map(x=>state.visibleEvents[Number(x.dataset.event)]).filter(Boolean),out=$("#eventEvaluation");
  if(!picked.length){out.textContent="Seleziona almeno un evento.";return}
- out.textContent="Analisi in corso…";const saved=state.results,resultsByComp={};
+ out.textContent="Analisi in corso…";const saved=state.results,resultsByComp={},failures={};
  try{
-  for(const competition of [...new Set(picked.map(r=>r._competition))]){
-   const slug=COMPS[competition],key=competition+":results";
-   if(state.cache[key])resultsByComp[competition]=state.cache[key];
-   else{const response=await fetch(`${ROOT}/${slug}/results_2627.csv`,{cache:"no-store"});if(!response.ok)throw Error("Risultati non disponibili per "+competition);resultsByComp[competition]=csv(await response.text());state.cache[key]=resultsByComp[competition]}
+  const competitions=[...new Set(picked.map(r=>r._competition))];let cursor=0;
+  await Promise.all(Array.from({length:Math.min(4,competitions.length)},async()=>{while(cursor<competitions.length){const competition=competitions[cursor++],key=competition+":results";try{if(state.cache[key])resultsByComp[competition]=state.cache[key];else{const response=await fetch(`${ROOT}/${COMPS[competition]}/results_2627.csv`,{cache:"no-store"});if(!response.ok)throw Error("HTTP "+response.status);resultsByComp[competition]=csv(await response.text());state.cache[key]=resultsByComp[competition]}}catch(error){failures[competition]=error.message||String(error)}}}));
+  const groups=[
+   ["1X2 e doppia chance",m=>["1","X","2","1X","X2","12"].includes(m)],
+   ["Gol",m=>/^(Over|Under) [\d.]+$/.test(m)||m==="Goal"||m==="No Goal"],
+   ["Primo tempo",m=>m.startsWith("1T ")],
+   ["Corner",m=>m.toLowerCase().includes("corner")],
+   ["Tiri",m=>m.toLowerCase().includes("tiri")],
+   ["Disciplina",m=>m.toLowerCase().includes("falli")||m.toLowerCase().includes("ammonizioni")]
+  ];
+  const sections=[];
+  for(const r of picked){
+   if(failures[r._competition]){sections.push('<div class="fixture"><div><b>'+esc(r.home)+' – '+esc(r.away)+'</b><small>'+esc(r._competition)+' · '+fmtDate(r.date)+'</small></div><span class="notice warn">Archivio non disponibile: '+esc(failures[r._competition])+'</span></div>');continue}
+   state.results=(resultsByComp[r._competition]||[]).filter(played);const model=estimate(r.home,r.away);
+   if(!model.ok){sections.push('<div class="panel"><b>'+esc(r.home)+' – '+esc(r.away)+'</b><p class="small-note">'+esc(r._competition)+' · '+esc(model.reason||"Dati insufficienti")+'</p></div>');continue}
+   const marketRows=groups.map(([label,test])=>{const values=model.markets.filter(x=>test(x[0]));if(!values.length)return "";return '<section class="event-market-group"><h4>'+label+'</h4><div class="market-grid">'+values.map(([name,prob])=>'<div class="market"><b>'+esc(name)+'</b><strong>'+prob.toFixed(1)+'%</strong><small>Campione '+(model.marketSamples?.[name]??Math.min(...model.sample))+' · stima modello</small></div>').join("")+'</div></section>'}).join("");
+   sections.push('<div class="panel"><div class="section-head"><div><h3>'+esc(r.home)+' – '+esc(r.away)+'</h3><p>'+esc(r._competition)+' · '+fmtDate(r.date)+'</p></div><span class="tag">ANALISI MODELLO</span></div>'+marketRows+'<p class="small-note">Probabilità statistiche indicative, non quote bookmaker e non probabilità calibrate. Sono mostrati tutti i mercati per cui esistono dati; un campione piccolo resta fragile.</p></div>');
   }
-  const lines=[];
-  for(const r of picked){state.results=(resultsByComp[r._competition]||[]).filter(played);const m=estimate(r.home,r.away);const picks=m.ok?m.markets.filter(x=>x[1]>=55).sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>esc(x[0])+" "+x[1].toFixed(1)+"%").join(" · "):"Dati insufficienti";lines.push('<div class="fixture"><div><b>'+esc(r.home)+' – '+esc(r.away)+'</b><small>'+esc(r._competition)+' · '+fmtDate(r.date)+'</small></div><span>'+picks+'</span></div>')}
-  out.innerHTML=lines.join("");
+  out.innerHTML=sections.join("");
  }catch(error){out.textContent="Analisi non completata: "+error.message}
  finally{state.results=saved}
 }
@@ -1586,13 +1598,24 @@ async function fetchOddsPages(content="match",maxPages=40,league="",targetEvents
  if(!last||!all.length)throw Error("Il feed non contiene quote reali disponibili per il periodo richiesto.");
  return {...last,odds:all,returned:all.length,recordsFetched:all.length,pagesFetched:pages,bookmakerCount:books.size,bookmakers:[...books],truncated:!!after,clientPagination:true};
 }
+function mergeOddsResponses(responses){
+ const rows=new Map(),books=new Set();let pagesFetched=0,truncated=false;
+ for(const response of responses.filter(Boolean)){pagesFetched+=Number(response.pagesFetched||0);truncated=truncated||!!response.truncated;for(const row of response.odds||[]){const key=[row.event_id||row.event,row.market||row.market_key,row.line??"",row.period||row.time_period||"",row.scope||"",row.player||""].join("|");if(!rows.has(key))rows.set(key,{...row,bookmakers:[...(row.bookmakers||[])]});else{const target=rows.get(key),known=new Set(target.bookmakers.map(b=>b.key||b.name||b.title));for(const book of row.bookmakers||[]){const bookKey=book.key||book.name||book.title;if(!known.has(bookKey)){target.bookmakers.push(book);known.add(bookKey)}}}for(const book of row.bookmakers||[])if(book.key)books.add(book.key)}}
+ const odds=[...rows.values()];return {...(responses.find(Boolean)||{}),odds,returned:odds.length,recordsFetched:odds.length,pagesFetched,bookmakerCount:books.size,bookmakers:[...books],truncated};
+}
 async function refreshOddsForGenerator(selectedCompetitions,force=false,content="match"){
- if(!force&&state.marketOdds&&state.marketOddsContent===content&&state.marketOddsFetchedFor===((selectedCompetitions||[]).length===1?selectedCompetitions[0]:"")&&Date.now()-state.marketOddsFetchedAt<21000000)return state.marketOdds;
- // Quando è selezionata una sola competizione, chiediamo al provider di filtrare
- // direttamente la lega: così la Serie A non resta fuori dalle prime pagine globali.
- const league=(selectedCompetitions||[]).length===1?selectedCompetitions[0]:"";
- const requestedEvents=Number($("#autoMax")?.value||30);const data=await fetchOddsPages(content,8,league,requestedEvents);
- state.marketOdds=data;state.marketOddsContent=content;state.marketOddsFetchedFor=league;state.marketOddsFetchedAt=Date.now();return data;
+ const names=[...new Set((selectedCompetitions||[]).filter(name=>COMPS[name]))],selectionKey=names.length===Object.keys(COMPS).length?"__all__":names.slice().sort().join("|");
+ if(!force&&state.marketOdds&&state.marketOddsContent===content&&state.marketOddsFetchedFor===selectionKey&&Date.now()-state.marketOddsFetchedAt<21000000)return state.marketOdds;
+ const requestedEvents=Number($("#autoMax")?.value||30);let data;
+ if(names.length===1){data=await fetchOddsPages(content,8,names[0],requestedEvents)}
+ else if(names.length>1&&names.length<=8){
+  const responses=[],failures=[];let cursor=0;
+  await Promise.all(Array.from({length:Math.min(3,names.length)},async()=>{while(cursor<names.length){const league=names[cursor++];try{responses.push(await fetchOddsPages(content,8,league,requestedEvents))}catch(error){failures.push({league,error:error.message||String(error)})}}}));
+  if(failures.length){try{responses.push(await fetchOddsPages(content,24,"",Math.min(300,requestedEvents*failures.length)))}catch(error){if(!responses.length)throw Error("Quote non disponibili per le competizioni selezionate: "+failures.map(x=>x.league).join(", ")+". Feed generale: "+error.message)}}
+  if(!responses.length)throw Error("Nessuna quota reale disponibile per le competizioni selezionate.");
+  data=mergeOddsResponses(responses);
+ }else{data=await fetchOddsPages(content,40,"",Math.min(300,requestedEvents*Math.min(names.length,10)))}
+ data.selectedCompetitions=names;state.marketOdds=data;state.marketOddsContent=content;state.marketOddsFetchedFor=selectionKey;state.marketOddsFetchedAt=Date.now();return data;
 }
 async function runAuto(){
  const category=$("#autoCategory").value,max=Number($("#autoMax").value),horizon=7,selectedDates=new Set([...document.querySelectorAll("[data-auto-date]:checked")].map(x=>x.dataset.autoDate)),stake=Number($("#autoStake").value),target=Number($("#autoTarget").value),box=$("#autoResults"),risk=$("#autoRisk")?.value||"balanced",strategy=$("#autoStrategy")?.value||"prob",minProb=risk==="conservative"?65:risk==="exploratory"?40:52;
