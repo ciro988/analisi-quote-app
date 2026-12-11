@@ -17,6 +17,7 @@ on:
       - "site/data/odds-history/snapshots.json"
       - "site/data/daily-doubles-result-overrides.json"
       - "scripts/test-result-overrides.mjs"
+      - "scripts/test-prediction-probabilities.mjs"
       - ".github/workflows/winpulse-live-match-center-check.yml"
   workflow_dispatch:
 concurrency:
@@ -42,6 +43,8 @@ jobs:
         run: node scripts/test-fixture-scout-quality.mjs
       - name: Test market quality and model accuracy metrics
         run: node scripts/test-market-quality.mjs
+      - name: Test persistence of model and market probabilities
+        run: node scripts/test-prediction-probabilities.mjs
       - name: Test automatic odds history capture
         run: node scripts/test-odds-history.mjs
       - name: Test verified result overrides and market settlement
