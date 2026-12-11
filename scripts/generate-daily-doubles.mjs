@@ -8,6 +8,8 @@ if (!token) throw new Error("Missing GitHub secret WINPULSE_AUTOMATION_TOKEN");
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
 const nowMinutes = Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
+const slot = nowMinutes < 12 * 60 ? "morning" : "afternoon";
+const kickoffMinutes = f => { const m=String(f.time||f.kickoff||f.start_time||"").match(/^([01]?\\d|2[0-3]):([0-5]\\d)$/); return m ? Number(m[1])*60+Number(m[2]) : null; };
 const dateKey = value => {
   const s = String(value ?? "").trim();
   if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
@@ -133,13 +135,23 @@ const competitionFeeds = await mapLimit(competitionSlugs, 6, async slug => {
   return { slug, fixtures: csv(await fixturesResponse.text()) };
 });
 const fixtures = competitionFeeds.filter(Boolean).flatMap(feed => feed.fixtures.map(f => ({ ...f, competition: feed.slug })));
+const archiveResponse = await fetch(BASE + "/api/daily-doubles", { cache: "no-store" });
+if (!archiveResponse.ok) throw new Error("Archivio raddoppi non disponibile: HTTP " + archiveResponse.status);
+const archivePayload = await archiveResponse.json();
+if (!Array.isArray(archivePayload.dailyDoubles)) throw new Error("Archivio raddoppi non valido.");
+const todayRows = archivePayload.dailyDoubles.filter(row => row.day === today);
+if (todayRows.some(row => row.slot === slot)) {
+  console.log(JSON.stringify({ day: today, slot, published: false, reason: "Raddoppio di questa fascia già pubblicato: non viene sostituito." }, null, 2));
+  process.exit(0);
+}
+const usedTeams = new Set(todayRows.flatMap(row => (row.selections || []).flatMap(p => [norm(p.home), norm(p.away)])));
 const upcomingFixtures = fixtures.filter(f => {
-  const d = dateKey(f.date);
-  const delta = (Date.parse(d + "T00:00:00Z") - Date.parse(today + "T00:00:00Z")) / 86400000;
-  return delta >= 0 && delta <= 7 && !played(f) && kickoffIsFuture(f);
+  const d = dateKey(f.date), kickoff = kickoffMinutes(f);
+  return d === today && !played(f) && kickoffIsFuture(f) && kickoff !== null &&
+    (slot === "morning" ? kickoff < 18 * 60 : kickoff >= 18 * 60);
 });
 if (!upcomingFixtures.length) {
-  console.log(JSON.stringify({ day: today, published: false, fixturesRead: fixtures.length, reason: "Nessuna partita futura nei prossimi 7 giorni nei calendari disponibili." }, null, 2));
+  console.log(JSON.stringify({ day: today, slot, published: false, fixturesRead: fixtures.length, reason: slot === "morning" ? "Nessuna partita diurna futura oggi." : "Nessuna partita serale futura oggi." }, null, 2));
   process.exit(0);
 }
 
@@ -227,6 +239,7 @@ function bestPrice(fixture, market) {
 
 const candidates = [];
 for (const fixture of upcomingFixtures) {
+  if (usedTeams.has(norm(fixture.home)) || usedTeams.has(norm(fixture.away))) continue;
   const model = estimate(fixture.home, fixture.away);
   if (!model) continue;
   for (const market of Object.keys(model.p)) {
@@ -236,7 +249,7 @@ for (const fixture of upcomingFixtures) {
     if (!price || price.odd < 1.12 || price.odd > 1.75) continue;
     candidates.push({
       home: fixture.home, away: fixture.away, competition: competitionNames.get(fixture.competition) || fixture.competition,
-      competitionSlug: fixture.competition, date: dateKey(fixture.date), market, odd: price.odd, bookmaker: price.bookmaker,
+      competitionSlug: fixture.competition, date: dateKey(fixture.date), time: String(fixture.time || fixture.kickoff || fixture.start_time || "").slice(0,5), market, odd: price.odd, bookmaker: price.bookmaker,
       prob: Number(probability.toFixed(2)), sample: model.sample,
       homeSample: model.homeSample, awaySample: model.awaySample,
       statsHomeSource: model.sourceHome, statsAwaySource: model.sourceAway,
@@ -248,6 +261,8 @@ candidates.sort((a, b) => b.prob - a.prob || b.edge - a.edge);
 const pool = candidates.slice(0, 70);
 let best = null;
 function consider(picks) {
+  const teams = picks.flatMap(p => [norm(p.home), norm(p.away)]);
+  if (new Set(teams).size !== teams.length) return;
   const total = picks.reduce((v, p) => v * p.odd, 1);
   if (total < 2 || total > 3) return;
   const score = picks.reduce((v, p) => v * p.prob / 100, 1);
@@ -273,7 +288,7 @@ if (!best) {
   process.exit(0);
 }
 const selections = best.picks.map(({ edge, ...pick }) => pick);
-const payload = { day: today, modelVersion: "WINPULSE-Poisson-domestic-season-home-away-v2", selections };
+const payload = { day: today, slot, modelVersion: "WINPULSE-Poisson-domestic-season-home-away-v3", selections };
 const post = await fetch(BASE + "/api/daily-doubles", {
   method: "POST",
   headers: { "content-type": "application/json", "authorization": "Bearer " + token },
@@ -282,7 +297,7 @@ const post = await fetch(BASE + "/api/daily-doubles", {
 const result = await post.json();
 if (!post.ok) throw new Error(result.error || "Pubblicazione HTTP " + post.status);
 console.log(JSON.stringify({
-  day: today, totalOdds: best.total.toFixed(3), selections: selections.length,
+  day: today, slot, totalOdds: best.total.toFixed(3), selections: selections.length,
   domesticLeaguesRead: usableFeeds.length, teamsWithSeasonProfile: profiles.size,
   record: result.record, created: result.ok
 }, null, 2));
