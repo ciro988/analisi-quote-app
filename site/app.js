@@ -149,7 +149,80 @@ function persistTicket(){try{localStorage.setItem("winpulse-ticket",JSON.stringi
 function readSavedSlips(){return readWpStore("winpulse-saved-slips")}
 function saveCurrentTicket(){if(!state.ticket.length)return false;const rows=readSavedSlips(),picks=state.ticket.map(x=>({...x}));rows.unshift({id:"slip-"+Date.now(),createdAt:new Date().toISOString(),status:"pending",selections:picks});return writeWpStore("winpulse-saved-slips",rows.slice(0,200))}
 function renderTicketArchive(c){const rows=readSavedSlips();c.innerHTML='<div class="section-head"><div><h2>Archivio schedine salvate</h2><p>Quote e selezioni conservate al momento del salvataggio.</p></div></div>'+(rows.length?rows.map((x,i)=>'<article class="panel"><div class="section-head"><div><h3>Schedina '+(rows.length-i)+'</h3><p>'+new Date(x.createdAt).toLocaleString("it-IT")+' · '+x.selections.length+' selezioni</p></div><strong class="'+(x.status==="won"?"status-won-text":x.status==="lost"?"status-lost-text":"")+'">'+(x.status==="won"?"VINTA":x.status==="lost"?"PERSA":"IN ATTESA")+'</strong></div><div class="fixture-list">'+x.selections.map(p=>'<div class="fixture"><div><b>'+esc(p.home)+' – '+esc(p.away)+'</b><small>'+esc(p.market)+' · quota '+(Number(p.odd)>1?Number(p.odd).toFixed(2):"N/D")+'</small></div></div>').join("")+'</div><div class="actions"><button class="secondary" data-slip-status="won" data-slip-id="'+esc(x.id)+'">Segna vinta</button><button class="secondary" data-slip-status="lost" data-slip-id="'+esc(x.id)+'">Segna persa</button><button class="secondary" data-slip-status="pending" data-slip-id="'+esc(x.id)+'">In attesa</button></div></article>').join(""):'<div class="empty">Nessuna schedina salvata. Componi una schedina e premi “Salva nello storico”.</div>')+'<p class="small-note">Archivio locale al dispositivo/browser: non ancora sincronizzato tra telefoni.</p>'}
-function renderLiveScores(c){c.innerHTML='<div class="section-head"><div><h2>Risultati in diretta</h2><p>Partite live e aggiornamenti del fornitore esterno.</p></div><button class="secondary" id="liveReload">Aggiorna</button></div><div class="empty">Caricamento…</div>';fetch("./api/live-scores",{cache:"no-store"}).then(async r=>{const d=await r.json();if(!r.ok)throw Error(d.error||"Feed live non disponibile");const rows=Array.isArray(d.matches)?d.matches:[];const live=rows.filter(x=>x.is_live===true||/live|in.?play|1h|2h|half|progress/i.test(String(x.status||x.status_text||x.state||"")));const shown=live.length?live:rows;const v=(x,...k)=>{for(const a of k)if(x[a]!==undefined&&x[a]!==null&&x[a]!=="")return x[a];return "N/D"};c.innerHTML='<div class="section-head"><div><h2>Risultati in diretta</h2><p>'+live.length+' in corso · '+rows.length+' eventi · aggiornato '+(d.fetchedAt?new Date(d.fetchedAt).toLocaleTimeString("it-IT"):"N/D")+'</p></div><button class="secondary" id="liveReload">Aggiorna</button></div>'+(shown.length?'<div class="fixture-list">'+shown.map(x=>'<article class="panel"><div class="section-head"><div><h3>'+esc(v(x,"home","home_team","home_name"))+' – '+esc(v(x,"away","away_team","away_name"))+'</h3><p>'+esc(v(x,"competition","league","tournament"))+'</p></div><div class="live-score"><b>'+esc(v(x,"home_score","score_home"))+' – '+esc(v(x,"away_score","score_away"))+'</b><small>'+esc(v(x,"status_text","status","state"))+' · '+esc(v(x,"live_minute","minute","elapsed"))+'</small></div></div></article>').join("")+'</div>':'<div class="empty">Nessuna partita live o recente restituita in questo momento.</div>')+'<p class="small-note">Fonte: <a href="https://sportscore.com/" target="_blank" rel="dofollow noopener">Powered by SportScore</a>. Dati soggetti ai tempi di aggiornamento del fornitore.</p>';}).catch(e=>{c.innerHTML='<div class="notice warn">'+esc(e.message)+'</div><button class="secondary" id="liveReload">Riprova</button>'});c.addEventListener("click",e=>{if(e.target.id==="liveReload")renderLiveScores(c)},{once:true})}
+function livePick(obj,paths,fallback=""){
+ for(const path of paths){let v=obj;for(const key of path.split("."))v=v?.[key];if(v!==undefined&&v!==null&&v!=="")return v}
+ return fallback;
+}
+function liveStatus(m){
+ const raw=String(livePick(m,["status_text","status","state","status_short","fixture.status.long","fixture.status.short"],"")).toLowerCase();
+ if(m.is_live===true||/live|in.?play|1h|2h|half|progress|extra.?time|penalt/.test(raw))return "live";
+ if(/finish|full.?time|ft\b|ended|complete|after.?penalt/.test(raw))return "finished";
+ return "scheduled";
+}
+function liveTeam(m,side){
+ return livePick(m,[side,side+"_team",side+"_name",side+".name",side+".team.name",side+"_team.name",side+"_team.name"],"Squadra N/D");
+}
+function liveScore(m,side){
+ const direct=livePick(m,[side+"_score","score_"+side,side+".score",side+"_goals","score."+side,side+"_team.score"],null);
+ if(direct!==null)return direct;
+ const score=livePick(m,["score","scores","result"],null);
+ if(Array.isArray(score))return score[side==="home"?0:1]??"–";
+ if(score&&typeof score==="object")return livePick(score,[side,side+"_score",side+".total",side+"_team"],"–");
+ return "–";
+}
+function liveCompetition(m){return livePick(m,["competition","league","tournament","competition.name","league.name","tournament.name","category.name"],"Competizione N/D")}
+function liveMinute(m){return livePick(m,["live_minute","minute","elapsed","time.elapsed","time.minute","period","status_text"],"")}
+function liveDate(m){return livePick(m,["date","start_at","start_time","kickoff","datetime","fixture.date","scheduled_at"],"")}
+function liveDetails(m){
+ const parts=[];
+ const events=livePick(m,["events","incidents","timeline"],[]);
+ if(Array.isArray(events)&&events.length)parts.push('<div class="live-detail-group"><b>Eventi</b>'+events.slice(0,12).map(e=>'<div class="live-detail-line"><span>'+esc(livePick(e,["time.elapsed","minute","time","elapsed"],""))+'</span><span>'+esc(livePick(e,["type","detail","name","event"],"Evento"))+'</span><strong>'+esc(livePick(e,["player.name","player","participant.name","team.name"],""))+'</strong></div>').join("")+'</div>');
+ const stats=livePick(m,["statistics","stats","match_statistics"],null);
+ if(Array.isArray(stats)&&stats.length)parts.push('<div class="live-detail-group"><b>Statistiche disponibili</b>'+stats.slice(0,20).map(s=>'<div class="live-detail-line"><span>'+esc(livePick(s,["name","type","label"],"Statistica"))+'</span><strong>'+esc(livePick(s,["home","home_value","value.home","values.0"],"N/D"))+'</strong><strong>'+esc(livePick(s,["away","away_value","value.away","values.1"],"N/D"))+'</strong></div>').join("")+'</div>');
+ else if(stats&&typeof stats==="object")parts.push('<div class="live-detail-group"><b>Statistiche disponibili</b>'+Object.entries(stats).slice(0,20).map(([k,v])=>'<div class="live-detail-line"><span>'+esc(k.replace(/_/g," "))+'</span><strong>'+esc(typeof v==="object"?JSON.stringify(v):v)+'</strong></div>').join("")+'</div>');
+ const lineups=livePick(m,["lineups","formations"],null);
+ if(lineups)parts.push('<div class="live-detail-group"><b>Formazioni</b><pre>'+esc(JSON.stringify(lineups,null,2).slice(0,1800))+'</pre></div>');
+ return parts.join("")||'<p class="small-note">Dettagli, eventi e statistiche non forniti dal servizio per questa partita.</p>';
+}
+function renderLiveScores(c){
+ if(state.liveTimer)clearInterval(state.liveTimer);
+ const filter=state.liveFilter||"live",league=state.liveLeague||"all",search=state.liveSearch||"";
+ c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / LIVE MATCH CENTER</div><h2>Risultati in diretta</h2><p>Partite in corso, programma e risultati conclusi. Aggiornamento automatico ogni 60 secondi.</p></div><button class="secondary" id="liveReload">↻ Aggiorna</button></div><div class="live-statusline"><span class="live-pulse"></span><b>Connessione al fornitore</b><span id="liveLastUpdate">Caricamento…</span></div><div class="empty">Recupero eventi…</div>';
+ const load=async()=>{
+  const reload=$("#liveReload");if(reload){reload.disabled=true;reload.textContent="Aggiornamento…"}
+  try{
+   const response=await fetch("./api/live-scores",{cache:"no-store"});
+   const data=await response.json().catch(()=>({}));
+   if(!response.ok)throw Error(data.error||"Feed live non disponibile");
+   state.liveMatches=Array.isArray(data.matches)?data.matches:[];
+   state.liveFetchedAt=data.fetchedAt||new Date().toISOString();
+   state.liveError=null;
+  }catch(error){state.liveError=error.message}
+  if(state.page==="live")draw();
+ };
+ const draw=()=>{
+  const rows=state.liveMatches||[];
+  const comps=[...new Set(rows.map(liveCompetition))].sort((a,b)=>a.localeCompare(b,"it"));
+  const normalized=rows.map((m,i)=>({m,i,status:liveStatus(m),home:liveTeam(m,"home"),away:liveTeam(m,"away"),competition:liveCompetition(m)}));
+  const liveCount=normalized.filter(x=>x.status==="live").length;
+  const filtered=normalized.filter(x=>(filter==="all"||x.status===filter)&&(league==="all"||x.competition===league)&&[x.home,x.away,x.competition,liveDate(x.m)].join(" ").toLocaleLowerCase("it").includes(search.toLocaleLowerCase("it")));
+  filtered.sort((a,b)=>({live:0,scheduled:1,finished:2}[a.status]-({live:0,scheduled:1,finished:2}[b.status])||String(liveDate(a.m)).localeCompare(String(liveDate(b.m))));
+  const cards=filtered.map(({m,status,home,away,competition},i)=>{
+   const hs=liveScore(m,"home"),as=liveScore(m,"away"),minute=liveMinute(m);
+   const date=liveDate(m),dateLabel=date?new Date(date).toLocaleString("it-IT",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"Orario N/D";
+   const stateLabel=status==="live"?(minute||"IN CORSO"):status==="finished"?"TERMINATA":(livePick(m,["status_text","status","state"],"PROGRAMMATA"));
+   const score=status==="scheduled"?"–":String(hs)+" – "+String(as);
+   return '<article class="panel live-match-card"><div class="live-match-top"><span class="live-competition">'+esc(competition)+'</span><span class="live-state '+(status==="live"?"is-live":status==="finished"?"is-finished":"is-scheduled")+'">'+(status==="live"?'<i></i>':'')+esc(stateLabel)+'</span></div><div class="live-match-main"><div class="live-team"><span>'+teamBadge(home)+'</span><b>'+esc(home)+'</b></div><div class="live-match-score"><strong>'+esc(score)+'</strong><small>'+esc(dateLabel)+'</small></div><div class="live-team away"><span>'+teamBadge(away)+'</span><b>'+esc(away)+'</b></div></div><details class="live-match-details"><summary>Dettagli disponibili <span>＋</span></summary>'+liveDetails(m)+'</details></article>';
+  }).join("");
+  c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / LIVE MATCH CENTER</div><h2>Risultati in diretta</h2><p>Partite live, calendario e risultati finali del fornitore esterno.</p></div><button class="secondary" id="liveReload">↻ Aggiorna</button></div><div class="live-statusline"><span class="live-pulse"></span><b>'+liveCount+' partite in corso</b><span>Ultimo aggiornamento: '+(state.liveFetchedAt?new Date(state.liveFetchedAt).toLocaleTimeString("it-IT"):"N/D")+'</span><span class="live-auto-label">AUTO · 60 SEC</span></div><div class="live-toolbar"><div class="live-tabs">'+[["live","In diretta"],["scheduled","Programmate"],["finished","Terminate"],["all","Tutte"]].map(([v,l])=>'<button class="'+(filter===v?"active":"")+'" data-live-filter="'+v+'">'+l+'</button>').join("")+'</div><label>Campionato<select id="liveLeague"><option value="all">Tutti i campionati</option>'+comps.map(x=>'<option value="'+esc(x)+'" '+(league===x?"selected":"")+'>'+esc(x)+'</option>').join("")+'</select></label><label class="live-search">Cerca squadra<input id="liveSearch" type="search" value="'+esc(search)+'" placeholder="Nome squadra…"></label></div>'+(state.liveError?'<div class="notice warn">Aggiornamento non riuscito: '+esc(state.liveError)+'. Mostro gli ultimi dati ricevuti, se disponibili.</div>':"")+(cards?'<div class="live-match-list">'+cards+'</div>':'<div class="empty">'+(filter==="live"?"Nessuna partita in diretta restituita in questo momento.":"Nessun evento trovato con i filtri selezionati.")+'</div>')+'<p class="small-note">Fonte: <a href="https://sportscore.com/" target="_blank" rel="noopener noreferrer">SportScore</a>. I dettagli vengono mostrati soltanto quando forniti dalla fonte. La copertura e i tempi di aggiornamento possono variare.</p>';
+  c.querySelectorAll("[data-live-filter]").forEach(b=>b.addEventListener("click",()=>{state.liveFilter=b.dataset.liveFilter;renderLiveScores(c)}));
+  const select=$("#liveLeague");if(select)select.addEventListener("change",()=>{state.liveLeague=select.value;renderLiveScores(c)});
+  const input=$("#liveSearch");if(input)input.addEventListener("input",()=>{state.liveSearch=input.value;const pos=input.selectionStart;draw();const next=$("#liveSearch");next?.focus();next?.setSelectionRange(pos,pos)});
+  $("#liveReload")?.addEventListener("click",load);
+ };
+ load().then(()=>{if(state.page==="live"&&!state.liveTimer)state.liveTimer=setInterval(()=>{if(state.page==="live")load();else{clearInterval(state.liveTimer);state.liveTimer=null}},60000)});
+ if(state.liveMatches)draw();
+}
 async function csvAsync(text,chunkSize=16384){
  const output=[];let row=[],value="",quoted=false,headers=null,lastYield=0;
  const pushRow=()=>{
@@ -581,7 +654,7 @@ function renderTeamDNA(c){
  '<p class="small-note">Team DNA descrive il campione archiviato del campionato attivo. Non deduce tattiche, intensità, xG o qualità delle occasioni dai soli risultati. Il profilo cambia con la selezione del campionato.</p>';
 }
 
-function setPage(p){state.page=p;document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===p));document.querySelectorAll("#navigation .nav-group").forEach(g=>{const active=!!g.querySelector('.nav-item[data-page="'+p+'"]');g.open=active});$("#crumb").textContent=({home:"PANORAMICA",leagues:"CAMPIONATI",standings:"CLASSIFICHE",teams:"STATISTICHE SQUADRE",trends:"TREND FINDER",fixturescout:"FIXTURE SCOUT",playerprops:"PLAYER PROPS FINDER",matchcenter:"MATCH CENTER",alerts:"AVVISI INTELLIGENTI",streaks:"SERIE & ANOMALIE",comparator:"CONFRONTO SQUADRE",players:"STATISTICHE GIOCATORI",matcharchive:"ARCHIVIO PARTITE",analysis:"ANALISI PARTITA",builder:"SCHEDINA",archive:"ARCHIVIO",publicarchive:"RISULTATI VERIFICATI",events:"TUTTI GLI EVENTI",auto:"GENERATORE STATISTICO",guide:"GUIDA GIOCATORE",dailydoubles:"I RADDOPPI DI GIORNATA",odds:"QUOTE SPORTIVE",valuescanner:"VALUE BET SCANNER",radar:"RADAR PARTITE",validation:"VERIFICA STORICA",counter:"CONTROANALISI",saved:"LE MIE ANALISI",oddshistory:"STORICO QUOTE",dailyreport:"DAILY REPORT",oddsmovement:"ODDS MOVEMENT",modelaccuracy:"MODEL ACCURACY LAB",performance:"PERFORMANCE TRACKER",datacontrol:"DATA CONTROL",intelligence:"INTELLIGENCE HUB",playerintel:"PLAYER INTELLIGENCE",teamdna:"TEAM DNA",predictions:"REGISTRO PREVISIONI"})[p]||"WINPULSE";$("#sidebar").classList.remove("open");render();if(p==="home"&&!state.dataStatus&&!state.dataStatusLoading)loadDataStatus();if(p==="odds"&&(!state.marketOdds||Date.now()-state.marketOddsFetchedAt>21000000)&&!state.oddsLoading)loadOdds();if(p==="valuescanner"&&(!state.marketOdds||Date.now()-state.marketOddsFetchedAt>21000000)&&!state.oddsLoading)loadOdds()}
+function setPage(p){if(p!=="live"&&state.liveTimer){clearInterval(state.liveTimer);state.liveTimer=null}state.page=p;document.querySelectorAll(".nav-item").forEach(b=>b.classList.toggle("active",b.dataset.page===p));document.querySelectorAll("#navigation .nav-group").forEach(g=>{const active=!!g.querySelector('.nav-item[data-page="'+p+'"]');g.open=active});$("#crumb").textContent=({home:"PANORAMICA",leagues:"CAMPIONATI",standings:"CLASSIFICHE",teams:"STATISTICHE SQUADRE",trends:"TREND FINDER",fixturescout:"FIXTURE SCOUT",playerprops:"PLAYER PROPS FINDER",matchcenter:"MATCH CENTER",alerts:"AVVISI INTELLIGENTI",streaks:"SERIE & ANOMALIE",comparator:"CONFRONTO SQUADRE",players:"STATISTICHE GIOCATORI",matcharchive:"ARCHIVIO PARTITE",analysis:"ANALISI PARTITA",builder:"SCHEDINA",archive:"ARCHIVIO",publicarchive:"RISULTATI VERIFICATI",events:"TUTTI GLI EVENTI",auto:"GENERATORE STATISTICO",guide:"GUIDA GIOCATORE",dailydoubles:"I RADDOPPI DI GIORNATA",odds:"QUOTE SPORTIVE",valuescanner:"VALUE BET SCANNER",radar:"RADAR PARTITE",validation:"VERIFICA STORICA",counter:"CONTROANALISI",saved:"LE MIE ANALISI",oddshistory:"STORICO QUOTE",dailyreport:"DAILY REPORT",oddsmovement:"ODDS MOVEMENT",modelaccuracy:"MODEL ACCURACY LAB",performance:"PERFORMANCE TRACKER",datacontrol:"DATA CONTROL",intelligence:"INTELLIGENCE HUB",playerintel:"PLAYER INTELLIGENCE",teamdna:"TEAM DNA",predictions:"REGISTRO PREVISIONI"})[p]||"WINPULSE";$("#sidebar").classList.remove("open");render();if(p==="home"&&!state.dataStatus&&!state.dataStatusLoading)loadDataStatus();if(p==="odds"&&(!state.marketOdds||Date.now()-state.marketOddsFetchedAt>21000000)&&!state.oddsLoading)loadOdds();if(p==="valuescanner"&&(!state.marketOdds||Date.now()-state.marketOddsFetchedAt>21000000)&&!state.oddsLoading)loadOdds()}
 function table(headers,rows){return `<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th>${h}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>`<td>${c??"N/D"}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`}
 function fixtureCard(r,i){return `<div class="fixture fixture-branded" data-fixture="${i}"><div class="fixture-teams"><div class="fixture-side">${teamBadge(r.home)}<strong>${esc(r.home)}</strong></div><span class="fixture-vs">VS</span><div class="fixture-side">${teamBadge(r.away)}<strong>${esc(r.away)}</strong></div><small>${fmtDate(r.date)} · ${r.time||"Orario N/D"}</small></div><div class="score">${r._played?num(r.ft_home)+" – "+num(r.ft_away):"›"}</div></div>`}
 function esc(v){return String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
