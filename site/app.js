@@ -1226,8 +1226,8 @@ function bestPriceForMarket(match,label){
   return null;
  };
  for(const row of rows){
-  const rowMarket=normMarket(row.market||row.market_key||row.market_name||row.key);
-  if(!aliases.includes(rowMarket))continue;
+  const rowMarkets=[row.market,row.market_key,row.market_name,row.key].map(normMarket).filter(Boolean);
+  if(!rowMarkets.some(value=>aliases.includes(value)))continue;
   const period=normMarket(row.period||row.time_period||"full_time");
   if(!periodAliases.includes(period))continue;
   if(line!==null&&!(Number.isFinite(Number(row.line))&&Math.abs(Number(row.line)-line)<0.011))continue;
@@ -1604,6 +1604,14 @@ function mergeOddsResponses(responses){
  for(const response of responses.filter(Boolean)){pagesFetched+=Number(response.pagesFetched||0);truncated=truncated||!!response.truncated;for(const row of response.odds||[]){const key=[row.event_id||row.event,row.market||row.market_key,row.line??"",row.period||row.time_period||"",row.scope||"",row.player||""].join("|");if(!rows.has(key))rows.set(key,{...row,bookmakers:[...(row.bookmakers||[])]});else{const target=rows.get(key),known=new Set(target.bookmakers.map(b=>b.key||b.name||b.title));for(const book of row.bookmakers||[]){const bookKey=book.key||book.name||book.title;if(!known.has(bookKey)){target.bookmakers.push(book);known.add(bookKey)}}}for(const book of row.bookmakers||[])if(book.key)books.add(book.key)}}
  const odds=[...rows.values()];return {...(responses.find(Boolean)||{}),odds,returned:odds.length,recordsFetched:odds.length,pagesFetched,bookmakerCount:books.size,bookmakers:[...books],truncated};
 }
+function generatorOddsCoverageTarget(requestedEvents,selectedCount){
+ // The feed is global and cursor-ordered, not ordered by the user's selected leagues.
+ // Always scan at least 3,000 distinct fixtures so a single selected league is not
+ // starved by unrelated competitions appearing earlier in the feed.
+ const requested=Math.max(1,Math.min(30,Number(requestedEvents)||10));
+ const selected=Math.max(1,Math.min(10,Number(selectedCount)||1));
+ return Math.max(300,Math.min(3000,requested*selected));
+}
 async function refreshOddsForGenerator(selectedCompetitions,force=false,content="match"){
  const names=[...new Set((selectedCompetitions||[]).filter(name=>COMPS[name]))],selectionKey=names.length===Object.keys(COMPS).length?"__all__":names.slice().sort().join("|");
  if(!names.length)throw Error("Seleziona almeno una competizione.");
@@ -1613,7 +1621,7 @@ async function refreshOddsForGenerator(selectedCompetitions,force=false,content=
  // alle partite selezionate usando squadre e data in quoteRowsForMatch().
  // La selezione delle competizioni resta applicata al calendario in runAuto().
  const requestedEvents=Number($("#autoMax")?.value||30);
- const targetEvents=Math.min(300,Math.max(150,requestedEvents*Math.min(names.length,10)));
+ const targetEvents=generatorOddsCoverageTarget(requestedEvents,names.length);
  const data=await fetchOddsPages(content,40,"",targetEvents);
  data.selectedCompetitions=names;data.selectionAppliedClientSide=true;
  state.marketOdds=data;state.marketOddsContent=content;state.marketOddsFetchedFor=selectionKey;state.marketOddsFetchedAt=Date.now();return data;
