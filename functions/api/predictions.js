@@ -111,6 +111,7 @@ async function refreshOutcomes(env,records,request){
  const checkedAt=new Date().toISOString();
  for(const record of records){
   let picks=[];try{picks=JSON.parse(record.picks_json||"[]")}catch{}
+  const previousResults=picks.map(p=>p.result||"pending");
   let changed=false;
   picks=picks.map(p=>{
    if(p.result==="won"||p.result==="lost")return p;
@@ -131,7 +132,7 @@ async function refreshOutcomes(env,records,request){
    return outcome!=="pending"?{...p,result:outcome,score:scoreValue(match.ft_home)+"-"+scoreValue(match.ft_away),resultSource,resultSourceUrl,resultVerifiedAt:checkedAt}:(p.result==="pending"?p:p);
   });
   const status=picks.some(p=>p.result==="lost")?"lost":picks.length>0&&picks.every(p=>p.result==="won")?"won":"pending";
-  changed=picks.some((p,i)=>p.result!==JSON.parse(record.picks_json||"[]")[i]?.result);
+  changed=picks.some((p,i)=>p.result!==previousResults[i]);
   if(changed||status!==record.status){
    await env.WINPULSE_DB.prepare("UPDATE predictions SET picks_json=?, status=? WHERE id=?").bind(JSON.stringify(picks),status,record.id).run();
    record.picks_json=JSON.stringify(picks);record.status=status;
