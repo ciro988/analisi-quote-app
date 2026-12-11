@@ -9,6 +9,7 @@ on:
       - "site/sw.js"
       - "functions/api/predictions.js"
       - "functions/api/match-results.js"
+      - "scripts/test-ui-smoke.mjs"
       - ".github/workflows/winpulse-live-match-center-check.yml"
   workflow_dispatch:
 permissions:
@@ -16,7 +17,7 @@ permissions:
 jobs:
   live-match-center:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,6 +27,14 @@ jobs:
           node-version: "22"
       - name: Check JavaScript syntax
         run: node --check site/app.js
+      - name: Install Playwright browser
+        shell: bash
+        run: |
+          npm init -y
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+      - name: Smoke test all navigation pages on desktop and mobile
+        run: node scripts/test-ui-smoke.mjs
       - name: Check public live endpoint
         shell: bash
         run: |
