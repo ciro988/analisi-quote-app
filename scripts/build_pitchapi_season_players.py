@@ -27,6 +27,13 @@ LEAGUE_NAMES = {
     "Ligue 1": "Ligue 1",
     "Liga Portugal": "Liga Portugal",
     "Eredivisie": "Eredivisie",
+    "Champions League": "Champions League",
+    "UEFA Champions League": "Champions League",
+    "Europa League": "Europa League",
+    "UEFA Europa League": "Europa League",
+    "Conference League": "Conference League",
+    "UEFA Conference League": "Conference League",
+    "UEFA Europa Conference League": "Conference League",
 }
 
 # Metric key -> (WINPULSE label, source field: value or total).
