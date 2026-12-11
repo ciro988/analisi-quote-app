@@ -46,7 +46,7 @@ globalThis.fetch = async input => {
   const url = String(input);
   if (url.includes("/ITA_2_serie-b/results_2627.csv")) {
     return new Response(
-      "date,home,away,ft_home,ft_away\n2026-12-10,Palermo,Sampdoria,2,1\n",
+      "date,home,away,ft_home,ft_away,ht_home,ht_away\n2026-12-10,Palermo,Sampdoria,2,1,1,0\n",
       { status: 200, headers: { "content-type": "text/csv" } }
     );
   }
