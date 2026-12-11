@@ -13,7 +13,7 @@ const code=[
  extract("function calculateModelAccuracy(","async function renderModelAccuracy(")
 ].join("\n");
 const sandbox={};
-vm.runInNewContext(code+"\nglobalThis.outliers=calculateOddsOutliers;globalThis.accuracy=calculateModelAccuracy;globalThis.chronological=calculateChronologicalMarketAudit;",sandbox);
+vm.runInNewContext(code+"\nglobalThis.outliers=calculateOddsOutliers;globalThis.compareOdds=compareOddsSnapshots;globalThis.accuracy=calculateModelAccuracy;globalThis.chronological=calculateChronologicalMarketAudit;",sandbox);
 
 const row={event_id:"fixture-1",event:"Alpha - Beta",competition:"Test League",market:"1x2",market_key:"h2h",commence_time:"2026-12-12T18:00:00Z",bookmakers:[
  {name:"Book A",outcomes:{HOME:2.00}},
@@ -61,3 +61,16 @@ assert.equal(audit.combined.n,16);
 const tooSmall=sandbox.chronological(chronologicalRows.slice(0,20))[0];
 assert.equal(tooSmall.eligible,false);
 console.log("WINPULSE chronological audit tests passed: date-ordered holdout, per-market sample thresholds and separate model/market/blended Brier scores.");
+
+const oldSnapshot={capturedAt:"2026-12-11T06:00:00Z",rows:[{home:"Alpha",away:"Beta",event:"Alpha - Beta",competition:"League",market:"1X2",line:null,commence_time:"2026-12-12T18:00:00Z",bookmakers:[{name:"Book A",outcomes:{"1":2.0,X:3.2,"2":4.0}},{name:"Book B",outcomes:{"1":2.1}}]}]};
+const newSnapshot={capturedAt:"2026-12-11T12:00:00Z",rows:[{home:"Alpha",away:"Beta",event:"Alpha - Beta",competition:"League",market:"1X2",line:null,commence_time:"2026-12-12T18:00:00Z",bookmakers:[{name:"Book A",outcomes:{"1":2.2,X:3.0,"2":4.0}},{name:"Book B",outcomes:{"1":2.1}}]}]};
+const movement=sandbox.compareOdds(oldSnapshot,newSnapshot);
+assert.equal(movement.matchedEvents,1);
+assert.equal(movement.matchedQuotes,4);
+assert.equal(movement.up,1);
+assert.equal(movement.down,1);
+assert.equal(movement.unchanged,2);
+assert.equal(movement.movements.length,2);
+assert.ok(Math.abs(movement.movements.find(x=>x.outcome==="1"&&x.bookmaker==="Book A").change-10)<1e-9);
+assert.equal(sandbox.compareOdds(oldSnapshot,{...newSnapshot,rows:[]}).matchedQuotes,0);
+console.log("WINPULSE odds movement tests passed: event/market/bookmaker/outcome matching, percent changes, direction counts and unmatched events.");
