@@ -697,7 +697,7 @@ function calculateOddsOutliers(rows,minBooks=4,threshold=10){
  return {comparisons:comparisons.length,outliers};
 }
 function compareOddsSnapshots(previous,current,thresholdPct=0.1){
- const normalize=value=>String(value??"").trim().toLowerCase().replace(/\\s+/g," ");
+ const normalize=value=>String(value??"").trim().toLowerCase().replace(/\s+/g," ");
  const eventKey=row=>[row.home||"",row.away||"",row.event||"",row.competition||"",row.market||"",row.line??"",row.commence_time||""].map(normalize).join("|");
  const price=value=>{const n=Number(typeof value==="object"&&value!==null?(value.price??value.odds):value);return Number.isFinite(n)&&n>1?n:null};
  const previousRows=new Map((previous?.rows||[]).map(row=>[eventKey(row),row]));
@@ -708,7 +708,8 @@ function compareOddsSnapshots(previous,current,thresholdPct=0.1){
   for(const book of row.bookmakers||[]){
    const oldBook=oldBooks.get(normalize(book.name));if(!oldBook)continue;
    for(const [outcome,value] of Object.entries(book.outcomes||{})){
-    const before=price(oldBook.outcomes?.[outcome]),after=price(value);if(before===null||after===null)continue;
+    const oldOutcome=Object.entries(oldBook.outcomes||{}).find(([key])=>normalize(key)===normalize(outcome));
+    const before=price(oldOutcome?.[1]),after=price(value);if(before===null||after===null)continue;
     matchedQuotes++;const change=(after/before-1)*100;
     const direction=Math.abs(change)<thresholdPct?"stable":change>0?"up":"down";
     if(direction==="up")up++;else if(direction==="down")down++;else unchanged++;
