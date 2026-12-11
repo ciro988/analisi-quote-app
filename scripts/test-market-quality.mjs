@@ -16,8 +16,11 @@ const code=[
  extract("function uniquePredictionSamples(","async function renderModelAccuracy(")
 ].join("\n");
 const sandbox={quoteRowsForMatch:()=>[],state:{},num:value=>value===null||value===undefined||value===""?null:Number(value),played:row=>row.ft_home!==""&&row.ft_home!=null&&row.ft_away!==""&&row.ft_away!=null&&Number.isFinite(Number(row.ft_home))&&Number.isFinite(Number(row.ft_away))};
-vm.runInNewContext(code+"\nglobalThis.outliers=calculateOddsOutliers;globalThis.complements=addComplementMarkets;globalThis.estimate=estimate;globalThis.mergeOdds=mergeOddsResponses;globalThis.bestPrice=bestPriceForMarket;globalThis.compareOdds=compareOddsSnapshots;globalThis.accuracy=calculateModelAccuracy;globalThis.chronological=calculateChronologicalMarketAudit;globalThis.unique=uniquePredictionSamples;",sandbox);
+vm.runInNewContext(code+"\nglobalThis.outliers=calculateOddsOutliers;globalThis.complements=addComplementMarkets;globalThis.estimate=estimate;globalThis.mergeOdds=mergeOddsResponses;globalThis.bestPrice=bestPriceForMarket;globalThis.coverageTarget=generatorOddsCoverageTarget;globalThis.compareOdds=compareOddsSnapshots;globalThis.accuracy=calculateModelAccuracy;globalThis.chronological=calculateChronologicalMarketAudit;globalThis.unique=uniquePredictionSamples;",sandbox);
 
+assert.equal(sandbox.coverageTarget(10,1),300);
+assert.equal(sandbox.coverageTarget(10,10),300);
+assert.equal(sandbox.coverageTarget(30,1),300);
 sandbox.quoteRowsForMatch=()=>[{market:"corners_ou",line:8.5,period:"match",scope:"match",bookmakers:[{key:"book-a",name:"Book A",outcomes:{OVER:1.75,UNDER:2.1}}]}];
 const underCorner=sandbox.bestPrice({},"Under 8.5 corner");
 const overCorner=sandbox.bestPrice({},"Over 8.5 corner");
@@ -27,6 +30,8 @@ assert.equal(overCorner.odd,1.75);
 sandbox.quoteRowsForMatch=()=>[{market:"total_corners",line:8.5,period:"match",scope:"match",bookmakers:[{key:"book-b",name:"Book B",outcomes:{"OVER 8.5":1.82,"UNDER 8.5":2.02}}]}];
 assert.equal(sandbox.bestPrice({},"Over 8.5 corner").odd,1.82);
 assert.equal(sandbox.bestPrice({},"Under 8.5 corner").odd,2.02);
+sandbox.quoteRowsForMatch=()=>[{market:"other:book-label",market_key:"corners_ou",line:8.5,period:"match",scope:"match",bookmakers:[{key:"book-x",name:"Book X",outcomes:{OVER:1.88,UNDER:1.94}}]}];
+assert.equal(sandbox.bestPrice({},"Over 8.5 corner").odd,1.88);
 sandbox.quoteRowsForMatch=()=>[{market:"total_shots",line:19.5,period:"match",scope:"match",bookmakers:[{key:"book-c",name:"Book C",outcomes:{"OVER 19.5":1.91,"UNDER 19.5":1.91}}]}];
 assert.equal(sandbox.bestPrice({},"Over 19.5 tiri").odd,1.91);
 console.log("WINPULSE quote mapping tests passed: statistical Under/Over markets match the correct provider outcomes.");
