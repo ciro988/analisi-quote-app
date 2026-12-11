@@ -24,7 +24,7 @@ export function buildSnapshot(payload, capturedAt = new Date().toISOString()) {
     capturedAt,
     feedAt: payload.fetchedAt || null,
     provider: payload.provider || "odss-api",
-    truncated: Boolean(payload.truncated || payload.next_after || payload.odds.length > 250),
+    truncated: Boolean(payload.truncated || payload.next_after || payload.odds.length > 250 || Number(payload.returned || payload.odds.length) > payload.odds.length),
     returned: Number(payload.returned || payload.odds.length),
     rows
   };
