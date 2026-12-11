@@ -17,6 +17,7 @@ jobs:
   audit:
     runs-on: ubuntu-latest
     steps:
+      # Always audit the latest winpulse-web branch, even when triggered from main.
       - uses: actions/checkout@v4
         with:
           ref: winpulse-web
