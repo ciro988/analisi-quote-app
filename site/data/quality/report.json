@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-11T07:33:02.148918+00:00",
+  "generatedAt": "2026-12-11T07:35:08.844718+00:00",
   "policy": "Audit in sola lettura; nessuna correzione automatica. Campionati brasiliani esclusi su richiesta.",
   "summary": {
-    "checks": 3,
-    "issues": 20,
+    "checks": 4,
+    "issues": 16,
     "errors": 0,
-    "warnings": 20
+    "warnings": 16
   },
   "sources": [
     {
@@ -25,6 +25,12 @@
       "players": 3267,
       "readyCompetitions": 7,
       "totalCompetitions": 7
+    },
+    {
+      "source": "11footy matches",
+      "release": "11footy-2026-11-10",
+      "ageDays": 30.3,
+      "competitions": 8
     }
   ],
   "issues": [
@@ -103,50 +109,26 @@
     {
       "level": "warning",
       "source": "11footy",
-      "competition": "Serie A",
-      "message": "Ultima presenza 2026-11-08 (33 giorni fa)."
-    },
-    {
-      "level": "warning",
-      "source": "11footy",
-      "competition": "Premier League",
-      "message": "Ultima presenza 2026-11-08 (33 giorni fa)."
-    },
-    {
-      "level": "warning",
-      "source": "11footy",
-      "competition": "Bundesliga",
-      "message": "Ultima presenza 2026-11-08 (33 giorni fa)."
-    },
-    {
-      "level": "warning",
-      "source": "11footy",
-      "competition": "La Liga",
-      "message": "Ultima presenza 2026-11-08 (33 giorni fa)."
-    },
-    {
-      "level": "warning",
-      "source": "11footy",
-      "competition": "Ligue 1",
-      "message": "Ultima presenza 2026-11-08 (33 giorni fa)."
-    },
-    {
-      "level": "warning",
-      "source": "11footy",
       "competition": "Champions League",
-      "message": "Ultima presenza 2026-11-04 (37 giorni fa)."
+      "message": "Ultima presenza 2026-11-04 (37 giorni fa); PitchAPI non disponibile per questa competizione."
     },
     {
       "level": "warning",
       "source": "11footy",
       "competition": "Europa League",
-      "message": "Ultima presenza 2026-11-05 (36 giorni fa)."
+      "message": "Ultima presenza 2026-11-05 (36 giorni fa); PitchAPI non disponibile per questa competizione."
     },
     {
       "level": "warning",
       "source": "11footy",
       "competition": "Conference League",
-      "message": "Ultima presenza 2026-11-05 (36 giorni fa)."
+      "message": "Ultima presenza 2026-11-05 (36 giorni fa); PitchAPI non disponibile per questa competizione."
+    },
+    {
+      "level": "warning",
+      "source": "11footy matches",
+      "competition": "Archivio partite",
+      "message": "Release 11footy-2026-11-10 pubblicata 30.3 giorni fa."
     }
   ]
 }
