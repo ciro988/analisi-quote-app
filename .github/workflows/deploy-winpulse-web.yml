@@ -36,6 +36,7 @@ jobs:
           node --check functions/api/daily-doubles.js
           node --check scripts/generate-daily-doubles.mjs
           node scripts/test-daily-doubles-settlement.mjs
+          node scripts/test-predictions-settlement.mjs
           python - <<'PY'
           from pathlib import Path
           html = Path("site/index.html").read_text()
