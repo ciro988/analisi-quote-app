@@ -13,6 +13,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check WINPULSE browser JavaScript
+        run: node --check site/app.js
+      - name: Test WINPULSE model accuracy and odds analytics
+        run: node scripts/test-market-quality.mjs
+      - name: Test WINPULSE model and market probability persistence
+        run: node scripts/test-prediction-probabilities.mjs
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
