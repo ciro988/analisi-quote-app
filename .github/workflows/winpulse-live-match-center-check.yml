@@ -11,6 +11,7 @@ on:
       - "functions/api/match-results.js"
       - "scripts/test-ui-smoke.mjs"
       - "scripts/test-fixture-scout-quality.mjs"
+      - "scripts/test-market-quality.mjs"
       - ".github/workflows/winpulse-live-match-center-check.yml"
   workflow_dispatch:
 permissions:
@@ -30,6 +31,8 @@ jobs:
         run: node --check site/app.js
       - name: Test Fixture Scout statistical quality
         run: node scripts/test-fixture-scout-quality.mjs
+      - name: Test market quality and model accuracy metrics
+        run: node scripts/test-market-quality.mjs
       - name: Install Playwright browser
         shell: bash
         run: |
@@ -82,7 +85,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsS --max-time 25 'https://winpulse.pages.dev/app.js?v=20261211-fixturescout-quality-v1' -o /tmp/live-app.js
+          curl -fsS --max-time 25 'https://winpulse.pages.dev/app.js?v=20261211-odds-outliers-v1' -o /tmp/live-app.js
           curl -fsS --max-time 25 'https://winpulse.pages.dev/styles.css' -o /tmp/live-styles.css
           grep -q 'LIVE MATCH CENTER' /tmp/live-app.js
           grep -q 'Archivio 11footy non aggiornato' /tmp/live-app.js
