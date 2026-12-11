@@ -280,8 +280,8 @@ for (let i = 0; i < pool.length; i++) {
 }
 if (!best) {
   console.log(JSON.stringify({
-    day: today, published: false, candidates: candidates.length,
-    fixturesNext7Days: upcomingFixtures.length, domesticLeaguesRead: usableFeeds.length,
+    day: today, slot, published: false, candidates: candidates.length,
+    fixturesInSlot: upcomingFixtures.length, domesticLeaguesRead: usableFeeds.length,
     teamsWithSeasonProfile: profiles.size,
     reason: "Nessuna combinazione 2-3 selezioni con quote reali tra 2.00 e 3.00 e campioni stagionali sufficienti."
   }, null, 2));
