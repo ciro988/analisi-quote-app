@@ -1,0 +1,49 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import vm from "node:vm";
+
+const source=fs.readFileSync("site/app.js","utf8");
+function extract(start,end){
+ const a=source.indexOf(start),b=source.indexOf(end,a);
+ assert.ok(a>=0&&b>a,`Missing helper: ${start}`);
+ return source.slice(a,b).trim();
+}
+const code=[
+ extract("function calculateOddsOutliers(","function renderOddsOutliers("),
+ extract("function calculateModelAccuracy(","async function renderModelAccuracy(")
+].join("\n");
+const sandbox={};
+vm.runInNewContext(code+"\nglobalThis.outliers=calculateOddsOutliers;globalThis.accuracy=calculateModelAccuracy;",sandbox);
+
+const row={event_id:"fixture-1",event:"Alpha - Beta",competition:"Test League",market:"1x2",market_key:"h2h",commence_time:"2026-12-12T18:00:00Z",bookmakers:[
+ {name:"Book A",outcomes:{HOME:2.00}},
+ {name:"Book B",outcomes:{HOME:2.10}},
+ {name:"Book C",outcomes:{HOME:2.05}},
+ {name:"Book D",outcomes:{HOME:2.20}},
+ {name:"Book E",outcomes:{HOME:3.00}}
+]};
+const result=sandbox.outliers([row]);
+assert.equal(result.comparisons,1);
+assert.equal(result.outliers.length,1);
+assert.equal(result.outliers[0].bookmaker,"Book E");
+assert.ok(result.outliers[0].deviation>40);
+assert.equal(sandbox.outliers([{...row,bookmakers:row.bookmakers.slice(0,3)}]).comparisons,0);
+assert.equal(sandbox.outliers([{...row,bookmakers:row.bookmakers.map(b=>({...b,is_exchange:true}))}]).comparisons,0);
+
+const metrics=sandbox.accuracy([
+ {status:"won",prob:80,market:"1",model:"Poisson",odd:2},
+ {status:"lost",prob:40,market:"1",model:"Poisson",odd:3},
+ {status:"won",prob:60,market:"Over 2.5",model:"Empirico"},
+ {status:"lost",prob:20,market:"Over 2.5",model:"Empirico"},
+ {status:"won",prob:null,market:"1",odd:2}
+]);
+assert.equal(metrics.done.length,5);
+assert.equal(metrics.calibrated.length,4);
+assert.ok(Math.abs(metrics.brier-0.1)<1e-10);
+assert.ok(Math.abs(metrics.ece-0.3)<1e-10);
+assert.equal(metrics.roiN,2);
+assert.equal(metrics.profit,0);
+assert.equal(metrics.roi,0);
+assert.equal(metrics.byMarket.get("1").n,2);
+assert.equal(metrics.byModel.get("Poisson").n,2);
+console.log("WINPULSE market-quality tests passed: bookmaker outliers, minimum coverage, exchange exclusion, Brier, ECE and unit-stake ROI.");
