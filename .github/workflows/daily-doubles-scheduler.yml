@@ -1,0 +1,44 @@
+name: WINPULSE Daily Doubles scheduler
+
+on:
+  # GitHub cron is UTC and does not follow daylight-saving time.
+  # Run hourly, then gate execution using Europe/Rome inside the job.
+  schedule:
+    - cron: "0 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: winpulse-daily-doubles-publisher
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - name: Checkout the WINPULSE website branch
+        uses: actions/checkout@v4
+        with:
+          ref: winpulse-web
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Publish only at 08:00 and 14:00 Italy time
+        env:
+          WINPULSE_AUTOMATION_TOKEN: ${{ secrets.WINPULSE_AUTOMATION_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          local_hour="$(TZ=Europe/Rome date +%H)"
+          if [[ "$local_hour" != "08" && "$local_hour" != "14" ]]; then
+            echo "Skip: Europe/Rome hour is $local_hour; publication is only at 08:00 and 14:00."
+            exit 0
+          fi
+          if [[ -z "$WINPULSE_AUTOMATION_TOKEN" ]]; then
+            echo "::error::Missing repository secret WINPULSE_AUTOMATION_TOKEN. Add it in Settings > Secrets and variables > Actions."
+            exit 1
+          fi
+          node scripts/generate-daily-doubles.mjs
