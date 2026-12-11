@@ -10,14 +10,15 @@ const stored = {
   created_at: "2026-12-10T12:00:00.000Z",
   stake: 10,
   target: 20,
-  competitions_json: JSON.stringify(["Serie B", "Europa League", "Conference League"]),
+  competitions_json: JSON.stringify(["Serie B", "Europa League", "Conference League", "England · League One"]),
   picks_json: JSON.stringify([
     { home: "Palermo", away: "Sampdoria", date: "2026-12-10", competition: "Serie B", market: "Over 1.5", prob: 72, sample: 8, model: "Poisson", odd: 1.8, bookmaker: "TestBook", result: "pending" },
     { home: "Palermo", away: "Sampdoria", date: "2026-12-10", competition: "Serie B", market: "1T 1", prob: 65, result: "pending" },
     { home: "Palermo", away: "Sampdoria", date: "2026-12-10", competition: "Serie B", market: "1T X", prob: 20, result: "pending" },
     { home: "Palermo", away: "Sampdoria", date: "2026-12-10", competition: "Serie B", market: "1T Over 0.5", prob: 75, result: "pending" },
     { home: "Jagiellonia", away: "Crystal Palace", date: "2026-12-10", competition: "Europa League", market: "Over 1.5", prob: 74, result: "pending" },
-    { home: "Test United", away: "Test City", date: "2026-12-10", competition: "Conference League", market: "1X", prob: 66, result: "pending" }
+    { home: "Test United", away: "Test City", date: "2026-12-10", competition: "Conference League", market: "1X", prob: 66, result: "pending" },
+    { home: "Test League One", away: "Test Town", date: "2026-12-10", competition: "England · League One", market: "1X", prob: 70, result: "pending" }
   ]),
   status: "pending"
 };
@@ -55,12 +56,17 @@ globalThis.fetch = async input => {
   if (url.includes("/UEFA_1_europa-league/results_2627.csv") || url.includes("/UEFA_1_conference-league/results_2627.csv")) {
     return new Response("not found", { status: 404 });
   }
+  if (url.includes("/ENG_3_league-one/results_2627.csv")) {
+    return new Response("not found", { status: 404 });
+  }
   if (url.includes("sportscore.com/api/v1/fixtures/")) {
     const parsed = new URL(url);
     const competition = parsed.searchParams.get("competition");
     const matches = competition === "uefa-europa-conference-league"
       ? [{ status:"finished", home:"Test United", away:"Test City", home_score:0, away_score:1, url:"/match/test-conference" }]
-      : [];
+      : competition === "english-football-league-one"
+        ? [{ status:"finished", home:"Test League One", away:"Test Town", home_score:2, away_score:0, url:"/match/test-league-one" }]
+        : [];
     return new Response(JSON.stringify({ matches }), { status: 200, headers: { "content-type":"application/json" } });
   }
   if (url.endsWith("/data/daily-doubles-result-overrides.json")) {
@@ -88,4 +94,6 @@ assert.equal(body.predictions[0].picks[4].result, "won", "verified Europa League
 assert.equal(body.predictions[0].picks[4].resultSource, "DFB test");
 assert.equal(body.predictions[0].picks[5].result, "lost", "SportScore Conference League result must settle 1X");
 assert.equal(body.predictions[0].picks[5].resultSource, "SportScore");
-console.log("PASS: prediction archive settles Serie B, first-half markets, Europa League override and Conference League SportScore fallback.");
+assert.equal(body.predictions[0].picks[6].result, "won", "English League One SportScore result must settle 1X");
+assert.equal(body.predictions[0].picks[6].resultSource, "SportScore");
+console.log("PASS: prediction archive settles Serie B, first-half markets, Europa League override, Conference League and English League One SportScore fallbacks.");
