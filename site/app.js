@@ -766,8 +766,23 @@ async function renderOddsMovement(c){
  (!previous?'<div class="empty">Servono almeno due snapshot condivisi per mostrare i movimenti. Al momento è disponibile una sola rilevazione automatica: la prossima acquisizione completerà il confronto.</div>':movements.length?'<div class="panel">'+table(['EVENTO','MERCATO / ESITO','BOOKMAKER','PRECEDENTE','ATTUALE','VARIAZIONE'],rows)+'</div>':'<div class="empty">Nessuna variazione oltre 0,1% tra le ultime due rilevazioni. Sono state confrontate '+audit.matchedQuotes+' quote corrispondenti.</div>')+
  '<p class="small-note">Ultimo snapshot: '+(latest?.feedAt ? 'feed aggiornato '+esc(new Date(latest.feedAt).toLocaleString('it-IT')) : 'orario feed non dichiarato')+'. '+(latestIsPartial?'Attenzione: rilevazione parziale, '+(latest?.returned||'più')+' elementi nel feed, '+(latest?.rows?.length||0)+' righe conservate.':'')+' Non vengono ricostruite quote non registrate. Un movimento non è una raccomandazione di scommessa.</p>';
 }
+function uniquePredictionSamples(records){
+ const rows=Array.isArray(records)?records:[];
+ const unique=new Map(),unkeyed=[];
+ rows.forEach((row,index)=>{
+  const date=String(row.date||"").slice(0,10),home=String(row.home||"").trim(),away=String(row.away||"").trim(),market=String(row.market||"").trim();
+  if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date)||!home||!away||!market){unkeyed.push(row);return}
+  const key=[String(row.competition||""),date,home.toLocaleLowerCase("it"),away.toLocaleLowerCase("it"),market.toLocaleLowerCase("it")].join("|");
+  const previous=unique.get(key);
+  if(!previous){unique.set(key,{row,index});return}
+  const currentTime=Date.parse(row.savedAt||""),previousTime=Date.parse(previous.row.savedAt||"");
+  if(Number.isFinite(currentTime)&&(!Number.isFinite(previousTime)||currentTime<previousTime))unique.set(key,{row,index});
+ });
+ return [...unique.values()].sort((a,b)=>a.index-b.index).map(x=>x.row).concat(unkeyed);
+}
 function calculateModelAccuracy(records){
- const done=(Array.isArray(records)?records:[]).filter(x=>x.status==="won"||x.status==="lost");
+ const unique=uniquePredictionSamples(records);
+ const done=unique.filter(x=>x.status==="won"||x.status==="lost");
  const calibrated=done.filter(x=>x.prob!==null&&x.prob!==undefined&&x.prob!==""&&Number.isFinite(Number(x.prob))&&Number(x.prob)>=0&&Number(x.prob)<=100);
  const wins=done.filter(x=>x.status==="won").length;
  const brier=calibrated.length?calibrated.reduce((sum,x)=>sum+Math.pow(Number(x.prob)/100-(x.status==="won"?1:0),2),0)/calibrated.length:null;
@@ -784,20 +799,21 @@ function calculateModelAccuracy(records){
  }
  const roiRows=done.filter(x=>x.odd!==null&&x.odd!==undefined&&x.odd!==""&&Number.isFinite(Number(x.odd))&&Number(x.odd)>1);
  const profit=roiRows.reduce((sum,x)=>sum+(x.status==="won"?Number(x.odd)-1:-1),0);
- return {done,wins,calibrated,brier,logLoss,ece,bins:populated,byMarket,byModel,roiN:roiRows.length,profit,roi:roiRows.length?profit/roiRows.length*100:null};
+ return {done,wins,calibrated,brier,logLoss,ece,bins:populated,byMarket,byModel,roiN:roiRows.length,profit,roi:roiRows.length?profit/roiRows.length*100:null,duplicatesRemoved:Math.max(0,records.length-unique.length)};
 }
 function calculateChronologicalMarketAudit(records){
- const valid=(Array.isArray(records)?records:[]).filter(x=>(x.status==="won"||x.status==="lost")&&/^\d{4}-\d{2}-\d{2}/.test(String(x.date||""))).map(x=>({...x,_day:String(x.date).slice(0,10)}));
+ const valid=uniquePredictionSamples(records).filter(x=>(x.status==="won"||x.status==="lost")&&/^\\d{4}-\\d{2}-\\d{2}/.test(String(x.date||""))).map(x=>({...x,_day:String(x.date).slice(0,10)}));
  const groups=new Map();
  for(const row of valid){const key=String(row.market||"Mercato N/D");if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row)}
  const metric=(rows,field)=>{const use=rows.filter(x=>x[field]!==null&&x[field]!==undefined&&x[field]!==""&&Number.isFinite(Number(x[field]))&&Number(x[field])>=0&&Number(x[field])<=100);return{n:use.length,brier:use.length?use.reduce((s,x)=>s+Math.pow(Number(x[field])/100-(x.status==="won"?1:0),2),0)/use.length:null}};
+ const skill=(candidate,baseline)=>candidate.brier===null||baseline.brier===null||baseline.brier===0?null:(baseline.brier-candidate.brier)/baseline.brier*100;
  return [...groups.entries()].map(([market,rows])=>{
-  rows.sort((a,b)=>a._day.localeCompare(b._day));
+  rows.sort((a,b)=>a._day.localeCompare(b._day)||String(a.savedAt||"").localeCompare(String(b.savedAt||"")));
   const days=[...new Set(rows.map(x=>x._day))].sort(),split=Math.max(1,Math.floor(days.length*.6)),testDays=new Set(days.slice(split)),test=rows.filter(x=>testDays.has(x._day));
   const train=rows.filter(x=>!testDays.has(x._day));
   const model=metric(test,"modelProb"),marketMetric=metric(test,"marketProb"),combined=metric(test,"prob");
-  const eligible=rows.length>=30&&train.length>=10&&test.length>=10;
-  return{market,total:rows.length,train:train.length,test:test.length,eligible,model,market:marketMetric,combined};
+  const eligible=rows.length>=30&&train.length>=10&&test.length>=10&&model.n>=10&&marketMetric.n>=10&&combined.n>=10;
+  return{market,total:rows.length,train:train.length,test:test.length,testStart:days[split]||null,testEnd:days.at(-1)||null,eligible,model,market:marketMetric,combined,modelVsMarket:skill(model,marketMetric),combinedVsMarket:skill(combined,marketMetric)};
  }).sort((a,b)=>b.total-a.total);
 }
 async function renderModelAccuracy(c){
@@ -820,7 +836,7 @@ async function renderModelAccuracy(c){
  const calibration=result.bins.map(x=>[x.label,x.n,(100*x.p/x.n).toFixed(1)+"%",(100*x.w/x.n).toFixed(1)+"%",(100*(x.w/x.n-x.p/x.n)).toFixed(1)+" pp"]);
  const markets=[...result.byMarket.entries()].sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>[esc(k),v.n,v.w,(100*v.w/v.n).toFixed(1)+"%",(v.brier/v.n).toFixed(3)]);
  const chronological=calculateChronologicalMarketAudit(records);
- const chronoRows=chronological.map(x=>[esc(x.market),x.total,x.train,x.test,x.eligible?score(x.model.brier):"Campione insufficiente",x.eligible?score(x.market.brier):"N/D",x.eligible?score(x.combined.brier):"N/D"]);
+ const chronoRows=chronological.map(x=>[esc(x.market),x.total,x.train,x.test,x.testStart&&x.testEnd?x.testStart+" → "+x.testEnd:"N/D",x.eligible?score(x.model.brier):"Campione insufficiente",x.eligible?score(x.market.brier):"N/D",x.eligible?score(x.combined.brier):"N/D",x.eligible?(x.modelVsMarket>=0?"+":"")+x.modelVsMarket.toFixed(1)+"%":"N/D",x.eligible?(x.combinedVsMarket>=0?"+":"")+x.combinedVsMarket.toFixed(1)+"%":"N/D"]);
  const models=[...result.byModel.entries()].sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>[esc(k),v.n,(v.brier/v.n).toFixed(3)]);
  const sampleLabel=calibrated.length>=100?"Campione ampio":calibrated.length>=30?"Campione iniziale":"Campione insufficiente";
  c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / MODEL AUDIT</div><h2>Model Accuracy Lab</h2><p>Metriche calcolate sulle selezioni archiviate con probabilità registrata e risultato verificato.</p></div><span class="tag">'+sampleLabel.toUpperCase()+'</span></div>'+
@@ -828,7 +844,7 @@ async function renderModelAccuracy(c){
  '<div class="grid"><div class="card"><div class="metric-label">SELEZIONI VERIFICATE</div><div class="metric-value">'+done.length+'</div><div class="metric-foot">'+result.wins+' positive · '+(done.length-result.wins)+' negative</div></div><div class="card"><div class="metric-label">PROBABILITÀ VALUTABILI</div><div class="metric-value">'+calibrated.length+'</div><div class="metric-foot">Campione per Brier e Log Loss</div></div><div class="card"><div class="metric-label">BRIER SCORE</div><div class="metric-value">'+score(result.brier)+'</div><div class="metric-foot">Più basso è meglio</div></div><div class="card"><div class="metric-label">LOG LOSS</div><div class="metric-value">'+score(result.logLoss)+'</div><div class="metric-foot">Penalizza le stime troppo sicure</div></div><div class="card"><div class="metric-label">ERRORE CALIBRAZIONE</div><div class="metric-value">'+(result.ece===null?"N/D":(100*result.ece).toFixed(1)+"%")+'</div><div class="metric-foot">Errore assoluto pesato per fascia</div></div><div class="card"><div class="metric-label">ROI TEORICO UNITARIO</div><div class="metric-value">'+(result.roi===null?"N/D":(result.roi>=0?"+":"")+result.roi.toFixed(1)+"%")+'</div><div class="metric-foot">'+result.roiN+' esiti con quota registrata · 1 unità per selezione</div></div></div>'+
  '<div class="panel"><h3>Calibrazione per fascia</h3><p class="small-note">Probabilità media dichiarata contro frequenza realmente osservata. Le fasce con meno di 10 casi sono evidenziate come campioni ridotti.</p>'+(calibration.length?table(["FASCIA","N","PROB. MEDIA","ESITI POSITIVI","SCARTO"],calibration.map((r)=>[r[0],r[1]<10?'<b>'+r[1]+' · ridotto</b>':r[1],...r.slice(2)])):'<div class="empty">Nessuna selezione con probabilità e risultato verificato.</div>')+'</div>'+
  '<div class="panel"><h3>Prestazioni per mercato</h3>'+(markets.length?table(["MERCATO","N","POSITIVE","FREQUENZA","BRIER"],markets):'<div class="empty">Campione non ancora disponibile.</div>')+'</div>'+
- '<div class="panel"><h3>Verifica cronologica fuori campione per mercato</h3><p class="small-note">Le previsioni sono ordinate per data: il 60% iniziale forma il periodo storico e il 40% finale è il test successivo. Si confrontano probabilità del modello, mercato e combinazione registrate all’epoca. Servono almeno 30 selezioni, 10 nel periodo iniziale e 10 nel test. È una verifica temporale, non una ricalibrazione automatica.</p>'+(chronoRows.length?table(["MERCATO","N TOTALE","N STORICO","N TEST","BRIER MODELLO","BRIER MERCATO","BRIER COMBINATO"],chronoRows):'<div class="empty">Date e campioni non ancora sufficienti per il test cronologico.</div>')+'</div>'+
+ '<div class="panel"><h3>Verifica cronologica fuori campione per mercato</h3><p class="small-note">Le previsioni sono ordinate per data e deduplicate per competizione, partita e mercato: se la stessa selezione è stata salvata più volte, conta solo la prima registrazione. Il 60% iniziale forma lo storico e il 40% finale è il test fuori campione. Lo skill score indica di quanto il Brier del modello/combinato migliora (+) o peggiora (−) rispetto al mercato: valori positivi sono migliori. Servono almeno 30 partite uniche, 10 nello storico e 10 nel test, con almeno 10 probabilità valide per ciascun confronto. Non è una ricalibrazione automatica.</p>'+(chronoRows.length?table(["MERCATO","N UNICHE","N STORICO","N TEST","PERIODO TEST","BRIER MODELLO","BRIER MERCATO","BRIER COMBINATO","SKILL MODELLO","SKILL COMBINATO"],chronoRows):'<div class="empty">Date e campioni non ancora sufficienti per il test cronologico.</div>')+'</div>'+
  '<div class="panel"><h3>Prestazioni per modello dichiarato</h3>'+(models.length?table(["MODELLO","N","BRIER"],models):'<div class="empty">Versione modello non disponibile nelle selezioni verificate.</div>')+'</div>'+
  renderBacktestPanel(state.results)+
  '<p class="small-note">Il ROI è una simulazione a stake unitario per selezione, al prezzo registrato, senza commissioni, limiti o variazioni di quota; non rappresenta rendimento ottenibile. Brier, Log Loss e calibrazione descrivono lo storico e non garantiscono risultati futuri. Sotto 30 previsioni il campione è insufficiente per conclusioni robuste; le fasce con meno di 10 casi non sono interpretabili.</p>';
