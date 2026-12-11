@@ -40,16 +40,24 @@ SESSION.headers.update({
 })
 requests_used = 0
 quota_remaining = None
+quota_limit = None
+quota_reset = None
 
 
 def api(path):
     """Call PitchAPI and track quota even when the response is an HTTP error."""
-    global requests_used, quota_remaining
+    global requests_used, quota_remaining, quota_limit, quota_reset
     response = SESSION.get(BASE + path, timeout=(15, 60))
     requests_used += 1
     remaining = response.headers.get("X-Quota-Remaining", "")
+    limit = response.headers.get("X-Quota-Limit", "")
+    reset = response.headers.get("X-Quota-Reset", "")
     if remaining.isdigit():
         quota_remaining = int(remaining)
+    if limit.isdigit():
+        quota_limit = int(limit)
+    if reset:
+        quota_reset = reset
     response.raise_for_status()
     payload = response.json()
     if isinstance(payload, dict) and payload.get("error"):
@@ -324,6 +332,8 @@ def main():
         "pendingOrSkippedThisRun": skipped,
         "requestsUsedThisRun": requests_used,
         "quotaRemainingHeader": quota_remaining,
+        "quotaLimitHeader": quota_limit,
+        "quotaResetHeader": quota_reset,
         "refreshWindowDays": REFRESH_DAYS,
         "retryUnavailableDays": RETRY_UNAVAILABLE_DAYS,
         "quotaReserve": QUOTA_RESERVE,
