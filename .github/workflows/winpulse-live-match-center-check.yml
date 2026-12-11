@@ -15,6 +15,10 @@ on:
       - "scripts/test-odds-history.mjs"
       - ".github/workflows/winpulse-live-match-center-check.yml"
   workflow_dispatch:
+concurrency:
+  group: winpulse-live-checks
+  cancel-in-progress: true
+
 permissions:
   contents: read
 jobs:
