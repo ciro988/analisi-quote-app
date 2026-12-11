@@ -14,7 +14,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: winpulse-pitchapi-player-archive
+  group: winpulse-data-archives
   cancel-in-progress: false
 
 jobs:
