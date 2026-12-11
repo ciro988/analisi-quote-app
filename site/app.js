@@ -754,7 +754,7 @@ async function renderOddsMovement(c){
  const rows=movements.slice(0,100).map(x=>[
   esc(x.event),esc(x.market)+(x.line!==null?' · '+esc(x.line):'')+' · '+esc(x.outcome),
   esc(x.bookmaker),x.previous.toFixed(2),x.current.toFixed(2),
-  '<span class="'+(x.direction==='up'?'text-danger':'text-success')+'">'+(x.change>0?'+':'')+x.change.toFixed(2)+'%</span>'
+  '<span style="color:'+(x.direction==='up'?'#dc2626':'#16a34a')+'">'+(x.change>0?'+':'')+x.change.toFixed(2)+'%</span>'
  ]);
  const latestLabel=latest?new Date(latest.capturedAt).toLocaleString('it-IT'):'N/D';
  const previousLabel=previous?new Date(previous.capturedAt).toLocaleString('it-IT'):'N/D';
@@ -762,7 +762,7 @@ async function renderOddsMovement(c){
  (archiveWarning?'<div class="notice">'+esc(archiveWarning)+'</div>':'')+
  '<div class="grid"><div class="card"><div class="metric-label">SNAPSHOT CONDIVISI</div><div class="metric-value">'+shared.length+'</div><div class="metric-foot">Archivio pubblico automatico</div></div><div class="card"><div class="metric-label">ULTIMA RILEVAZIONE</div><div class="metric-value" style="font-size:15px">'+latestLabel+'</div><div class="metric-foot">Precedente: '+previousLabel+'</div></div><div class="card"><div class="metric-label">QUOTE CONFRONTATE</div><div class="metric-value">'+(audit?.matchedQuotes||0)+'</div><div class="metric-foot">Stesso evento, mercato, bookmaker ed esito</div></div><div class="card"><div class="metric-label">QUOTE SALITE / SCese</div><div class="metric-value">'+(audit?(audit.up+' / '+audit.down):'N/D')+'</div><div class="metric-foot">Invariate: '+(audit?.unchanged??'N/D')+'</div></div></div>'+
  (!previous?'<div class="empty">Servono almeno due snapshot condivisi per mostrare i movimenti. Al momento è disponibile una sola rilevazione automatica: la prossima acquisizione completerà il confronto.</div>':movements.length?'<div class="panel">'+table(['EVENTO','MERCATO / ESITO','BOOKMAKER','PRECEDENTE','ATTUALE','VARIAZIONE'],rows)+'</div>':'<div class="empty">Nessuna variazione oltre 0,1% tra le ultime due rilevazioni. Sono state confrontate '+audit.matchedQuotes+' quote corrispondenti.</div>')+
- '<p class="small-note">Ultimo snapshot: '+(latest?.feedAt?('feed aggiornato '+esc(new Date(latest.feedAt).toLocaleString('it-IT')):'orario feed non dichiarato')+'. '+(latest?.truncated?'Attenzione: rilevazione parziale, massimo 250 righe conservate.':'')+' Non vengono ricostruite quote non registrate. Un movimento non è una raccomandazione di scommessa.</p>';
+ '<p class="small-note">Ultimo snapshot: '+(latest?.feedAt ? 'feed aggiornato '+esc(new Date(latest.feedAt).toLocaleString('it-IT')) : 'orario feed non dichiarato')+'. '+(latest?.truncated?'Attenzione: rilevazione parziale, massimo 250 righe conservate.':'')+' Non vengono ricostruite quote non registrate. Un movimento non è una raccomandazione di scommessa.</p>';
 }
 function calculateModelAccuracy(records){
  const done=(Array.isArray(records)?records:[]).filter(x=>x.status==="won"||x.status==="lost");
