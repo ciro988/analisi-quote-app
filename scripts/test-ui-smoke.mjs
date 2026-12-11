@@ -33,6 +33,29 @@ try {
     visited.push({ id, crumb, contentLength: content.length });
   }
 
+  activePage = "auto-date-selector";
+  const autoItem = page.locator('#navigation .nav-item[data-page="auto"]').first();
+  const autoGroup = autoItem.locator("xpath=ancestor::details[1]");
+  if (await autoGroup.count()) await autoGroup.evaluate(element => { element.open = true; });
+  await autoItem.click({ timeout: 10000 });
+  await page.waitForSelector("#autoDateAll", { timeout: 15000 });
+  const dateChecks = page.locator("[data-auto-date]");
+  assert.equal(await dateChecks.count(), 7, "Generator must offer exactly seven calendar dates");
+  assert.equal(await dateChecks.filter({ checked: true }).count(), 7, "All seven dates should be selected by default");
+  await page.locator("#autoDateToday").click();
+  assert.equal(await dateChecks.filter({ checked: true }).count(), 1, "Oggi must select exactly one date");
+  const todayValue = await dateChecks.filter({ checked: true }).getAttribute("data-auto-date");
+  assert.equal(todayValue, await page.locator("[data-auto-date]").first().getAttribute("data-auto-date"), "Oggi must select the first date in the Rome calendar window");
+  await page.locator("#autoDateTomorrow").click();
+  assert.equal(await dateChecks.filter({ checked: true }).count(), 1, "Domani must select exactly one date");
+  const tomorrowValue = await dateChecks.filter({ checked: true }).getAttribute("data-auto-date");
+  assert.notEqual(tomorrowValue, todayValue, "Domani must differ from Oggi");
+  await page.locator("#autoDateAll").click();
+  assert.equal(await dateChecks.filter({ checked: true }).count(), 7, "Tutte must restore all seven dates");
+  await dateChecks.nth(2).uncheck();
+  assert.equal(await dateChecks.filter({ checked: true }).count(), 6, "Manual date selection must allow a custom multi-date range");
+  visited.push({ id: "auto-date-selector", datesOffered: 7, today: todayValue, tomorrow: tomorrowValue, customSelectionCount: 6 });
+
   activePage = "mobile-menu";
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   mobile.on("pageerror", error => failures.push({ page: activePage, error: error.message }));
