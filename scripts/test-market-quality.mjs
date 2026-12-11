@@ -10,12 +10,12 @@ function extract(start,end){
 }
 const code=[
  extract("function calculateOddsOutliers(","function renderOddsOutliers("),
- extract("function addComplementMarkets(","function estimate("),
+ extract("function poisson(","function modelBacktest("),
  extract("function mergeOddsResponses(","async function refreshOddsForGenerator("),
  extract("function bestPriceForMarket(","function renderMatchOdds("),
  extract("function uniquePredictionSamples(","async function renderModelAccuracy(")
 ].join("\n");
-const sandbox={quoteRowsForMatch:()=>[]};
+const sandbox={quoteRowsForMatch:()=>[],state:{},num:value=>value===null||value===undefined||value===""?null:Number(value),played:row=>row.ft_home!==""&&row.ft_home!=null&&row.ft_away!==""&&row.ft_away!=null&&Number.isFinite(Number(row.ft_home))&&Number.isFinite(Number(row.ft_away))};
 vm.runInNewContext(code+"\nglobalThis.outliers=calculateOddsOutliers;globalThis.compareOdds=compareOddsSnapshots;globalThis.accuracy=calculateModelAccuracy;globalThis.chronological=calculateChronologicalMarketAudit;globalThis.unique=uniquePredictionSamples;",sandbox);
 
 sandbox.quoteRowsForMatch=()=>[{market:"corners_ou",line:8.5,period:"match",scope:"match",bookmakers:[{key:"book-a",name:"Book A",outcomes:{OVER:1.75,UNDER:2.1}}]}];
@@ -24,6 +24,16 @@ const overCorner=sandbox.bestPrice({},"Over 8.5 corner");
 assert.equal(underCorner.odd,2.1);
 assert.equal(overCorner.odd,1.75);
 console.log("WINPULSE quote mapping tests passed: statistical Under/Over markets match the correct provider outcomes.");
+
+const modelHistory=[];
+for(let i=0;i<8;i++){
+ modelHistory.push({home:"Home",away:"Opponent "+i,ft_home:2,ft_away:1,ht_home:1,ht_away:0,home_corners:5,away_corners:4,home_shots:12,away_shots:10,home_target:5,away_target:4,home_fouls:12,away_fouls:11,home_yellow:2,away_yellow:2});
+ modelHistory.push({home:"Opponent "+i,away:"Away",ft_home:1,ft_away:2,ht_home:0,ht_away:1,home_corners:4,away_corners:5,home_shots:10,away_shots:12,home_target:4,away_target:5,home_fouls:11,away_fouls:12,home_yellow:2,away_yellow:2});
+}
+const estimated=sandbox.estimate("Home","Away",modelHistory);
+assert.equal(estimated.ok,true);
+for(const market of ["Over 0.5","Under 0.5","Under 1.5","Under 2.5","Under 3.5","Under 8.5 corner","Under 21.5 tiri","Under 7.5 tiri in porta","Under 21.5 falli","Under 3.5 ammonizioni"])assert.ok(estimated.markets.some(x=>x[0]===market),"Missing model market "+market);
+console.log("WINPULSE model market tests passed: goal, corner, shot, foul and card Under probabilities are generated.");
 
 const complementMarkets=[["Over 2.5",63],["Over 8.5 corner",58]];
 const complementSamples={"Over 2.5":12,"Over 8.5 corner":9};
