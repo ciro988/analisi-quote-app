@@ -38,6 +38,14 @@ jobs:
             pendingTickets: count('pending'),
             settledSelections: settled,
             pendingSelections: picks.length - settled,
-            latestSettlementCheck: rows.map(row => row.settlement_checked_at).filter(Boolean).sort().at(-1) || null
+            latestSettlementCheck: rows.map(row => row.settlement_checked_at).filter(Boolean).sort().at(-1) || null,
+            tickets: rows.slice(0, 20).map(row => ({
+              day: row.day, slot: row.slot, status: row.status,
+              selections: (row.selections || []).map(pick => ({
+                match: pick.home + " - " + pick.away, market: pick.market,
+                result: pick.result, score: pick.score || null,
+                source: pick.resultSource || null, sourceUrl: pick.resultSourceUrl || null
+              }))
+            }))
           }, null, 2));
           NODE
