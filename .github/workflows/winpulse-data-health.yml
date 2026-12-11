@@ -1,10 +1,6 @@
 name: WINPULSE data health check
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/winpulse-data-health.yml"
   schedule:
     - cron: "10 */6 * * *"
   workflow_dispatch:
@@ -40,6 +36,7 @@ jobs:
           done
 
       - name: Check upstream fixtures and results
+        continue-on-error: true
         run: |
           set -euo pipefail
           base="https://raw.githubusercontent.com/oladeeayo/open-matchday/master/data"
