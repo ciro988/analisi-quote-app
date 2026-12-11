@@ -57,9 +57,12 @@ jobs:
           const data=JSON.parse(fs.readFileSync('/tmp/predictions.json','utf8'));
           if(!Array.isArray(data.predictions)) throw new Error('Prediction archive schema is not valid');
           const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
-          const pending=data.predictions.filter(x=>x.status==='pending').flatMap(x=>Array.isArray(x.picks)?x.picks:[]);
+          const picks=data.predictions.flatMap(t=>(Array.isArray(t.picks)?t.picks:[]).map(p=>({...p,ticketStatus:t.status})));
+          const pending=picks.filter(p=>p.result==='pending');
           const past=pending.filter(p=>p.date&&String(p.date).slice(0,10)<today);
-          console.log(JSON.stringify({tickets:data.predictions.length,pendingSelections:pending.length,pendingPastDate:past.length,oldestPendingDate:past.map(p=>String(p.date).slice(0,10)).sort()[0]||null},null,2));
+          const conference=picks.filter(p=>p.competition==='Conference League');
+          const byResult=Object.fromEntries(['won','lost','pending'].map(s=>[s,conference.filter(p=>p.result===s).length]));
+          console.log(JSON.stringify({tickets:data.predictions.length,totalSelections:picks.length,pendingSelections:pending.length,pendingPastDate:past.length,oldestPendingDate:past.map(p=>String(p.date).slice(0,10)).sort()[0]||null,conferenceLeague:{total:conference.length,byResult,selections:conference.map(p=>({date:p.date,home:p.home,away:p.away,market:p.market,result:p.result,score:p.score||null,source:p.resultSource||null,ticketStatus:p.ticketStatus}))}},null,2));
           NODE
       - name: Verify deployed local prediction results endpoint
         shell: bash
