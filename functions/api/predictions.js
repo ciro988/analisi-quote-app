@@ -6,8 +6,8 @@ function csvRows(input){const rows=[];let row=[],value="",quoted=false;for(let i
 function scoreValue(value){if(value===null||value===undefined||String(value).trim()==="")return null;const n=Number(value);return Number.isFinite(n)&&n>=0?n:null}
 function settle(m,p){
  const a=scoreValue(m.ft_home),b=scoreValue(m.ft_away);if(a===null||b===null)return "pending";
- const market=String(p.market||"");let home=a,away=b,total=a+b;
- if(market.startsWith("1T ")){home=scoreValue(m.ht_home);away=scoreValue(m.ht_away);if(home===null||away===null)return "pending";total=home+away}
+ let market=String(p.market||"");let home=a,away=b,total=a+b;
+ if(market.startsWith("1T ")){home=scoreValue(m.ht_home);away=scoreValue(m.ht_away);if(home===null||away===null)return "pending";total=home+away;market=market.slice(3)}
  const result=home>away?"1":home===away?"X":"2";
  const tests={"1":result==="1","X":result==="X","2":result==="2","1X":result!=="2","X2":result!=="1","12":result!=="X","Goal":home>0&&away>0,"No Goal":home===0||away===0};
  if(Object.prototype.hasOwnProperty.call(tests,market))return tests[market]?"won":"lost";
