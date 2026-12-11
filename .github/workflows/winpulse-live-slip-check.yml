@@ -46,11 +46,17 @@ jobs:
           if(!Array.isArray(d.predictions)) throw new Error("Prediction archive schema is not valid");
           const rows=d.predictions;
           const count=status=>rows.filter(x=>x.status===status).length;
+          const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+          const pendingPicks=rows.filter(x=>x.status==="pending").flatMap(x=>Array.isArray(x.picks)?x.picks:[]);
+          const pastPending=pendingPicks.filter(p=>p.date&&String(p.date).slice(0,10)<today);
           console.log(JSON.stringify({
             archivedTickets:rows.length,
             won:count("won"),
             lost:count("lost"),
             pending:count("pending"),
+            pendingSelections:pendingPicks.length,
+            pendingSelectionsWithPastMatchDate:pastPending.length,
+            oldestPendingMatchDate:pastPending.map(p=>String(p.date).slice(0,10)).sort()[0]||null,
             checkedAt:new Date().toISOString()
           },null,2));
           NODE
