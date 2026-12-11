@@ -10,10 +10,10 @@ function extract(start,end){
 }
 const code=[
  extract("function calculateOddsOutliers(","function renderOddsOutliers("),
- extract("function calculateModelAccuracy(","async function renderModelAccuracy(")
+ extract("function uniquePredictionSamples(","async function renderModelAccuracy(")
 ].join("\n");
 const sandbox={};
-vm.runInNewContext(code+"\nglobalThis.outliers=calculateOddsOutliers;globalThis.compareOdds=compareOddsSnapshots;globalThis.accuracy=calculateModelAccuracy;globalThis.chronological=calculateChronologicalMarketAudit;",sandbox);
+vm.runInNewContext(code+"\nglobalThis.outliers=calculateOddsOutliers;globalThis.compareOdds=compareOddsSnapshots;globalThis.accuracy=calculateModelAccuracy;globalThis.chronological=calculateChronologicalMarketAudit;globalThis.unique=uniquePredictionSamples;",sandbox);
 
 const row={event_id:"fixture-1",event:"Alpha - Beta",competition:"Test League",market:"1x2",market_key:"h2h",commence_time:"2026-12-12T18:00:00Z",bookmakers:[
  {name:"Book A",outcomes:{HOME:2.00}},
@@ -49,7 +49,9 @@ assert.equal(metrics.byModel.get("Poisson").n,2);
 console.log("WINPULSE market-quality tests passed: bookmaker outliers, minimum coverage, exchange exclusion, Brier, ECE and unit-stake ROI.");
 
 const chronologicalRows=[];
-for(let i=0;i<40;i++){const day=String(i+1).padStart(2,"0");chronologicalRows.push({date:"2026-01-"+day,market:"Over 2.5",status:i%2===0?"won":"lost",prob:55,modelProb:55,marketProb:50})}
+for(let i=0;i<40;i++){const day=String(i+1).padStart(2,"0");chronologicalRows.push({date:"2026-01-"+day,competition:"Test League",home:"Home "+i,away:"Away "+i,market:"Over 2.5",savedAt:"2026-01-"+day+"T08:00:00Z",status:i%2===0?"won":"lost",prob:55,modelProb:55,marketProb:50})}
+// Repeated saves of the same fixture/market must not inflate the sample; retain the earliest record.
+chronologicalRows.push({...chronologicalRows[0],savedAt:"2026-01-31T08:00:00Z",status:"lost",prob:99,modelProb:99,marketProb:99});
 const audit=sandbox.chronological(chronologicalRows)[0];
 assert.equal(audit.total,40);
 assert.equal(audit.train,24);
@@ -58,9 +60,11 @@ assert.equal(audit.eligible,true);
 assert.equal(audit.model.n,16);
 assert.equal(audit.market.n,16);
 assert.equal(audit.combined.n,16);
+assert.ok(audit.modelVsMarket<0,"Model Brier skill should be negative when model is worse than market");
+assert.equal(sandbox.unique(chronologicalRows).length,40);
 const tooSmall=sandbox.chronological(chronologicalRows.slice(0,20))[0];
 assert.equal(tooSmall.eligible,false);
-console.log("WINPULSE chronological audit tests passed: date-ordered holdout, per-market sample thresholds and separate model/market/blended Brier scores.");
+console.log("WINPULSE chronological audit tests passed: date-ordered holdout, duplicate-fixture removal, per-market sample thresholds, separate Brier scores and skill vs market.");
 
 const oldSnapshot={capturedAt:"2026-12-11T06:00:00Z",rows:[{home:"Alpha",away:"Beta",event:"Alpha - Beta",competition:"League",market:"1X2",line:null,commence_time:"2026-12-12T18:00:00Z",bookmakers:[{name:"Book A",outcomes:{"1":2.0,X:3.2,"2":4.0}},{name:"Book B",outcomes:{"1":2.1}}]}]};
 const newSnapshot={capturedAt:"2026-12-11T12:00:00Z",rows:[{home:"Alpha",away:"Beta",event:"Alpha - Beta",competition:"League",market:"1X2",line:null,commence_time:"2026-12-12T18:00:00Z",bookmakers:[{name:"Book A",outcomes:{"1":2.2,X:3.0,"2":4.0}},{name:"Book B",outcomes:{"1":2.1}}]}]};
