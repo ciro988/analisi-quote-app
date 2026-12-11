@@ -14,6 +14,12 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+
+# All workflows that commit shared site/data indexes use one queue.
+# This prevents concurrent git rebases from overwriting/conflicting with each other.
+concurrency:
+  group: winpulse-data-archives
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
