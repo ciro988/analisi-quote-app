@@ -1316,7 +1316,7 @@ async function evaluateSelectedEvents(){
    ["Corner",m=>m.toLowerCase().includes("corner")],
    ["Tiri",m=>m.toLowerCase().includes("tiri")],
    ["Disciplina",m=>m.toLowerCase().includes("falli")||m.toLowerCase().includes("ammonizioni")],
-   ["Altri mercati",m=>/^(?:Multigol|Handicap europeo|Risultato esatto|(?:Over|Under) [\\d.]+ gol (?:casa|ospite))/i.test(m)]
+   ["Altri mercati",m=>m.startsWith("Multigol")||m.startsWith("Handicap europeo")||m.startsWith("Risultato esatto")||((m.startsWith("Over ")||m.startsWith("Under "))&&(m.endsWith("gol casa")||m.endsWith("gol ospite")))]
   ];
   const sections=[];
   for(const r of picked){
