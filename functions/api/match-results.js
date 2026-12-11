@@ -65,7 +65,7 @@ async function espnConferenceResults(picks){
  const groups=new Map();
  for(const p of picks){
   if(p.competition!=="Conference League")continue;
-  const date=dateValue(p.date);if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))continue;
+  const date=dateValue(p.date);if(!/^\d{4}-\d{2}-\d{2}$/.test(date))continue;
   const list=groups.get(date)||[];list.push(p);groups.set(date,list);
  }
  const found=new Map();
