@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 
 const source = await readFile(new URL("../functions/api/daily-doubles.js", import.meta.url), "utf8");
 const moduleUrl = "data:text/javascript;base64," + Buffer.from(source).toString("base64");
-const { onRequestGet } = await import(moduleUrl);
+const { onRequestGet, onRequestPost } = await import(moduleUrl);
 
 const stored = {
   id: "daily-2026-12-10-afternoon",
@@ -74,3 +74,49 @@ assert.equal(body.dailyDoubles[0].selections[1].resultSource, "SportScore");
 assert.equal(body.dailyDoubles[0].selections[0].score, "2-2");
 assert.equal(body.dailyDoubles[0].selections[1].score, "2-3");
 console.log("PASS: SportScore settles both fixtures; Over 1.5=won, 1X=lost, ticket=lost.");
+
+const inserted = [];
+const postDb = {
+  prepare(sql) {
+    let args = [];
+    return {
+      bind(...values) { args = values; return this; },
+      async run() {
+        if (sql.startsWith("INSERT OR IGNORE INTO daily_doubles")) inserted.push(args);
+        return { meta: { changes: 1 } };
+      },
+      async first() {
+        if (sql.includes("SELECT version FROM daily_doubles_schema")) return { version: 2 };
+        if (sql.includes("SELECT id,day,slot,published_at,total_odds,status FROM daily_doubles")) {
+          const row = inserted.find(values => values[0] === args[0]);
+          return row ? { id: row[0], day: row[1], slot: row[2], published_at: row[3], total_odds: row[4], status: row[6] } : null;
+        }
+        return null;
+      }
+    };
+  }
+};
+const validPayload = {
+  day: "2026-12-11",
+  slot: "afternoon",
+  modelVersion: "validation-test",
+  selections: [
+    { home:"Lazio", away:"Roma", competition:"Serie A", competitionSlug:"ITA_1_serie-a", date:"2026-12-11", time:"20:45", market:"Over 1.5", odd:1.4, prob:80, bookmaker:"TestBook" },
+    { home:"Inter", away:"Milan", competition:"Serie A", competitionSlug:"ITA_1_serie-a", date:"2026-12-11", time:"9:05", market:"1X", odd:1.5, prob:70, bookmaker:"TestBook" }
+  ]
+};
+const postRequest = payload => new Request("https://winpulse.pages.dev/api/daily-doubles", {
+  method: "POST",
+  headers: { "content-type":"application/json", "authorization":"Bearer test-token" },
+  body: JSON.stringify(payload)
+});
+const accepted = await onRequestPost({ request: postRequest(validPayload), env: { WINPULSE_DB: postDb, WINPULSE_AUTOMATION_TOKEN: "test-token" } });
+assert.equal(accepted.status, 200, "valid 24-hour and single-digit kickoff times should be accepted");
+assert.equal(inserted.length, 1, "valid ticket should be inserted once");
+const invalidPayload = structuredClone(validPayload);
+invalidPayload.selections[0].time = "24:00";
+const rejected = await onRequestPost({ request: postRequest(invalidPayload), env: { WINPULSE_DB: postDb, WINPULSE_AUTOMATION_TOKEN: "test-token" } });
+assert.equal(rejected.status, 400, "invalid kickoff time should be rejected");
+assert.equal(inserted.length, 1, "invalid ticket must not be inserted");
+console.log("PASS: Daily Doubles accepts 20:45 and 9:05, rejects 24:00.");
+
