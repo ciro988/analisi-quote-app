@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-11T07:37:26.073119+00:00",
+  "generatedAt": "2026-12-11T07:41:11.415316+00:00",
   "policy": "Audit in sola lettura; nessuna correzione automatica. Campionati brasiliani esclusi su richiesta.",
   "summary": {
     "checks": 4,
@@ -16,7 +16,7 @@
     {
       "source": "11footy",
       "release": "11footy-2026-11-10",
-      "ageDays": 30.2,
+      "ageDays": 30.3,
       "players": 8787
     },
     {
