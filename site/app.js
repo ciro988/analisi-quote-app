@@ -542,11 +542,13 @@ async function renderOddsHistory(c){
  const seen=new Set(),rows=[];
  for(const item of [...shared,...local]){const key=String(item.capturedAt||item.id||'');if(!key||seen.has(key))continue;seen.add(key);rows.push(item)}
  rows.sort((a,b)=>String(b.capturedAt||'').localeCompare(String(a.capturedAt||'')));
- const latest=rows[0];
+ const latest=rows[0],previous=rows[1];
+ const movement=previous&&latest?compareOddsSnapshots(previous,latest):null;
+ const movementPanel=movement?'<article class="panel"><div class="section-head"><div><h3>Movimenti rispetto alla rilevazione precedente</h3><p>'+new Date(movement.previousAt).toLocaleString('it-IT')+' → '+new Date(movement.currentAt).toLocaleString('it-IT')+'</p></div></div><div class="grid"><div class="card"><div class="metric-label">QUOTE CONFRONTATE</div><div class="metric-value">'+movement.matchedQuotes+'</div></div><div class="card"><div class="metric-label">QUOTE SALITE</div><div class="metric-value" style="color:var(--success,#16834a)">'+movement.up+'</div></div><div class="card"><div class="metric-label">QUOTE SCESE</div><div class="metric-value" style="color:var(--danger,#c33)">'+movement.down+'</div></div><div class="card"><div class="metric-label">INVARIATE</div><div class="metric-value">'+movement.unchanged+'</div></div></div><p class="small-note">Eventi abbinati: '+movement.matchedEvents+'. Confronto dello stesso evento, mercato, bookmaker ed esito. Una quota salita non significa automaticamente maggiore probabilità o valore.</p>'+(movement.movements.length?'<div class="fixture-list">'+movement.movements.slice(0,40).map(x=>'<div class="fixture"><div><b>'+esc(x.event)+' · '+esc(x.market)+' · '+esc(x.outcome)+'</b><small>'+esc(x.bookmaker)+' · '+esc(x.competition)+'</small><small>'+x.previous.toFixed(2)+' → '+x.current.toFixed(2)+' <strong style="color:'+(x.direction==='up'?'var(--success,#16834a)':'var(--danger,#c33)')+'">'+(x.change>0?'+':'')+x.change.toFixed(2)+'%</strong></small></div></div>').join('')+'</div>':'<div class="empty">Nessuna variazione di quota rilevata tra questi due snapshot.</div>')+'</article>':'<article class="panel"><h3>Movimenti delle quote</h3><p>Servono almeno due rilevazioni per confrontare i prezzi. Il confronto partirà dal prossimo snapshot automatico.</p></article>';
  c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / ODDS TRACKER</div><h2>Storico delle variazioni quote</h2><p>Rilevazioni automatiche ogni 6 ore, archiviate in modo condiviso, più eventuali snapshot manuali locali.</p></div><button class="primary" id="captureOddsSnapshot" '+(!state.marketOdds?.odds?.length?'disabled':'')+'>Registra quote attuali</button></div>'+
  (sharedError?'<div class="notice warn">Archivio automatico non raggiungibile: '+esc(sharedError)+'. Sono mostrate le rilevazioni locali disponibili.</div>':'<div class="notice">Archivio condiviso aggiornato · '+shared.length+' rilevazioni automatiche disponibili · conservazione degli ultimi 30 snapshot.</div>')+
  '<div class="grid"><div class="card"><div class="metric-label">RILEVAZIONI TOTALI</div><div class="metric-value">'+rows.length+'</div></div><div class="card"><div class="metric-label">AUTOMATICHE CONDIVISE</div><div class="metric-value">'+shared.length+'</div></div><div class="card"><div class="metric-label">ULTIMO SNAPSHOT</div><div class="metric-value" style="font-size:16px">'+(latest?new Date(latest.capturedAt).toLocaleString('it-IT'):'N/D')+'</div></div></div>'+
- (rows.length?rows.map((s,i)=>'<article class="panel"><div class="section-head"><div><h3>Rilevazione '+(rows.length-i)+'</h3><p>'+new Date(s.capturedAt).toLocaleString('it-IT')+' · '+s.rows.length+' eventi salvati · feed '+esc(s.feedAt||'data N/D')+' · '+(shared.includes(s)?'automatica condivisa':'manuale locale')+'</p></div></div><div class="fixture-list">'+s.rows.slice(0,12).map(r=>'<div class="fixture"><div><b>'+esc(r.event)+'</b><small>'+esc(r.competition)+' · '+esc(r.market)+' · '+esc(r.commence_time||'Orario N/D')+'</small><small>'+r.bookmakers.map(b=>esc(b.name)+' '+Object.entries(b.outcomes||{}).map(([k,v])=>esc(k)+' '+esc(v)).join(' / ')).join(' · ')+'</small></div></div>').join('')+'</div></article>').join(''):'<div class="empty">Nessuna rilevazione ancora disponibile. La prima acquisizione automatica è prevista al prossimo avvio del programma ogni 6 ore; puoi anche registrare manualmente le quote correnti.</div>')+
+ movementPanel+(rows.length?rows.map((s,i)=>'<article class="panel"><div class="section-head"><div><h3>Rilevazione '+(rows.length-i)+'</h3><p>'+new Date(s.capturedAt).toLocaleString('it-IT')+' · '+s.rows.length+' eventi salvati · feed '+esc(s.feedAt||'data N/D')+' · '+(shared.includes(s)?'automatica condivisa':'manuale locale')+'</p></div></div><div class="fixture-list">'+s.rows.slice(0,12).map(r=>'<div class="fixture"><div><b>'+esc(r.event)+'</b><small>'+esc(r.competition)+' · '+esc(r.market)+' · '+esc(r.commence_time||'Orario N/D')+'</small><small>'+r.bookmakers.map(b=>esc(b.name)+' '+Object.entries(b.outcomes||{}).map(([k,v])=>esc(k)+' '+esc(v)).join(' / ')).join(' · ')+'</small></div></div>').join('')+'</div></article>').join(''):'<div class="empty">Nessuna rilevazione ancora disponibile. La prima acquisizione automatica è prevista al prossimo avvio del programma ogni 6 ore; puoi anche registrare manualmente le quote correnti.</div>')+
  '<p class="small-note">Le acquisizioni automatiche sono eseguite da GitHub Actions ogni 6 ore usando il feed reale configurato su Cloudflare. Sono conservate le ultime 30 rilevazioni, con al massimo 250 righe per snapshot. Lo storico inizia dalla prima acquisizione automatica: non ricostruisce quote precedenti. I dati possono essere parziali se il fornitore restituisce una sola pagina.</p>';
 }
 
@@ -693,6 +695,29 @@ function calculateOddsOutliers(rows,minBooks=4,threshold=10){
  }
  outliers.sort((a,b)=>Math.abs(b.deviation)-Math.abs(a.deviation));
  return {comparisons:comparisons.length,outliers};
+}
+function compareOddsSnapshots(previous,current,thresholdPct=0.1){
+ const normalize=value=>String(value??"").trim().toLowerCase().replace(/\\s+/g," ");
+ const eventKey=row=>[row.home||"",row.away||"",row.event||"",row.competition||"",row.market||"",row.line??"",row.commence_time||""].map(normalize).join("|");
+ const price=value=>{const n=Number(typeof value==="object"&&value!==null?(value.price??value.odds):value);return Number.isFinite(n)&&n>1?n:null};
+ const previousRows=new Map((previous?.rows||[]).map(row=>[eventKey(row),row]));
+ const movements=[];let matchedEvents=0,matchedQuotes=0,up=0,down=0,unchanged=0;
+ for(const row of current?.rows||[]){
+  const old=previousRows.get(eventKey(row));if(!old)continue;matchedEvents++;
+  const oldBooks=new Map((old.bookmakers||[]).map(book=>[normalize(book.name),book]));
+  for(const book of row.bookmakers||[]){
+   const oldBook=oldBooks.get(normalize(book.name));if(!oldBook)continue;
+   for(const [outcome,value] of Object.entries(book.outcomes||{})){
+    const before=price(oldBook.outcomes?.[outcome]),after=price(value);if(before===null||after===null)continue;
+    matchedQuotes++;const change=(after/before-1)*100;
+    const direction=Math.abs(change)<thresholdPct?"stable":change>0?"up":"down";
+    if(direction==="up")up++;else if(direction==="down")down++;else unchanged++;
+    if(direction!=="stable")movements.push({event:row.event||[row.home,row.away].filter(Boolean).join(" – "),competition:row.competition||"",market:row.market||"",line:row.line??null,commence:row.commence_time||"",bookmaker:book.name||"Bookmaker",outcome,previous:before,current:after,change,direction});
+   }
+  }
+ }
+ movements.sort((a,b)=>Math.abs(b.change)-Math.abs(a.change));
+ return {previousAt:previous?.capturedAt||null,currentAt:current?.capturedAt||null,matchedEvents,matchedQuotes,up,down,unchanged,movements};
 }
 function renderOddsOutliers(c){
  const feed=state.marketOdds,rows=feed?.odds||[];
