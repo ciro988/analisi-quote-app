@@ -13,7 +13,7 @@ const code=[
  extract("function calculateModelAccuracy(","async function renderModelAccuracy(")
 ].join("\n");
 const sandbox={};
-vm.runInNewContext(code+"\nglobalThis.outliers=calculateOddsOutliers;globalThis.accuracy=calculateModelAccuracy;",sandbox);
+vm.runInNewContext(code+"\nglobalThis.outliers=calculateOddsOutliers;globalThis.accuracy=calculateModelAccuracy;globalThis.chronological=calculateChronologicalMarketAudit;",sandbox);
 
 const row={event_id:"fixture-1",event:"Alpha - Beta",competition:"Test League",market:"1x2",market_key:"h2h",commence_time:"2026-12-12T18:00:00Z",bookmakers:[
  {name:"Book A",outcomes:{HOME:2.00}},
@@ -47,3 +47,17 @@ assert.ok(Math.abs(metrics.roi-(100/3))<1e-10);
 assert.equal(metrics.byMarket.get("1").n,2);
 assert.equal(metrics.byModel.get("Poisson").n,2);
 console.log("WINPULSE market-quality tests passed: bookmaker outliers, minimum coverage, exchange exclusion, Brier, ECE and unit-stake ROI.");
+
+const chronologicalRows=[];
+for(let i=0;i<40;i++){const day=String(i+1).padStart(2,"0");chronologicalRows.push({date:"2026-01-"+day,market:"Over 2.5",status:i%2===0?"won":"lost",prob:55,modelProb:55,marketProb:50})}
+const audit=sandbox.chronological(chronologicalRows)[0];
+assert.equal(audit.total,40);
+assert.equal(audit.train,24);
+assert.equal(audit.test,16);
+assert.equal(audit.eligible,true);
+assert.equal(audit.model.n,16);
+assert.equal(audit.market.n,16);
+assert.equal(audit.combined.n,16);
+const tooSmall=sandbox.chronological(chronologicalRows.slice(0,20))[0];
+assert.equal(tooSmall.eligible,false);
+console.log("WINPULSE chronological audit tests passed: date-ordered holdout, per-market sample thresholds and separate model/market/blended Brier scores.");
