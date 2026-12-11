@@ -30,6 +30,8 @@ jobs:
           await b.close();
           JS
           node diag2.mjs
+      - name: Run real smoke test
+        run: node scripts/test-ui-smoke.mjs 2>&1 | grep -v '^    [0-9]* ×\|waiting\|scrolling\|retrying\|stable' | head -60 || true
       - uses: actions/upload-artifact@v4
         with:
           name: shots
