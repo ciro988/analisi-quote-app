@@ -294,7 +294,8 @@ function estimate(home,away,history=state.results){
 }
 function modelBacktest(history){
  const ordered=history.filter(played).slice().sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));
- let n=0,correct=0,brier1=0,brierO25=0,brierO15=0,brierU35=0,brierGoal=0,logLoss1=0,rps1=0,nHT=0,brierHT=0;
+ let n=0,correct=0,brier1=0,brierO25=0,brierO15=0,brierU35=0,brierGoal=0,logLoss1=0,rps1=0,nHT=0,brierHT=0,baseBrier=0,baseLogLoss=0;
+ const bins=Array.from({length:10},(_,i)=>({from:i/10,to:(i+1)/10,n:0,predicted:0,observed:0}));
  for(const match of ordered){
   const prior=ordered.filter(r=>dateKey(r.date)<dateKey(match.date));
   const model=estimate(match.home,match.away,prior);if(!model.ok)continue;
@@ -303,9 +304,19 @@ function modelBacktest(history){
   const probs=[get("1"),get("X"),get("2")];
   brier1+=probs.reduce((sum,p,i)=>sum+Math.pow(p-(i===actual?1:0),2),0);
   logLoss1-=Math.log(Math.max(0.000001,Math.min(0.999999,probs[actual])));
+  const priorOutcomes=prior.filter(played).map(r=>num(r.ft_home)>num(r.ft_away)?0:num(r.ft_home)===num(r.ft_away)?1:2);
+  const baseCounts=[1,1,1];priorOutcomes.forEach(x=>baseCounts[x]++);
+  const baseTotal=baseCounts.reduce((a,b)=>a+b,0),base=baseCounts.map(x=>x/baseTotal);
+  baseBrier+=base.reduce((sum,p,i)=>sum+Math.pow(p-(i===actual?1:0),2),0);
+  baseLogLoss-=Math.log(Math.max(0.000001,Math.min(0.999999,base[actual])));
+  probs.forEach((p,i)=>{const bin=bins[Math.min(9,Math.floor(p*10))];bin.n++;bin.predicted+=p;bin.observed+=i===actual?1:0});
   const cumulative=[probs[0],probs[0]+probs[1]],observed=[actual===0?1:0,actual<=1?1:0];
   rps1+=cumulative.reduce((sum,p,i)=>sum+Math.pow(p-observed[i],2),0)/2;
-  const totalGoals=Number(match.ft_home)+Number(match.ft_away),overActual=totalGoals>=3?1:0;brierO25+=Math.pow(get("Over 2.5")-overActual,2);brierO15+=Math.pow(get("Over 1.5")-(totalGoals>=2?1:0),2);brierU35+=Math.pow(get("Under 3.5")-(totalGoals<=3?1:0),2);brierGoal+=Math.pow(get("Goal")-(Number(match.ft_home)>0&&Number(match.ft_away)>0?1:0),2);
+  const totalGoals=Number(match.ft_home)+Number(match.ft_away);
+  brierO25+=Math.pow(get("Over 2.5")-(totalGoals>=3?1:0),2);
+  brierO15+=Math.pow(get("Over 1.5")-(totalGoals>=2?1:0),2);
+  brierU35+=Math.pow(get("Under 3.5")-(totalGoals<=3?1:0),2);
+  brierGoal+=Math.pow(get("Goal")-(Number(match.ft_home)>0&&Number(match.ft_away)>0?1:0),2);
   if(probs.indexOf(Math.max(...probs))===actual)correct++;n++;
   const htHome=num(match.ht_home),htAway=num(match.ht_away);
   if(htHome!==null&&htAway!==null&&model.markets.some(x=>x[0]==="1T 1")){
@@ -314,13 +325,20 @@ function modelBacktest(history){
    brierHT+=htProbs.reduce((sum,p,i)=>sum+Math.pow(p-(i===htActual?1:0),2),0);nHT++;
   }
  }
- return{n,accuracy:n?100*correct/n:null,brier1:n?brier1/n:null,brierO25:n?brierO25/n:null,brierO15:n?brierO15/n:null,brierU35:n?brierU35/n:null,brierGoal:n?brierGoal/n:null,logLoss1:n?logLoss1/n:null,rps1:n?rps1/n:null,nHT,brierHT:nHT?brierHT/nHT:null};
+ const calibration=bins.filter(x=>x.n).map(x=>({...x,meanProbability:x.predicted/x.n,observedRate:x.observed/x.n}));
+ const calibrationError=calibration.length?calibration.reduce((sum,x)=>sum+x.n*Math.abs(x.meanProbability-x.observedRate),0)/calibration.reduce((sum,x)=>sum+x.n,0):null;
+ const brier=n?brier1/n:null,baseline=n?baseBrier/n:null;
+ return{n,accuracy:n?100*correct/n:null,brier1:brier,brierO25:n?brierO25/n:null,brierO15:n?brierO15/n:null,brierU35:n?brierU35/n:null,brierGoal:n?brierGoal/n:null,logLoss1:n?logLoss1/n:null,rps1:n?rps1/n:null,nHT,brierHT:nHT?brierHT/nHT:null,baselineBrier:baseline,baselineLogLoss:n?baseLogLoss/n:null,brierSkill:brier!==null&&baseline>0?1-brier/baseline:null,calibrationError,bins:calibration};
 }
 function renderBacktestPanel(history){
  const result=modelBacktest(history),score=v=>v===null||!Number.isFinite(v)?"N/D":v.toFixed(3);
  const accuracy=result.accuracy===null?"N/D":result.accuracy.toFixed(1)+"%";
  const card=(label,value,note)=>'<div class="backtest-metric"><small>'+label+'</small><b>'+value+'</b><span>'+note+'</span></div>';
- return '<section class="panel backtest-panel"><div class="section-head"><div><h2>Verifica storica del modello</h2><p>Backtest cronologico: ogni partita viene valutata usando soltanto risultati di date precedenti.</p></div><span class="tag">CONTROLLO MODELLO</span></div><div class="backtest-grid">'+card("ACCURATEZZA 1X2",accuracy,"Esito più probabile corretto · "+result.n+" partite")+card("BRIER SCORE 1X2",score(result.brier1),"Più basso è meglio · probabilità 1, X, 2")+card("LOG LOSS 1X2",score(result.logLoss1),"Penalizza le probabilità molto sicure ma errate")+card("RANKED PROBABILITY SCORE",score(result.rps1),"Considera la distanza tra 1, X e 2")+card("BRIER OVER 2.5",score(result.brierO25),"Più basso è meglio · "+result.n+" partite")+card("BRIER OVER 1.5",score(result.brierO15),"Più basso è meglio · "+result.n+" partite")+card("BRIER UNDER 3.5",score(result.brierU35),"Più basso è meglio · "+result.n+" partite")+card("BRIER GOAL",score(result.brierGoal),"Più basso è meglio · "+result.n+" partite")+card("BRIER 1° TEMPO",score(result.brierHT),"Più basso è meglio · "+result.nHT+" partite con dati HT")+'</div><p class="small-note">'+(result.n<30?"Campione ancora limitato: servono più partite verificate per una valutazione stabile. ":"")+'Il backtest usa solo gare precedenti alla data testata; partite dello stesso giorno non entrano nel campione. Le metriche misurano qualità probabilistica, non rendimento economico e non garantiscono risultati futuri.</p></section>';
+ const bins=result.bins||[];
+ const calibrationRows=bins.map(x=>[Math.round(x.from*100)+"–"+Math.round(x.to*100)+"%",x.n,(100*x.meanProbability).toFixed(1)+"%",(100*x.observedRate).toFixed(1)+"%",(100*Math.abs(x.meanProbability-x.observedRate)).toFixed(1)+" pp"]);
+ const skill=result.brierSkill===null?"N/D":(result.brierSkill>=0?"+":"")+(100*result.brierSkill).toFixed(1)+"%";
+ const verdict=result.brierSkill===null?"Confronto non disponibile":result.brierSkill>0.02?"Meglio del riferimento storico":result.brierSkill< -0.02?"Peggio del riferimento storico":"Prestazione simile al riferimento";
+ return '<section class="panel backtest-panel"><div class="section-head"><div><h2>Verifica storica e calibrazione</h2><p>Backtest cronologico: ogni partita viene valutata usando soltanto risultati di date precedenti.</p></div><span class="tag">CONTROLLO MODELLO</span></div><div class="backtest-grid">'+card("ACCURATEZZA 1X2",accuracy,"Esito più probabile corretto · "+result.n+" partite")+card("BRIER SCORE 1X2",score(result.brier1),"Più basso è meglio")+card("LOG LOSS 1X2",score(result.logLoss1),"Penalizza le probabilità troppo sicure ma errate")+card("RANKED PROBABILITY SCORE",score(result.rps1),"Distanza probabilistica tra 1, X e 2")+card("BRIER MODELLO DI BASE",score(result.baselineBrier),"Frequenze 1X2 del solo storico precedente")+card("VANTAGGIO SUL RIFERIMENTO",skill,verdict)+card("ERRORE DI CALIBRAZIONE",score(result.calibrationError),"Scarto medio tra probabilità e frequenze osservate")+card("BRIER OVER 2.5",score(result.brierO25),"Mercato gol · "+result.n+" partite")+card("BRIER 1° TEMPO",score(result.brierHT),"Solo "+result.nHT+" partite con dati HT")+'</div><div class="section-head"><div><h3>Calibrazione delle probabilità 1X2</h3><p>Una previsione del 60% dovrebbe verificarsi circa 6 volte su 10 su un campione ampio.</p></div></div>'+(calibrationRows.length?table(["FASCIA PREVISTA","OSSERVAZIONI","MEDIA PREVISTA","FREQUENZA REALE","SCARTO"],calibrationRows):'<div class="empty">Campione non sufficiente per valutare la calibrazione.</div>')+'<p class="small-note">'+(result.n<100?"Campione limitato: calibrazione e confronto sono ancora instabili. ":"")+'Il modello di base usa le frequenze 1X2 delle sole partite precedenti, con smoothing. Il vantaggio Brier è descrittivo: positivo indica un Brier inferiore al riferimento, non dimostra redditività. Il backtest esclude le partite dello stesso giorno dal campione di addestramento.</p></section>';
 }
 function loadDataStatus(){return state.sourceStatus||null}
 function dataFreshnessPanel(){
