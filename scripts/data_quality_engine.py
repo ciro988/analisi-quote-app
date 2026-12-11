@@ -66,6 +66,7 @@ for name,meta in comps.items():
  pitch_players+=int(meta.get("playerCount",0) or 0); cov=float(meta.get("coverage",0) or 0)
  if not meta.get("ready") or meta.get("stale"):issue("warning","PitchAPI",name,f"Non pronta: copertura {cov*100:.1f}%, {meta.get('matchesWithStats',0)}/{meta.get('finishedMatches',0)} gare con dati.")
 checks.append({"source":"PitchAPI","release":pitch.get("release"),"players":pitch_players,"readyCompetitions":sum(1 for x in comps.values() if x.get("ready") and not x.get("stale")),"totalCompetitions":len(comps)})
+# Audit the legacy match archive separately: it is still visible in the UI.
 match_index=load(DATA/"matches"/"index.json"); match_age=age(match_index.get("publishedAt"))
 if match_age is None:issue("warning","11footy matches","Archivio partite","Data di pubblicazione non disponibile.")
 elif match_age>8:issue("warning","11footy matches","Archivio partite",f"Release {match_index.get('release') or 'N/D'} pubblicata {round(match_age,1)} giorni fa.")
