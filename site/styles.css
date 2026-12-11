@@ -878,3 +878,9 @@ footer{padding:13px 0 6px;margin-top:17px;font-size:8px}
 .intel-statline b{font-family:'DM Mono',monospace}
 .intel-summary .metric-value{font-size:clamp(17px,2vw,24px)}
 @media(max-width:720px){.intel-controls{grid-template-columns:1fr}.intel-controls label{font-size:9px}.intel-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Prediction calibration and mobile table readability */
+.backtest-panel .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.backtest-panel table{min-width:520px}
+.intel-summary .metric-foot{line-height:1.45}
+@media(max-width:720px){.intel-summary .metric-value{font-size:19px}.intel-statline{font-size:11px}}
