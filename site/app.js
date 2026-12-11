@@ -1193,6 +1193,14 @@ function renderAuto(c){
  '<div class="auto-disclaimer"><b>Regole di affidabilità</b><p>Le probabilità sono stime statistiche, non garanzie. I mercati vengono proposti solo quando esistono statistiche e quote reali compatibili. Se un dato manca, viene escluso o indicato come N/D: non viene inventato.</p></div>'+
  '<button class="primary auto-run-button" id="runAuto" type="button">Avvia nuova analisi <span>→</span></button></div>'+
  '<div id="autoResults" class="auto-results"><div class="auto-empty"><span>✦</span><b>Motore pronto</b><p>Il caricamento dei calendari avverrà in un processo separato, senza bloccare la navigazione del sito.</p></div></div></div>';
+ const dateInputs=[...c.querySelectorAll("[data-auto-date]")];
+ const selectDates=mode=>{
+  const first=dateInputs[0]?.dataset.autoDate,second=dateInputs[1]?.dataset.autoDate;
+  dateInputs.forEach(input=>{input.checked=mode==="all"||(mode==="today"&&input.dataset.autoDate===first)||(mode==="tomorrow"&&input.dataset.autoDate===second)});
+ };
+ c.querySelector("#autoDateAll")?.addEventListener("click",()=>selectDates("all"));
+ c.querySelector("#autoDateToday")?.addEventListener("click",()=>selectDates("today"));
+ c.querySelector("#autoDateTomorrow")?.addEventListener("click",()=>selectDates("tomorrow"));
  const shared=readSharedSlip();if(shared)c.querySelector("#autoResults")?.insertAdjacentHTML("beforebegin",renderSharedSlip(shared));
 }
 function renderProbabilityEngine(match,poissonModel,history=state.results){
