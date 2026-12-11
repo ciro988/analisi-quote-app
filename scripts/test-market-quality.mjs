@@ -10,10 +10,30 @@ function extract(start,end){
 }
 const code=[
  extract("function calculateOddsOutliers(","function renderOddsOutliers("),
+ extract("function addComplementMarkets(","function estimate("),
+ extract("function mergeOddsResponses(","async function refreshOddsForGenerator("),
  extract("function uniquePredictionSamples(","async function renderModelAccuracy(")
 ].join("\n");
 const sandbox={};
 vm.runInNewContext(code+"\nglobalThis.outliers=calculateOddsOutliers;globalThis.compareOdds=compareOddsSnapshots;globalThis.accuracy=calculateModelAccuracy;globalThis.chronological=calculateChronologicalMarketAudit;globalThis.unique=uniquePredictionSamples;",sandbox);
+
+const complementMarkets=[["Over 2.5",63],["Over 8.5 corner",58]];
+const complementSamples={"Over 2.5":12,"Over 8.5 corner":9};
+sandbox.complements(complementMarkets,complementSamples,[["Over 2.5","Under 2.5"],["Over 8.5 corner","Under 8.5 corner"]]);
+assert.equal(complementMarkets.find(x=>x[0]==="Under 2.5")[1],37);
+assert.equal(complementMarkets.find(x=>x[0]==="Under 8.5 corner")[1],42);
+assert.equal(complementSamples["Under 2.5"],12);
+assert.equal(complementSamples["Under 8.5 corner"],9);
+
+const oddsA={pagesFetched:1,odds:[{event_id:"fixture-1",market:"1x2",bookmakers:[{key:"book-a",name:"Book A",outcomes:{HOME:2.1}}]}]};
+const oddsB={pagesFetched:2,odds:[{event_id:"fixture-1",market:"1x2",bookmakers:[{key:"book-b",name:"Book B",outcomes:{HOME:2.2}}]},{event_id:"fixture-2",market:"totals",bookmakers:[{key:"book-a",name:"Book A",outcomes:{OVER:1.9}}]}]};
+const merged=sandbox.mergeOdds([oddsA,oddsB]);
+assert.equal(merged.odds.length,2);
+assert.equal(merged.odds.find(x=>x.event_id==="fixture-1").bookmakers.length,2);
+assert.equal(merged.pagesFetched,3);
+assert.equal(merged.bookmakerCount,2);
+assert.equal(merged.returned,2);
+console.log("WINPULSE generator tests passed: complementary markets and merged odds from selected competitions.");
 
 const row={event_id:"fixture-1",event:"Alpha - Beta",competition:"Test League",market:"1x2",market_key:"h2h",commence_time:"2026-12-12T18:00:00Z",bookmakers:[
  {name:"Book A",outcomes:{HOME:2.00}},
