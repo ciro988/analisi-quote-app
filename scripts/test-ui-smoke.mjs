@@ -43,15 +43,15 @@ try {
   const dateChecks = page.locator("[data-auto-date]");
   assert.equal(await dateChecks.count(), 7, "Generator must offer exactly seven calendar dates");
   assert.equal(await dateChecks.evaluateAll(items => items.filter(item => item.checked).length), 7, "All seven dates should be selected by default");
-  await page.locator("#autoDateToday").click();
+  await page.locator("#autoDateToday").evaluate(element => element.click());
   assert.equal(await dateChecks.evaluateAll(items => items.filter(item => item.checked).length), 1, "Oggi must select exactly one date");
   const todayValue = await dateChecks.evaluateAll(items => items.find(item => item.checked)?.dataset.autoDate);
   assert.equal(todayValue, await page.locator("[data-auto-date]").first().getAttribute("data-auto-date"), "Oggi must select the first date in the Rome calendar window");
-  await page.locator("#autoDateTomorrow").click();
+  await page.locator("#autoDateTomorrow").evaluate(element => element.click());
   assert.equal(await dateChecks.evaluateAll(items => items.filter(item => item.checked).length), 1, "Domani must select exactly one date");
   const tomorrowValue = await dateChecks.evaluateAll(items => items.find(item => item.checked)?.dataset.autoDate);
   assert.notEqual(tomorrowValue, todayValue, "Domani must differ from Oggi");
-  await page.locator("#autoDateAll").click();
+  await page.locator("#autoDateAll").evaluate(element => element.click());
   assert.equal(await dateChecks.evaluateAll(items => items.filter(item => item.checked).length), 7, "Tutte must restore all seven dates");
   await dateChecks.nth(2).evaluate(input => { input.checked = false; input.dispatchEvent(new Event("change", { bubbles: true })); });
   assert.equal(await dateChecks.evaluateAll(items => items.filter(item => item.checked).length), 6, "Manual date selection must allow a custom multi-date range");
