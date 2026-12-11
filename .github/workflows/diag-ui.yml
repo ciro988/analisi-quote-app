@@ -1,0 +1,42 @@
+name: Diagnostica UI (temporanea)
+on:
+  push:
+    branches: [claude/diag-ui]
+permissions:
+  contents: read
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm init -y >/dev/null && npm install --no-save playwright && npx playwright install --with-deps chromium
+      - name: Inspect layout
+        run: |
+          cat > /tmp/diag.mjs <<'JS'
+          import { chromium } from "playwright";
+          const b = await chromium.launch();
+          for (const [w,h,mob] of [[1365,900,false],[390,844,true]]) {
+            const p = await b.newPage({ viewport:{width:w,height:h}, isMobile:mob, hasTouch:mob });
+            await p.goto("https://winpulse.pages.dev/", { waitUntil:"networkidle", timeout:60000 });
+            await p.waitForTimeout(2000);
+            const info = await p.evaluate(() => {
+              const el = document.querySelector('#navigation .nav-item[data-page="home"]');
+              const r = el.getBoundingClientRect(), sb = document.querySelector("#sidebar"), cs = getComputedStyle(sb);
+              const nav = document.querySelector("#navigation"), ncs = getComputedStyle(nav);
+              return { inner:[innerWidth,innerHeight], scroll:[scrollX,scrollY], docH:document.documentElement.scrollHeight,
+                home:[r.x,r.y,r.width,r.height], sidebar:sb.getBoundingClientRect().toJSON(),
+                sbStyle:{position:cs.position,transform:cs.transform,display:cs.display,overflow:cs.overflowY,top:cs.top,height:cs.height},
+                nav:nav.getBoundingClientRect().toJSON(), navStyle:{overflow:ncs.overflowY,maxH:ncs.maxHeight,scrollTop:nav.scrollTop},
+                hit:document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)?.outerHTML.slice(0,160),
+                shell:getComputedStyle(document.querySelector(".shell")).display };
+            });
+            console.log(w, JSON.stringify(info, null, 1));
+            await p.screenshot({ path:`/tmp/shot-${w}.png` });
+          }
+          await b.close();
+          JS
+          cp /tmp/diag.mjs ./diag.mjs && node diag.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shots
+          path: /tmp/shot-*.png
