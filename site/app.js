@@ -708,21 +708,55 @@ function renderOddsMovement(c){
  (!previous?'<div class="empty">Servono almeno due snapshot reali per calcolare le variazioni. Apri Quote sportive, aggiorna il feed e registra una seconda rilevazione in un momento successivo.</div>':changes.length?'<div class="panel">'+table(['EVENTO','MERCATO / ESITO','BOOKMAKER','PRECEDENTE','ATTUALE','VARIAZIONE'],changes.slice(0,100).map(x=>[esc(x.event),esc(x.market)+' · '+esc(x.outcome),esc(x.book),x.before.toFixed(2),x.now.toFixed(2),(x.pct>0?'+':'')+x.pct.toFixed(1)+'%']))+'</div>':'<div class="empty">Nessuna variazione confrontabile tra gli ultimi due snapshot. Potrebbero essere cambiati eventi o bookmaker disponibili.</div>')+
  '<p class="small-note">Non vengono ricostruite quote storiche non registrate. Un movimento non dimostra un’anomalia né indica un esito. Il confronto richiede stesso evento, mercato, bookmaker ed esito.</p>';
 }
-function renderModelAccuracy(c){
- const all=readPredictionLog(),done=all.filter(x=>x.status==='won'||x.status==='lost'),wins=done.filter(x=>x.status==='won').length;
- const calibrated=done.filter(x=>Number.isFinite(Number(x.prob))&&Number(x.prob)>=0&&Number(x.prob)<=100);
- const brier=calibrated.length?calibrated.reduce((s,x)=>s+Math.pow(Number(x.prob)/100-(x.status==='won'?1:0),2),0)/calibrated.length:null;
- const logLoss=calibrated.length?calibrated.reduce((s,x)=>{const p=Math.max(0.000001,Math.min(0.999999,Number(x.prob)/100)),y=x.status==='won'?1:0;return s-(y*Math.log(p)+(1-y)*Math.log(1-p))},0)/calibrated.length:null;
- const bins=Array.from({length:10},(_,i)=>({label:(i*10)+'–'+(i===9?100:(i+1)*10)+'%',n:0,p:0,w:0}));
- for(const x of calibrated){const p=Number(x.prob)/100,index=Math.min(9,Math.floor(p*10)),b=bins[index];b.n++;b.p+=p;b.w+=x.status==='won'?1:0}
- const calibration=bins.filter(x=>x.n).map(x=>[x.label,x.n,(100*x.p/x.n).toFixed(1)+'%',(100*x.w/x.n).toFixed(1)+'%',(100*(x.w/x.n-x.p/x.n)).toFixed(1)+' pp']);
- const byMarket=new Map();for(const x of done){if(!byMarket.has(x.market))byMarket.set(x.market,{n:0,w:0});const v=byMarket.get(x.market);v.n++;if(x.status==='won')v.w++}
- c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / MODEL AUDIT</div><h2>Model Accuracy Lab</h2><p>Valutazione delle previsioni salvate, calibrazione osservata e verifica cronologica sullo storico.</p></div></div>'+
- '<div class="grid"><div class="card"><div class="metric-label">PREVISIONI VERIFICATE</div><div class="metric-value">'+done.length+'</div></div><div class="card"><div class="metric-label">FREQUENZA OSSERVATA</div><div class="metric-value">'+(done.length?(100*wins/done.length).toFixed(1)+'%':'N/D')+'</div></div><div class="card"><div class="metric-label">BRIER SCORE</div><div class="metric-value">'+(brier===null?'N/D':brier.toFixed(3))+'</div></div><div class="card"><div class="metric-label">LOG LOSS</div><div class="metric-value">'+(logLoss===null?'N/D':logLoss.toFixed(3))+'</div></div></div>'+
- '<div class="panel"><h3>Calibrazione delle previsioni registrate</h3><p class="small-note">Confronto tra probabilità media dichiarata e frequenza effettiva per fasce. Le fasce senza osservazioni non vengono mostrate.</p>'+(calibration.length?table(['FASCIA STIMATA','N','PROB. MEDIA','ESITI POSITIVI','SCARTO'],calibration):'<div class="empty">Servono previsioni salvate con probabilità e risultato verificato per valutare la calibrazione.</div>')+'</div>'+
- '<div class="panel"><h3>Risultati per mercato</h3>'+(byMarket.size?table(['MERCATO','VERIFICATE','POSITIVE','FREQUENZA'],[...byMarket.entries()].map(([k,v])=>[esc(k),v.n,v.w,(100*v.w/v.n).toFixed(1)+'%'])):'<div class="empty">Nessuna previsione ancora verificata. Registra segnali dal Radar o dal Value Bet Scanner.</div>')+'</div>'+
+function calculateModelAccuracy(records){
+ const done=(Array.isArray(records)?records:[]).filter(x=>x.status==="won"||x.status==="lost");
+ const calibrated=done.filter(x=>x.prob!==null&&x.prob!==undefined&&x.prob!==""&&Number.isFinite(Number(x.prob))&&Number(x.prob)>=0&&Number(x.prob)<=100);
+ const wins=done.filter(x=>x.status==="won").length;
+ const brier=calibrated.length?calibrated.reduce((sum,x)=>sum+Math.pow(Number(x.prob)/100-(x.status==="won"?1:0),2),0)/calibrated.length:null;
+ const logLoss=calibrated.length?calibrated.reduce((sum,x)=>{const p=Math.max(0.000001,Math.min(0.999999,Number(x.prob)/100)),y=x.status==="won"?1:0;return sum-(y*Math.log(p)+(1-y)*Math.log(1-p))},0)/calibrated.length:null;
+ const bins=Array.from({length:10},(_,i)=>({label:(i*10)+"–"+(i===9?100:(i+1)*10)+"%",n:0,p:0,w:0}));
+ for(const x of calibrated){const p=Number(x.prob)/100,index=Math.min(9,Math.floor(p*10)),b=bins[index];b.n++;b.p+=p;b.w+=x.status==="won"?1:0}
+ const populated=bins.filter(x=>x.n);
+ const ece=calibrated.length?populated.reduce((sum,x)=>sum+x.n/calibrated.length*Math.abs(x.p/x.n-x.w/x.n),0):null;
+ const byMarket=new Map(),byModel=new Map();
+ for(const x of calibrated){
+  const market=String(x.market||"Mercato N/D"),model=String(x.model||"Modello N/D");
+  const m=byMarket.get(market)||{n:0,w:0,brier:0};m.n++;if(x.status==="won")m.w++;m.brier+=Math.pow(Number(x.prob)/100-(x.status==="won"?1:0),2);byMarket.set(market,m);
+  const v=byModel.get(model)||{n:0,brier:0};v.n++;v.brier+=Math.pow(Number(x.prob)/100-(x.status==="won"?1:0),2);byModel.set(model,v);
+ }
+ const roiRows=done.filter(x=>x.odd!==null&&x.odd!==undefined&&x.odd!==""&&Number.isFinite(Number(x.odd))&&Number(x.odd)>1);
+ const profit=roiRows.reduce((sum,x)=>sum+(x.status==="won"?Number(x.odd)-1:-1),0);
+ return {done,wins,calibrated,brier,logLoss,ece,bins:populated,byMarket,byModel,roiN:roiRows.length,profit,roi:roiRows.length?profit/roiRows.length*100:null};
+}
+async function renderModelAccuracy(c){
+ c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / MODEL AUDIT</div><h2>Model Accuracy Lab</h2><p>Caricamento delle previsioni archiviate e verifica delle metriche…</p></div></div><div class="empty">Lettura archivio condiviso e registro locale.</div>';
+ let shared=[],sourceNotice="";
+ try{
+  const response=await fetch("./api/predictions",{cache:"no-store"});
+  const data=await response.json();
+  if(!response.ok||!Array.isArray(data.predictions))throw Error(data.error||"Archivio condiviso non disponibile");
+  shared=data.predictions.flatMap(ticket=>(ticket.picks||[]).map(p=>({...p,status:p.result||"pending",savedAt:ticket.savedAt,source:"Archivio condiviso"})));
+ }catch(error){sourceNotice="Archivio condiviso non raggiungibile: "+error.message+". Sono mostrate solo le registrazioni locali."}
+ const key=x=>[x.competition||"",String(x.date||"").slice(0,10),x.home||"",x.away||"",x.market||""].join("|").toLocaleLowerCase("it");
+ const seen=new Set(),records=[];
+ for(const x of [...shared,...readPredictionLog().map(p=>({...p,source:"Registro locale"}))]){
+  const id=key(x);if(seen.has(id))continue;seen.add(id);records.push(x);
+ }
+ if(state.page!=="modelaccuracy")return;
+ const result=calculateModelAccuracy(records),done=result.done,calibrated=result.calibrated;
+ const score=v=>v===null||!Number.isFinite(v)?"N/D":v.toFixed(3);
+ const calibration=result.bins.map(x=>[x.label,x.n,(100*x.p/x.n).toFixed(1)+"%",(100*x.w/x.n).toFixed(1)+"%",(100*(x.w/x.n-x.p/x.n)).toFixed(1)+" pp"]);
+ const markets=[...result.byMarket.entries()].sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>[esc(k),v.n,v.w,(100*v.w/v.n).toFixed(1)+"%",(v.brier/v.n).toFixed(3)]);
+ const models=[...result.byModel.entries()].sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>[esc(k),v.n,(v.brier/v.n).toFixed(3)]);
+ const sampleLabel=calibrated.length>=100?"Campione ampio":calibrated.length>=30?"Campione iniziale":"Campione insufficiente";
+ c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / MODEL AUDIT</div><h2>Model Accuracy Lab</h2><p>Metriche calcolate sulle selezioni archiviate con probabilità registrata e risultato verificato.</p></div><span class="tag">'+sampleLabel.toUpperCase()+'</span></div>'+
+ (sourceNotice?'<div class="notice warn">'+esc(sourceNotice)+'</div>':'<div class="notice">Archivio condiviso sincronizzato · '+shared.length+' selezioni lette. Le registrazioni locali duplicate sono escluse.</div>')+
+ '<div class="grid"><div class="card"><div class="metric-label">SELEZIONI VERIFICATE</div><div class="metric-value">'+done.length+'</div><div class="metric-foot">'+result.wins+' positive · '+(done.length-result.wins)+' negative</div></div><div class="card"><div class="metric-label">PROBABILITÀ VALUTABILI</div><div class="metric-value">'+calibrated.length+'</div><div class="metric-foot">Campione per Brier e Log Loss</div></div><div class="card"><div class="metric-label">BRIER SCORE</div><div class="metric-value">'+score(result.brier)+'</div><div class="metric-foot">Più basso è meglio</div></div><div class="card"><div class="metric-label">LOG LOSS</div><div class="metric-value">'+score(result.logLoss)+'</div><div class="metric-foot">Penalizza le stime troppo sicure</div></div><div class="card"><div class="metric-label">ERRORE CALIBRAZIONE</div><div class="metric-value">'+(result.ece===null?"N/D":(100*result.ece).toFixed(1)+"%")+'</div><div class="metric-foot">Errore assoluto pesato per fascia</div></div><div class="card"><div class="metric-label">ROI TEORICO UNITARIO</div><div class="metric-value">'+(result.roi===null?"N/D":(result.roi>=0?"+":"")+result.roi.toFixed(1)+"%")+'</div><div class="metric-foot">'+result.roiN+' esiti con quota registrata · 1 unità per selezione</div></div></div>'+
+ '<div class="panel"><h3>Calibrazione per fascia</h3><p class="small-note">Probabilità media dichiarata contro frequenza realmente osservata. Le fasce con meno di 10 casi sono evidenziate come campioni ridotti.</p>'+(calibration.length?table(["FASCIA","N","PROB. MEDIA","ESITI POSITIVI","SCARTO"],calibration.map((r)=>[r[0],r[1]<10?'<b>'+r[1]+' · ridotto</b>':r[1],...r.slice(2)])):'<div class="empty">Nessuna selezione con probabilità e risultato verificato.</div>')+'</div>'+
+ '<div class="panel"><h3>Prestazioni per mercato</h3>'+(markets.length?table(["MERCATO","N","POSITIVE","FREQUENZA","BRIER"],markets):'<div class="empty">Campione non ancora disponibile.</div>')+'</div>'+
+ '<div class="panel"><h3>Prestazioni per modello dichiarato</h3>'+(models.length?table(["MODELLO","N","BRIER"],models):'<div class="empty">Versione modello non disponibile nelle selezioni verificate.</div>')+'</div>'+
  renderBacktestPanel(state.results)+
- '<p class="small-note">Brier e Log Loss sono calcolati sulle previsioni registrate con probabilità numerica e risultato verificato. La tabella di calibrazione è descrittiva e diventa informativa solo con campioni adeguati in ogni fascia. Il backtest separato usa dati cronologici; nessuna metrica dimostra redditività o garantisce risultati futuri.</p>';
+ '<p class="small-note">Il ROI è una simulazione a stake unitario per selezione, al prezzo registrato, senza commissioni, limiti o variazioni di quota; non rappresenta rendimento ottenibile. Brier, Log Loss e calibrazione descrivono lo storico e non garantiscono risultati futuri. Sotto 30 previsioni il campione è insufficiente per conclusioni robuste; le fasce con meno di 10 casi non sono interpretabili.</p>';
 }
 function renderPerformanceTracker(c){
  const allRows=(state.results||[]).filter(played).slice().sort((a,b)=>dateKey(b.date).localeCompare(dateKey(a.date)));
