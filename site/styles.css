@@ -197,6 +197,21 @@ button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible{ou
 .auto-config-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:15px}
 .auto-config-grid label{display:flex;flex-direction:column;gap:7px;font-size:11px;font-weight:700;color:#244454;min-width:0}
 .auto-config-grid input,.auto-config-grid select{width:100%;min-width:0;min-height:43px;padding:10px 12px;border:1px solid #d9e4e9;border-radius:8px;background:#fbfdfe;color:#17384a;font:500 12px Manrope}
+
+.auto-date-panel{margin:0 0 16px;padding:14px;border:1px solid #dfe9ed;border-radius:11px;background:#fbfdfe}
+.auto-date-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.auto-date-head>div:first-child{display:grid;gap:4px}
+.auto-date-head b{font-size:12px;color:#214657}
+.auto-date-head small{font-size:10px;color:#738692}
+.auto-date-actions{display:flex;flex-wrap:wrap;gap:6px}
+.auto-date-actions button{min-height:30px;padding:5px 9px;font-size:10px}
+.auto-date-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.auto-date-option{display:flex;align-items:center;gap:8px;min-width:0;padding:9px;border:1px solid #dce7eb;border-radius:8px;background:#fff;cursor:pointer}
+.auto-date-option input{width:16px;min-width:16px;height:16px;min-height:16px;margin:0;accent-color:#078d82}
+.auto-date-option span{display:grid;gap:2px;min-width:0}
+.auto-date-option b{font-size:10px;color:#24495b;text-transform:capitalize}
+.auto-date-option small{font-size:9px;color:#82939c}
+@media(max-width:720px){.auto-date-head{flex-direction:column}.auto-date-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .auto-competition-details,.auto-advanced{margin-top:17px;border-top:1px solid #e6edf0;padding-top:13px}
 .auto-competition-details summary,.auto-advanced summary{cursor:pointer;list-style:none;font-size:11px;font-weight:800;color:#167e79;display:flex;justify-content:space-between;align-items:center;gap:12px}
 .auto-competition-details summary::-webkit-details-marker,.auto-advanced summary::-webkit-details-marker{display:none}
