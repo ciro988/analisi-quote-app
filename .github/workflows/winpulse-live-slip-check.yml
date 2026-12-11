@@ -70,4 +70,14 @@ jobs:
             pendingPastByMarket:groupBy("market"),
             checkedAt:new Date().toISOString()
           },null,2));
+          if(pastPending.length&&pastPending.length<=50){
+            const lookup=await fetch('https://winpulse.pages.dev/api/match-results',{
+              method:'POST',
+              headers:{'content-type':'application/json','origin':'https://winpulse.pages.dev'},
+              body:JSON.stringify({matches:pastPending.map(p=>({date:p.date,home:p.home,away:p.away,competition:p.competition}))})
+            });
+            const lookupData=await lookup.json();
+            const byCompetition=Object.fromEntries(Object.entries(pastPending.reduce((acc,p)=>{const k=String(p.competition||'N/D');acc[k]=(acc[k]||0)+1;return acc;},{})));
+            console.log(JSON.stringify({pastPendingCount:pastPending.length,secondaryResultsAvailable:Array.isArray(lookupData.results)?lookupData.results.length:0,secondaryLookupByCompetition:byCompetition},null,2));
+          }
           NODE
