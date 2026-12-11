@@ -1,0 +1,29 @@
+name: WINPULSE daily doubles code check
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/winpulse-daily-doubles-code-check.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout WINPULSE production branch
+        uses: actions/checkout@v4
+        with:
+          ref: winpulse-web
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Check JavaScript syntax
+        run: |
+          set -euo pipefail
+          cp functions/api/daily-doubles.js /tmp/daily-doubles.mjs
+          node --check /tmp/daily-doubles.mjs
+          node --check scripts/generate-daily-doubles.mjs
+          node --check site/app.js
+          node -e "JSON.parse(require('node:fs').readFileSync('site/data/daily-doubles-result-overrides.json','utf8')); console.log('Result override JSON: OK')"
