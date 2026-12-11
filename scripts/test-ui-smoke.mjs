@@ -43,17 +43,17 @@ try {
   assert.equal(await dateChecks.count(), 7, "Generator must offer exactly seven calendar dates");
   assert.equal(await dateChecks.evaluateAll(items => items.filter(item => item.checked).length), 7, "All seven dates should be selected by default");
   await page.locator("#autoDateToday").click();
-  assert.equal(await dateChecks.filter({ checked: true }).count(), 1, "Oggi must select exactly one date");
-  const todayValue = await dateChecks.filter({ checked: true }).getAttribute("data-auto-date");
+  assert.equal(await dateChecks.evaluateAll(items => items.filter(item => item.checked).length), 1, "Oggi must select exactly one date");
+  const todayValue = await dateChecks.evaluateAll(items => items.find(item => item.checked)?.dataset.autoDate);
   assert.equal(todayValue, await page.locator("[data-auto-date]").first().getAttribute("data-auto-date"), "Oggi must select the first date in the Rome calendar window");
   await page.locator("#autoDateTomorrow").click();
-  assert.equal(await dateChecks.filter({ checked: true }).count(), 1, "Domani must select exactly one date");
-  const tomorrowValue = await dateChecks.filter({ checked: true }).getAttribute("data-auto-date");
+  assert.equal(await dateChecks.evaluateAll(items => items.filter(item => item.checked).length), 1, "Domani must select exactly one date");
+  const tomorrowValue = await dateChecks.evaluateAll(items => items.find(item => item.checked)?.dataset.autoDate);
   assert.notEqual(tomorrowValue, todayValue, "Domani must differ from Oggi");
   await page.locator("#autoDateAll").click();
-  assert.equal(await dateChecks.filter({ checked: true }).count(), 7, "Tutte must restore all seven dates");
+  assert.equal(await dateChecks.evaluateAll(items => items.filter(item => item.checked).length), 7, "Tutte must restore all seven dates");
   await dateChecks.nth(2).uncheck();
-  assert.equal(await dateChecks.filter({ checked: true }).count(), 6, "Manual date selection must allow a custom multi-date range");
+  assert.equal(await dateChecks.evaluateAll(items => items.filter(item => item.checked).length), 6, "Manual date selection must allow a custom multi-date range");
   visited.push({ id: "auto-date-selector", datesOffered: 7, today: todayValue, tomorrow: tomorrowValue, customSelectionCount: 6 });
 
   activePage = "mobile-menu";
