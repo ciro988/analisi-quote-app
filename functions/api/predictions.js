@@ -23,6 +23,120 @@ function settle(m,p){
  if(market==="Handicap europeo ospite +1")return (b+1)>=a?"won":"lost";
  return "pending";
 }
-async function refreshOutcomes(env,records){const comps=[...new Set(records.flatMap(r=>{let names=[];try{names=JSON.parse(r.competitions_json||"[]")}catch{};try{names.push(...JSON.parse(r.picks_json||"[]").map(p=>p.competition))}catch{};return names.filter(name=>COMP_SLUG[name])}))],feeds={};await Promise.all(comps.map(async name=>{const slug=COMP_SLUG[name];if(!slug)return;try{const res=await fetch("https://raw.githubusercontent.com/oladeeayo/open-matchday/master/data/"+slug+"/results_2627.csv",{headers:{"cache-control":"no-cache"}});if(res.ok)feeds[name]=csvRows(await res.text())}catch{}}));for(const r of records){let picks=[];try{picks=JSON.parse(r.picks_json||"[]")}catch{};let changed=false;picks=picks.map(p=>{if(p.result==="won"||p.result==="lost")return p;const row=(feeds[p.competition]||[]).find(x=>String(x.home||"").trim().toLowerCase()===String(p.home).trim().toLowerCase()&&String(x.away||"").trim().toLowerCase()===String(p.away).trim().toLowerCase()&&String(x.date||"").slice(0,10)===String(p.date||"").slice(0,10));if(!row)return p;const result=settle(row,p);if(result!=="pending"){changed=true;return {...p,result,score:String(row.ft_home)+"-"+String(row.ft_away)}}return p});const states=picks.map(p=>p.result||"pending"),status=states.some(x=>x==="pending")?"pending":states.every(x=>x==="won")?"won":"lost";if(changed||status!==r.status){await env.WINPULSE_DB.prepare("UPDATE predictions SET picks_json=?, status=? WHERE id=?").bind(JSON.stringify(picks),status,r.id).run();r.picks_json=JSON.stringify(picks);r.status=status}}}
-export async function onRequestGet({env}){if(!env.WINPULSE_DB)return json({error:"Database WINPULSE_DB non collegato su Cloudflare Pages."},503);try{const {results=[]}=await env.WINPULSE_DB.prepare("SELECT id, created_at, stake, target, competitions_json, picks_json, status FROM predictions ORDER BY created_at DESC LIMIT 100").all();await refreshOutcomes(env,results);return json({predictions:results.map(r=>({id:r.id,savedAt:r.created_at,stake:r.stake,target:r.target,competitions:JSON.parse(r.competitions_json||"[]"),picks:JSON.parse(r.picks_json||"[]"),status:r.status||"pending"}))})}catch(e){return json({error:"Archivio non pronto: "+e.message},503)}}
+const SPORT_SCORE_COMPETITIONS={
+ "Serie A":"italian-serie-a","Premier League":"english-premier-league","Bundesliga":"bundesliga",
+ "La Liga":"spanish-la-liga","Ligue 1":"french-ligue-1","Eredivisie":"dutch-eredivisie",
+ "Primeira Liga":"portuguese-primeira-liga","Champions League":"uefa-champions-league",
+ "Europa League":"uefa-europa-league","Conference League":"uefa-europa-conference-league"
+};
+function predictionDate(value){return String(value||"").slice(0,10)}
+function predictionTeam(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"")}
+function similarPredictionTeam(a,b){
+ const x=predictionTeam(a),y=predictionTeam(b);
+ return !!x&&!!y&&(x===y||(Math.min(x.length,y.length)>=5&&(x.includes(y)||y.includes(x))));
+}
+async function loadSportScoreResults(records){
+ const groups=new Map(),today=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+ for(const record of records){
+  let picks=[];try{picks=JSON.parse(record.picks_json||"[]")}catch{}
+  for(const p of picks){
+   if(p.result==="won"||p.result==="lost")continue;
+   const date=predictionDate(p.date);
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||date>today)continue;
+   const competition=SPORT_SCORE_COMPETITIONS[p.competition]||"";
+   const key=date+"|"+competition;
+   const group=groups.get(key)||{date,competition,picks:[]};
+   group.picks.push(p);groups.set(key,group);
+  }
+ }
+ const found=new Map();
+ const store=(group,match)=>{
+  if(String(match.status||"").toLowerCase()!=="finished")return;
+  const home=scoreValue(match.home_score),away=scoreValue(match.away_score);
+  if(home===null||away===null||!match.home||!match.away)return;
+  for(const p of group.picks){
+   if(!similarPredictionTeam(match.home,p.home)||!similarPredictionTeam(match.away,p.away))continue;
+   const key=[predictionDate(p.date),predictionTeam(p.home),predictionTeam(p.away)].join("|");
+   const path=typeof match.url==="string"&&match.url.startsWith("/")?match.url:"/";
+   found.set(key,{ft_home:home,ft_away:away,source:"SportScore",sourceUrl:"https://sportscore.com"+path});
+  }
+ };
+ await Promise.all([...groups.values()].map(async group=>{
+  try{
+   const url="https://sportscore.com/api/v1/fixtures/?sport=football&date="+encodeURIComponent(group.date)+"&status=finished&limit=100"+(group.competition?"&competition="+encodeURIComponent(group.competition):"");
+   const response=await fetch(url,{headers:{"accept":"application/json"}});
+   if(!response.ok)return;
+   const payload=await response.json();
+   for(const match of Array.isArray(payload.matches)?payload.matches:[])store(group,match);
+  }catch{}
+ }));
+ const byDate=new Map();
+ for(const group of groups.values()){
+  const missing=group.picks.filter(p=>!found.has([predictionDate(p.date),predictionTeam(p.home),predictionTeam(p.away)].join("|")));
+  if(missing.length){const picks=byDate.get(group.date)||[];picks.push(...missing);byDate.set(group.date,picks);}
+ }
+ await Promise.all([...byDate.entries()].map(async([date,picks])=>{
+  try{
+   const url="https://sportscore.com/api/v1/fixtures/?sport=football&date="+encodeURIComponent(date)+"&status=finished&limit=100";
+   const response=await fetch(url,{headers:{"accept":"application/json"}});
+   if(!response.ok)return;
+   const payload=await response.json(),group={picks};
+   for(const match of Array.isArray(payload.matches)?payload.matches:[])store(group,match);
+  }catch{}
+ }));
+ return found;
+}
+async function loadPredictionOverrides(request){
+ try{
+  const response=await fetch(new URL("/data/daily-doubles-result-overrides.json",request.url),{cache:"no-store"});
+  if(!response.ok)return [];
+  const data=await response.json();
+  return Array.isArray(data.overrides)?data.overrides:[];
+ }catch{return []}
+}
+async function refreshOutcomes(env,records,request){
+ const comps=[...new Set(records.flatMap(r=>{
+  let names=[];try{names=JSON.parse(r.competitions_json||"[]")}catch{}
+  try{names.push(...JSON.parse(r.picks_json||"[]").map(p=>p.competition))}catch{}
+  return names.filter(name=>COMP_SLUG[name]);
+ }))],feeds={};
+ await Promise.all(comps.map(async name=>{
+  const slug=COMP_SLUG[name];if(!slug)return;
+  try{
+   const response=await fetch("https://raw.githubusercontent.com/oladeeayo/open-matchday/master/data/"+slug+"/results_2627.csv",{headers:{"cache-control":"no-cache"}});
+   if(response.ok)feeds[name]=csvRows(await response.text());
+  }catch{}
+ }));
+ const [sportScore,overrides]=await Promise.all([loadSportScoreResults(records),loadPredictionOverrides(request)]);
+ const checkedAt=new Date().toISOString();
+ for(const record of records){
+  let picks=[];try{picks=JSON.parse(record.picks_json||"[]")}catch{}
+  let changed=false;
+  picks=picks.map(p=>{
+   if(p.result==="won"||p.result==="lost")return p;
+   const date=predictionDate(p.date);
+   const row=(feeds[p.competition]||[]).find(x=>predictionTeam(x.home)===predictionTeam(p.home)&&predictionTeam(x.away)===predictionTeam(p.away)&&predictionDate(x.date)===date);
+   let match=row,resultSource="Open Matchday",resultSourceUrl="https://github.com/oladeeayo/open-matchday";
+   const key=[date,predictionTeam(p.home),predictionTeam(p.away)].join("|");
+   if(!match||scoreValue(match.ft_home)===null||scoreValue(match.ft_away)===null){
+    const secondary=sportScore.get(key);
+    if(secondary){match=secondary;resultSource=secondary.source;resultSourceUrl=secondary.sourceUrl;}
+   }
+   if(!match||scoreValue(match.ft_home)===null||scoreValue(match.ft_away)===null){
+    const override=overrides.find(x=>predictionDate(x.date)===date&&predictionTeam(x.home)===predictionTeam(p.home)&&predictionTeam(x.away)===predictionTeam(p.away)&&scoreValue(x.ft_home)!==null&&scoreValue(x.ft_away)!==null&&validText(x.source,200)&&validText(x.sourceUrl,500)&&/^https?:\/\//i.test(x.sourceUrl));
+    if(override){match=override;resultSource=override.source;resultSourceUrl=override.sourceUrl;}
+   }
+   if(!match||scoreValue(match.ft_home)===null||scoreValue(match.ft_away)===null)return p;
+   const outcome=settle(match,p);
+   return outcome!=="pending"?{...p,result:outcome,score:scoreValue(match.ft_home)+"-"+scoreValue(match.ft_away),resultSource,resultSourceUrl,resultVerifiedAt:checkedAt}:(p.result==="pending"?p:p);
+  });
+  const status=picks.some(p=>p.result==="lost")?"lost":picks.length>0&&picks.every(p=>p.result==="won")?"won":"pending";
+  changed=picks.some((p,i)=>p.result!==JSON.parse(record.picks_json||"[]")[i]?.result);
+  if(changed||status!==record.status){
+   await env.WINPULSE_DB.prepare("UPDATE predictions SET picks_json=?, status=? WHERE id=?").bind(JSON.stringify(picks),status,record.id).run();
+   record.picks_json=JSON.stringify(picks);record.status=status;
+  }
+ }
+}
+export async function onRequestGet({request,env}){if(!env.WINPULSE_DB)return json({error:"Database WINPULSE_DB non collegato su Cloudflare Pages."},503);try{const {results=[]}=await env.WINPULSE_DB.prepare("SELECT id, created_at, stake, target, competitions_json, picks_json, status FROM predictions ORDER BY created_at DESC LIMIT 100").all();await refreshOutcomes(env,results,request);return json({predictions:results.map(r=>({id:r.id,savedAt:r.created_at,stake:r.stake,target:r.target,competitions:JSON.parse(r.competitions_json||"[]"),picks:JSON.parse(r.picks_json||"[]"),status:r.status||"pending"}))})}catch(e){return json({error:"Archivio non pronto: "+e.message},503)}}
 export async function onRequestPost({request,env}){if(!env.WINPULSE_DB)return json({error:"Database WINPULSE_DB non collegato su Cloudflare Pages."},503);const origin=request.headers.get("origin");if(!origin||origin!==new URL(request.url).origin)return json({error:"Richiesta non autorizzata: origine non valida."},403);let x;try{x=await request.json()}catch{return json({error:"JSON non valido."},400)}if(!validText(x.id,100)||!Array.isArray(x.picks)||!x.picks.length||x.picks.length>30)return json({error:"Dati bolla non validi."},400);const picks=[];for(const p of x.picks){if(!validText(p.home)||!validText(p.away)||!validText(p.competition)||!validText(p.market)||!validText(p.date,40)||!Number.isFinite(Number(p.prob))||Number(p.prob)<0||Number(p.prob)>100)return json({error:"Una selezione contiene dati non validi."},400);picks.push({home:p.home.slice(0,100),away:p.away.slice(0,100),date:p.date.slice(0,40),competition:p.competition.slice(0,60),market:p.market.slice(0,80),prob:Number(p.prob),sample:Number.isFinite(Number(p.sample))?Number(p.sample):null,model:validText(p.model,80)?p.model:"N/D",odd:Number.isFinite(Number(p.odd))&&Number(p.odd)>1?Number(p.odd):null,bookmaker:validText(p.bookmaker,100)?p.bookmaker:"",quoteUpdated:validText(p.quoteUpdated,50)?p.quoteUpdated:null,result:"pending"})}const savedAt=validText(x.savedAt,50)&&!Number.isNaN(Date.parse(x.savedAt))?new Date(x.savedAt).toISOString():new Date().toISOString();try{await env.WINPULSE_DB.prepare("INSERT OR IGNORE INTO predictions (id,created_at,stake,target,competitions_json,picks_json,status) VALUES (?,?,?,?,?,?,?)").bind(x.id,savedAt,Math.max(0,Math.min(100000,Number(x.stake)||0)),Math.max(0,Math.min(1000000,Number(x.target)||0)),JSON.stringify([...new Set((x.competitions||[]).filter(v=>validText(v,60)).slice(0,8))]),JSON.stringify(picks),"pending").run();return json({ok:true,id:x.id})}catch(e){return json({error:"Salvataggio non riuscito: "+e.message},503)}}
