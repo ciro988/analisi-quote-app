@@ -1,16 +1,13 @@
-name: WINPULSE daily doubles
-# Re-run after generator updates on winpulse-web to validate today's publication.
+name: WINPULSE daily doubles (manual fallback)
+
 on:
-  push:
-    branches: [main]
-    paths:
-      - ".github/workflows/winpulse-daily-doubles.yml"
-  schedule:
-    - cron: '15 6 * * *'
-    - cron: '15 15 * * *'
+  # Scheduled publication is handled only by daily-doubles-scheduler.yml,
+  # which gates execution using Europe/Rome and therefore follows DST.
   workflow_dispatch:
+
 permissions:
   contents: read
+
 jobs:
   generate:
     runs-on: ubuntu-latest
@@ -22,12 +19,12 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
-      - name: Generate morning or afternoon daily double
+          node-version: "22"
+      - name: Generate only when explicitly requested
         env:
           WINPULSE_AUTOMATION_TOKEN: ${{ secrets.WINPULSE_AUTOMATION_TOKEN }}
         run: node scripts/generate-daily-doubles.mjs
       - name: Verify shared daily doubles archive
         run: |
           curl --fail --silent --show-error https://winpulse.pages.dev/api/daily-doubles -o /tmp/daily-doubles.json
-          node -e 'const x=require("/tmp/daily-doubles.json"); if(!Array.isArray(x.dailyDoubles)) throw new Error("Archivio D1 non leggibile"); const d=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date()); const r=x.dailyDoubles.filter(v=>v.day===d); console.log(JSON.stringify({archiveRows:x.dailyDoubles.length,today:r.map(v=>({slot:v.slot,day:v.day,totalOdds:v.total_odds,status:v.status,selections:v.selections}))},null,2));'
+          node -e 'const x=require("/tmp/daily-doubles.json"); if(!Array.isArray(x.dailyDoubles)) throw new Error("Archivio D1 non leggibile"); console.log(JSON.stringify({archiveRows:x.dailyDoubles.length},null,2));'
