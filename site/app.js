@@ -729,7 +729,7 @@ function calculateModelAccuracy(records){
  return {done,wins,calibrated,brier,logLoss,ece,bins:populated,byMarket,byModel,roiN:roiRows.length,profit,roi:roiRows.length?profit/roiRows.length*100:null};
 }
 function calculateChronologicalMarketAudit(records){
- const valid=(Array.isArray(records)?records:[]).filter(x=>(x.status==="won"||x.status==="lost")&&/^\\d{4}-\\d{2}-\\d{2}/.test(String(x.date||""))).map(x=>({...x,_day:String(x.date).slice(0,10)}));
+ const valid=(Array.isArray(records)?records:[]).filter(x=>(x.status==="won"||x.status==="lost")&&/^\d{4}-\d{2}-\d{2}/.test(String(x.date||""))).map(x=>({...x,_day:String(x.date).slice(0,10)}));
  const groups=new Map();
  for(const row of valid){const key=String(row.market||"Mercato N/D");if(!groups.has(key))groups.set(key,[]);groups.get(key).push(row)}
  const metric=(rows,field)=>{const use=rows.filter(x=>x[field]!==null&&x[field]!==undefined&&x[field]!==""&&Number.isFinite(Number(x[field]))&&Number(x[field])>=0&&Number(x[field])<=100);return{n:use.length,brier:use.length?use.reduce((s,x)=>s+Math.pow(Number(x[field])/100-(x.status==="won"?1:0),2),0)/use.length:null}};
