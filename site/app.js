@@ -2210,7 +2210,7 @@ if(navSearch){navSearch.addEventListener("input",()=>{const q=navSearch.value.tr
 loadCompetition();
 // Keep visible pre-match lists in sync with kickoff times (Europe/Rome).
 setInterval(()=>{populateMatches();if(state.page==="auto"&&state.autoCandidates?.some(x=>!isFutureFixture(x.r))){state.autoCandidates=[];const box=$("#autoResults");if(box)box.innerHTML='<div class="notice warn">Una o più partite hanno raggiunto l’orario d’inizio. La proposta è stata disattivata: genera nuovamente per usare solo partite future.</div>'}if(["home","leagues"].includes(state.page))render();if(["odds","oddsoutliers","valuescanner"].includes(state.page)&&!state.oddsLoading&&Date.now()-state.marketOddsFetchedAt>21000000)loadOdds()},30000);
-if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=20261211-model-audit-dedup-v1").catch(()=>{}))}
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=20261211-model-audit-dedup-v2").catch(()=>{}))}
 
 async function renderPublicPredictions(c){
  c.innerHTML='<div class="section-head"><div><h2>WINPULSE · Risultati verificati</h2><p>Archivio condiviso delle proposte registrate al momento della generazione.</p></div><button class="secondary" id="reloadPublicPredictions">Aggiorna</button></div><div class="empty">Caricamento archivio condiviso…</div>';
