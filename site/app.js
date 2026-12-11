@@ -644,6 +644,56 @@ function renderDailyReport(c){
  (rows.length?'':'<div class="empty">Nessun incontro futuro pubblicato nella finestra dei prossimi 7 giorni.</div>')+
  '<p class="small-note">Ogni partita viene confrontata esclusivamente con lo storico della propria competizione. "Dati N/D" indica archivio non disponibile o campione insufficiente; non vengono mescolati risultati di campionati diversi. Tutte le partite pubblicate nei prossimi 7 giorni sono incluse, senza taglio fisso a 250.</p>';
 }
+function calculateOddsOutliers(rows,minBooks=4,threshold=10){
+ const groups=new Map();
+ for(const row of Array.isArray(rows)?rows:[]){
+  if(row.player||String(row.scope||"").toLowerCase()==="player")continue;
+  const eventKey=row.event_id||[row.home_team||row.event||"",row.away_team||"",row.commence_time||row.start_time||""].join("|");
+  const marketKey=row.market_key||row.market||row.market_name||"";
+  const base=[eventKey,marketKey,row.line??"",row.period||row.time_period||""].join("|");
+  for(const book of Array.isArray(row.bookmakers)?row.bookmakers:[]){
+   if(book.is_exchange===true)continue;
+   const bookmaker=String(book.name||book.title||book.key||"Bookmaker");
+   for(const [key,value] of Object.entries(book.outcomes||{})){
+    const outcome=typeof value==="object"&&value!==null?String(value.name||value.label||key):String(key);
+    const price=Number(typeof value==="object"&&value!==null?(value.price??value.odds):value);
+    if(!Number.isFinite(price)||price<=1)continue;
+    const id=base+"|"+outcome;
+    if(!groups.has(id))groups.set(id,{event:row.event||[row.home_team,row.away_team].filter(Boolean).join(" – ")||"Evento N/D",competition:row.competition||row.league||"Competizione N/D",market:row.market_name||row.market||row.market_key||"Mercato N/D",line:row.line??null,commence:row.commence_time||row.start_time||"",outcome,prices:new Map()});
+    groups.get(id).prices.set(bookmaker,{bookmaker,price,updated:book.last_update||null});
+   }
+  }
+ }
+ const comparisons=[],outliers=[];
+ const median=values=>{const x=values.slice().sort((a,b)=>a-b),m=Math.floor(x.length/2);return x.length%2?x[m]:(x[m-1]+x[m])/2};
+ for(const group of groups.values()){
+  const prices=[...group.prices.values()];
+  if(prices.length<minBooks)continue;
+  const mid=median(prices.map(x=>x.price));
+  if(!Number.isFinite(mid)||mid<=1)continue;
+  comparisons.push({event:group.event,market:group.market,line:group.line,outcome:group.outcome,median:mid,books:prices.length});
+  for(const item of prices){
+   const deviation=(item.price/mid-1)*100;
+   if(Math.abs(deviation)>=threshold)outliers.push({...group,...item,median:mid,deviation,books:prices.length});
+  }
+ }
+ outliers.sort((a,b)=>Math.abs(b.deviation)-Math.abs(a.deviation));
+ return {comparisons:comparisons.length,outliers};
+}
+function renderOddsOutliers(c){
+ const feed=state.marketOdds,rows=feed?.odds||[];
+ if(!feed){
+  c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / MARKET QUALITY</div><h2>Odds Outliers</h2><p>Individua prezzi che si discostano in modo rilevante dalla mediana degli altri bookmaker sullo stesso evento e mercato.</p></div></div><div class="panel"><div class="empty">'+(state.oddsLoading?'Caricamento feed quote reali…':esc(state.oddsError||'Feed quote non ancora caricato.'))+'</div><button class="primary" id="refreshOdds" '+(state.oddsLoading?'disabled':'')+'>Carica / aggiorna quote</button></div>';
+  if(!state.oddsLoading)loadOdds();
+  return;
+ }
+ const result=calculateOddsOutliers(rows,4,10),out=result.outliers;
+ const cards=out.slice(0,60).map(x=>'<article class="fixture" style="display:block"><div class="section-head"><div><b>'+esc(x.event)+'</b><small>'+esc(x.competition)+' · '+esc(x.market)+(x.line!==null?' · Linea '+esc(x.line):'')+' · '+esc(x.outcome)+'</small></div><span class="tag '+(x.deviation>0?'tag-good':'tag-warn')+'">'+(x.deviation>0?'+':'')+x.deviation.toFixed(1)+'%</span></div><div class="actions"><b>'+esc(x.bookmaker)+'</b><span class="tag">Quota '+x.price.toFixed(2)+'</span><span class="tag">Mediana '+x.median.toFixed(2)+'</span></div><small>Confronto su '+x.books+' bookmaker · aggiornamento '+esc(x.updated||'non dichiarato')+'</small></article>').join('');
+ c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / MARKET QUALITY</div><h2>Odds Outliers</h2><p>Prezzi anomali rispetto alla mediana dei bookmaker sullo stesso evento, mercato, linea ed esito.</p></div><button class="secondary" id="refreshOdds">↻ Aggiorna feed</button></div>'+
+ '<div class="grid"><div class="card"><div class="metric-label">CONFRONTI VALIDI</div><div class="metric-value">'+result.comparisons+'</div><div class="metric-foot">Almeno 4 bookmaker distinti</div></div><div class="card"><div class="metric-label">SCOSTAMENTI RILEVATI</div><div class="metric-value">'+out.length+'</div><div class="metric-foot">Differenza assoluta ≥ 10%</div></div><div class="card"><div class="metric-label">RIGHE FEED</div><div class="metric-value">'+rows.length+'</div><div class="metric-foot">Feed '+esc(feed.provider||'provider N/D')+'</div></div></div>'+
+ (cards?'<div class="fixture-list">'+cards+'</div>':'<div class="empty">Nessuno scostamento oltre la soglia. Non significa che tutti i prezzi siano convenienti.</div>')+
+ '<p class="small-note">La mediana è un riferimento descrittivo, non una probabilità equa né una stima del valore atteso. Sono confrontati solo esiti dello stesso evento, mercato, linea e periodo, con almeno 4 bookmaker distinti. Uno scostamento non è una raccomandazione di scommessa: verifica sempre orario, disponibilità e aggiornamento della quota.</p>';
+}
 function renderOddsMovement(c){
  const snapshots=readWpStore('winpulse-odds-snapshots').slice().sort((x,y)=>new Date(y.capturedAt)-new Date(x.capturedAt));
  const latest=snapshots[0],previous=snapshots[1],changes=[];
