@@ -1,0 +1,34 @@
+name: WINPULSE live and slip archive check
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/winpulse-live-slip-check.yml"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout WINPULSE
+        uses: actions/checkout@v4
+        with:
+          ref: winpulse-web
+      - name: Check JavaScript syntax
+        run: |
+          cp site/app.js /tmp/app.mjs
+          cp functions/api/live-scores.js /tmp/live-scores.mjs
+          node --check /tmp/app.mjs
+          node --check /tmp/live-scores.mjs
+      - name: Check public live endpoint
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 30 'https://winpulse.pages.dev/api/live-scores' -o /tmp/live.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const d=JSON.parse(fs.readFileSync('/tmp/live.json','utf8'));
+          if(d.provider!=="SportScore"||!Array.isArray(d.matches)) throw new Error("Live endpoint schema is not valid");
+          console.log(JSON.stringify({provider:d.provider,count:d.count,matches:d.matches.length,fetchedAt:d.fetchedAt,sample:d.matches[0]??null},null,2));
+          NODE
