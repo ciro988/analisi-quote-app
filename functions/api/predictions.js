@@ -36,6 +36,45 @@ function similarPredictionTeam(a,b){
  const x=predictionTeam(a),y=predictionTeam(b);
  return !!x&&!!y&&(x===y||(Math.min(x.length,y.length)>=5&&(x.includes(y)||y.includes(x))));
 }
+async function loadEspnConferenceResults(records){
+ const groups=new Map();
+ for(const record of records){
+  let picks=[];try{picks=JSON.parse(record.picks_json||"[]")}catch{}
+  for(const p of picks){
+   if(p.result==="won"||p.result==="lost"||p.competition!=="Conference League")continue;
+   const date=predictionDate(p.date);
+   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))continue;
+   const list=groups.get(date)||[];list.push(p);groups.set(date,list);
+  }
+ }
+ const found=new Map();
+ await Promise.all([...groups.entries()].map(async([date,picks])=>{
+  try{
+   const compact=date.replace(/-/g,"");
+   const response=await fetch("https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.europa.conference/scoreboard?dates="+compact+"&limit=500",{headers:{accept:"application/json"}});
+   if(!response.ok)return;
+   const payload=await response.json();
+   for(const event of payload.events||[]){
+    const competition=(event.competitions||[])[0],competitors=competition?.competitors||[];
+    if(!competition||competitors.length<2)continue;
+    const home=competitors.find(x=>x.homeAway==="home"),away=competitors.find(x=>x.homeAway==="away");
+    const status=competition.status?.type||event.status?.type||{};
+    if(!home||!away||status.completed!==true||String(status.state||"").toLowerCase()!=="post")continue;
+    const h=scoreValue(home.score),a=scoreValue(away.score);
+    if(h===null||a===null)continue;
+    const eventDate=event.date?(()=>{const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date(event.date));const values=Object.fromEntries(parts.filter(x=>x.type!=="literal").map(x=>[x.type,x.value]));return values.year+"-"+values.month+"-"+values.day})():date;
+    if(eventDate!==date)continue;
+    const link=(event.links||[]).find(x=>x.href)?.href||"https://www.espn.com/soccer/";
+    for(const pick of picks){
+     if(!similarPredictionTeam(home.team?.displayName||home.team?.name,pick.home)||!similarPredictionTeam(away.team?.displayName||away.team?.name,pick.away))continue;
+     const key=[date,predictionTeam(pick.home),predictionTeam(pick.away)].join("|");
+     found.set(key,{ft_home:h,ft_away:a,source:"ESPN",sourceUrl:link});
+    }
+   }
+  }catch{}
+ }));
+ return found;
+}
 async function loadSportScoreResults(records){
  const groups=new Map(),today=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
  for(const record of records){
@@ -108,7 +147,7 @@ async function refreshOutcomes(env,records,request){
    if(response.ok)feeds[name]=csvRows(await response.text());
   }catch{}
  }));
- const [sportScore,overrides]=await Promise.all([loadSportScoreResults(records),loadPredictionOverrides(request)]);
+ const [sportScore,espnResults,overrides]=await Promise.all([loadSportScoreResults(records),loadEspnConferenceResults(records),loadPredictionOverrides(request)]);
  const checkedAt=new Date().toISOString();
  for(const record of records){
   let picks=[];try{picks=JSON.parse(record.picks_json||"[]")}catch{}
@@ -121,7 +160,7 @@ async function refreshOutcomes(env,records,request){
    let match=row,resultSource="Open Matchday",resultSourceUrl="https://github.com/oladeeayo/open-matchday";
    const key=[date,predictionTeam(p.home),predictionTeam(p.away)].join("|");
    if(!match||scoreValue(match.ft_home)===null||scoreValue(match.ft_away)===null){
-    const secondary=sportScore.get(key);
+    const secondary=sportScore.get(key)||espnResults.get(key);
     if(secondary){match=secondary;resultSource=secondary.source;resultSourceUrl=secondary.sourceUrl;}
    }
    if(!match||scoreValue(match.ft_home)===null||scoreValue(match.ft_away)===null){
