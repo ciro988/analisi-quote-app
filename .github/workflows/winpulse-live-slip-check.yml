@@ -8,6 +8,7 @@ on:
 permissions:
   contents: read
 jobs:
+  # Re-check the latest winpulse-web branch on every workflow-file update.
   check:
     runs-on: ubuntu-latest
     steps:
