@@ -26,6 +26,7 @@ jobs:
         run: |
           cp functions/api/daily-doubles.js /tmp/daily-doubles.mjs
           node --check /tmp/daily-doubles.mjs
+          node scripts/test-daily-doubles-settlement.mjs
       - name: Probe SportScore Europa League results without changing production data
         shell: bash
         run: |
