@@ -1,17 +1,38 @@
 async function ensureSchema(env){
- await env.WINPULSE_DB.prepare("CREATE TABLE IF NOT EXISTS daily_doubles (id TEXT PRIMARY KEY, day TEXT NOT NULL UNIQUE, published_at TEXT NOT NULL, total_odds REAL NOT NULL, selections_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', model_version TEXT NOT NULL, settlement_checked_at TEXT, settlement_source TEXT)").run();
- await env.WINPULSE_DB.prepare("CREATE TABLE IF NOT EXISTS daily_doubles_schema (version INTEGER NOT NULL)").run();
- const version=await env.WINPULSE_DB.prepare("SELECT version FROM daily_doubles_schema LIMIT 1").first();
+ const db=env.WINPULSE_DB;
+ await db.prepare("CREATE TABLE IF NOT EXISTS daily_doubles (id TEXT PRIMARY KEY, day TEXT NOT NULL UNIQUE, published_at TEXT NOT NULL, total_odds REAL NOT NULL, selections_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', model_version TEXT NOT NULL, settlement_checked_at TEXT, settlement_source TEXT)").run();
+ await db.prepare("CREATE TABLE IF NOT EXISTS daily_doubles_schema (version INTEGER NOT NULL)").run();
+ await db.prepare("CREATE TABLE IF NOT EXISTS daily_doubles_schema_lock (id TEXT PRIMARY KEY, created_at TEXT NOT NULL)").run();
+ const version=await db.prepare("SELECT version FROM daily_doubles_schema LIMIT 1").first();
  if(version?.version>=2)return;
- await env.WINPULSE_DB.batch([
-  env.WINPULSE_DB.prepare("CREATE TABLE IF NOT EXISTS daily_doubles_v2 (id TEXT PRIMARY KEY, day TEXT NOT NULL, slot TEXT NOT NULL DEFAULT 'morning', published_at TEXT NOT NULL, total_odds REAL NOT NULL, selections_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', model_version TEXT NOT NULL, settlement_checked_at TEXT, settlement_source TEXT)"),
-  env.WINPULSE_DB.prepare("INSERT OR IGNORE INTO daily_doubles_v2 (id,day,slot,published_at,total_odds,selections_json,status,model_version,settlement_checked_at,settlement_source) SELECT id,day,'morning',published_at,total_odds,selections_json,status,model_version,settlement_checked_at,settlement_source FROM daily_doubles"),
-  env.WINPULSE_DB.prepare("DROP TABLE daily_doubles"),
-  env.WINPULSE_DB.prepare("ALTER TABLE daily_doubles_v2 RENAME TO daily_doubles"),
-  env.WINPULSE_DB.prepare("CREATE INDEX IF NOT EXISTS idx_daily_doubles_published ON daily_doubles(published_at DESC)"),
-  env.WINPULSE_DB.prepare("DELETE FROM daily_doubles_schema"),
-  env.WINPULSE_DB.prepare("INSERT INTO daily_doubles_schema(version) VALUES (2)")
- ]);
+ const columns=await db.prepare("PRAGMA table_info(daily_doubles)").all();
+ if((columns.results||[]).some(c=>c.name==="slot")){
+  await db.batch([db.prepare("DELETE FROM daily_doubles_schema"),db.prepare("INSERT INTO daily_doubles_schema(version) VALUES (2)")]);
+  return;
+ }
+ await db.prepare("DELETE FROM daily_doubles_schema_lock WHERE id='migration' AND created_at < datetime('now','-2 minutes')").run();
+ const lock=await db.prepare("INSERT OR IGNORE INTO daily_doubles_schema_lock(id,created_at) VALUES ('migration',datetime('now'))").run();
+ if(lock.meta?.changes===0)throw new Error("Migrazione archivio già in corso; riprovare al prossimo controllo.");
+ try{
+  const recheck=await db.prepare("PRAGMA table_info(daily_doubles)").all();
+  if((recheck.results||[]).some(c=>c.name==="slot")){
+   await db.batch([db.prepare("DELETE FROM daily_doubles_schema"),db.prepare("INSERT INTO daily_doubles_schema(version) VALUES (2)"),db.prepare("DELETE FROM daily_doubles_schema_lock WHERE id='migration'")]);
+   return;
+  }
+  await db.batch([
+   db.prepare("CREATE TABLE IF NOT EXISTS daily_doubles_v2 (id TEXT PRIMARY KEY, day TEXT NOT NULL, slot TEXT NOT NULL DEFAULT 'morning', published_at TEXT NOT NULL, total_odds REAL NOT NULL, selections_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'pending', model_version TEXT NOT NULL, settlement_checked_at TEXT, settlement_source TEXT)"),
+   db.prepare("INSERT OR IGNORE INTO daily_doubles_v2 (id,day,slot,published_at,total_odds,selections_json,status,model_version,settlement_checked_at,settlement_source) SELECT id,day,'morning',published_at,total_odds,selections_json,status,model_version,settlement_checked_at,settlement_source FROM daily_doubles"),
+   db.prepare("DROP TABLE daily_doubles"),
+   db.prepare("ALTER TABLE daily_doubles_v2 RENAME TO daily_doubles"),
+   db.prepare("CREATE INDEX IF NOT EXISTS idx_daily_doubles_published ON daily_doubles(published_at DESC)"),
+   db.prepare("DELETE FROM daily_doubles_schema"),
+   db.prepare("INSERT INTO daily_doubles_schema(version) VALUES (2)"),
+   db.prepare("DELETE FROM daily_doubles_schema_lock WHERE id='migration'")
+  ]);
+ }catch(error){
+  await db.prepare("DELETE FROM daily_doubles_schema_lock WHERE id='migration'").run().catch(()=>{});
+  throw error;
+ }
 }
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store"}});
 const valid=(v,n=160)=>typeof v==="string"&&v.trim().length>0&&v.length<=n;
@@ -33,31 +54,84 @@ function romeKickoffTimestamp(date,time){
 }
 function romeToday(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}
 function settle(row,p){const a=scoreValue(row.ft_home),b=scoreValue(row.ft_away);if(a===null||b===null)return null;const t=a+b,res=a>b?"1":a===b?"X":"2";const checks={"1":res==="1","X":res==="X","2":res==="2","1X":res!=="2","X2":res!=="1","12":res!=="X","Over 1.5":t>=2,"Over 2.5":t>=3,"Over 3.5":t>=4,"Under 1.5":t<2,"Under 2.5":t<3,"Under 3.5":t<4,"Goal":a>0&&b>0,"No Goal":a===0||b===0};return Object.hasOwn(checks,p.market)?(checks[p.market]?"won":"lost"):null}
-async function updateResults(env,rows){
+async function loadFootballDataResults(env,rows){
+ const key=env.FOOTBALL_DATA_API_KEY;
+ if(!key)return new Map();
+ const codeBySlug={"ITA_1_serie-a":"SA","ENG_1_premier-league":"PL","GER_1_bundesliga":"BL1","ESP_1_la-liga":"PD","FRA_1_ligue-1":"FL1","NED_1_eredivisie":"DED","POR_1_primeira-liga":"PPL","UEFA_1_champions-league":"CL"};
+ const groups=new Map();
+ for(const row of rows)for(const p of row.selections||[]){
+  if(p.result==="won"||p.result==="lost")continue;
+  const slug=p.competitionSlug||COMP_SLUG[p.competition],code=codeBySlug[slug];
+  if(!code||!/^\d{4}-\d{2}-\d{2}$/.test(dateKey(p.date)))continue;
+  const g=groups.get(code)||{dates:[],slug};g.dates.push(dateKey(p.date));groups.set(code,g);
+ }
+ const found=new Map();
+ await Promise.all([...groups.entries()].map(async([code,g])=>{
+  const dates=g.dates.sort(),from=dates[0],to=dates[dates.length-1];
+  try{
+   const url="https://api.football-data.org/v4/matches?competitions="+encodeURIComponent(code)+"&dateFrom="+from+"&dateTo="+to;
+   const response=await fetch(url,{headers:{"X-Auth-Token":key,"accept":"application/json"}});
+   if(!response.ok)return;
+   const payload=await response.json();
+   for(const m of payload.matches||[]){
+    if(m.status!=="FINISHED")continue;
+    const h=scoreValue(m.score?.fullTime?.home),a=scoreValue(m.score?.fullTime?.away);
+    if(h===null||a===null||!m.homeTeam?.name||!m.awayTeam?.name)continue;
+    const date=m.utcDate?new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date(m.utcDate)):dateKey(m.utcDate);
+    found.set([date,teamKey(m.homeTeam.name),teamKey(m.awayTeam.name)].join("|"),{ft_home:h,ft_away:a,source:"football-data.org",sourceUrl:"https://www.football-data.org/"});
+   }
+  }catch{}
+ }));
+ return found;
+}
+async function loadManualOverrides(request){
+ try{
+  const url=new URL("/data/daily-doubles-result-overrides.json",request.url);
+  const response=await fetch(url,{cache:"no-store"});
+  if(!response.ok)return [];
+  const data=await response.json();
+  return Array.isArray(data.overrides)?data.overrides:[];
+ }catch{return []}
+}
+async function updateResults(env,rows,request){
  const comps=[...new Set(rows.flatMap(r=>(r.selections||[]).map(p=>p.competitionSlug||COMP_SLUG[p.competition]).filter(Boolean)))],feeds={};
  await Promise.all(comps.map(async slug=>{
   try{const response=await fetch("https://raw.githubusercontent.com/oladeeayo/open-matchday/master/data/"+slug+"/results_2627.csv",{headers:{"cache-control":"no-cache"}});if(response.ok)feeds[slug]=csvRows(await response.text())}catch{}
  }));
+ const [fallback,overrides]=await Promise.all([loadFootballDataResults(env,rows),loadManualOverrides(request)]);
  const checkedAt=new Date().toISOString();
  for(const row of rows){
   const selections=(row.selections||[]).map(p=>{
    if(p.result==="won"||p.result==="lost")return p;
    const slug=p.competitionSlug||COMP_SLUG[p.competition],feed=feeds[slug]||[];
-   const match=feed.find(x=>teamKey(x.home)===teamKey(p.home)&&teamKey(x.away)===teamKey(p.away)&&dateKey(x.date)===dateKey(p.date));
+   let match=feed.find(x=>teamKey(x.home)===teamKey(p.home)&&teamKey(x.away)===teamKey(p.away)&&dateKey(x.date)===dateKey(p.date));
+   let resultSource="Open Matchday",resultSourceUrl="https://github.com/oladeeayo/open-matchday";
+   if(!match||scoreValue(match.ft_home)===null||scoreValue(match.ft_away)===null){
+    const key=[dateKey(p.date),teamKey(p.home),teamKey(p.away)].join("|");
+    const secondary=fallback.get(key);
+    if(secondary){match=secondary;resultSource=secondary.source;resultSourceUrl=secondary.sourceUrl;}
+   }
+   if(!match||scoreValue(match.ft_home)===null||scoreValue(match.ft_away)===null){
+    const override=overrides.find(x=>dateKey(x.date)===dateKey(p.date)&&teamKey(x.home)===teamKey(p.home)&&teamKey(x.away)===teamKey(p.away)&&scoreValue(x.ft_home)!==null&&scoreValue(x.ft_away)!==null&&valid(x.source)&&valid(x.sourceUrl));
+    if(override){match=override;resultSource=override.source;resultSourceUrl=override.sourceUrl;}
+   }
    if(!match)return p;
-   const kickoff=romeKickoffTimestamp(p.date,p.time||match.time);
-   const today=romeToday();
+   const kickoff=romeKickoffTimestamp(p.date,p.time||match.time),today=romeToday();
    if(kickoff!==null&&Date.now()<kickoff+215*60*1000)return p;
    if(kickoff===null&&dateKey(p.date)>=today)return p;
    const outcome=settle(match,p);
-   return outcome?{...p,result:outcome,score:match.ft_home+"-"+match.ft_away}:p;
+   return outcome?{...p,result:outcome,score:scoreValue(match.ft_home)+"-"+scoreValue(match.ft_away),resultSource,resultSourceUrl,resultVerifiedAt:checkedAt}:p;
   });
   const status=selections.some(p=>p.result==="lost")?"lost":selections.length>0&&selections.every(p=>p.result==="won")?"won":"pending";
-  const sourceSlugs=[...new Set(selections.map(p=>p.competitionSlug||COMP_SLUG[p.competition]).filter(Boolean))],available=sourceSlugs.filter(slug=>Array.isArray(feeds[slug]));
-  const source=available.length===sourceSlugs.length&&sourceSlugs.length?"Open Matchday · risultati verificati ("+available.length+"/"+sourceSlugs.length+" campionati)":"Open Matchday · feed disponibili "+available.length+"/"+sourceSlugs.length;
+  const settled=selections.filter(p=>p.result==="won"||p.result==="lost");
+  const sourceNames=[...new Set(settled.map(p=>p.resultSource||"fonte non indicata"))];
+  const missing=selections.length-settled.length;
+  const source=settled.length
+   ?"Risultati verificati "+settled.length+"/"+selections.length+" · "+sourceNames.join(" + ")+(missing?" · mancanti "+missing:"")
+   :"Nessun risultato finale verificato · fonti controllate "+comps.length;
   await env.WINPULSE_DB.prepare("UPDATE daily_doubles SET selections_json=?,status=?,settlement_checked_at=?,settlement_source=? WHERE id=?").bind(JSON.stringify(selections),status,checkedAt,source,row.id).run();
   row.selections=selections;row.status=status;row.settlement_checked_at=checkedAt;row.settlement_source=source;
  }
 }
-export async function onRequestGet({env}){if(!env.WINPULSE_DB)return json({error:"Database WINPULSE_DB non collegato."},503);try{await ensureSchema(env);const {results=[]}=await env.WINPULSE_DB.prepare("SELECT id,day,slot,published_at,total_odds,selections_json,status,model_version,settlement_checked_at,settlement_source FROM daily_doubles ORDER BY day DESC,published_at DESC").all();const rows=results.map(r=>({...r,selections:JSON.parse(r.selections_json||"[]")}));await updateResults(env,rows);return json({dailyDoubles:rows})}catch(e){return json({error:"Archivio giornaliero non disponibile: "+e.message},503)}}
+export async function onRequestGet({request,env}){if(!env.WINPULSE_DB)return json({error:"Database WINPULSE_DB non collegato."},503);try{await ensureSchema(env);const {results=[]}=await env.WINPULSE_DB.prepare("SELECT id,day,slot,published_at,total_odds,selections_json,status,model_version,settlement_checked_at,settlement_source FROM daily_doubles ORDER BY day DESC,published_at DESC").all();const rows=results.map(r=>({...r,selections:JSON.parse(r.selections_json||"[]")}));await updateResults(env,rows,request);return json({dailyDoubles:rows})}catch(e){return json({error:"Archivio giornaliero non disponibile: "+e.message},503)}}
 export async function onRequestPost({request,env}){if(!env.WINPULSE_DB)return json({error:"Database WINPULSE_DB non collegato."},503);try{await ensureSchema(env)}catch(e){return json({error:"Inizializzazione archivio non riuscita: "+e.message},503)}const secret=env.WINPULSE_AUTOMATION_TOKEN;if(!secret||request.headers.get("authorization")!=="Bearer "+secret)return json({error:"Automazione non autorizzata."},401);let x;try{x=await request.json()}catch{return json({error:"JSON non valido."},400)}if(!valid(x.day,10)||!/^\d{4}-\d{2}-\d{2}$/.test(x.day)||!["morning","afternoon"].includes(x.slot)||!Array.isArray(x.selections)||x.selections.length<2||x.selections.length>3||!valid(x.modelVersion,80))return json({error:"Dati bolla non validi."},400);const picks=[];let total=1;for(const p of x.selections){const odd=Number(p.odd);if(!valid(p.home)||!valid(p.away)||!valid(p.competition)||!valid(p.market)||!valid(p.date,40)||!valid(p.time,5)||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(p.time)||!valid(p.bookmaker)||!Number.isFinite(odd)||odd<=1||!Number.isFinite(Number(p.prob))||Number(p.prob)<=0||Number(p.prob)>100)return json({error:"Selezione non valida: servono evento, mercato, quota e stima."},400);total*=odd;picks.push({home:p.home.slice(0,100),away:p.away.slice(0,100),competition:p.competition.slice(0,80),competitionSlug:valid(p.competitionSlug,100)&&/^[A-Z]{3,4}_\d+_[a-z0-9-]+$/.test(p.competitionSlug)?p.competitionSlug:null,date:p.date.slice(0,40),time:p.time,market:p.market.slice(0,80),odd,bookmaker:p.bookmaker.slice(0,100),prob:Number(p.prob),sample:Number.isFinite(Number(p.sample))?Number(p.sample):null,quoteUpdated:valid(p.quoteUpdated,50)?p.quoteUpdated:null,result:"pending"})}if(total<2||total>3)return json({error:"La quota totale deve essere compresa tra 2.00 e 3.00."},400);const id="daily-"+x.day+"-"+x.slot;try{await env.WINPULSE_DB.prepare("INSERT OR IGNORE INTO daily_doubles (id,day,slot,published_at,total_odds,selections_json,status,model_version) VALUES (?,?,?,?,?,?,?,?)").bind(id,x.day,x.slot,new Date().toISOString(),Number(total.toFixed(3)),JSON.stringify(picks),"pending",x.modelVersion).run();const row=await env.WINPULSE_DB.prepare("SELECT id,day,slot,published_at,total_odds,status FROM daily_doubles WHERE id=?").bind(id).first();return json({ok:true,record:row})}catch(e){return json({error:"Pubblicazione non riuscita: "+e.message},503)}}
