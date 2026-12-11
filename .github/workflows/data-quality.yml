@@ -1,9 +1,10 @@
 name: WINPULSE scheduled data quality audit
 on:
   push:
-    branches: ["main"]
+    branches: ["main", "winpulse-web"]
     paths:
       - ".github/workflows/data-quality.yml"
+      - "scripts/data_quality_engine.py"
   schedule:
     - cron: "23 */3 * * *"
   workflow_dispatch:
