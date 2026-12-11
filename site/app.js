@@ -1189,11 +1189,11 @@ function bestPriceForMarket(match,label){
  else if(/^(Over|Under) \d+(?:\.\d+)?$/.test(name)){market="ou";line=Number(name.replace(/^(?:Over|Under) /,""));keys=[name.startsWith("Under")?"UNDER":"OVER"]}
  else {
   const statMarket=[
-   [/^(Over|Under) ([\\d.]+) corner$/i,"corners_ou"],
-   [/^(Over|Under) ([\\d.]+) tiri in porta$/i,"shots_on_target_ou"],
-   [/^(Over|Under) ([\\d.]+) tiri$/i,"shots_ou"],
-   [/^(Over|Under) ([\\d.]+) falli$/i,"fouls_ou"],
-   [/^(Over|Under) ([\\d.]+) ammonizioni$/i,"cards_ou"]
+   [/^(Over|Under) ([\d.]+) corner$/i,"corners_ou"],
+   [/^(Over|Under) ([\d.]+) tiri in porta$/i,"shots_on_target_ou"],
+   [/^(Over|Under) ([\d.]+) tiri$/i,"shots_ou"],
+   [/^(Over|Under) ([\d.]+) falli$/i,"fouls_ou"],
+   [/^(Over|Under) ([\d.]+) ammonizioni$/i,"cards_ou"]
   ].find(([pattern])=>pattern.test(name));
   if(!statMarket)return null;
   const statMatch=name.match(statMarket[0]);line=Number(statMatch[2]);market=statMarket[1];keys=[statMatch[1].toUpperCase()];
