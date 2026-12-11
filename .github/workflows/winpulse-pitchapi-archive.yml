@@ -32,20 +32,25 @@ jobs:
       - name: Install data reader
         run: python -m pip install requests
       - name: Validate incremental collector
-        run: python -m py_compile scripts/build_pitchapi_player_archive.py
+        run: python -m py_compile scripts/build_pitchapi_player_archive.py scripts/build_pitchapi_season_players.py
       - name: Collect up to 500 missing or recent matches
         if: ${{ env.PITCHAPI_API_KEY != '' }}
         env:
           PITCHAPI_API_KEY: ${{ secrets.PITCHAPI_API_KEY }}
           PITCHAPI_MAX_MATCH_REQUESTS: "500"
           PITCHAPI_REFRESH_DAYS: "4"
+          PITCHAPI_QUOTA_RESERVE: "1"
         run: python scripts/build_pitchapi_player_archive.py
+      - name: Rebuild unified PitchAPI season player feeds
+        run: python scripts/build_pitchapi_season_players.py
       - name: Preserve generated archive
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: winpulse-pitchapi-batch-${{ github.run_id }}
-          path: site/data/pitchapi/
+          path: |
+            site/data/pitchapi/
+            site/data/players/pitchapi-*.json
           if-no-files-found: warn
           retention-days: 14
       - name: Commit and safely publish progress
@@ -53,7 +58,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A site/data/pitchapi
+          git add -A site/data/pitchapi site/data/players/pitchapi-*.json
           if git diff --cached --quiet; then
             echo "Nessun nuovo dato PitchAPI da salvare."
             exit 0
