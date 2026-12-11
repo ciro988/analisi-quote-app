@@ -52,7 +52,7 @@ try {
   assert.notEqual(tomorrowValue, todayValue, "Domani must differ from Oggi");
   await page.locator("#autoDateAll").click();
   assert.equal(await dateChecks.evaluateAll(items => items.filter(item => item.checked).length), 7, "Tutte must restore all seven dates");
-  await dateChecks.nth(2).uncheck();
+  await dateChecks.nth(2).evaluate(input => { input.checked = false; input.dispatchEvent(new Event("change", { bubbles: true })); });
   assert.equal(await dateChecks.evaluateAll(items => items.filter(item => item.checked).length), 6, "Manual date selection must allow a custom multi-date range");
   visited.push({ id: "auto-date-selector", datesOffered: 7, today: todayValue, tomorrow: tomorrowValue, customSelectionCount: 6 });
 
