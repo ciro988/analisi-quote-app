@@ -39,6 +39,26 @@ jobs:
           npm init -y
           npm install --no-save playwright
           npx playwright install --with-deps chromium
+      - name: Wait for latest WINPULSE frontend to reach Cloudflare Pages
+        shell: bash
+        run: |
+          set -euo pipefail
+          ready=0
+          for attempt in $(seq 1 24); do
+            if curl -fsS --max-time 20 'https://winpulse.pages.dev/app.js?v=20261211-odds-outliers-v1' -o /tmp/winpulse-live-app.js \
+              && grep -q 'autoDateToday' /tmp/winpulse-live-app.js \
+              && grep -q 'function renderOddsOutliers' /tmp/winpulse-live-app.js; then
+              echo "Latest frontend markers are available on Cloudflare Pages."
+              ready=1
+              break
+            fi
+            echo "Frontend deployment not ready yet (attempt $attempt/24); waiting 10 seconds."
+            sleep 10
+          done
+          if [ "$ready" -ne 1 ]; then
+            echo "::error::Cloudflare Pages did not expose the expected WINPULSE frontend within 4 minutes."
+            exit 1
+          fi
       - name: Smoke test all navigation pages on desktop and mobile
         run: node scripts/test-ui-smoke.mjs
       - name: Check public live endpoint
