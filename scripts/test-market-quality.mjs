@@ -16,7 +16,7 @@ const code=[
  extract("function uniquePredictionSamples(","async function renderModelAccuracy(")
 ].join("\n");
 const sandbox={quoteRowsForMatch:()=>[],state:{},num:value=>value===null||value===undefined||value===""?null:Number(value),played:row=>row.ft_home!==""&&row.ft_home!=null&&row.ft_away!==""&&row.ft_away!=null&&Number.isFinite(Number(row.ft_home))&&Number.isFinite(Number(row.ft_away))};
-vm.runInNewContext(code+"\nglobalThis.outliers=calculateOddsOutliers;globalThis.compareOdds=compareOddsSnapshots;globalThis.accuracy=calculateModelAccuracy;globalThis.chronological=calculateChronologicalMarketAudit;globalThis.unique=uniquePredictionSamples;",sandbox);
+vm.runInNewContext(code+"\nglobalThis.outliers=calculateOddsOutliers;globalThis.complements=addComplementMarkets;globalThis.estimate=estimate;globalThis.mergeOdds=mergeOddsResponses;globalThis.bestPrice=bestPriceForMarket;globalThis.compareOdds=compareOddsSnapshots;globalThis.accuracy=calculateModelAccuracy;globalThis.chronological=calculateChronologicalMarketAudit;globalThis.unique=uniquePredictionSamples;",sandbox);
 
 sandbox.quoteRowsForMatch=()=>[{market:"corners_ou",line:8.5,period:"match",scope:"match",bookmakers:[{key:"book-a",name:"Book A",outcomes:{OVER:1.75,UNDER:2.1}}]}];
 const underCorner=sandbox.bestPrice({},"Under 8.5 corner");
