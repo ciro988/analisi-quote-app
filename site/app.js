@@ -733,19 +733,36 @@ function renderOddsOutliers(c){
  (cards?'<div class="fixture-list">'+cards+'</div>':'<div class="empty">Nessuno scostamento oltre la soglia. Non significa che tutti i prezzi siano convenienti.</div>')+
  '<p class="small-note">La mediana è un riferimento descrittivo, non una probabilità equa né una stima del valore atteso. Sono confrontati solo esiti dello stesso evento, mercato, linea e periodo, con almeno 4 bookmaker distinti. Uno scostamento non è una raccomandazione di scommessa: verifica sempre orario, disponibilità e aggiornamento della quota.</p>';
 }
-function renderOddsMovement(c){
- const snapshots=readWpStore('winpulse-odds-snapshots').slice().sort((x,y)=>new Date(y.capturedAt)-new Date(x.capturedAt));
- const latest=snapshots[0],previous=snapshots[1],changes=[];
- const key=(r,b,o)=>[r.event,r.competition,r.market,r.commence_time,b.name,o].join('|');
- if(latest&&previous){
-  const old=new Map();for(const r of previous.rows||[])for(const b of r.bookmakers||[])for(const [o,v] of Object.entries(b.outcomes||{})){const label=typeof v==='object'?(v.name||v.label||o):o,n=Number(typeof v==='object'?v.price??v.odds:v);if(n>1)old.set(key(r,b,label),n)}
-  for(const r of latest.rows||[])for(const b of r.bookmakers||[])for(const [o,v] of Object.entries(b.outcomes||{})){const label=typeof v==='object'?(v.name||v.label||o):o,now=Number(typeof v==='object'?v.price??v.odds:v),before=old.get(key(r,b,label));if(now>1&&before>1&&before!==now)changes.push({event:r.event,market:r.market,book:b.name,outcome:label,before,now,pct:(now/before-1)*100})}
- }
- changes.sort((a,b)=>Math.abs(b.pct)-Math.abs(a.pct));
- c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / ODDS INTELLIGENCE</div><h2>Odds Movement Tracker</h2><p>Confronto esclusivo tra quote realmente registrate in due rilevazioni diverse.</p></div><button class="secondary" id="captureOddsSnapshot" '+(!state.marketOdds?.odds?.length?'disabled':'')+'>Registra snapshot</button></div>'+
- '<div class="grid"><div class="card"><div class="metric-label">SNAPSHOT DISPONIBILI</div><div class="metric-value">'+snapshots.length+'</div></div><div class="card"><div class="metric-label">ULTIMA RILEVAZIONE</div><div class="metric-value" style="font-size:15px">'+(latest?new Date(latest.capturedAt).toLocaleString('it-IT'):'N/D')+'</div></div><div class="card"><div class="metric-label">VARIAZIONI CONFRONTABILI</div><div class="metric-value">'+changes.length+'</div></div></div>'+
- (!previous?'<div class="empty">Servono almeno due snapshot reali per calcolare le variazioni. Apri Quote sportive, aggiorna il feed e registra una seconda rilevazione in un momento successivo.</div>':changes.length?'<div class="panel">'+table(['EVENTO','MERCATO / ESITO','BOOKMAKER','PRECEDENTE','ATTUALE','VARIAZIONE'],changes.slice(0,100).map(x=>[esc(x.event),esc(x.market)+' · '+esc(x.outcome),esc(x.book),x.before.toFixed(2),x.now.toFixed(2),(x.pct>0?'+':'')+x.pct.toFixed(1)+'%']))+'</div>':'<div class="empty">Nessuna variazione confrontabile tra gli ultimi due snapshot. Potrebbero essere cambiati eventi o bookmaker disponibili.</div>')+
- '<p class="small-note">Non vengono ricostruite quote storiche non registrate. Un movimento non dimostra un’anomalia né indica un esito. Il confronto richiede stesso evento, mercato, bookmaker ed esito.</p>';
+async function renderOddsMovement(c){
+ c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / ODDS INTELLIGENCE</div><h2>Odds Movement Tracker</h2><p>Caricamento dello storico condiviso e confronto delle rilevazioni reali…</p></div></div><div class="empty">Lettura archivio quote automatico.</div>';
+ let shared=[],archiveWarning='';
+ try{
+  const response=await fetch('./data/odds-history/snapshots.json',{cache:'no-store'});
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const data=await response.json();
+  if(!Array.isArray(data))throw new Error('Formato archivio non valido');
+  shared=data;
+ }catch(error){archiveWarning='Archivio condiviso non raggiungibile ('+error.message+'): mostro le sole rilevazioni locali.'}
+ if(state.page!=='oddsmovement')return;
+ const combined=[...shared,...readWpStore('winpulse-odds-snapshots')];
+ const unique=new Map();
+ for(const snap of combined){if(snap&&snap.capturedAt)unique.set(snap.capturedAt,snap)}
+ const snapshots=[...unique.values()].sort((a,b)=>new Date(b.capturedAt)-new Date(a.capturedAt)).slice(0,30);
+ const latest=snapshots[0],previous=snapshots[1];
+ const audit=latest&&previous?compareOddsSnapshots(previous,latest,0.1):null;
+ const movements=audit?.movements||[];
+ const rows=movements.slice(0,100).map(x=>[
+  esc(x.event),esc(x.market)+(x.line!==null?' · '+esc(x.line):'')+' · '+esc(x.outcome),
+  esc(x.bookmaker),x.previous.toFixed(2),x.current.toFixed(2),
+  '<span class="'+(x.direction==='up'?'text-danger':'text-success')+'">'+(x.change>0?'+':'')+x.change.toFixed(2)+'%</span>'
+ ]);
+ const latestLabel=latest?new Date(latest.capturedAt).toLocaleString('it-IT'):'N/D';
+ const previousLabel=previous?new Date(previous.capturedAt).toLocaleString('it-IT'):'N/D';
+ c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / ODDS INTELLIGENCE</div><h2>Odds Movement Tracker</h2><p>Confronto tra le ultime due rilevazioni automatiche condivise, con fallback alle rilevazioni manuali locali.</p></div><button class="secondary" id="captureOddsSnapshot" '+(!state.marketOdds?.odds?.length?'disabled':'')+'>Registra snapshot locale</button></div>'+
+ (archiveWarning?'<div class="notice">'+esc(archiveWarning)+'</div>':'')+
+ '<div class="grid"><div class="card"><div class="metric-label">SNAPSHOT CONDIVISI</div><div class="metric-value">'+shared.length+'</div><div class="metric-foot">Archivio pubblico automatico</div></div><div class="card"><div class="metric-label">ULTIMA RILEVAZIONE</div><div class="metric-value" style="font-size:15px">'+latestLabel+'</div><div class="metric-foot">Precedente: '+previousLabel+'</div></div><div class="card"><div class="metric-label">QUOTE CONFRONTATE</div><div class="metric-value">'+(audit?.matchedQuotes||0)+'</div><div class="metric-foot">Stesso evento, mercato, bookmaker ed esito</div></div><div class="card"><div class="metric-label">QUOTE SALITE / SCese</div><div class="metric-value">'+(audit?(audit.up+' / '+audit.down):'N/D')+'</div><div class="metric-foot">Invariate: '+(audit?.unchanged??'N/D')+'</div></div></div>'+
+ (!previous?'<div class="empty">Servono almeno due snapshot condivisi per mostrare i movimenti. Al momento è disponibile una sola rilevazione automatica: la prossima acquisizione completerà il confronto.</div>':movements.length?'<div class="panel">'+table(['EVENTO','MERCATO / ESITO','BOOKMAKER','PRECEDENTE','ATTUALE','VARIAZIONE'],rows)+'</div>':'<div class="empty">Nessuna variazione oltre 0,1% tra le ultime due rilevazioni. Sono state confrontate '+audit.matchedQuotes+' quote corrispondenti.</div>')+
+ '<p class="small-note">Ultimo snapshot: '+(latest?.feedAt?('feed aggiornato '+esc(new Date(latest.feedAt).toLocaleString('it-IT')):'orario feed non dichiarato')+'. '+(latest?.truncated?'Attenzione: rilevazione parziale, massimo 250 righe conservate.':'')+' Non vengono ricostruite quote non registrate. Un movimento non è una raccomandazione di scommessa.</p>';
 }
 function calculateModelAccuracy(records){
  const done=(Array.isArray(records)?records:[]).filter(x=>x.status==="won"||x.status==="lost");
@@ -2175,7 +2192,7 @@ if(navSearch){navSearch.addEventListener("input",()=>{const q=navSearch.value.tr
 loadCompetition();
 // Keep visible pre-match lists in sync with kickoff times (Europe/Rome).
 setInterval(()=>{populateMatches();if(state.page==="auto"&&state.autoCandidates?.some(x=>!isFutureFixture(x.r))){state.autoCandidates=[];const box=$("#autoResults");if(box)box.innerHTML='<div class="notice warn">Una o più partite hanno raggiunto l’orario d’inizio. La proposta è stata disattivata: genera nuovamente per usare solo partite future.</div>'}if(["home","leagues"].includes(state.page))render();if(["odds","oddsoutliers","valuescanner"].includes(state.page)&&!state.oddsLoading&&Date.now()-state.marketOddsFetchedAt>21000000)loadOdds()},30000);
-if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=20261211-odds-movement-v1").catch(()=>{}))}
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=20261211-shared-odds-movement-v2").catch(()=>{}))}
 
 async function renderPublicPredictions(c){
  c.innerHTML='<div class="section-head"><div><h2>WINPULSE · Risultati verificati</h2><p>Archivio condiviso delle proposte registrate al momento della generazione.</p></div><button class="secondary" id="reloadPublicPredictions">Aggiorna</button></div><div class="empty">Caricamento archivio condiviso…</div>';
