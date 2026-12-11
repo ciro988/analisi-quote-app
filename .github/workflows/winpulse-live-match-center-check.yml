@@ -7,6 +7,7 @@ on:
       - "site/styles.css"
       - "site/index.html"
       - "site/sw.js"
+      - "functions/api/predictions.js"
       - ".github/workflows/winpulse-live-match-center-check.yml"
   workflow_dispatch:
 permissions:
@@ -35,6 +36,20 @@ jobs:
           const data=JSON.parse(fs.readFileSync('/tmp/live.json','utf8'));
           if (!Array.isArray(data.matches)) throw new Error('matches array missing');
           console.log(JSON.stringify({provider:data.provider,count:data.matches.length,fetchedAt:data.fetchedAt,sample:data.matches.slice(0,2)},null,2));
+          NODE
+      - name: Verify deployed prediction settlement API
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsS --retry 2 --max-time 45 'https://winpulse.pages.dev/api/predictions' -o /tmp/predictions.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const data=JSON.parse(fs.readFileSync('/tmp/predictions.json','utf8'));
+          if(!Array.isArray(data.predictions)) throw new Error('Prediction archive schema is not valid');
+          const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Rome',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());
+          const pending=data.predictions.filter(x=>x.status==='pending').flatMap(x=>Array.isArray(x.picks)?x.picks:[]);
+          const past=pending.filter(p=>p.date&&String(p.date).slice(0,10)<today);
+          console.log(JSON.stringify({tickets:data.predictions.length,pendingSelections:pending.length,pendingPastDate:past.length,oldestPendingDate:past.map(p=>String(p.date).slice(0,10)).sort()[0]||null},null,2));
           NODE
       - name: Verify deployed Match Center assets
         shell: bash
