@@ -2,59 +2,50 @@ name: WINPULSE data health check
 
 on:
   push:
-    branches: [main]
+    branches:
+      - main
     paths:
-      - ".github/workflows/winpulse-data-health.yml"
+      - .github/workflows/winpulse-data-health.yml
   schedule:
     - cron: "10 */6 * * *"
   workflow_dispatch:
-
-permissions:
-  contents: read
-
-concurrency:
-  group: winpulse-data-health
-  cancel-in-progress: true
 
 jobs:
   health:
     runs-on: ubuntu-latest
     steps:
       - name: Check public website
+        shell: bash
         run: |
-          set -euo pipefail
-          curl --fail --silent --show-error --retry 3 --retry-delay 5 https://winpulse.pages.dev/ -o /tmp/winpulse-home.html
-          grep -q "WINPULSE" /tmp/winpulse-home.html
+          set -e
+          curl -fsSL --retry 2 --max-time 30 https://winpulse.pages.dev/ -o /tmp/home.html
+          grep -qi WINPULSE /tmp/home.html
+          echo "Homepage OK"
 
       - name: Check public data indexes
+        shell: bash
         run: |
-          set -euo pipefail
+          set -e
           for path in data/teams/index.json data/players/index.json data/players/pitchapi-index.json data/pitchapi/index.json data/matches/index.json; do
-            code="$(curl --silent --show-error --output /tmp/winpulse-check.json --write-out '%{http_code}' --retry 2 "https://winpulse.pages.dev/$path")"
-            if [ "$code" != "200" ]; then
-              echo "::error::Indice non disponibile: $path (HTTP $code)"
-              exit 1
-            fi
-            python -m json.tool /tmp/winpulse-check.json >/dev/null
+            curl -fsSL --retry 2 --max-time 30 "https://winpulse.pages.dev/$path" -o /tmp/index.json
+            python -m json.tool /tmp/index.json >/dev/null
             echo "OK $path"
           done
 
-      - name: Check upstream fixtures and results
+      - name: Check upstream feeds
         continue-on-error: true
+        shell: bash
         run: |
-          set -euo pipefail
-          base="https://raw.githubusercontent.com/oladeeayo/open-matchday/master/data"
+          set -e
+          base=https://raw.githubusercontent.com/oladeeayo/open-matchday/master/data
           for slug in ITA_1_serie-a ENG_1_premier-league ESP_1_la-liga GER_1_bundesliga FRA_1_ligue-1 POR_1_primeira-liga NED_1_eredivisie; do
             for kind in fixtures results; do
               url="$base/$slug/${kind}_2627.csv"
-              code="$(curl --silent --show-error --output /tmp/winpulse-feed.csv --write-out '%{http_code}' --retry 2 "$url")"
-              if [ "$code" != "200" ] || [ ! -s /tmp/winpulse-feed.csv ]; then
-                echo "::error::Feed non disponibile o vuoto: $slug/$kind (HTTP $code)"
-                exit 1
-              fi
+              curl -fsSL --retry 1 --max-time 30 "$url" -o /tmp/feed.csv
+              test -s /tmp/feed.csv
               echo "OK $slug/$kind"
             done
           done
 
       - name: Report completion
-        run: echo "WINPULSE health check completato: sito, indici dati e feed principali raggiungibili."
+        run: echo "WINPULSE health check completed"
