@@ -326,7 +326,7 @@ function isWithinFixtureWindow(r){
  return day<=last;
 }
 function isFutureFixture(r){return !played(r)&&isWithinFixtureWindow(r)&&!fixtureKickoffPassed(r)}
-function populateMatches(){const playedKeys=new Set(state.results.map(r=>[dateKey(r.date),String(r.home||"").trim().toLocaleLowerCase(),String(r.away||"").trim().toLocaleLowerCase()].join("|")));const clock=romeClock(),today=clock.year+"-"+clock.month+"-"+clock.day;const rows=state.fixtures.filter(r=>{const k=[dateKey(r.date),String(r.home||"").trim().toLocaleLowerCase(),String(r.away||"").trim().toLocaleLowerCase()].join("|");return dateKey(r.date)>=today&&!playedKeys.has(k)&&isFutureFixture(r)}).map(r=>({...r,_played:false})).sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));const s=$("#matchSelect");s.innerHTML='<option value="">Seleziona una partita</option>'+rows.map((r,i)=>`<option value="${i}">${fmtDate(r.date)} · ${r.home} – ${r.away}</option>`).join("");s.dataset.rows=JSON.stringify(rows);state.allMatches=rows}
+function populateMatches(){const playedKeys=new Set(state.results.map(r=>[dateKey(r.date),String(r.home||"").trim().toLocaleLowerCase(),String(r.away||"").trim().toLocaleLowerCase()].join("|")));const clock=romeClock(),today=clock.year+"-"+clock.month+"-"+clock.day;const rows=state.fixtures.filter(r=>{const k=[dateKey(r.date),String(r.home||"").trim().toLocaleLowerCase(),String(r.away||"").trim().toLocaleLowerCase()].join("|");return dateKey(r.date)>=today&&!playedKeys.has(k)&&isFutureFixture(r)}).map(r=>({...r,_played:false})).sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));const s=$("#matchSelect");s.innerHTML='<option value="">Seleziona una partita</option>'+rows.map((r,i)=>`<option value="${i}">${fmtDate(r.date)} · ${esc(r.home)} – ${esc(r.away)}</option>`).join("");s.dataset.rows=JSON.stringify(rows);state.allMatches=rows}
 function matchOptions(){return (state.allMatches||[]).filter(isFutureFixture)}
 function poisson(l,k){return Math.exp(-l)*Math.pow(l,k)/fact(k)}function fact(n){let a=1;for(let i=2;i<=n;i++)a*=i;return a}
 function addComplementMarkets(markets,marketSamples,pairs){const existing=new Set(markets.map(x=>x[0]));for(const [over,under] of pairs){const found=markets.find(x=>x[0]===over);if(found&&!existing.has(under)){markets.push([under,Math.max(0,Math.min(100,100-found[1]))]);marketSamples[under]=marketSamples[over];existing.add(under)}}return markets}
@@ -725,7 +725,7 @@ function renderOddsOutliers(c){
  const feed=state.marketOdds,rows=feed?.odds||[];
  if(!feed){
   c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / MARKET QUALITY</div><h2>Odds Outliers</h2><p>Individua prezzi che si discostano in modo rilevante dalla mediana degli altri bookmaker sullo stesso evento e mercato.</p></div></div><div class="panel"><div class="empty">'+(state.oddsLoading?'Caricamento feed quote reali…':esc(state.oddsError||'Feed quote non ancora caricato.'))+'</div><button class="primary" id="refreshOdds" '+(state.oddsLoading?'disabled':'')+'>Carica / aggiorna quote</button></div>';
-  if(!state.oddsLoading)loadOdds();
+  if(!state.oddsLoading&&!state.oddsError)loadOdds();
   return;
  }
  const result=calculateOddsOutliers(rows,4,10),out=result.outliers;
@@ -814,7 +814,7 @@ function calculateChronologicalMarketAudit(records){
   const train=rows.filter(x=>!testDays.has(x._day));
   const model=metric(test,"modelProb"),marketMetric=metric(test,"marketProb"),combined=metric(test,"prob");
   const eligible=rows.length>=30&&train.length>=10&&test.length>=10&&model.n>=10&&marketMetric.n>=10&&combined.n>=10;
-  return{market,total:rows.length,train:train.length,test:test.length,testStart:days[split]||null,testEnd:days.at(-1)||null,eligible,model,market:marketMetric,combined,modelVsMarket:skill(model,marketMetric),combinedVsMarket:skill(combined,marketMetric)};
+  return{name:market,total:rows.length,train:train.length,test:test.length,testStart:days[split]||null,testEnd:days.at(-1)||null,eligible,model,market:marketMetric,combined,modelVsMarket:skill(model,marketMetric),combinedVsMarket:skill(combined,marketMetric)};
  }).sort((a,b)=>b.total-a.total);
 }
 async function renderModelAccuracy(c){
@@ -837,7 +837,7 @@ async function renderModelAccuracy(c){
  const calibration=result.bins.map(x=>[x.label,x.n,(100*x.p/x.n).toFixed(1)+"%",(100*x.w/x.n).toFixed(1)+"%",(100*(x.w/x.n-x.p/x.n)).toFixed(1)+" pp"]);
  const markets=[...result.byMarket.entries()].sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>[esc(k),v.n,v.w,(100*v.w/v.n).toFixed(1)+"%",(v.brier/v.n).toFixed(3)]);
  const chronological=calculateChronologicalMarketAudit(records);
- const chronoRows=chronological.map(x=>[esc(x.market),x.total,x.train,x.test,x.testStart&&x.testEnd?x.testStart+" → "+x.testEnd:"N/D",x.eligible?score(x.model.brier):"Campione insufficiente",x.eligible?score(x.market.brier):"N/D",x.eligible?score(x.combined.brier):"N/D",x.eligible?(x.modelVsMarket>=0?"+":"")+x.modelVsMarket.toFixed(1)+"%":"N/D",x.eligible?(x.combinedVsMarket>=0?"+":"")+x.combinedVsMarket.toFixed(1)+"%":"N/D"]);
+ const chronoRows=chronological.map(x=>[esc(x.name),x.total,x.train,x.test,x.testStart&&x.testEnd?x.testStart+" → "+x.testEnd:"N/D",x.eligible?score(x.model.brier):"Campione insufficiente",x.eligible?score(x.market.brier):"N/D",x.eligible?score(x.combined.brier):"N/D",x.eligible?(x.modelVsMarket>=0?"+":"")+x.modelVsMarket.toFixed(1)+"%":"N/D",x.eligible?(x.combinedVsMarket>=0?"+":"")+x.combinedVsMarket.toFixed(1)+"%":"N/D"]);
  const models=[...result.byModel.entries()].sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>[esc(k),v.n,(v.brier/v.n).toFixed(3)]);
  const sampleLabel=calibrated.length>=100?"Campione ampio":calibrated.length>=30?"Campione iniziale":"Campione insufficiente";
  c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / MODEL AUDIT</div><h2>Model Accuracy Lab</h2><p>Metriche calcolate sulle selezioni archiviate con probabilità registrata e risultato verificato.</p></div><span class="tag">'+sampleLabel.toUpperCase()+'</span></div>'+
@@ -1458,7 +1458,7 @@ function renderOdds(c){
 async function loadOdds(){
  state.oddsLoading=true;state.oddsError=null;render();
  try{const data=await fetchOddsPages("match",8);state.marketOdds=data;state.marketOddsContent="match";state.marketOddsFetchedAt=Date.now()}
- catch(error){state.marketOdds=null;state.marketOddsFetchedAt=0;state.oddsError=error.message||"Errore di collegamento."}
+ catch(error){state.marketOdds=null;state.marketOddsFetchedAt=Date.now()-21000000+300000;state.oddsError=error.message||"Errore di collegamento."}
  finally{state.oddsLoading=false;if(["odds","analysis","auto","valuescanner","oddsoutliers"].includes(state.page))render()}
 }
 function renderGuide(c){c.innerHTML='<div class="section-head"><div><h2>Guida del giocatore</h2><p>Come leggere correttamente dati, percentuali e proposte WINPULSE.</p></div></div><div class="panel"><h3>1. Probabilità e quote non sono la stessa cosa</h3><p>La probabilità è una stima statistica dell’esito; la quota è il prezzo offerto dal bookmaker. WINPULSE non deve mai inventare quote.</p><h3>2. Medie casa e trasferta</h3><p>Le medie casalinghe si confrontano con le prestazioni in casa; quelle in trasferta con le prestazioni fuori casa. Il campione e la data della fonte vanno sempre mostrati.</p><h3>3. Primo tempo</h3><p>Si usano esclusivamente i risultati e le statistiche del primo tempo. Se la fonte non pubblica il dato, appare N/D.</p><h3>4. Multiple e correlazioni</h3><p>Le probabilità dei singoli eventi non si moltiplicano automaticamente quando gli eventi sono correlati, soprattutto se appartengono alla stessa partita. Senza un modello di correlazione validato, la probabilità complessiva è indicata come non disponibile.</p><h3>5. Primo tempo</h3><p>Quando il campione è sufficiente, il modello stima 1X2 primo tempo, doppia chance, Over/Under e Goal/No Goal usando i risultati HT, separati dal risultato finale.</p><h3>6. Corner, tiri, falli e cartellini</h3><p>Questi mercati usano frequenze storiche smussate sui dati evento disponibili, non il modello Poisson dei gol. Il campione è indicato accanto alla stima; se i dati sono insufficienti il mercato non viene proposto.</p><h3>7. Aggiornamento delle fonti</h3><p>La data di pubblicazione degli archivi 11footy è mostrata nella panoramica. Un aggiornamento automatico controlla le nuove release, ma non può rendere recente un archivio se il fornitore non pubblica dati nuovi.</p><h3>8. Valutazione delle proposte</h3><p>Una percentuale elevata non garantisce una vincita. Controlla campione, aggiornamento, mercato e qualità della fonte. Non esiste una combinazione sicura.</p></div>'}
