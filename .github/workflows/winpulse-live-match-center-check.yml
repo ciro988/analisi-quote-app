@@ -36,3 +36,12 @@ jobs:
           if (!Array.isArray(data.matches)) throw new Error('matches array missing');
           console.log(JSON.stringify({provider:data.provider,count:data.matches.length,fetchedAt:data.fetchedAt,sample:data.matches.slice(0,2)},null,2));
           NODE
+      - name: Verify deployed Match Center assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fsS --max-time 25 'https://winpulse.pages.dev/app.js?v=20261211-match-center-v1' -o /tmp/live-app.js
+          curl -fsS --max-time 25 'https://winpulse.pages.dev/styles.css' -o /tmp/live-styles.css
+          grep -q 'LIVE MATCH CENTER' /tmp/live-app.js
+          grep -q 'Match Center live' /tmp/live-styles.css
+          echo "Deployed Match Center JavaScript and CSS markers verified."
