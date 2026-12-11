@@ -35,6 +35,8 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/build_player_data.py
       - name: Build historical match archive
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         run: python scripts/build_match_archive.py
       - name: Validate player feed quality
         run: python scripts/validate_player_data.py
