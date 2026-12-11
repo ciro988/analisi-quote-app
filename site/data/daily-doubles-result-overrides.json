@@ -19,6 +19,16 @@
       "ft_away": 3,
       "source": "DFB Datencenter · referto Europa League",
       "sourceUrl": "https://datencenter.dfb.de/competitions/europa-league/seasons/2026-2027/matchday/spieltag/6-spieltag?datacenter_name=datacenter"
+    },
+    {
+      "date": "2026-12-10",
+      "home": "Thun",
+      "away": "Gent",
+      "competition": "Conference League",
+      "ft_home": 2,
+      "ft_away": 3,
+      "source": "Sky Sport · tabellino ufficiale della partita",
+      "sourceUrl": "https://sport.sky.it/calcio/conference-league/partite/2026/giornata-5/thun-gent/tabellino-statistiche"
     }
   ]
 }
