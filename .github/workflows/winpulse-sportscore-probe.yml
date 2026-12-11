@@ -1,0 +1,48 @@
+name: WINPULSE SportScore probe
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/winpulse-sportscore-probe.yml"
+  workflow_dispatch:
+  schedule:
+    - cron: "17 */6 * * *"
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Probe SportScore endpoints without changing production data
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p /tmp/sportscore
+          curl -fsS --max-time 25 -H 'Accept: application/json' 'https://sportscore.com/api/widget/matches/?sport=football&limit=50&src=winpulse.pages.dev' -o /tmp/sportscore/widget.json
+          curl -fsS --max-time 25 -H 'Accept: application/json' 'https://sportscore.com/api/v1/fixtures/?sport=football&date=2026-12-10&status=finished&limit=100' -o /tmp/sportscore/fixtures.json || echo '{"probe_error":"v1 fixtures endpoint unavailable"}' > /tmp/sportscore/fixtures.json
+          node --input-type=module <<'NODE'
+          import fs from 'node:fs';
+          const read = p => { try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch (e) { return { parse_error: String(e) }; } };
+          const targets = [['jagiellonia','crystal palace'],['omonia','celtic']];
+          const norm = s => String(s ?? '').normalize('NFD').replace(/[\\u0300-\\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+          const inspect = (name, data) => {
+            const arrays = [];
+            const walk = (v, path='root', depth=0) => {
+              if (depth > 4 || !v || typeof v !== 'object') return;
+              if (Array.isArray(v)) {
+                if (v.length && v[0] && typeof v[0] === 'object') arrays.push({path,items:v});
+                return;
+              }
+              for (const [k,x] of Object.entries(v)) walk(x, path+'.'+k, depth+1);
+            };
+            walk(data);
+            const matches = arrays.flatMap(a => a.items.map(x => ({path:a.path,item:x}))).filter(({item:x}) => {
+              const text = JSON.stringify(x).toLowerCase();
+              return targets.some(([h,a]) => text.includes(h) && text.includes(a));
+            });
+            console.log(JSON.stringify({endpoint:name,topKeys:Object.keys(data||{}),arrayPaths:arrays.map(a=>({path:a.path,count:a.items.length})),targetMatches:matches.slice(0,5),sample:arrays[0]?.items?.[0] ?? null},null,2));
+          };
+          inspect('widget-matches',read('/tmp/sportscore/widget.json'));
+          inspect('v1-fixtures-2026-12-10',read('/tmp/sportscore/fixtures.json'));
+          NODE
