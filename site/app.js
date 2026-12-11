@@ -330,13 +330,34 @@ function populateMatches(){const playedKeys=new Set(state.results.map(r=>[dateKe
 function matchOptions(){return (state.allMatches||[]).filter(isFutureFixture)}
 function poisson(l,k){return Math.exp(-l)*Math.pow(l,k)/fact(k)}function fact(n){let a=1;for(let i=2;i<=n;i++)a*=i;return a}
 function addComplementMarkets(markets,marketSamples,pairs){const existing=new Set(markets.map(x=>x[0]));for(const [over,under] of pairs){const found=markets.find(x=>x[0]===over);if(found&&!existing.has(under)){markets.push([under,Math.max(0,Math.min(100,100-found[1]))]);marketSamples[under]=marketSamples[over];existing.add(under)}}return markets}
+// Attach PitchAPI team xG to Open Matchday rows (same date, teams matched by name/alias).
+function attachTeamXg(rows,xgRows,comp){
+ const list=comp?(xgRows||[]).filter(x=>x.competition===(PITCH_COMP_ALIAS[comp]||comp)):(xgRows||[]);
+ if(!list.length)return 0;
+ const squads=[...new Set(list.flatMap(x=>[x.home,x.away]))],byKey=new Map(list.map(x=>[x.date+"|"+x.home+"|"+x.away,x])),cache=new Map();
+ const team=n=>{if(!cache.has(n))cache.set(n,pitchFindTeam(n,squads));return cache.get(n)};
+ let n=0;
+ for(const r of rows){if(r._xgChecked)continue;r._xgChecked=true;const h=team(r.home),a=team(r.away);if(!h||!a)continue;const d=String(r.date||"").slice(0,10);
+  let x=byKey.get(d+"|"+h+"|"+a);
+  if(!x){const prev=new Date(new Date(d).getTime()-86400000).toISOString().slice(0,10),next=new Date(new Date(d).getTime()+86400000).toISOString().slice(0,10);x=byKey.get(prev+"|"+h+"|"+a)||byKey.get(next+"|"+h+"|"+a)}
+  if(x){r.xg_home=String(x.xg[0]);r.xg_away=String(x.xg[1]);n++}}
+ return n;
+}
+const MODEL_PARAMS={xgWeight:0.6,halfLifeDays:120};
 function estimate(home,away,history=state.results){
+ if(state.teamXg&&history.length&&!history[history.length-1]._xgChecked)attachTeamXg(history,state.teamXg);
  const hm=history.filter(r=>r.home===home&&played(r)),am=history.filter(r=>r.away===away&&played(r));
  if(hm.length<1||am.length<1)return{ok:false,reason:"Storico insufficiente: serve almeno una gara conclusa in casa e una in trasferta per ciascuna squadra."};
  const avg=(rows,key)=>{const vals=rows.map(r=>num(r[key])).filter(v=>v!==null);return vals.length?vals.reduce((x,y)=>x+y,0)/vals.length:null};
  const leagueH=avg(history,"ft_home"),leagueA=avg(history,"ft_away");
  if(!leagueH||!leagueA)return{ok:false,reason:"Medie del campionato non disponibili."};
- const shrink=(rows,key,prior)=>{const vals=rows.map(r=>num(r[key])).filter(v=>v!==null);return vals.length?(vals.reduce((x,y)=>x+y,0)+3*prior)/(vals.length+3):null};
+ // Each match counts with a weight that halves every MODEL_PARAMS.halfLifeDays (recent form matters more),
+ // and goals are blended with expected goals (xG) when PitchAPI data is attached to the row.
+ const day=r=>String(r.date||"").slice(0,10),refDay=history.reduce((m,r)=>{const d=day(r);return d>m?d:m},"");
+ const ageW=r=>{const hl=MODEL_PARAMS.halfLifeDays;if(!hl||!refDay)return 1;const days=(new Date(refDay)-new Date(day(r)))/86400000;return Number.isFinite(days)?Math.pow(.5,Math.max(0,days)/hl):1};
+ const xgKey={ft_home:"xg_home",ft_away:"xg_away"};
+ const val=(r,key)=>{const g=num(r[key]);if(g===null)return null;const x=num(r[xgKey[key]]);return x===null?g:MODEL_PARAMS.xgWeight*x+(1-MODEL_PARAMS.xgWeight)*g};
+ const shrink=(rows,key,prior)=>{let sw=0,sv=0;for(const r of rows){const v=val(r,key);if(v===null)continue;const w=ageW(r);sw+=w;sv+=w*v}return sw>0?(sv+3*prior)/(sw+3):null};
  const h={scored:shrink(hm,"ft_home",leagueH),conceded:shrink(hm,"ft_away",leagueA)},a={scored:shrink(am,"ft_away",leagueA),conceded:shrink(am,"ft_home",leagueH)};
  if([h.scored,h.conceded,a.scored,a.conceded].some(v=>v===null))return{ok:false,reason:"Dati gol insufficienti per una delle due squadre."};
  const lh=Math.max(.15,Math.min(4.5,leagueH*(h.scored/leagueH)*(a.conceded/leagueH)));
@@ -2498,3 +2519,5 @@ if(!state.alertTimerStarted){
   if(Date.now()-last>=10*60*1000)checkSmartAlerts(true);
  },60000);
 }
+// Team xG (PitchAPI) used by the model: loaded once, attached lazily to result rows.
+fetch("./data/pitchapi/team-xg.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.matches?.length){state.teamXg=d.matches;if(["analysis","home","radar","auto"].includes(state.page))render()}}).catch(()=>{});
