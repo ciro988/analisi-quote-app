@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build per-match historical archives from 11footy. CC BY-NC 4.0, non-commercial."""
-import io, json, lzma, sqlite3, tempfile
+import io, json, lzma, os, sqlite3, tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 import requests
@@ -103,7 +103,10 @@ def build(slug, asset, assets, folder, release):
     finally: con.close()
 
 def main():
-    release = requests.get(API, headers={"Accept":"application/vnd.github+json","User-Agent":"WINPULSE"}, timeout=30)
+    headers={"Accept":"application/vnd.github+json","User-Agent":"WINPULSE"}
+    token=os.environ.get("GITHUB_TOKEN")
+    if token: headers["Authorization"]=f"Bearer {token}"
+    release = requests.get(API, headers=headers, timeout=30)
     release.raise_for_status(); payload=release.json()
     assets={a["name"]:a["browser_download_url"] for a in payload.get("assets",[]) if a.get("name") and a.get("browser_download_url")}
     tag=payload.get("tag_name") or payload.get("published_at") or "N/D"
