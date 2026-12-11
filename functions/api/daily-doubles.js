@@ -54,6 +54,67 @@ function romeKickoffTimestamp(date,time){
 }
 function romeToday(){return new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date())}
 function settle(row,p){const a=scoreValue(row.ft_home),b=scoreValue(row.ft_away);if(a===null||b===null)return null;const t=a+b,res=a>b?"1":a===b?"X":"2";const checks={"1":res==="1","X":res==="X","2":res==="2","1X":res!=="2","X2":res!=="1","12":res!=="X","Over 1.5":t>=2,"Over 2.5":t>=3,"Over 3.5":t>=4,"Under 1.5":t<2,"Under 2.5":t<3,"Under 3.5":t<4,"Goal":a>0&&b>0,"No Goal":a===0||b===0};return Object.hasOwn(checks,p.market)?(checks[p.market]?"won":"lost"):null}
+const SPORT_SCORE_COMPETITIONS={
+ "Serie A":"italian-serie-a","Premier League":"english-premier-league","Bundesliga":"bundesliga",
+ "La Liga":"spanish-la-liga","Ligue 1":"french-ligue-1","Eredivisie":"dutch-eredivisie",
+ "Primeira Liga":"portuguese-primeira-liga","Champions League":"uefa-champions-league",
+ "Europa League":"uefa-europa-league","Conference League":"uefa-europa-conference-league"
+};
+function similarTeam(a,b){
+ const x=teamKey(a),y=teamKey(b);
+ return !!x&&!!y&&(x===y||(Math.min(x.length,y.length)>=5&&(x.includes(y)||y.includes(x))));
+}
+async function loadSportScoreResults(rows){
+ const groups=new Map(),today=romeToday();
+ for(const row of rows)for(const p of row.selections||[]){
+  if(p.result==="won"||p.result==="lost")continue;
+  const kickoff=romeKickoffTimestamp(p.date,p.time);
+  if(kickoff!==null&&Date.now()<kickoff+215*60*1000)continue;
+  if(kickoff===null&&dateKey(p.date)>=today)continue;
+  const utcDate=kickoff!==null?new Date(kickoff).toISOString().slice(0,10):dateKey(p.date);
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(utcDate))continue;
+  const competition=SPORT_SCORE_COMPETITIONS[p.competition]||"";
+  const key=utcDate+"|"+competition;
+  const group=groups.get(key)||{utcDate,competition,picks:[]};
+  group.picks.push(p);groups.set(key,group);
+ }
+ const found=new Map();
+ const store=(group,m)=>{
+  if(String(m.status||"").toLowerCase()!=="finished")return;
+  const home=scoreValue(m.home_score),away=scoreValue(m.away_score);
+  if(home===null||away===null||!m.home||!m.away)return;
+  for(const p of group.picks){
+   if(!similarTeam(m.home,p.home)||!similarTeam(m.away,p.away))continue;
+   const key=[dateKey(p.date),teamKey(p.home),teamKey(p.away)].join("|");
+   const path=typeof m.url==="string"&&m.url.startsWith("/")?m.url:"/";
+   found.set(key,{ft_home:home,ft_away:away,source:"SportScore",sourceUrl:"https://sportscore.com"+path});
+  }
+ };
+ await Promise.all([...groups.values()].map(async group=>{
+  try{
+   const url="https://sportscore.com/api/v1/fixtures/?sport=football&date="+encodeURIComponent(group.utcDate)+"&status=finished&limit=100"+(group.competition?"&competition="+encodeURIComponent(group.competition):"");
+   const response=await fetch(url,{headers:{"accept":"application/json"}});
+   if(!response.ok)return;
+   const payload=await response.json();
+   for(const match of Array.isArray(payload.matches)?payload.matches:[])store(group,match);
+  }catch{}
+ }));
+ const byDate=new Map();
+ for(const group of groups.values()){
+  const missing=group.picks.filter(p=>!found.has([dateKey(p.date),teamKey(p.home),teamKey(p.away)].join("|")));
+  if(missing.length){const list=byDate.get(group.utcDate)||[];list.push(...missing);byDate.set(group.utcDate,list);}
+ }
+ await Promise.all([...byDate.entries()].map(async([utcDate,picks])=>{
+  try{
+   const url="https://sportscore.com/api/v1/fixtures/?sport=football&date="+encodeURIComponent(utcDate)+"&status=finished&limit=100";
+   const response=await fetch(url,{headers:{"accept":"application/json"}});
+   if(!response.ok)return;
+   const payload=await response.json(),group={picks};
+   for(const match of Array.isArray(payload.matches)?payload.matches:[])store(group,match);
+  }catch{}
+ }));
+ return found;
+}
 async function loadFootballDataResults(env,rows){
  const key=env.FOOTBALL_DATA_API_KEY;
  if(!key)return new Map();
@@ -98,7 +159,7 @@ async function updateResults(env,rows,request){
  await Promise.all(comps.map(async slug=>{
   try{const response=await fetch("https://raw.githubusercontent.com/oladeeayo/open-matchday/master/data/"+slug+"/results_2627.csv",{headers:{"cache-control":"no-cache"}});if(response.ok)feeds[slug]=csvRows(await response.text())}catch{}
  }));
- const [fallback,overrides]=await Promise.all([loadFootballDataResults(env,rows),loadManualOverrides(request)]);
+ const [sportScore,fallback,overrides]=await Promise.all([loadSportScoreResults(rows),loadFootballDataResults(env,rows),loadManualOverrides(request)]);
  const checkedAt=new Date().toISOString();
  for(const row of rows){
   const selections=(row.selections||[]).map(p=>{
@@ -108,8 +169,12 @@ async function updateResults(env,rows,request){
    let resultSource="Open Matchday",resultSourceUrl="https://github.com/oladeeayo/open-matchday";
    if(!match||scoreValue(match.ft_home)===null||scoreValue(match.ft_away)===null){
     const key=[dateKey(p.date),teamKey(p.home),teamKey(p.away)].join("|");
-    const secondary=fallback.get(key);
+    const secondary=sportScore.get(key);
     if(secondary){match=secondary;resultSource=secondary.source;resultSourceUrl=secondary.sourceUrl;}
+   }
+   if(!match||scoreValue(match.ft_home)===null||scoreValue(match.ft_away)===null){
+    const tertiary=fallback.get(key);
+    if(tertiary){match=tertiary;resultSource=tertiary.source;resultSourceUrl=tertiary.sourceUrl;}
    }
    if(!match||scoreValue(match.ft_home)===null||scoreValue(match.ft_away)===null){
     const override=overrides.find(x=>dateKey(x.date)===dateKey(p.date)&&teamKey(x.home)===teamKey(p.home)&&teamKey(x.away)===teamKey(p.away)&&scoreValue(x.ft_home)!==null&&scoreValue(x.ft_away)!==null&&valid(x.source)&&valid(x.sourceUrl));
