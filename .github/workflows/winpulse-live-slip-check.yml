@@ -46,16 +46,24 @@ jobs:
           if(!Array.isArray(d.predictions)) throw new Error("Prediction archive schema is not valid");
           const rows=d.predictions;
           const count=status=>rows.filter(x=>x.status===status).length;
+          const allPicks=rows.flatMap(x=>Array.isArray(x.picks)?x.picks:[]);
+          const wonSelections=allPicks.filter(p=>p.result==="won").length;
+          const lostSelections=allPicks.filter(p=>p.result==="lost").length;
+          const pendingPicks=allPicks.filter(p=>p.result!=="won"&&p.result!=="lost");
+          const verifiedSelections=wonSelections+lostSelections;
           const today=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
-          const pendingPicks=rows.filter(x=>x.status==="pending").flatMap(x=>Array.isArray(x.picks)?x.picks:[]);
           const pastPending=pendingPicks.filter(p=>p.date&&String(p.date).slice(0,10)<today);
           const groupBy=key=>Object.fromEntries(Object.entries(pastPending.reduce((acc,p)=>{const value=String(p[key]||"N/D");acc[value]=(acc[value]||0)+1;return acc;},{})).sort((a,b)=>b[1]-a[1]));
           console.log(JSON.stringify({
             archivedTickets:rows.length,
-            won:count("won"),
-            lost:count("lost"),
-            pending:count("pending"),
+            wonTickets:count("won"),
+            lostTickets:count("lost"),
+            pendingTickets:count("pending"),
+            totalSelections:allPicks.length,
+            wonSelections,
+            lostSelections,
             pendingSelections:pendingPicks.length,
+            verifiedSelectionHitRate:verifiedSelections?Number((100*wonSelections/verifiedSelections).toFixed(1)):null,
             pendingSelectionsWithPastMatchDate:pastPending.length,
             oldestPendingMatchDate:pastPending.map(p=>String(p.date).slice(0,10)).sort()[0]||null,
             pendingPastByCompetition:groupBy("competition"),
