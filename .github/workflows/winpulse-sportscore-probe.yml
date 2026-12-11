@@ -41,7 +41,7 @@ jobs:
               const rows=data.dailyDoubles||[];
               console.log(JSON.stringify({archiveRows:rows.length,tickets:rows.map(r=>({day:r.day,slot:r.slot,status:r.status,selections:(r.selections||[]).map(p=>({match:p.home+' - '+p.away,result:p.result,score:p.score,source:p.resultSource}))}))},null,2));
             } catch(e) { console.log(fs.readFileSync('/tmp/daily-doubles-live.json','utf8').slice(0,1000)); }
-            NODE
+          NODE
           fi
       - name: Probe SportScore Europa League results without changing production data
         shell: bash
