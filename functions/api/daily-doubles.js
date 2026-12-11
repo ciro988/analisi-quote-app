@@ -163,6 +163,8 @@ async function updateResults(env,rows,request){
  const [sportScore,fallback,overrides]=await Promise.all([loadSportScoreResults(rows),loadFootballDataResults(env,rows),loadManualOverrides(request)]);
  const checkedAt=new Date().toISOString();
  for(const row of rows){
+  if(row.status==="won"||row.status==="lost")continue;
+  const before=JSON.stringify(row.selections||[]);
   const selections=(row.selections||[]).map(p=>{
    if(p.result==="won"||p.result==="lost")return p;
    const slug=p.competitionSlug||COMP_SLUG[p.competition],feed=feeds[slug]||[];
@@ -195,6 +197,7 @@ async function updateResults(env,rows,request){
   const source=settled.length
    ?"Risultati verificati "+settled.length+"/"+selections.length+" · "+sourceNames.join(" + ")+(missing?" · mancanti "+missing:"")
    :"Nessun risultato finale verificato · fonti controllate "+comps.length;
+  if(JSON.stringify(selections)===before&&status===row.status&&source===row.settlement_source){row.settlement_checked_at=checkedAt;continue;}
   await env.WINPULSE_DB.prepare("UPDATE daily_doubles SET selections_json=?,status=?,settlement_checked_at=?,settlement_source=? WHERE id=?").bind(JSON.stringify(selections),status,checkedAt,source,row.id).run();
   row.selections=selections;row.status=status;row.settlement_checked_at=checkedAt;row.settlement_source=source;
  }

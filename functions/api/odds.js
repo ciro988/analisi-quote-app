@@ -162,7 +162,7 @@ export async function onRequestGet(context) {
       fetchedAt: new Date().toISOString(),
       truncated: Boolean(nextAfter),
       mock: false
-    }, 200, { "cache-control": "public, max-age=21000" });
+    }, 200, { "cache-control": "public, max-age=900" });
     if (edgeCache) {
       const put = edgeCache.put(cacheKey, response.clone());
       if (context.waitUntil) context.waitUntil(put);

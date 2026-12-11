@@ -32,12 +32,13 @@ export async function onRequestGet({ request, env }) {
     });
     const payload = await upstream.json().catch(() => null);
 
-    if (!upstream.ok || !payload || (Array.isArray(payload.errors) && payload.errors.length)) {
+    const providerErrors = Array.isArray(payload?.errors) ? payload.errors : (payload?.errors && typeof payload.errors === "object" ? Object.values(payload.errors) : []);
+    if (!upstream.ok || !payload || providerErrors.length) {
       return json({
         ok: false,
         error: "API-Football non ha convalidato la richiesta.",
         providerStatus: upstream.status,
-        details: Array.isArray(payload?.errors) ? payload.errors : undefined
+        details: providerErrors.length ? providerErrors : undefined
       }, 502);
     }
 
