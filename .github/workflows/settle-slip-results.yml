@@ -1,0 +1,51 @@
+name: WINPULSE automatic slip settlement
+
+on:
+  # Refresh result archives hourly, independently of users opening the website.
+  schedule:
+    - cron: "20 * * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: winpulse-slip-settlement
+  cancel-in-progress: false
+
+jobs:
+  settle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Refresh and verify Daily Doubles and saved predictions
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --input-type=module <<'NODE'
+          const base = "https://winpulse.pages.dev";
+          const checks = [
+            { path: "/api/daily-doubles", key: "dailyDoubles" },
+            { path: "/api/predictions", key: "predictions" }
+          ];
+          for (const check of checks) {
+            const response = await fetch(base + check.path, {
+              cache: "no-store",
+              headers: { "cache-control": "no-cache" }
+            });
+            if (!response.ok) {
+              const body = await response.text();
+              throw new Error(check.path + " returned HTTP " + response.status + ": " + body.slice(0, 500));
+            }
+            const data = await response.json();
+            if (!Array.isArray(data[check.key])) {
+              throw new Error(check.path + " response is missing array " + check.key);
+            }
+            const rows = data[check.key];
+            const counts = rows.reduce((acc, row) => {
+              const status = String(row.status || "pending");
+              acc[status] = (acc[status] || 0) + 1;
+              return acc;
+            }, {});
+            console.log(JSON.stringify({ endpoint: check.path, records: rows.length, statuses: counts }));
+          }
+          NODE
