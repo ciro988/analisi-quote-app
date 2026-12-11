@@ -47,7 +47,7 @@ async function updateResults(env,rows){
    if(!match)return p;
    const kickoff=romeKickoffTimestamp(p.date,p.time||match.time);
    const today=romeToday();
-   if(kickoff!==null&&Date.now()<kickoff+230*60*1000)return p;
+   if(kickoff!==null&&Date.now()<kickoff+215*60*1000)return p;
    if(kickoff===null&&dateKey(p.date)>=today)return p;
    const outcome=settle(match,p);
    return outcome?{...p,result:outcome,score:match.ft_home+"-"+match.ft_away}:p;
