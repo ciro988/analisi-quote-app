@@ -13,7 +13,8 @@ const stored = {
   total_odds: 2.2,
   selections_json: JSON.stringify([
     { home:"Jagiellonia", away:"Crystal Palace", competition:"Europa League", competitionSlug:"UEFA_1_europa-league", date:"2026-12-10", time:"18:45", market:"Over 1.5", odd:1.4, prob:80, result:"pending" },
-    { home:"Omonia", away:"Celtic", competition:"Europa League", competitionSlug:"UEFA_1_europa-league", date:"2026-12-10", time:"18:45", market:"1X", odd:1.57, prob:70, result:"pending" }
+    { home:"Omonia", away:"Celtic", competition:"Europa League", competitionSlug:"UEFA_1_europa-league", date:"2026-12-10", time:"18:45", market:"1X", odd:1.57, prob:70, result:"pending" },
+    { home:"Leicester City", away:"Sheffield Wednesday", competition:"England · League One", competitionSlug:"ENG_3_league-one", date:"2026-12-10", time:"20:00", market:"1X", odd:1.5, prob:70, result:"pending" }
   ]),
   status: "pending",
   model_version: "test"
@@ -51,10 +52,14 @@ globalThis.fetch = async input => {
     return new Response("date,home,away,ft_home,ft_away\n", { status: 200 });
   }
   if (url.includes("sportscore.com/api/v1/fixtures/")) {
-    return new Response(JSON.stringify({ matches: [
-      { home:"Jagiellonia Bialystok", away:"Crystal Palace", home_score:"2", away_score:"2", status:"finished", time:"2026-12-10T17:45:00+00:00", url:"/football/match/jagiellonia-bialystok-vs-crystal-palace/k82rekhg5lozrep/" },
-      { home:"Omonia Nicosia FC", away:"Celtic FC", home_score:"2", away_score:"3", status:"finished", time:"2026-12-10T17:45:00+00:00", url:"/football/match/omonia-nicosia-fc-vs-celtic-fc/zp5rzghgn819q82/" }
-    ] }), { status: 200, headers: { "content-type":"application/json" } });
+    const competition = new URL(url).searchParams.get("competition");
+    const matches = competition === "english-football-league-one"
+      ? [{ home:"Leicester City", away:"Sheffield Wednesday", home_score:"2", away_score:"0", status:"finished", time:"2026-12-10T20:00:00+00:00", url:"/football/match/leicester-city-vs-sheffield-wednesday/test/" }]
+      : [
+          { home:"Jagiellonia Bialystok", away:"Crystal Palace", home_score:"2", away_score:"2", status:"finished", time:"2026-12-10T17:45:00+00:00", url:"/football/match/jagiellonia-bialystok-vs-crystal-palace/k82rekhg5lozrep/" },
+          { home:"Omonia Nicosia FC", away:"Celtic FC", home_score:"2", away_score:"3", status:"finished", time:"2026-12-10T17:45:00+00:00", url:"/football/match/omonia-nicosia-fc-vs-celtic-fc/zp5rzghgn819q82/" }
+        ];
+    return new Response(JSON.stringify({ matches }), { status: 200, headers: { "content-type":"application/json" } });
   }
   if (url.includes("/data/daily-doubles-result-overrides.json")) {
     return new Response(JSON.stringify({ overrides: [] }), { status: 200, headers: { "content-type":"application/json" } });
@@ -71,6 +76,8 @@ assert.equal(body.dailyDoubles[0].selections[0].result, "won", "Over 1.5 must wi
 assert.equal(body.dailyDoubles[0].selections[1].result, "lost", "1X must lose at 2-3");
 assert.equal(body.dailyDoubles[0].selections[0].resultSource, "SportScore");
 assert.equal(body.dailyDoubles[0].selections[1].resultSource, "SportScore");
+assert.equal(body.dailyDoubles[0].selections[2].result, "won", "English League One 1X must win at 2-0");
+assert.equal(body.dailyDoubles[0].selections[2].resultSource, "SportScore");
 assert.equal(body.dailyDoubles[0].selections[0].score, "2-2");
 assert.equal(body.dailyDoubles[0].selections[1].score, "2-3");
 console.log("PASS: SportScore settles both fixtures; Over 1.5=won, 1X=lost, ticket=lost.");
