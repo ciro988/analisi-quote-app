@@ -14,6 +14,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
+      - name: Checkout WINPULSE production branch
+        uses: actions/checkout@v4
+        with:
+          ref: winpulse-web
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Validate settlement API syntax
+        run: |
+          cp functions/api/daily-doubles.js /tmp/daily-doubles.mjs
+          node --check /tmp/daily-doubles.mjs
       - name: Probe SportScore Europa League results without changing production data
         shell: bash
         run: |
