@@ -61,10 +61,12 @@ jobs:
           set -euo pipefail
           ready=0
           for attempt in $(seq 1 24); do
-            if curl -fsS --max-time 20 'https://winpulse.pages.dev/app.js?v=20261211-odds-movement-v1' -o /tmp/winpulse-live-app.js \
-              && grep -q 'autoDateToday' /tmp/winpulse-live-app.js \
-              && grep -q 'function renderOddsOutliers' /tmp/winpulse-live-app.js; then
-              echo "Latest frontend markers are available on Cloudflare Pages."
+            if curl -fsS --max-time 20 'https://winpulse.pages.dev/' -o /tmp/winpulse-live-index.html \
+              && grep -q '20261211-generator-coverage-v2' /tmp/winpulse-live-index.html \
+              && curl -fsS --max-time 20 'https://winpulse.pages.dev/app.js?v=20261211-generator-coverage-v2' -o /tmp/winpulse-live-app.js \
+              && grep -q 'function generatorOddsCoverageTarget' /tmp/winpulse-live-app.js \
+              && grep -q 'rowMarkets.some(value=>aliases.includes(value))' /tmp/winpulse-live-app.js; then
+              echo "Latest WINPULSE page and generator fixes are available on Cloudflare Pages."
               ready=1
               break
             fi
