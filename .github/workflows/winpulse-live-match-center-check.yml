@@ -112,5 +112,7 @@ jobs:
           grep -q 'FONTE NON DISPONIBILE' /tmp/live-app.js
           grep -q 'function renderOddsOutliers' /tmp/live-app.js
           grep -q 'Archivio condiviso sincronizzato' /tmp/live-app.js
+          grep -q 'function calculateChronologicalMarketAudit' /tmp/live-app.js
+          grep -q 'Verifica cronologica fuori campione per mercato' /tmp/live-app.js
           grep -q 'Match Center live' /tmp/live-styles.css
           echo "Deployed Match Center JavaScript and CSS markers verified."
