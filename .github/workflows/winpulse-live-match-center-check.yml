@@ -45,7 +45,7 @@ jobs:
           set -euo pipefail
           ready=0
           for attempt in $(seq 1 24); do
-            if curl -fsS --max-time 20 'https://winpulse.pages.dev/app.js?v=20261211-chronological-audit-v1' -o /tmp/winpulse-live-app.js \
+            if curl -fsS --max-time 20 'https://winpulse.pages.dev/app.js?v=20261211-chronological-audit-v2' -o /tmp/winpulse-live-app.js \
               && grep -q 'autoDateToday' /tmp/winpulse-live-app.js \
               && grep -q 'function renderOddsOutliers' /tmp/winpulse-live-app.js; then
               echo "Latest frontend markers are available on Cloudflare Pages."
@@ -105,7 +105,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsS --max-time 25 'https://winpulse.pages.dev/app.js?v=20261211-chronological-audit-v1' -o /tmp/live-app.js
+          curl -fsS --max-time 25 'https://winpulse.pages.dev/app.js?v=20261211-chronological-audit-v2' -o /tmp/live-app.js
           curl -fsS --max-time 25 'https://winpulse.pages.dev/styles.css' -o /tmp/live-styles.css
           grep -q 'LIVE MATCH CENTER' /tmp/live-app.js
           grep -q 'Archivio 11footy non aggiornato' /tmp/live-app.js
