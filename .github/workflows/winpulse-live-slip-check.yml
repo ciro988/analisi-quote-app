@@ -35,6 +35,24 @@ jobs:
           if(d.provider!=="SportScore"||!Array.isArray(d.matches)) throw new Error("Live endpoint schema is not valid");
           console.log(JSON.stringify({provider:d.provider,count:d.count,matches:d.matches.length,fetchedAt:d.fetchedAt,sample:d.matches[0]??null},null,2));
           NODE
+      - name: Inspect official UEFA Conference League results feed
+        shell: bash
+        run: |
+          node --input-type=module <<'NODE'
+          const urls=[
+            'https://match.uefa.com/v5/matches?competitionId=2019&seasonYear=2027&limit=100&offset=0',
+            'https://match.uefa.com/v5/matches?competitionId=2019&seasonYear=2027&dateFrom=2026-12-10&dateTo=2026-12-10&limit=100&offset=0'
+          ];
+          for(const url of urls){
+            try{
+              const response=await fetch(url,{headers:{accept:'application/json'}});
+              const data=await response.json();
+              const matches=Array.isArray(data)?data:Array.isArray(data.matches)?data.matches:[];
+              const day=matches.filter(m=>String(m.date||m.utcDate||m.kickOffTime||'').slice(0,10)==='2026-12-10');
+              console.log(JSON.stringify({http:response.status,count:matches.length,dec10:day.length,sample:day.slice(0,3).map(m=>({status:m.status,home:m.homeTeam?.internationalName,away:m.awayTeam?.internationalName,score:m.score?.total||m.score}))},null,2));
+            }catch(error){console.log(JSON.stringify({url,error:String(error)}))}
+          }
+          NODE
       - name: Refresh and validate saved prediction outcomes
         shell: bash
         run: |
