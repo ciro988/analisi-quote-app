@@ -12,10 +12,18 @@ const code=[
  extract("function calculateOddsOutliers(","function renderOddsOutliers("),
  extract("function addComplementMarkets(","function estimate("),
  extract("function mergeOddsResponses(","async function refreshOddsForGenerator("),
+ extract("function bestPriceForMarket(","function renderMatchOdds("),
  extract("function uniquePredictionSamples(","async function renderModelAccuracy(")
 ].join("\n");
-const sandbox={};
+const sandbox={quoteRowsForMatch:()=>[]};
 vm.runInNewContext(code+"\nglobalThis.outliers=calculateOddsOutliers;globalThis.compareOdds=compareOddsSnapshots;globalThis.accuracy=calculateModelAccuracy;globalThis.chronological=calculateChronologicalMarketAudit;globalThis.unique=uniquePredictionSamples;",sandbox);
+
+sandbox.quoteRowsForMatch=()=>[{market:"corners_ou",line:8.5,period:"match",scope:"match",bookmakers:[{key:"book-a",name:"Book A",outcomes:{OVER:1.75,UNDER:2.1}}]}];
+const underCorner=sandbox.bestPrice({},"Under 8.5 corner");
+const overCorner=sandbox.bestPrice({},"Over 8.5 corner");
+assert.equal(underCorner.odd,2.1);
+assert.equal(overCorner.odd,1.75);
+console.log("WINPULSE quote mapping tests passed: statistical Under/Over markets match the correct provider outcomes.");
 
 const complementMarkets=[["Over 2.5",63],["Over 8.5 corner",58]];
 const complementSamples={"Over 2.5":12,"Over 8.5 corner":9};
