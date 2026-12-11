@@ -16,7 +16,7 @@ BASE = "https://api.pitchapi.dev/v1"
 KEY = os.environ.get("PITCHAPI_API_KEY", "").strip()
 OUT = Path("site/data/pitchapi")
 MATCH_DIR = OUT / "matches"
-MAX_PLAYER_REQUESTS = max(1, int(os.environ.get("PITCHAPI_MAX_MATCH_REQUESTS", "120")))
+MAX_PLAYER_REQUESTS = max(1, int(os.environ.get("PITCHAPI_MAX_MATCH_REQUESTS", "300")))
 REFRESH_DAYS = max(1, int(os.environ.get("PITCHAPI_REFRESH_DAYS", "4")))
 RETRY_UNAVAILABLE_DAYS = max(1, int(os.environ.get("PITCHAPI_RETRY_UNAVAILABLE_DAYS", "7")))
 QUOTA_RESERVE = max(0, int(os.environ.get("PITCHAPI_QUOTA_RESERVE", "10")))
@@ -31,6 +31,17 @@ TARGET_LEAGUES = {
     ("POR", "Liga Portugal"),
     ("NED", "Eredivisie"),
 }
+# UEFA club competitions: matched by name, whatever country code the catalogue uses.
+TARGET_INTERNATIONAL = {
+    "Champions League", "UEFA Champions League",
+    "Europa League", "UEFA Europa League",
+    "Conference League", "UEFA Conference League", "UEFA Europa Conference League",
+}
+
+
+def is_target(league):
+    name = league.get("name") or league.get("title")
+    return (str(league.get("country_code") or "").upper(), name) in TARGET_LEAGUES or name in TARGET_INTERNATIONAL
 
 SESSION = requests.Session()
 SESSION.headers.update({
@@ -150,11 +161,9 @@ def main():
     if not all_leagues:
         raise RuntimeError("Risposta /leagues senza elenco competizioni riconoscibile.")
 
-    leagues = [
-        league for league in all_leagues
-        if (str(league.get("country_code") or "").upper(), league.get("name") or league.get("title"))
-        in TARGET_LEAGUES
-    ]
+    leagues = [league for league in all_leagues if is_target(league)]
+    uefa_found = sorted({league.get("name") or league.get("title") for league in leagues} & TARGET_INTERNATIONAL)
+    print("Coppe UEFA trovate nel catalogo:", uefa_found or "nessuna")
     found = {
         (str(league.get("country_code") or "").upper(), league.get("name") or league.get("title"))
         for league in leagues
