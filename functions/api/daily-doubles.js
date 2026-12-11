@@ -58,7 +58,8 @@ const SPORT_SCORE_COMPETITIONS={
  "Serie A":"italian-serie-a","Premier League":"english-premier-league","Bundesliga":"bundesliga",
  "La Liga":"spanish-la-liga","Ligue 1":"french-ligue-1","Eredivisie":"dutch-eredivisie",
  "Primeira Liga":"portuguese-primeira-liga","Champions League":"uefa-champions-league",
- "Europa League":"uefa-europa-league","Conference League":"uefa-europa-conference-league"
+ "Europa League":"uefa-europa-league","Conference League":"uefa-europa-conference-league",
+ "England · League One":"english-football-league-one"
 };
 function similarTeam(a,b){
  const x=teamKey(a),y=teamKey(b);
