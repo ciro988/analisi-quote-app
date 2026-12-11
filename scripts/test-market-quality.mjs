@@ -11,7 +11,8 @@ function extract(start,end){
 const code=[
  extract("function calculateOddsOutliers(","function renderOddsOutliers("),
  extract("function poisson(","function modelBacktest("),
- extract("function mergeOddsResponses(","async function refreshOddsForGenerator("),
+ extract("function mergeOddsResponses(","function generatorOddsCoverageTarget("),
+ extract("function generatorOddsCoverageTarget(","async function refreshOddsForGenerator("),
  extract("function bestPriceForMarket(","function renderMatchOdds("),
  extract("function uniquePredictionSamples(","async function renderModelAccuracy(")
 ].join("\n");
