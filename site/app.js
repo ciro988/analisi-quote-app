@@ -1186,7 +1186,7 @@ function bestPriceForMarket(match,label){
  if(["1","X","2"].includes(name))keys=[({"1":"HOME","X":"DRAW","2":"AWAY"})[name]];
  else if(["1X","X2","12"].includes(name)){market="dc";keys=[name,({"1X":"HOME_DRAW","X2":"DRAW_AWAY","12":"HOME_AWAY"})[name]]}
  else if(name==="Goal"||name==="No Goal"){market="btts";keys=[name==="Goal"?"YES":"NO"]}
- else if(/^(Over|Under) \d+(?:\.\d+)?$/.test(name)){market="ou";line=Number(name.replace(/^(?:Over|Under) /,""));keys=[name.startsWith("Under")?"UNDER":"OVER"]}
+ else if(/^(Over|Under) \d+(?:\.\d+)?$/.test(name)){market="ou";line=Number(name.replace(/^(?:Over|Under) /,""));keys=[name.startsWith("Under")?"UNDER":"OVER",name.toUpperCase()]}
  else {
   const statMarket=[
    [/^(Over|Under) ([\d.]+) corner$/i,"corners_ou"],
@@ -1196,7 +1196,7 @@ function bestPriceForMarket(match,label){
    [/^(Over|Under) ([\d.]+) ammonizioni$/i,"cards_ou"]
   ].find(([pattern])=>pattern.test(name));
   if(!statMarket)return null;
-  const statMatch=name.match(statMarket[0]);line=Number(statMatch[2]);market=statMarket[1];keys=[statMatch[1].toUpperCase()];
+  const statMatch=name.match(statMarket[0]);line=Number(statMatch[2]);market=statMarket[1];keys=[statMatch[1].toUpperCase(),statMatch[1].toUpperCase()+" "+statMatch[2]];
  }
  const normMarket=value=>String(value||"").toLowerCase().replace(/[^a-z0-9]/g,"");
  const marketAliases={
@@ -1204,11 +1204,11 @@ function bestPriceForMarket(match,label){
   "dc":["dc","doublechance","double_chance"],
   "btts":["btts","bothteamstoscore","bothteamstoscoreyesno"],
   "ou":["ou","totals","totalgoals","overunder","goalsou"],
-  "corners_ou":["cornersou","cornerstotals","totalcorners"],
-  "shots_ou":["shotsou","totalshots"],
-  "shots_on_target_ou":["shotsontargetou","shotsontargettotals"],
-  "fouls_ou":["foulsou","totalfouls"],
-  "cards_ou":["cardsou","yellowcardsou","totalcards"]
+  "corners_ou":["cornersou","cornerstotals","totalcorners","corners","corner","totalcorner"],
+  "shots_ou":["shotsou","totalshots","shots","shotstotals"],
+  "shots_on_target_ou":["shotsontargetou","shotsontargettotals","shotsontarget","sot"],
+  "fouls_ou":["foulsou","totalfouls","fouls","foulstotals"],
+  "cards_ou":["cardsou","yellowcardsou","totalcards","cards","yellowcards","cardstotals"]
  };
  const aliases=marketAliases[market]||[market];
  const periodAliases=firstHalf?["1sthalf","firsthalf","1h","half1"]:["fulltime","match","90minutes","ft",""];
@@ -1220,7 +1220,7 @@ function bestPriceForMarket(match,label){
  const prices=[],marketProbabilities=[];
  const readPrice=(outcomes,key)=>{
   for(const candidate of (outcomeAliases[key]||[key])){
-   const found=outcomes[candidate]??outcomes[String(candidate).toLowerCase()];
+   const direct=outcomes[candidate]??outcomes[String(candidate).toLowerCase()];const found=direct??Object.entries(outcomes).find(([outcome])=>normMarket(outcome)===normMarket(candidate))?.[1];
    if(found!=null&&Number.isFinite(Number(found))&&Number(found)>1)return Number(found);
   }
   return null;
