@@ -35,20 +35,6 @@ jobs:
           if(d.provider!=="SportScore"||!Array.isArray(d.matches)) throw new Error("Live endpoint schema is not valid");
           console.log(JSON.stringify({provider:d.provider,count:d.count,matches:d.matches.length,fetchedAt:d.fetchedAt,sample:d.matches[0]??null},null,2));
           NODE
-      - name: Verify SportScore English League One results feed
-        shell: bash
-        run: |
-          node --input-type=module <<'NODE'
-          const url='https://sportscore.com/api/v1/fixtures/?sport=football&date=2026-12-10&status=finished&limit=100&competition=english-football-league-one';
-          try {
-            const response=await fetch(url,{headers:{accept:'application/json'}});
-            const data=await response.json();
-            const matches=Array.isArray(data.matches)?data.matches:[];
-            console.log(JSON.stringify({http:response.status,count:matches.length,sample:matches.slice(0,5).map(m=>({home:m.home,away:m.away,status:m.status,score:[m.home_score,m.away_score]}))},null,2));
-          } catch(error) {
-            console.log(JSON.stringify({error:String(error)}));
-          }
-          NODE
       - name: Refresh and validate saved prediction outcomes
         shell: bash
         run: |
