@@ -11,12 +11,12 @@ const stored = {
   stake: 10,
   target: 20,
   competitions_json: JSON.stringify(["Serie B"]),
-  picks_json: JSON.stringify([{
-    home: "Palermo", away: "Sampdoria", date: "2026-12-10",
-    competition: "Serie B", market: "Over 1.5", prob: 72,
-    sample: 8, model: "Poisson", odd: 1.8, bookmaker: "TestBook",
-    result: "pending"
-  }]),
+  picks_json: JSON.stringify([
+    { home: "Palermo", away: "Sampdoria", date: "2026-12-10", competition: "Serie B", market: "Over 1.5", prob: 72, sample: 8, model: "Poisson", odd: 1.8, bookmaker: "TestBook", result: "pending" },
+    { home: "Palermo", away: "Sampdoria", date: "2026-12-10", competition: "Serie B", market: "1T 1", prob: 65, result: "pending" },
+    { home: "Palermo", away: "Sampdoria", date: "2026-12-10", competition: "Serie B", market: "1T X", prob: 20, result: "pending" },
+    { home: "Palermo", away: "Sampdoria", date: "2026-12-10", competition: "Serie B", market: "1T Over 0.5", prob: 75, result: "pending" }
+  ]),
   status: "pending"
 };
 
@@ -59,7 +59,10 @@ const response = await onRequestGet({
 assert.equal(response.status, 200, "prediction archive should return HTTP 200");
 const body = await response.json();
 assert.equal(body.predictions.length, 1);
-assert.equal(body.predictions[0].status, "won", "Serie B prediction should be settled");
+assert.equal(body.predictions[0].status, "lost", "one losing selection must make the prediction ticket lost");
 assert.equal(body.predictions[0].picks[0].result, "won", "Over 1.5 must win at 2-1");
 assert.equal(body.predictions[0].picks[0].score, "2-1");
+assert.equal(body.predictions[0].picks[1].result, "won", "1T 1 must win at half-time 1-0");
+assert.equal(body.predictions[0].picks[2].result, "lost", "1T X must lose at half-time 1-0");
+assert.equal(body.predictions[0].picks[3].result, "won", "1T Over 0.5 must win at half-time 1-0");
 console.log("PASS: public prediction archive settles a Serie B Over 1.5 selection.");
