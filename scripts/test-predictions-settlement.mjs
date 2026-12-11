@@ -18,7 +18,8 @@ const stored = {
     { home: "Palermo", away: "Sampdoria", date: "2026-12-10", competition: "Serie B", market: "1T Over 0.5", prob: 75, result: "pending" },
     { home: "Jagiellonia", away: "Crystal Palace", date: "2026-12-10", competition: "Europa League", market: "Over 1.5", prob: 74, result: "pending" },
     { home: "Test United", away: "Test City", date: "2026-12-10", competition: "Conference League", market: "1X", prob: 66, result: "pending" },
-    { home: "Test League One", away: "Test Town", date: "2026-12-10", competition: "England · League One", market: "1X", prob: 70, result: "pending" }
+    { home: "Test League One", away: "Test Town", date: "2026-12-10", competition: "England · League One", market: "1X", prob: 70, result: "pending" },
+    { home: "ESPN United", away: "ESPN City", date: "2026-12-10", competition: "Conference League", market: "Over 1.5", prob: 70, result: "pending" }
   ]),
   status: "pending"
 };
@@ -59,6 +60,12 @@ globalThis.fetch = async input => {
   if (url.includes("/ENG_3_league-one/results_2627.csv")) {
     return new Response("not found", { status: 404 });
   }
+  if (url.includes("site.api.espn.com/apis/site/v2/sports/soccer/uefa.europa.conference/scoreboard")) {
+    return new Response(JSON.stringify({events:[{date:"2026-12-10T20:00:00Z",links:[{href:"https://www.espn.com/soccer/match/espn-test"}],competitions:[{status:{type:{completed:true,state:"post"}},competitors:[
+      {homeAway:"home",score:"2",team:{displayName:"ESPN United"}},
+      {homeAway:"away",score:"1",team:{displayName:"ESPN City"}}
+    ]}]}]}),{status:200,headers:{"content-type":"application/json"}});
+  }
   if (url.includes("sportscore.com/api/v1/fixtures/")) {
     const parsed = new URL(url);
     const competition = parsed.searchParams.get("competition");
@@ -96,4 +103,6 @@ assert.equal(body.predictions[0].picks[5].result, "lost", "SportScore Conference
 assert.equal(body.predictions[0].picks[5].resultSource, "SportScore");
 assert.equal(body.predictions[0].picks[6].result, "won", "English League One SportScore result must settle 1X");
 assert.equal(body.predictions[0].picks[6].resultSource, "SportScore");
+assert.equal(body.predictions[0].picks[7].result, "won", "ESPN fallback should settle a Conference League pick when SportScore has no match");
+assert.equal(body.predictions[0].picks[7].resultSource, "ESPN");
 console.log("PASS: prediction archive settles Serie B, first-half markets, Europa League override, Conference League and English League One SportScore fallbacks.");
