@@ -76,9 +76,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          curl -fsS --max-time 25 'https://winpulse.pages.dev/app.js?v=20261211-reliability-v3' -o /tmp/live-app.js
+          curl -fsS --max-time 25 'https://winpulse.pages.dev/app.js?v=20261211-reliability-v4' -o /tmp/live-app.js
           curl -fsS --max-time 25 'https://winpulse.pages.dev/styles.css' -o /tmp/live-styles.css
           grep -q 'LIVE MATCH CENTER' /tmp/live-app.js
           grep -q 'Archivio 11footy non aggiornato' /tmp/live-app.js
+          grep -q 'FONTE NON DISPONIBILE' /tmp/live-app.js
           grep -q 'Match Center live' /tmp/live-styles.css
           echo "Deployed Match Center JavaScript and CSS markers verified."
