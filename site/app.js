@@ -206,7 +206,7 @@ function renderLiveScores(c){
   const normalized=rows.map((m,i)=>({m,i,status:liveStatus(m),home:liveTeam(m,"home"),away:liveTeam(m,"away"),competition:liveCompetition(m)}));
   const liveCount=normalized.filter(x=>x.status==="live").length;
   const filtered=normalized.filter(x=>(filter==="all"||x.status===filter)&&(league==="all"||x.competition===league)&&[x.home,x.away,x.competition,liveDate(x.m)].join(" ").toLocaleLowerCase("it").includes(search.toLocaleLowerCase("it")));
-  filtered.sort((a,b)=>({live:0,scheduled:1,finished:2}[a.status]-({live:0,scheduled:1,finished:2}[b.status])||String(liveDate(a.m)).localeCompare(String(liveDate(b.m))));
+  const liveRank={live:0,scheduled:1,finished:2};filtered.sort((a,b)=>(liveRank[a.status]??9)-(liveRank[b.status]??9)||String(liveDate(a.m)).localeCompare(String(liveDate(b.m))));
   const cards=filtered.map(({m,status,home,away,competition},i)=>{
    const hs=liveScore(m,"home"),as=liveScore(m,"away"),minute=liveMinute(m);
    const date=liveDate(m),dateLabel=date?new Date(date).toLocaleString("it-IT",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit"}):"Orario N/D";
