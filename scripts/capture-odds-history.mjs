@@ -57,7 +57,7 @@ async function main() {
   }
   const merged = mergeSnapshots(existing, snapshot, 30);
   await fs.mkdir(output.slice(0, output.lastIndexOf("/")), { recursive: true });
-  await fs.writeFile(output, JSON.stringify(merged, null, 2) + "\n");
+  await fs.writeFile(output, JSON.stringify(merged) + "\n");
   console.log(JSON.stringify({ capturedAt: snapshot.capturedAt, feedAt: snapshot.feedAt, rows: snapshot.rows.length, snapshots: merged.length, truncated: snapshot.truncated }));
 }
 
