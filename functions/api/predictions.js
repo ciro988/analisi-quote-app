@@ -43,7 +43,7 @@ async function loadEspnConferenceResults(records){
   for(const p of picks){
    if(p.result==="won"||p.result==="lost"||p.competition!=="Conference League")continue;
    const date=predictionDate(p.date);
-   if(!/^\\d{4}-\\d{2}-\\d{2}$/.test(date))continue;
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(date))continue;
    const list=groups.get(date)||[];list.push(p);groups.set(date,list);
   }
  }
