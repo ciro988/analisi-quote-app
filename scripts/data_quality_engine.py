@@ -43,6 +43,8 @@ for name,meta in (teams.get("competitions") or {}).items():
   except Exception as exc:issue("error","Open Matchday",name,kind+": "+str(exc)[:140])
 teams_age=age(teams.get("sourceUpdatedAt"))
 checks.append({"source":"Open Matchday","competitionsAudited":audited,"sourceAgeDays":round(teams_age,1) if teams_age is not None else None})
+pitch=load(DATA/"players"/"pitchapi-index.json"); pitch_comps=pitch.get("competitions") or {}
+pitch_ready={name for name,meta in pitch_comps.items() if meta.get("ready") and not meta.get("stale")}
 players=load(DATA/"players"/"index.json"); total_players=0
 for name,meta in (players.get("competitions") or {}).items():
  total_players+=int(meta.get("playerCount",0) or 0); files=meta.get("files") or ([meta.get("file")] if meta.get("file") else [])
@@ -56,14 +58,18 @@ for name,meta in (players.get("competitions") or {}).items():
  if loaded!=int(meta.get("playerCount",0) or 0):issue("error","11footy",name,f"Indice {meta.get('playerCount',0)} giocatori; file {loaded}.")
  if latest:
   days=(datetime.now(timezone.utc).date()-date.fromisoformat(latest)).days
-  if days>8:issue("warning","11footy",name,f"Ultima presenza {latest} ({days} giorni fa).")
+  if days>8 and name not in pitch_ready:issue("warning","11footy",name,f"Ultima presenza {latest} ({days} giorni fa); PitchAPI non disponibile per questa competizione.")
  else:issue("warning","11footy",name,"Ultima presenza non disponibile.")
 checks.append({"source":"11footy","release":players.get("release"),"ageDays":players.get("ageDays"),"players":total_players})
-pitch=load(DATA/"players"/"pitchapi-index.json"); pitch_players=0; comps=pitch.get("competitions") or {}
+pitch_players=0; comps=pitch_comps
 for name,meta in comps.items():
  pitch_players+=int(meta.get("playerCount",0) or 0); cov=float(meta.get("coverage",0) or 0)
  if not meta.get("ready") or meta.get("stale"):issue("warning","PitchAPI",name,f"Non pronta: copertura {cov*100:.1f}%, {meta.get('matchesWithStats',0)}/{meta.get('finishedMatches',0)} gare con dati.")
 checks.append({"source":"PitchAPI","release":pitch.get("release"),"players":pitch_players,"readyCompetitions":sum(1 for x in comps.values() if x.get("ready") and not x.get("stale")),"totalCompetitions":len(comps)})
+match_index=load(DATA/"matches"/"index.json"); match_age=age(match_index.get("publishedAt"))
+if match_age is None:issue("warning","11footy matches","Archivio partite","Data di pubblicazione non disponibile.")
+elif match_age>8:issue("warning","11footy matches","Archivio partite",f"Release {match_index.get('release') or 'N/D'} pubblicata {round(match_age,1)} giorni fa.")
+checks.append({"source":"11footy matches","release":match_index.get("release"),"ageDays":round(match_age,1) if match_age is not None else None,"competitions":len(match_index.get("competitions") or {})})
 OUT.parent.mkdir(parents=True,exist_ok=True)
 report={"generatedAt":datetime.now(timezone.utc).isoformat(),"policy":"Audit in sola lettura; nessuna correzione automatica. Campionati brasiliani esclusi su richiesta.","summary":{"checks":len(checks),"issues":len(issues),"errors":sum(x["level"]=="error" for x in issues),"warnings":sum(x["level"]=="warning" for x in issues)},"sources":checks,"issues":issues}
 OUT.write_text(json.dumps(report,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
