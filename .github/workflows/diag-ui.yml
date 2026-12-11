@@ -10,29 +10,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: npm init -y >/dev/null && npm install --no-save playwright && npx playwright install --with-deps chromium
-      - name: Mobile menu diagnostics
+      - name: Real UI smoke test against the fix preview
+        env:
+          WINPULSE_URL: https://dde58d6c.winpulse.pages.dev
         run: |
-          cat > diag3.mjs <<'JS'
-          import { chromium } from "playwright";
-          const b = await chromium.launch({ headless:true });
-          const m = await b.newPage({ viewport:{ width:390, height:844 }, isMobile:true, hasTouch:true });
-          m.on("console", x => console.log("console:", x.text()));
-          await m.goto("https://winpulse.pages.dev", { waitUntil:"domcontentloaded", timeout:60000 });
-          await m.waitForSelector("#mobileMenu", { timeout:15000 });
-          const snap = async tag => console.log(tag, JSON.stringify(await m.evaluate(() => {
-            const sb=document.querySelector("#sidebar"),cs=getComputedStyle(sb),mm=document.querySelector("#mobileMenu"),r=mm.getBoundingClientRect();
-            const hit=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);
-            const home=document.querySelector('#navigation .nav-item[data-page="home"]').getBoundingClientRect();
-            return {sbClass:sb.className,transform:cs.transform,left:cs.left,sbX:sb.getBoundingClientRect().x,body:document.body.className,menuBtn:[r.x,r.y,r.width,r.height],hit:hit?.id||hit?.className||hit?.tagName,home:[home.x,home.y],expanded:mm.getAttribute("aria-expanded"),scroll:[scrollX,scrollY],docW:document.documentElement.scrollWidth};
-          })));
-          await snap("before");
-          await m.locator("#mobileMenu").click();
-          await m.waitForTimeout(400);
-          await snap("after-click");
-          await m.screenshot({path:"/tmp/shot-mobile.png"});
-          await b.close();
-          JS
-          node diag3.mjs
+          git fetch -q origin claude/fix-sidebar-scroll && git checkout -q FETCH_HEAD -- scripts/test-ui-smoke.mjs
+          node scripts/test-ui-smoke.mjs 2>&1 | tail -25
       - uses: actions/upload-artifact@v4
         with:
           name: shots
