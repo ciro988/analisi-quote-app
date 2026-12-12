@@ -53,7 +53,7 @@ async function startAvatar() {
     const { TalkingHead } = await import("./talkinghead.mjs");
     M.head = new TalkingHead(box, {
       ttsEndpoint: "", lipsyncModules: ["it"], lipsyncLang: "it", cameraView: "full", cameraRotateEnable: false, cameraPanEnable: false, cameraZoomEnable: false,
-      modelPixelRatio: Math.min(W.devicePixelRatio || 1, 1.5), modelFPS: 30, avatarMood: "happy"
+      modelPixelRatio: Math.min(W.devicePixelRatio || 1, 2), modelFPS: 30, avatarMood: "happy", lightAmbientIntensity: 1.7, lightDirectColor: 0xffe8d2, lightDirectIntensity: 22, lightSpotIntensity: 8, lightSpotColor: 0xc8ff3d, lightSpotPhi: 0.2, lightSpotTheta: 3.6
     });
     await M.head.showAvatar({
       url: "./mister/mister.glb", body: "M", avatarMood: "happy", lipsyncLang: "it",
@@ -100,7 +100,8 @@ let voices = [];
 function loadVoices() { voices = (W.speechSynthesis?.getVoices?.() || []).filter(v => /^it(-|_|$)/i.test(v.lang)); }
 if (W.speechSynthesis) { loadVoices(); W.speechSynthesis.onvoiceschanged = loadVoices; }
 function pickVoice() {
-  const male = voices.find(v => /luca|diego|cosimo|giorgio|male|uomo|itd|itc|-itc-|-itd-/i.test(v.name + " " + v.voiceURI));
+  const male = voices.find(v => /luca|diego|cosimo|giorgio|paolo|marco|male|uomo|itd|itc|-itc-|-itd-/i.test(v.name + " " + v.voiceURI));
+  M.maleVoice = !!male;
   return male || voices.find(v => /google/i.test(v.name)) || voices[0] || null;
 }
 function cleanForSpeech(t) { return String(t).replace(/[*_#`>|]/g, " ").replace(/\s+/g, " ").trim(); }
@@ -111,7 +112,7 @@ function speakSentence(text) {
     for (const w of words) { const d = Math.max(140, w.replace(/[^\p{L}\p{N}]/gu, "").length * 62 / rate); wtimes.push(t); wdurations.push(d); t += d + 40; if (/[,;:]$/.test(w)) t += 180; }
     const lips = () => { try { M.head?.speakAudio({ words, wtimes, wdurations }, { lipsyncLang: "it" }); if (Math.random() < 0.6) M.head?.speakWithHands?.(); } catch { /* */ } };
     if (!W.speechSynthesis || !W.SpeechSynthesisUtterance) { lips(); setTimeout(resolve, t + 300); return; }
-    const u = new SpeechSynthesisUtterance(text); u.lang = "it-IT"; u.rate = rate; u.pitch = 0.92; const v = pickVoice(); if (v) u.voice = v;
+    const u = new SpeechSynthesisUtterance(text); u.lang = "it-IT"; u.rate = rate; const v = pickVoice(); if (v) u.voice = v; u.pitch = M.maleVoice ? 0.95 : 0.6;
     let done = false; const end = () => { if (!done) { done = true; resolve(); } };
     u.onstart = lips; u.onend = end; u.onerror = end;
     W.speechSynthesis.speak(u);
@@ -207,13 +208,16 @@ const FILLERS = {
   crea_schedina: ["Ti preparo la schedina, dammi un attimo…"], giocate_di_oggi: ["Vediamo cosa offre la giornata…"], statistiche_giocatore: ["Vediamo un po' le sue statistiche…"],
   aggiungi_alla_schedina: ["Te la metto subito in schedina…"], cerca_sul_web: ["Faccio una ricerca veloce…"]
 };
-function filler(tool) {
+const fillerAudio = {};
+async function filler(tool) {
   const list = FILLERS[tool]; if (!list) return;
   const t = list[Math.floor(Math.random() * list.length)];
   log("mister", t);
-  // Voce del telefono: parte subito, senza aspettare la rete.
-  if (W.speechSynthesis && W.SpeechSynthesisUtterance) { const u = new SpeechSynthesisUtterance(t); u.lang = "it-IT"; u.rate = 1.08; u.pitch = 0.9; const v = pickVoice(); if (v) u.voice = v; W.speechSynthesis.speak(u); }
-  try { M.head?.speakAudio({ words: t.split(" "), wtimes: t.split(" ").map((_, i) => i * 280), wdurations: t.split(" ").map(() => 250) }, { lipsyncLang: "it" }); } catch { /* */ }
+  // La voce di Mister per le frasi di attesa viene preparata una volta e poi riusata subito.
+  let d = fillerAudio[t] || store.get("mister-f-" + t, null);
+  if (d) { fillerAudio[t] = d; playVoice(t, d); return; }
+  try { M.head?.playGesture("index", 1.5); } catch { /* */ }
+  fetchVoice(t).then(v => { if (v) { fillerAudio[t] = v; store.set("mister-f-" + t, v); } });
 }
 
 // ---------------- Animazioni quando non è in uso ----------------
