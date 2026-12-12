@@ -1490,3 +1490,6 @@ footer{color:var(--wp-faint)!important;border-top:1px solid var(--wp-line)}
 .live-score small{grid-column:1/-1;color:var(--wp-red)}
 .live-pulse{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--wp-red);box-shadow:0 0 0 0 rgba(255,92,122,.6);animation:wpLive 1.4s infinite;margin-right:6px}
 @keyframes wpLive{0%{box-shadow:0 0 0 0 rgba(255,92,122,.6)}100%{box-shadow:0 0 0 10px rgba(255,92,122,0)}}
+
+.sheet-more{width:100%;margin-top:10px}
+@media(max-width:900px){.topbar{padding-right:4px!important}.top-actions{margin-right:2px}}

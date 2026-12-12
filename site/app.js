@@ -2281,13 +2281,14 @@ function renderMarketSheet(match,model){
  '<div class="sheet-filters"><label>PROBABILITÀ MINIMA<select id="sheetMin">'+[0,40,50,60,70,80].map(v=>'<option value="'+v+'" '+(v===min?"selected":"")+'>'+(v?v+"%":"Tutte")+'</option>').join("")+'</select></label>'+
  '<label>ORDINE<select id="sheetSort"><option value="prob" '+(state.sheetSort!=="group"?"selected":"")+'>Più probabili</option><option value="group" '+(state.sheetSort==="group"?"selected":"")+'>Per gruppo</option></select></label>'+
  '<label class="sheet-check"><input type="checkbox" id="sheetHide" '+(hideObvious?"checked":"")+'> Nascondi giocate oltre 95%</label></div></div>'+
- '<div class="sheet-list">'+(list.length?list.map(row).join(""):'<div class="empty">Nessun mercato con questi filtri.</div>')+'</div>'+
+ '<div class="sheet-list">'+(list.length?(state.sheetShowAll||group!=="all"?list:list.slice(0,25)).map(row).join(""):'<div class="empty">Nessun mercato con questi filtri.</div>')+'</div>'+(group==="all"&&!state.sheetShowAll&&list.length>25?'<button class="secondary sheet-more" data-sheet-more="1">Mostra tutti i '+list.length+' mercati</button>':'')+
  '<p class="small-note">"Equa" è la quota che corrisponde alla probabilità stimata: se la quota del bookmaker è più alta viene evidenziata in verde. Il campione indica quante partite reggono la stima; sotto 4 la percentuale è solo indicativa. Nessuna stima è una garanzia.</p></section>';
 }
 function bindMarketSheet(){
  const box=document.getElementById("marketSheet");if(!box||box.dataset.bound)return;box.dataset.bound="1";
  box.addEventListener("click",e=>{
   const chip=e.target.closest("[data-sheet-group]");if(chip){state.sheetGroup=chip.dataset.sheetGroup;render();return}
+  if(e.target.closest("[data-sheet-more]")){state.sheetShowAll=true;render();return}
   const add=e.target.closest(".sheet-add");
   if(add&&state.selected){const m=state.selected;if(!state.ticket.some(t=>t.home===m.home&&t.away===m.away&&t.market===add.dataset.market)){state.ticket.push({home:m.home,away:m.away,date:m.date||"",competition:m._competition||state.competition,market:add.dataset.market,prob:Number(add.dataset.prob),odd:add.dataset.odd||"",bookmaker:add.dataset.book||""});persistTicket()}add.textContent="✓";add.disabled=true}
  });
