@@ -74,7 +74,8 @@ async function botSchedine() {
 async function pitch(path) {
   const r = await fetch("https://api.pitchapi.dev/v1" + path, { headers: { "X-API-KEY": PITCH_KEY, accept: "application/json" }, signal: AbortSignal.timeout(30000) });
   if (!r.ok) throw Error("PitchAPI " + r.status);
-  return r.json();
+  const j = await r.json();
+  return j && typeof j === "object" && !Array.isArray(j) && "data" in j ? j.data : j;
 }
 const side = s => s && typeof s === "object" ? { confirmed: !!s.confirmed, starters: (s.starters || []).map(p => ({ id: p.player_id, name: p.name })), subs: (s.subs || []).map(p => ({ id: p.player_id, name: p.name })) } : null;
 const playersCache = {};
@@ -149,6 +150,9 @@ async function botFormazioni() {
 async function botOccasioni() {
   state.value ||= {};
   await F("loadOdds")();
+  // Solo bookmaker con licenza italiana (ADM): le altre quote non sono giocabili dall'Italia.
+  const IT = /^(snai|sisal|pokerstars|betpassion|betitaly|elabet|winbet|fastbet|zonagioco|vincitu|codere|betsson|netwin|starcasino|eurobet|williamhill|bgame|totosi|sunbet|perlaplay|bwin|giocodigitale|admiralbet|starvegas|sportium|stanleybet|domusbet|daznbet|gioca7|staryes|netbet|casinosanremo|sportbet|888sport_it|leovegas|betflag|goldbet|lottomatica|planetwin365|eplay24|betwin360|bet365|better|unibet_it|betfair)$/i;
+  for (const row of E.state.marketOdds?.odds || []) row.bookmakers = (row.bookmakers || []).filter(b => IT.test(String(b.name || b.key || "")));
   const odds = E.state.marketOdds?.odds?.length || 0;
   if (!odds) { console.log("Occasioni: quote non disponibili", E.state.oddsError || ""); return; }
   const comps = E.C.SMART_TOP_COMPS.filter(c => E.C.COMPS[c]);
