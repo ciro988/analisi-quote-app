@@ -11,51 +11,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q requests
-      - name: Probe
+      - name: Run upcoming builder from work branch
         env:
           PITCHAPI_API_KEY: ${{ secrets.PITCHAPI_API_KEY }}
         run: |
-          cat > probe.py <<'PY'
-          import json, os, requests
-          B = "https://api.pitchapi.dev/v1"; S = requests.Session(); S.headers.update({"X-API-KEY": os.environ["PITCHAPI_API_KEY"], "Accept": "application/json"})
-          out = {}
-          def get(path):
-              try:
-                  r = S.get(B + path, timeout=30)
-                  try: body = r.json()
-                  except Exception: body = r.text[:300]
-                  return r.status_code, body
-              except Exception as e: return -1, str(e)
-          def shape(o, depth=0):
-              if isinstance(o, dict): return {k: shape(v, depth+1) if depth < 3 else type(v).__name__ for k, v in list(o.items())[:25]}
-              if isinstance(o, list): return [len(o), shape(o[0], depth+1) if o else None]
-              return (str(o)[:60] if isinstance(o, str) else o)
-          def safe(label, fn):
-              try: fn()
-              except Exception as e: out[label + " ERROR"] = repr(e)
-          for p in ["/leagues/l_0ALvwF/matches?status=upcoming", "/leagues/l_4WFCIZ/matches?status=upcoming", "/leagues/l_0bfbkO/matches?status=upcoming"]:
-              def go(p=p):
-                  st, body = get(p); out[p] = [st, shape(body)]
-                  # keep first upcoming id for a lineup test
-                  if isinstance(body, dict):
-                      d = body.get("data", body)
-                      lst = None
-                      if isinstance(d, dict):
-                          for k in ("fixtures", "matches", "items"):
-                              if isinstance(d.get(k), list): lst = d[k]; break
-                      elif isinstance(d, list): lst = d
-                      if lst:
-                          out[p + " sample"] = lst[:2]
-                          for m in lst:
-                              if isinstance(m, dict) and str(m.get("status", "")).lower() not in ("finished",) and "upcoming" not in out:
-                                  out["upcoming"] = m.get("id") or m.get("match_id")
-              safe(p, go)
-          if out.get("upcoming"):
-              for p in ["/matches/{id}", "/matches/{id}/lineups", "/matches/{id}/live"]:
-                  st, body = get(p.replace("{id}", str(out["upcoming"]))); out["UP " + p] = [st, shape(body)]
-          json.dump(out, open("probe.json", "w"), indent=1, default=str)
-          PY
-          python probe.py
+          git fetch -q origin claude/fase1-grafica
+          git checkout -q FETCH_HEAD -- scripts site/data/pitchapi/leagues.json
+          python scripts/build_pitchapi_upcoming.py
+          cp site/data/pitchapi/upcoming.json probe.json
+          git reset -q && git checkout -q -- . 2>/dev/null || true
       - name: Save
         run: |
           git config user.name "github-actions[bot]"
