@@ -2385,7 +2385,7 @@ function renderPlayerProps(match,model){
  if(blocks.every(b=>!b.found))return head+'<p class="small-note">Nessun giocatore trovato per '+esc(match.home)+' e '+esc(match.away)+' nell\'archivio '+esc(comp)+' (nomi squadra diversi o squadra non coperta).</p></div></div></section>';
  const label=mk.label;
  const playerRow=(x,team)=>{const pct=100*x.prob,mkName=x.p.nome+" · "+label,inTicket=state.ticket.some(t=>t.home===match.home&&t.away===match.away&&t.market===mkName),[lab,cls]=sheetReliability(x.p.presenze);
-  return '<div class="sheet-row"><div class="sheet-name"><b>'+esc(x.p.nome)+'</b><small>'+Math.round(x.p.minutiMedia||0)+(x.role?' <span class="'+(x.bench?'sheet-warn':'sheet-good')+'">'+x.role+'</span> ·':'')+' '+Math.round(x.p.minutiMedia||0)+'′ medi · '+x.p.presenze+' presenze · <span class="'+cls+'">'+lab+'</span>'+(x.hits?' · ultime '+x.hits[1]+': '+x.hits[0]+'/'+x.hits[1]:'')+'</small></div>'+
+  return '<div class="sheet-row"><div class="sheet-name"><b>'+esc(x.p.nome)+'</b><small>'+(x.role?'<span class="'+(x.bench?'sheet-warn':'sheet-good')+'">'+x.role+'</span> · ':'')+Math.round(x.p.minutiMedia||0)+'′ medi · '+x.p.presenze+' presenze · <span class="'+cls+'">'+lab+'</span>'+(x.hits?' · ultime '+x.hits[1]+': '+x.hits[0]+'/'+x.hits[1]:'')+'</small></div>'+
   '<div class="sheet-bar"><span style="width:'+pct.toFixed(1)+'%"></span><em>'+pct.toFixed(1)+'%</em></div>'+
   '<div class="sheet-odds"><span>equa '+(x.prob>0?(1/x.prob).toFixed(2):"–")+'</span></div>'+
   '<button class="sheet-add player-add" aria-label="Aggiungi alla schedina" data-market="'+esc(mkName)+'" data-prob="'+pct.toFixed(1)+'" '+(inTicket?'disabled':'')+'>'+(inTicket?'✓':'+')+'</button></div>'};
