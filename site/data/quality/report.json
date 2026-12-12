@@ -1,17 +1,17 @@
 {
-  "generatedAt": "2026-12-12T02:35:52.371635+00:00",
+  "generatedAt": "2026-12-12T18:31:25.019703+00:00",
   "policy": "Audit in sola lettura; nessuna correzione automatica. Campionati brasiliani esclusi su richiesta.",
   "summary": {
     "checks": 4,
-    "issues": 13,
+    "issues": 17,
     "errors": 0,
-    "warnings": 13
+    "warnings": 17
   },
   "sources": [
     {
       "source": "Open Matchday",
       "competitionsAudited": 82,
-      "sourceAgeDays": 0.5
+      "sourceAgeDays": 1.2
     },
     {
       "source": "11footy",
@@ -21,15 +21,15 @@
     },
     {
       "source": "PitchAPI",
-      "release": "pitchapi-20261211",
-      "players": 5666,
-      "readyCompetitions": 10,
-      "totalCompetitions": 10
+      "release": "pitchapi-20261212",
+      "players": 14172,
+      "readyCompetitions": 22,
+      "totalCompetitions": 26
     },
     {
       "source": "11footy matches",
       "release": "11footy-2026-11-10",
-      "ageDays": 31.1,
+      "ageDays": 31.8,
       "competitions": 8
     }
   ],
@@ -108,9 +108,33 @@
     },
     {
       "level": "warning",
+      "source": "PitchAPI",
+      "competition": "J1 League",
+      "message": "Non pronta: copertura 81.0%, 307/379 gare con dati."
+    },
+    {
+      "level": "warning",
+      "source": "PitchAPI",
+      "competition": "Liga Profesional Argentina",
+      "message": "Non pronta: copertura 83.6%, 427/511 gare con dati."
+    },
+    {
+      "level": "warning",
+      "source": "PitchAPI",
+      "competition": "MLS",
+      "message": "Non pronta: copertura 83.5%, 447/535 gare con dati."
+    },
+    {
+      "level": "warning",
+      "source": "PitchAPI",
+      "competition": "Brasileirão Série A",
+      "message": "Non pronta: copertura 77.2%, 264/342 gare con dati."
+    },
+    {
+      "level": "warning",
       "source": "11footy matches",
       "competition": "Archivio partite",
-      "message": "Release 11footy-2026-11-10 pubblicata 31.1 giorni fa."
+      "message": "Release 11footy-2026-11-10 pubblicata 31.8 giorni fa."
     }
   ]
 }
