@@ -40,6 +40,7 @@ jobs:
           node scripts/test-match-results.mjs
           node scripts/test-market-sheet.mjs
           node scripts/test-smart-slip.mjs
+          node scripts/test-slips-sync.mjs
           python - <<'PY'
           from pathlib import Path
           html = Path("site/index.html").read_text()

@@ -21,58 +21,55 @@
       <div class="side-label">MENU PRINCIPALE</div>
       <div class="nav-search-wrap"><span aria-hidden="true">⌕</span><input id="navSearch" type="search" placeholder="Cerca una funzione…" autocomplete="off" aria-label="Cerca nel menu"></div>
       <nav id="navigation" aria-label="Menu principale">
-        <button class="nav-item active" data-page="home"><span class="nav-icon" aria-hidden="true">⌂</span><span class="nav-text">Panoramica</span></button>
-        <details class="nav-group"><summary><span class="nav-group-icon">📅</span><span>Oggi</span><span class="nav-count">7</span></summary><div class="nav-submenu">
-          <button class="nav-item" data-page="dailydoubles"><span class="nav-icon" aria-hidden="true">🎯</span><span class="nav-text">Quota del giorno (2–3)</span></button>
-          <button class="nav-item" data-page="dailyreport"><span class="nav-icon">📋</span><span class="nav-text">Daily Report</span></button>
-          <button class="nav-item" data-page="events"><span class="nav-icon">📅</span><span class="nav-text">Partite in programma</span></button>
-          <button class="nav-item" data-page="live"><span class="nav-icon">🔴</span><span class="nav-text">Risultati in diretta</span></button>
-          <button class="nav-item" data-page="matchcenter"><span class="nav-icon">📡</span><span class="nav-text">Match Center</span></button>
-          <button class="nav-item" data-page="radar"><span class="nav-icon">🛰</span><span class="nav-text">Radar delle partite</span></button>
-          <button class="nav-item" data-page="alerts"><span class="nav-icon">🔔</span><span class="nav-text">Avvisi intelligenti</span></button>
+        <details class="nav-group" data-section="oggi"><summary><span class="nav-group-icon">📅</span><span>Oggi</span><span class="nav-count">7</span></summary><div class="nav-submenu">
+          <button class="nav-item" data-page="home"><span class="nav-text">Panoramica</span></button>
+          <button class="nav-item" data-page="dailydoubles"><span class="nav-text">Quota del giorno</span></button>
+          <button class="nav-item" data-page="radar"><span class="nav-text">Migliori occasioni</span></button>
+          <button class="nav-item" data-page="events"><span class="nav-text">Calendario</span></button>
+          <button class="nav-item" data-page="live"><span class="nav-text">Live</span></button>
+          <button class="nav-item" data-page="dailyreport"><span class="nav-text">Report del giorno</span></button>
+          <button class="nav-item" data-page="alerts"><span class="nav-text">Avvisi</span></button>
         </div></details>
-        <details class="nav-group"><summary><span class="nav-group-icon">🧠</span><span>Partita</span><span class="nav-count">6</span></summary><div class="nav-submenu">
-          <button class="nav-item" data-page="analysis"><span class="nav-icon" aria-hidden="true">🧠</span><span class="nav-text">Scheda partita · probabilità</span></button>
-          <button class="nav-item" data-page="counter"><span class="nav-icon">⚖</span><span class="nav-text">Controanalisi</span></button>
-          <button class="nav-item" data-page="fixturescout"><span class="nav-icon">🎯</span><span class="nav-text">Fixture Scout</span></button>
-          <button class="nav-item" data-page="comparator"><span class="nav-icon">⚖</span><span class="nav-text">Confronto squadre</span></button>
-          <button class="nav-item" data-page="playerintel"><span class="nav-icon">🧬</span><span class="nav-text">Player Intelligence</span></button>
-          <button class="nav-item" data-page="intelligence"><span class="nav-icon">✦</span><span class="nav-text">WINPULSE Intelligence</span></button>
+        <details class="nav-group" data-section="partita"><summary><span class="nav-group-icon">🧠</span><span>Partita</span><span class="nav-count">4</span></summary><div class="nav-submenu">
+          <button class="nav-item" data-page="analysis"><span class="nav-text">Scheda partita</span></button>
+          <button class="nav-item" data-page="counter"><span class="nav-text">Controanalisi</span></button>
+          <button class="nav-item" data-page="comparator"><span class="nav-text">Confronto squadre</span></button>
+          <button class="nav-item" data-page="intelligence"><span class="nav-text">Scanner mercati</span></button>
         </div></details>
-        <details class="nav-group"><summary><span class="nav-group-icon">🎟</span><span>Quote e schedine</span><span class="nav-count">9</span></summary><div class="nav-submenu">
-          <button class="nav-item" data-page="smartslip"><span class="nav-icon">⚡</span><span class="nav-text">Schedina intelligente</span></button>
-          <button class="nav-item" data-page="auto"><span class="nav-icon" aria-hidden="true">🤖</span><span class="nav-text">Simulatore schedina</span></button>
-          <button class="nav-item" data-page="builder"><span class="nav-icon">🎟</span><span class="nav-text">La mia schedina</span></button>
-          <button class="nav-item" data-page="odds"><span class="nav-icon">📈</span><span class="nav-text">Quote sportive</span></button>
-          <button class="nav-item" data-page="valuescanner"><span class="nav-icon">🎯</span><span class="nav-text">Value Bet Scanner</span></button>
-          <button class="nav-item" data-page="oddsmovement"><span class="nav-icon">↗</span><span class="nav-text">Odds Movement</span></button>
-          <button class="nav-item" data-page="oddsoutliers"><span class="nav-icon">🧭</span><span class="nav-text">Odds Outliers</span></button>
-          <button class="nav-item" data-page="oddshistory"><span class="nav-icon">📊</span><span class="nav-text">Storico quote</span></button>
-          <button class="nav-item" data-page="playerprops"><span class="nav-icon">🥅</span><span class="nav-text">Player Props Finder</span></button>
+        <details class="nav-group" data-section="schedina"><summary><span class="nav-group-icon">🎟</span><span>Schedina</span><span class="nav-count">7</span></summary><div class="nav-submenu">
+          <button class="nav-item" data-page="smartslip"><span class="nav-text">Schedina intelligente</span></button>
+          <button class="nav-item" data-page="builder"><span class="nav-text">La mia schedina</span></button>
+          <button class="nav-item" data-page="odds"><span class="nav-text">Quote</span></button>
+          <button class="nav-item" data-page="valuescanner"><span class="nav-text">Quote di valore</span></button>
+          <button class="nav-item" data-page="oddsoutliers"><span class="nav-text">Quote anomale</span></button>
+          <button class="nav-item" data-page="oddshistory"><span class="nav-text">Storico quote</span></button>
+          <button class="nav-item" data-page="playerprops"><span class="nav-text">Quote giocatori</span></button>
         </div></details>
-        <details class="nav-group"><summary><span class="nav-group-icon">📊</span><span>Statistiche</span><span class="nav-count">9</span></summary><div class="nav-submenu">
-          <button class="nav-item" data-page="leagues"><span class="nav-icon">🏆</span><span class="nav-text">Campionati</span></button>
-          <button class="nav-item" data-page="standings"><span class="nav-icon">📊</span><span class="nav-text">Classifiche</span></button>
-          <button class="nav-item" data-page="teams"><span class="nav-icon">🛡</span><span class="nav-text">Statistiche squadre</span></button>
-          <button class="nav-item" data-page="teamdna"><span class="nav-icon">🧬</span><span class="nav-text">Team DNA</span></button>
-          <button class="nav-item" data-page="players"><span class="nav-icon">👤</span><span class="nav-text">Statistiche giocatori</span></button>
-          <button class="nav-item" data-page="playerarchive"><span class="nav-icon">📋</span><span class="nav-text">Archivio statistiche giocatori</span></button>
-          <button class="nav-item" data-page="trends"><span class="nav-icon">🔎</span><span class="nav-text">Trend Finder</span></button>
-          <button class="nav-item" data-page="streaks"><span class="nav-icon">📉</span><span class="nav-text">Serie e anomalie</span></button>
-          <button class="nav-item" data-page="matcharchive"><span class="nav-icon">📚</span><span class="nav-text">Archivio partite</span></button>
+        <details class="nav-group" data-section="stats"><summary><span class="nav-group-icon">📊</span><span>Statistiche</span><span class="nav-count">11</span></summary><div class="nav-submenu">
+          <button class="nav-item" data-page="leagues"><span class="nav-text">Campionati</span></button>
+          <button class="nav-item" data-page="standings"><span class="nav-text">Classifiche</span></button>
+          <button class="nav-item" data-page="teams"><span class="nav-text">Squadre</span></button>
+          <button class="nav-item" data-page="performance"><span class="nav-text">Rendimento squadre</span></button>
+          <button class="nav-item" data-page="teamdna"><span class="nav-text">Identità squadra</span></button>
+          <button class="nav-item" data-page="players"><span class="nav-text">Giocatori</span></button>
+          <button class="nav-item" data-page="playerintel"><span class="nav-text">Classifiche giocatori</span></button>
+          <button class="nav-item" data-page="playerarchive"><span class="nav-text">Partite giocatori</span></button>
+          <button class="nav-item" data-page="trends"><span class="nav-text">Trend</span></button>
+          <button class="nav-item" data-page="streaks"><span class="nav-text">Serie</span></button>
+          <button class="nav-item" data-page="matcharchive"><span class="nav-text">Archivio partite</span></button>
         </div></details>
-        <details class="nav-group"><summary><span class="nav-group-icon">🏅</span><span>Giocate e affidabilità</span><span class="nav-count">11</span></summary><div class="nav-submenu">
-          <button class="nav-item" data-page="mystats"><span class="nav-icon">📈</span><span class="nav-text">Le mie statistiche</span></button>
-          <button class="nav-item" data-page="publicarchive"><span class="nav-icon">🏅</span><span class="nav-text">Risultati verificati</span></button>
-          <button class="nav-item" data-page="predictions"><span class="nav-icon">✓</span><span class="nav-text">Registro previsioni</span></button>
-          <button class="nav-item" data-page="ticketarchive"><span class="nav-icon">🎟</span><span class="nav-text">Archivio schedine</span></button>
-          <button class="nav-item" data-page="archive"><span class="nav-icon">🗃</span><span class="nav-text">Archivio personale</span></button>
-          <button class="nav-item" data-page="saved"><span class="nav-icon">☆</span><span class="nav-text">Le mie analisi salvate</span></button>
-          <button class="nav-item" data-page="performance"><span class="nav-icon">📊</span><span class="nav-text">Performance Tracker</span></button>
-          <button class="nav-item" data-page="modelaccuracy"><span class="nav-icon">🧪</span><span class="nav-text">Model Accuracy Lab</span></button>
-          <button class="nav-item" data-page="validation"><span class="nav-icon">🧪</span><span class="nav-text">Verifica storica</span></button>
-          <button class="nav-item" data-page="datacontrol"><span class="nav-icon">🛡</span><span class="nav-text">Data Control</span></button>
-          <button class="nav-item" data-page="guide"><span class="nav-icon">📘</span><span class="nav-text">Guida giocatore</span></button>
+        <details class="nav-group" data-section="giocate"><summary><span class="nav-group-icon">🏅</span><span>Le mie giocate</span><span class="nav-count">7</span></summary><div class="nav-submenu">
+          <button class="nav-item" data-page="mystats"><span class="nav-text">Le mie statistiche</span></button>
+          <button class="nav-item" data-page="ticketarchive"><span class="nav-text">Archivio schedine</span></button>
+          <button class="nav-item" data-page="saved"><span class="nav-text">Analisi salvate</span></button>
+          <button class="nav-item" data-page="modelaccuracy"><span class="nav-text">Affidabilità modello</span></button>
+          <button class="nav-item" data-page="predictions"><span class="nav-text">Registro previsioni</span></button>
+          <button class="nav-item" data-page="validation"><span class="nav-text">Verifica storica</span></button>
+          <button class="nav-item" data-page="publicarchive"><span class="nav-text">Risultati verificati</span></button>
+        </div></details>
+        <details class="nav-group" data-section="altro"><summary><span class="nav-group-icon">⚙</span><span>Altro</span><span class="nav-count">2</span></summary><div class="nav-submenu">
+          <button class="nav-item" data-page="guide"><span class="nav-text">Guida</span></button>
+          <button class="nav-item" data-page="datacontrol"><span class="nav-text">Controllo dati</span></button>
         </div></details>
       </nav>
       <div class="side-bottom"><span class="live-dot"></span> Fonti pubbliche<br><small>Open Matchday · 11footy · PitchAPI</small><p>Le statistiche mancanti sono indicate come N/D. Nessuna previsione garantisce un risultato.</p></div>
@@ -110,15 +107,16 @@
           </svg>
         </div>
       </section>
+      <nav id="sectionTabs" class="section-tabs" aria-label="Pagine della sezione" hidden></nav>
       <section class="toolbar"><div><label for="competition">CAMPIONATO</label><select id="competition"></select></div><div><label for="matchSelect">PARTITA SELEZIONATA</label><select id="matchSelect"><option value="">Seleziona una partita</option></select></div><div class="updated" id="updated">Caricamento fonti…</div></section>
       <div id="notice" class="notice" role="status">Connessione alle fonti pubbliche…</div>
       <section id="content" class="content" aria-live="polite"></section>
       <nav class="bottom-nav" aria-label="Navigazione rapida">
-        <button type="button" data-page="home" class="on"><span aria-hidden="true">⌂</span>Oggi</button>
-        <button type="button" data-page="analysis"><span aria-hidden="true">🧠</span>Partita</button>
-        <button type="button" data-page="dailydoubles"><span aria-hidden="true">🎯</span>Quota 2–3</button>
-        <button type="button" data-page="smartslip"><span aria-hidden="true">⚡</span>Schedina</button>
-        <button type="button" class="bottom-menu" onclick="document.getElementById('mobileMenu').click()"><span aria-hidden="true">☰</span>Menu</button>
+        <button type="button" data-page="home" data-section="oggi" class="on"><span aria-hidden="true">📅</span>Oggi</button>
+        <button type="button" data-page="analysis" data-section="partita"><span aria-hidden="true">🧠</span>Partita</button>
+        <button type="button" data-page="smartslip" data-section="schedina"><span aria-hidden="true">🎟</span>Schedina</button>
+        <button type="button" data-page="leagues" data-section="stats"><span aria-hidden="true">📊</span>Statistiche</button>
+        <button type="button" data-page="mystats" data-section="giocate"><span aria-hidden="true">🏅</span>Giocate</button>
       </nav>
       <footer>WINPULSE · Analisi statistiche indicative · Fonti e copertura dichiarate · Nessuna previsione garantisce vincite. · Football data provided by the Football-Data.org API (quando il servizio di recupero è attivo). · <a href="https://sportscore.com/" rel="dofollow" title="Sports data by SportScore">Powered by SportScore</a></footer>
     </main>

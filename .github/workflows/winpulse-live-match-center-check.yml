@@ -1,4 +1,4 @@
-name: WINPULSE live Match Center checks
+name: WINPULSE controllo sito (tutte le pagine)
 on:
   push:
     branches: [winpulse-web]
@@ -19,21 +19,32 @@ on:
       - "scripts/test-result-overrides.mjs"
       - "scripts/test-prediction-probabilities.mjs"
       - ".github/workflows/winpulse-live-match-center-check.yml"
+  pull_request:
+    branches: [winpulse-web]
   workflow_dispatch:
+    inputs:
+      url:
+        description: "Indirizzo da controllare (es. anteprima Cloudflare)"
+        required: false
+        default: "https://winpulse.pages.dev"
+      publish_shots:
+        description: "Pubblica gli screenshot sul ramo claude/shots (controllo visivo)"
+        required: false
+        default: "no"
 concurrency:
-  group: winpulse-live-checks
+  group: winpulse-live-checks-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 jobs:
   live-match-center:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: winpulse-web
+          ref: ${{ github.event_name == 'push' && 'winpulse-web' || github.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -55,31 +66,47 @@ jobs:
           npm init -y
           npm install --no-save playwright
           npx playwright install --with-deps chromium
-      - name: Wait for latest WINPULSE frontend to reach Cloudflare Pages
+      - name: Scegli l'indirizzo da controllare
+        shell: bash
+        env:
+          INPUT_URL: ${{ inputs.url }}
+          PR_BRANCH: ${{ github.head_ref }}
+        run: |
+          if [ -n "${INPUT_URL:-}" ]; then t="$INPUT_URL"
+          elif [ -n "${PR_BRANCH:-}" ]; then slug=$(echo "$PR_BRANCH" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g' | cut -c1-28 | sed 's/-*$//'); t="https://$slug.winpulse.pages.dev"
+          else t="https://winpulse.pages.dev"; fi
+          echo "TARGET=${t%/}" >> "$GITHUB_ENV"; echo "Controllo: $t"
+      - name: Aspetta che Cloudflare pubblichi questa versione
         shell: bash
         run: |
           set -euo pipefail
-          ready=0
-          for attempt in $(seq 1 24); do
-            if curl -fsS --max-time 20 'https://winpulse.pages.dev/' -o /tmp/winpulse-live-index.html \
-              && grep -q '20261211-generator-coverage-v2' /tmp/winpulse-live-index.html \
-              && curl -fsS --max-time 20 'https://winpulse.pages.dev/app.js?v=20261211-generator-coverage-v2' -o /tmp/winpulse-live-app.js \
-              && grep -q 'function generatorOddsCoverageTarget' /tmp/winpulse-live-app.js \
-              && grep -q 'rowMarkets.some(value=>aliases.includes(value))' /tmp/winpulse-live-app.js; then
-              echo "Latest WINPULSE page and generator fixes are available on Cloudflare Pages."
-              ready=1
-              break
-            fi
-            echo "Frontend deployment not ready yet (attempt $attempt/24); waiting 10 seconds."
-            sleep 10
+          marker=$(grep -o 'winpulse-shell-v[0-9]*' site/sw.js | head -1)
+          for attempt in $(seq 1 36); do
+            if curl -fsS --max-time 20 "$TARGET/sw.js" | grep -q "$marker"; then echo "Versione $marker online su $TARGET"; exit 0; fi
+            echo "Non ancora pubblicata ($attempt/36), aspetto 10 secondi."; sleep 10
           done
-          if [ "$ready" -ne 1 ]; then
-            echo "::error::Cloudflare Pages did not expose the expected WINPULSE frontend within 4 minutes."
-            exit 1
-          fi
-      - name: Smoke test all navigation pages on desktop and mobile
-        run: node scripts/test-ui-smoke.mjs
+          echo "::error::Cloudflare non ha pubblicato $marker su $TARGET entro 6 minuti."; exit 1
+      - name: Apri tutte le pagine su computer e telefono
+        run: WINPULSE_URL="$TARGET" node scripts/test-ui-smoke.mjs
+      - name: Salva gli screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: winpulse-screenshot
+          path: shots/
+          retention-days: 7
+      - name: Pubblica gli screenshot su un ramo temporaneo
+        if: always() && inputs.publish_shots == 'yes'
+        shell: bash
+        run: |
+          set -e
+          cd shots
+          git init -q -b claude/shots
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "screenshot"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" claude/shots
       - name: Verify published shared odds history
+        if: env.TARGET == 'https://winpulse.pages.dev'
         shell: bash
         run: |
           set -euo pipefail
@@ -93,6 +120,7 @@ jobs:
           console.log(JSON.stringify({snapshots:rows.length,capturedAt:latest.capturedAt,feedAt:latest.feedAt,rows:latest.rows.length,provider:latest.provider},null,2));
           NODE
       - name: Check public live endpoint
+        if: env.TARGET == 'https://winpulse.pages.dev'
         shell: bash
         run: |
           set -euo pipefail
@@ -105,6 +133,7 @@ jobs:
           console.log(JSON.stringify({provider:data.provider,count:data.matches.length,fetchedAt:data.fetchedAt,sample:data.matches.slice(0,2)},null,2));
           NODE
       - name: Verify deployed prediction settlement API
+        if: env.TARGET == 'https://winpulse.pages.dev'
         shell: bash
         run: |
           set -euo pipefail
@@ -122,6 +151,7 @@ jobs:
           console.log(JSON.stringify({tickets:data.predictions.length,totalSelections:picks.length,pendingSelections:pending.length,pendingPastDate:past.length,oldestPendingDate:past.map(p=>String(p.date).slice(0,10)).sort()[0]||null,conferenceLeague:{total:conference.length,byResult,selections:conference.map(p=>({date:p.date,home:p.home,away:p.away,market:p.market,result:p.result,score:p.score||null,source:p.resultSource||null,ticketStatus:p.ticketStatus}))}},null,2));
           NODE
       - name: Verify deployed local prediction results endpoint
+        if: env.TARGET == 'https://winpulse.pages.dev'
         shell: bash
         run: |
           set -euo pipefail
@@ -132,21 +162,3 @@ jobs:
           if(d.ok!==true||!Array.isArray(d.results)||d.results.length!==1||d.results[0].ft_home!==2||d.results[0].ft_away!==2) throw new Error('Local prediction result fallback did not return the verified 2-2 result');
           console.log(JSON.stringify({ok:d.ok,source:d.results[0].source,score:d.results[0].ft_home+'-'+d.results[0].ft_away},null,2));
           NODE
-      - name: Verify deployed Match Center assets
-        shell: bash
-        run: |
-          set -euo pipefail
-          curl -fsS --max-time 25 'https://winpulse.pages.dev/app.js?v=20261211-odds-movement-v1' -o /tmp/live-app.js
-          curl -fsS --max-time 25 'https://winpulse.pages.dev/styles.css' -o /tmp/live-styles.css
-          grep -q 'LIVE MATCH CENTER' /tmp/live-app.js
-          grep -q 'Archivio 11footy non aggiornato' /tmp/live-app.js
-          grep -q 'FONTE NON DISPONIBILE' /tmp/live-app.js
-          grep -q 'function renderOddsOutliers' /tmp/live-app.js
-          grep -q 'Archivio condiviso sincronizzato' /tmp/live-app.js
-          grep -q 'function calculateChronologicalMarketAudit' /tmp/live-app.js
-          grep -q 'Verifica cronologica fuori campione per mercato' /tmp/live-app.js
-          grep -q 'Rilevazioni automatiche ogni 6 ore' /tmp/live-app.js
-          grep -q 'Movimenti rispetto alla rilevazione precedente' /tmp/live-app.js
-          grep -q 'function compareOddsSnapshots' /tmp/live-app.js
-          grep -q 'Match Center live' /tmp/live-styles.css
-          echo "Deployed Match Center JavaScript and CSS markers verified."

@@ -11,13 +11,13 @@ const extract = (start, end) => {
 const code = [
   extract("function poisson(", "function modelBacktest("),
   extract("function calculateOddsOutliers(", "function renderOddsOutliers(")
-].join("\n");
+].join("\n") + "\n" + extract("function goalsShareLeft(", "function renderLiveSimulator(");
 const sandbox = {
   state: {}, quoteRowsForMatch: () => [],
   num: v => v === null || v === undefined || v === "" ? null : Number(v),
   played: r => r.ft_home !== "" && r.ft_home != null && Number.isFinite(Number(r.ft_home)) && Number.isFinite(Number(r.ft_away))
 };
-vm.runInNewContext(code + "\nglobalThis.estimate=estimate;globalThis.sheet=marketSheet;", sandbox);
+vm.runInNewContext(code + "\nglobalThis.estimate=estimate;globalThis.sheet=marketSheet;globalThis.liveModel=liveModel;", sandbox);
 
 // Synthetic league: 6 teams, double round robin with deterministic scores and half-time data.
 const teams = ["Alfa", "Beta", "Gamma", "Delta", "Epsilon", "Zeta"];
@@ -72,4 +72,13 @@ const tiny = [...history.slice(0, 40), { date: "2026-10-01", home: "Nuova", away
 const shrunk = sandbox.estimate("Nuova", "Gamma", tiny);
 assert.ok(shrunk.ok && shrunk.lh < 3.2, `shrinkage keeps lambda moderate, got ${shrunk.lh}`);
 
+// In-play: probabilities follow the current score and the time left.
+const liveProb = (min, h, a, name) => sandbox.sheet(sandbox.liveModel(model, min, h, a)).find(r => r.name === name).prob;
+close(liveProb(0, 0, 0, "1"), get("1"), "kick-off live equals pre-match");
+assert.ok(liveProb(89, 1, 0, "1") > 90, "1-0 at 89' is almost won");
+assert.ok(liveProb(30, 1, 0, "Over 0.5") > 99.9, "a goal already scored settles Over 0.5");
+assert.ok(liveProb(80, 0, 0, "Under 2.5") > liveProb(20, 0, 0, "Under 2.5"), "time passing favours the Under");
+assert.ok(liveProb(60, 0, 1, "2") > liveProb(60, 0, 0, "2"), "away lead raises away win");
+const redAway = sandbox.sheet(sandbox.liveModel(model, 30, 0, 0, 0, 1)).find(r => r.name === "1").prob;
+assert.ok(redAway > liveProb(30, 0, 0, "1"), "away red card helps the home side");
 console.log(`WINPULSE market sheet tests passed: ${rows.length} markets, coherent 1X2/DC/O-U/combo/handicap/halves/exact scores and shrinkage.`);

@@ -1493,3 +1493,62 @@ footer{color:var(--wp-faint)!important;border-top:1px solid var(--wp-line)}
 
 .sheet-more{width:100%;margin-top:10px}
 @media(max-width:900px){.topbar{padding-right:4px!important}.top-actions{margin-right:2px}}
+
+.market-mix{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.market-mix span{padding:7px 11px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--wp-line);font-size:12.5px;color:var(--wp-muted)}
+.market-mix b{color:#fff;font-family:Sora,sans-serif}
+
+/* ===== Simulatore live ===== */
+.live-sim summary{cursor:pointer;display:flex;flex-direction:column;gap:4px;list-style:none}
+.live-sim summary::-webkit-details-marker{display:none}
+.live-sim summary b{font:700 16px Sora,sans-serif;color:#fff}
+.live-sim[open] summary{margin-bottom:8px}
+.sim-grid{display:grid;grid-template-columns:2fr repeat(4,1fr);gap:12px;margin:10px 0 14px}
+.sim-grid label{display:flex;flex-direction:column;gap:6px;font:700 10.5px Inter,sans-serif;letter-spacing:.08em}
+.sim-grid input[type=number]{padding:9px;font:700 18px Sora,sans-serif;text-align:center}
+.sim-grid input[type=range]{accent-color:var(--wp-lime);background:transparent!important;border:0!important}
+.sim-grid b{color:var(--wp-lime)}
+@media(max-width:720px){.sim-grid{grid-template-columns:1fr 1fr}.sim-grid label:first-child{grid-column:1/-1}}
+
+/* ===== Perché questa giocata ===== */
+.why{grid-column:1/-1;margin-top:4px}
+.why summary{cursor:pointer;color:var(--wp-lime);font:700 12.5px Inter,sans-serif;list-style:none}
+.why summary::-webkit-details-marker{display:none}
+.why summary:before{content:"💡 "}
+.why ul{margin:8px 0 2px;padding-left:18px;display:grid;gap:4px}
+.why li{color:#C9D4E5;font-size:13px;line-height:1.45}
+.why-top{margin:10px 0 0;padding:10px 14px;border:1px solid rgba(200,255,61,.2);border-radius:14px;background:rgba(200,255,61,.04)}
+
+.sync-code{font:800 clamp(20px,4vw,28px) Sora,sans-serif;letter-spacing:.08em;margin:8px 0 14px;background:var(--wp-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+
+.perf-svg{width:100%;height:auto;display:block;margin-top:8px}
+.perf-legend{display:flex;flex-wrap:wrap;gap:16px;font-size:12.5px;color:var(--wp-muted);margin-top:6px}
+.perf-legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+.perf-legend b{color:#fff}
+.intel-title{position:sticky;top:0;z-index:2;background:inherit;padding:6px 0}
+.intel-list{list-style:none;margin:0;padding:0}
+.intel-list li{display:flex;align-items:center;gap:12px;padding:10px 2px;border-bottom:1px solid rgba(255,255,255,.07)}
+.intel-rank{flex:0 0 28px;font-weight:800;opacity:.6;text-align:center}
+.intel-who{flex:1 1 auto;min-width:0}
+.intel-who b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.intel-who small,.intel-val small{display:block;opacity:.65;font-size:12px}
+.intel-val{flex:0 0 auto;text-align:right}
+.intel-val b{font-size:20px;color:var(--accent,#3ee08f)}
+.event-search{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;letter-spacing:.06em;margin-bottom:10px}
+.event-search input{width:100%}
+.event-choice[hidden]{display:none!important}
+/* Sezioni e linguette */
+.section-tabs{display:flex;flex-direction:column;gap:6px;margin:6px 0 12px}
+.section-tabs[hidden]{display:none}
+.section-tabs-title{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;opacity:.7}
+.section-tabs-row{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+.section-tabs-row::-webkit-scrollbar{display:none}
+.section-tabs-row button{flex:0 0 auto;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:inherit;font-weight:700;font-size:13px;white-space:nowrap;cursor:pointer}
+.section-tabs-row button.on{background:linear-gradient(90deg,#C8FF3D,#3DFFB0);color:#06110a;border-color:transparent}
+.today-quick{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 12px}
+.today-list{list-style:none;margin:0;padding:0}
+.today-list li{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid rgba(255,255,255,.07)}
+.today-why{opacity:.8!important;margin-top:3px}
+.live-alert-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}
+.live-alert-toggle{display:flex;gap:8px;align-items:center;font-weight:700}
+.sheet-odds .best-book{display:block;font-size:11px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}

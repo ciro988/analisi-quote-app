@@ -1,87 +1,92 @@
+// Controllo completo del sito in un browser vero (Chromium).
+// Apre ogni pagina del menu su computer e su telefono e fallisce se una pagina:
+//  - genera un errore JavaScript,
+//  - resta vuota,
+//  - resta bloccata su "Caricamento…" per più di 25 secondi,
+//  - su telefono è più larga dello schermo (la pagina scivola di lato).
+// Salva uno screenshot per pagina (telefono) in ./shots per il controllo visivo.
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { chromium } from "playwright";
 
-const baseUrl = process.env.WINPULSE_URL || "https://winpulse.pages.dev";
+const baseUrl = (process.env.WINPULSE_URL || "https://winpulse.pages.dev").replace(/\/$/, "");
+const shotsDir = process.env.WINPULSE_SHOTS || "shots";
+fs.mkdirSync(shotsDir, { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const failures = [];
 const visited = [];
 let activePage = "initial";
 
+async function openPage(page, id) {
+  activePage = id;
+  await page.evaluate(pid => {
+    const item = document.querySelector(`#navigation .nav-item[data-page="${pid}"]`);
+    const group = item?.closest("details"); if (group) group.open = true;
+    item?.click();
+  }, id);
+  const started = Date.now();
+  let text = "";
+  while (Date.now() - started < 25000) {
+    await page.waitForTimeout(500);
+    text = (await page.locator("#content").innerText().catch(() => "")).trim();
+    if (text && !/Caricamento|Calcolo le giocate|Verifico i risultati/i.test(text.slice(0, 600))) break;
+  }
+  return text;
+}
+
 try {
+  // ---- Computer ----
   const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
-  page.on("pageerror", error => failures.push({ page: activePage, error: error.message }));
-  await page.goto(baseUrl, { waitUntil: "domcontentloaded", timeout: 60000 });
-  await page.waitForSelector("#navigation .nav-item[data-page]", { timeout: 30000 });
-  await page.waitForSelector("#content", { timeout: 10000 });
-
+  page.on("pageerror", error => failures.push({ page: activePage, error: "JS: " + error.message }));
+  await page.goto(baseUrl + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
+  await page.waitForSelector("#navigation .nav-item[data-page]", { state: "attached", timeout: 30000 });
   const pageIds = await page.locator("#navigation .nav-item[data-page]").evaluateAll(items =>
-    [...new Set(items.map(item => item.dataset.page).filter(Boolean))]
-  );
-  assert.equal(pageIds.length, 43, `Expected 43 navigation pages, found ${pageIds.length}`);
-  assert.ok(pageIds.includes("oddsoutliers"), "Odds Outliers must be available in navigation");
-
+    [...new Set(items.map(item => item.dataset.page).filter(Boolean))]);
+  assert.ok(pageIds.length >= 30, `Menu troppo corto: ${pageIds.length} pagine`);
+  for (const removed of ["auto", "fixturescout", "oddsmovement", "archive", "matchcenter"]) {
+    assert.ok(!pageIds.includes(removed), `La pagina doppione ${removed} è ancora nel menu`);
+  }
   for (const id of pageIds) {
-    activePage = id;
-    const item = page.locator(`#navigation .nav-item[data-page="${id}"]`).first();
-    const group = item.locator("xpath=ancestor::details[1]");
-    if (await group.count()) await group.evaluate(element => { element.open = true; });
-    await item.click({ timeout: 10000 });
-    await page.waitForTimeout(350);
+    const text = await openPage(page, id);
     const crumb = (await page.locator("#crumb").innerText()).trim();
-    const content = (await page.locator("#content").innerText()).trim();
-    if (!crumb) failures.push({ page: id, error: "breadcrumb is empty" });
-    if (!content) failures.push({ page: id, error: "content area is empty" });
-    visited.push({ id, crumb, contentLength: content.length });
+    if (!text) failures.push({ page: id, error: "pagina vuota" });
+    else if (/Caricamento/i.test(text.slice(0, 600))) failures.push({ page: id, error: "bloccata su Caricamento" });
+    if (!crumb) failures.push({ page: id, error: "titolo in alto vuoto" });
+    visited.push({ id, chars: text.length });
   }
 
-  activePage = "auto-date-selector";
-  const autoItem = page.locator('#navigation .nav-item[data-page="auto"]').first();
-  const autoGroup = autoItem.locator("xpath=ancestor::details[1]");
-  if (await autoGroup.count()) await autoGroup.evaluate(element => { element.open = true; });
-  await autoItem.click({ timeout: 10000 });
-  await page.waitForSelector("#autoDateAll", { timeout: 15000 });
-  const dateChecks = page.locator("[data-auto-date]");
-  assert.equal(await dateChecks.count(), 7, "Generator must offer exactly seven calendar dates");
-  assert.equal(await dateChecks.evaluateAll(items => items.filter(item => item.checked).length), 7, "All seven dates should be selected by default");
-  await page.locator("#autoDateToday").evaluate(element => element.click());
-  assert.equal(await dateChecks.evaluateAll(items => items.filter(item => item.checked).length), 1, "Oggi must select exactly one date");
-  const todayValue = await dateChecks.evaluateAll(items => items.find(item => item.checked)?.dataset.autoDate);
-  assert.equal(todayValue, await page.locator("[data-auto-date]").first().getAttribute("data-auto-date"), "Oggi must select the first date in the Rome calendar window");
-  await page.locator("#autoDateTomorrow").evaluate(element => element.click());
-  assert.equal(await dateChecks.evaluateAll(items => items.filter(item => item.checked).length), 1, "Domani must select exactly one date");
-  const tomorrowValue = await dateChecks.evaluateAll(items => items.find(item => item.checked)?.dataset.autoDate);
-  assert.notEqual(tomorrowValue, todayValue, "Domani must differ from Oggi");
-  await page.locator("#autoDateAll").evaluate(element => element.click());
-  assert.equal(await dateChecks.evaluateAll(items => items.filter(item => item.checked).length), 7, "Tutte must restore all seven dates");
-  await dateChecks.nth(2).evaluate(input => { input.checked = false; input.dispatchEvent(new Event("change", { bubbles: true })); });
-  assert.equal(await dateChecks.evaluateAll(items => items.filter(item => item.checked).length), 6, "Manual date selection must allow a custom multi-date range");
-  visited.push({ id: "auto-date-selector", datesOffered: 7, today: todayValue, tomorrow: tomorrowValue, customSelectionCount: 6 });
-
-  activePage = "mobile-menu";
-  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  mobile.on("pageerror", error => failures.push({ page: activePage, error: error.message }));
-  await mobile.goto(baseUrl, { waitUntil: "domcontentloaded", timeout: 60000 });
-  await mobile.waitForSelector("#mobileMenu", { timeout: 15000 });
-  for (const id of ["home", "matchcenter", "predictions", "dailydoubles", "datacontrol"]) {
-    activePage = "mobile-" + id;
-    await mobile.locator("#mobileMenu").click();
-    const item = mobile.locator(`#navigation .nav-item[data-page="${id}"]`).first();
-    const group = item.locator("xpath=ancestor::details[1]");
-    if (await group.count()) await group.evaluate(element => { element.open = true; });
-    await item.click({ timeout: 10000 });
-    await mobile.waitForTimeout(350);
-    const content = (await mobile.locator("#content").innerText()).trim();
-    if (!content) failures.push({ page: activePage, error: "mobile content area is empty" });
+  // I vecchi indirizzi dei doppioni portano alla pagina che li sostituisce.
+  for (const [oldId, newId] of [["auto", "smartslip"], ["fixturescout", "trends"], ["oddsmovement", "oddshistory"], ["archive", "ticketarchive"], ["matchcenter", "events"]]) {
+    activePage = "alias-" + oldId;
+    await page.goto(baseUrl + "/#" + oldId, { waitUntil: "domcontentloaded" }); await page.reload({ waitUntil: "domcontentloaded" });
+    await page.waitForTimeout(2500);
+    const view = await page.evaluate(() => document.body.dataset.view);
+    if (view !== newId) failures.push({ page: activePage, error: `porta a ${view} invece di ${newId}` });
   }
 
-  console.log(JSON.stringify({
-    url: baseUrl,
-    desktopPagesVisited: visited.length,
-    mobilePagesVisited: 5,
-    pageErrors: failures,
-    pages: visited
-  }, null, 2));
-  assert.equal(failures.length, 0, "UI smoke test found empty pages or uncaught JavaScript errors");
+  // ---- Telefono ----
+  const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  mobile.on("pageerror", error => failures.push({ page: activePage, error: "JS telefono: " + error.message }));
+  await mobile.goto(baseUrl + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
+  await mobile.waitForSelector("#navigation .nav-item[data-page]", { state: "attached", timeout: 30000 });
+  for (const id of pageIds) {
+    const text = await openPage(mobile, id);
+    activePage = "telefono-" + id;
+    await mobile.evaluate(() => window.scrollTo(0, 0));
+    const overflow = await mobile.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+    if (overflow > 2) failures.push({ page: activePage, error: `la pagina è più larga dello schermo di ${overflow}px` });
+    if (!text) failures.push({ page: activePage, error: "pagina vuota" });
+    await mobile.screenshot({ path: `${shotsDir}/${String(pageIds.indexOf(id) + 1).padStart(2, "0")}-${id}.png` });
+  }
+  // Barra in basso: 5 sezioni.
+  const bottom = await mobile.locator(".bottom-nav [data-section]").count();
+  if (bottom !== 5) failures.push({ page: "barra-in-basso", error: `attese 5 sezioni, trovate ${bottom}` });
+
+  console.log(JSON.stringify({ url: baseUrl, pagine: visited.length, visited }, null, 1));
+  if (failures.length) {
+    console.error("PROBLEMI TROVATI:\n" + failures.map(f => ` - ${f.page}: ${f.error}`).join("\n"));
+    process.exitCode = 1;
+  } else console.log("Tutte le pagine funzionano su computer e telefono.");
 } finally {
   await browser.close();
 }

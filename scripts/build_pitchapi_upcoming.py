@@ -13,7 +13,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_pitchapi_player_archive as arch  # noqa: E402
-from build_pitchapi_season_players import LEAGUE_NAMES  # noqa: E402
+from build_pitchapi_season_players import resolve_comp  # noqa: E402
 
 OUT = Path("site/data/pitchapi/upcoming.json")
 DAYS_AHEAD = int(os.environ.get("PITCHAPI_UPCOMING_DAYS", "4"))
@@ -43,7 +43,7 @@ def main():
     limit = now + timedelta(days=DAYS_AHEAD)
     found = []
     for league in leagues:
-        comp = LEAGUE_NAMES.get(league.get("name"))
+        comp = resolve_comp(league.get("name"), league.get("country_code"))
         if not comp:
             continue
         try:
