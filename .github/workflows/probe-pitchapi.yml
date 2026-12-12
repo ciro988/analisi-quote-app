@@ -18,8 +18,11 @@ jobs:
           git fetch -q origin claude/fase1-grafica
           git checkout -q FETCH_HEAD -- scripts site/data/pitchapi/leagues.json
           python scripts/build_pitchapi_upcoming.py
-          cp site/data/pitchapi/upcoming.json probe.json
-          git reset -q && git checkout -q -- . 2>/dev/null || true
+          cp site/data/pitchapi/upcoming.json /tmp/upcoming.json
+          git reset -q
+          git checkout -q HEAD -- . 
+          git clean -fdq scripts site || true
+          cp /tmp/upcoming.json probe.json
       - name: Save
         run: |
           git config user.name "github-actions[bot]"
