@@ -3,7 +3,7 @@
 const json = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
 // Google cambia spesso i modelli disponibili: si prova in ordine e si passa al successivo se uno non c'è più.
-const MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3-flash", "gemini-2.5-flash"];
+const MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3-flash"];
 
 const PAGES = {
   home: "Oggi (giocate più probabili di oggi)", dailydoubles: "Quota del giorno", radar: "Migliori occasioni", events: "Calendario partite", live: "Risultati live",
@@ -22,7 +22,8 @@ const TOOLS = [
   { name: "apri_pagina", description: "Apre una pagina del sito WINPULSE.", parameters: S({ pagina: { type: "STRING", enum: Object.keys(PAGES), description: "Pagina: " + Object.entries(PAGES).map(([k, v]) => k + "=" + v).join(", ") } }, ["pagina"]) },
   { name: "apri_partita", description: "Trova una partita in programma (anche di altri campionati), apre la sua scheda e restituisce GIÀ tutti i dati del modello (gol attesi, forma, probabilità, quote): dopo questo NON serve chiamare dati_partita.", parameters: S({ squadra_casa: str("Squadra di casa o una delle due squadre"), squadra_ospite: str("Squadra ospite (facoltativa)") }, ["squadra_casa"]) },
   { name: "dati_partita", description: "Restituisce i dati del modello WINPULSE per una partita: gol attesi, forma, probabilità dei mercati principali, storico del modello, migliori quote. Usalo SEMPRE prima di parlare di una partita.", parameters: S({ squadra_casa: str("Squadra di casa o una delle due"), squadra_ospite: str("Squadra ospite (facoltativa)") }, ["squadra_casa"]) },
-  { name: "giocate_di_oggi", description: "Le giocate più probabili di oggi secondo WINPULSE (una per partita, quota almeno 1.30).", parameters: S({}) },
+  { name: "giocate_di_oggi", description: "Le giocate più interessanti di oggi secondo WINPULSE (una per partita, quella che si distingue di più dalla media).", parameters: S({}) },
+  { name: "migliori_per_mercato", description: "Elenca le partite con la probabilità più alta per UN mercato preciso (es. 'trovami 10 partite da over 1,5 primo tempo'). Nomi dei mercati come sul sito: '1T Over 0.5', '1T Over 1.5', '2T Over 0.5', 'Over 1.5', 'Over 2.5', 'Under 3.5', 'Goal', 'No Goal', '1X', 'X2', 'Multigol 2-4', 'Over 0.5 gol casa', 'Over 1.5 gol ospite'.", parameters: S({ mercato: str("Mercato, es. '1T Over 1.5'"), quanti: num("Quante partite (1-30, di solito 10)"), giorni: str("'oggi' (predefinito), 'domani', 'prossimi' (3 giorni) oppure un numero di giorni"), campionati: { type: "STRING", enum: ["principali", "tutti"], description: "Principali (predefinito) o tutti i campionati" } }, ["mercato"]) },
   { name: "statistiche_giocatore", description: "Statistiche stagionali e ultime partite di un giocatore (gol, assist, tiri, ecc.). Con apri=true apre anche la pagina del giocatore.", parameters: S({ nome: str("Nome del giocatore"), apri: { type: "BOOLEAN", description: "Apri la pagina delle statistiche" } }, ["nome"]) },
   { name: "aggiungi_alla_schedina", description: "Aggiunge una giocata alla schedina dell'utente (La mia schedina). Il mercato deve essere scritto come sul sito, es. '1', 'X2', 'Over 2.5', 'Goal', 'Multigol 1-3', 'Over 0.5 gol casa'.", parameters: S({ squadra_casa: str("Squadra di casa"), squadra_ospite: str("Squadra ospite"), mercato: str("Mercato") }, ["squadra_casa", "mercato"]) },
   { name: "togli_dalla_schedina", description: "Toglie una giocata dalla schedina, oppure la svuota se tutto=true.", parameters: S({ squadra: str("Una delle squadre della giocata da togliere"), tutto: { type: "BOOLEAN", description: "Svuota tutta la schedina" } }) },
@@ -53,7 +54,7 @@ async function gemini(key, model, body) {
 }
 const unavailable = e => [404, 429, 500, 503].includes(e.status) || (e.status === 400 && /no longer available|not found|not supported|unsupported|thinking/i.test(e.message));
 async function withFallback(key, body, models = MODELS) {
-  let last;
+  let last, first;
   for (const model of models) {
     // I modelli 3.x non accettano thinkingBudget: usano un livello di ragionamento.
     // Ragionamento minimo per rispondere in fretta (i modelli 3.x usano un livello, i 2.x un budget).
@@ -62,10 +63,11 @@ async function withFallback(key, body, models = MODELS) {
       const b = JSON.parse(JSON.stringify(body));
       if (b.generationConfig?.thinkingConfig) b.generationConfig.thinkingConfig = level;
       try { return { data: await gemini(key, model, b), model }; }
-      catch (e) { last = e; if (e.status === 400 && /thinking/i.test(e.message)) continue; if (!unavailable(e)) throw e; break; }
+      catch (e) { first ||= e; last = e; if (e.status === 400 && /thinking/i.test(e.message)) continue; if (!unavailable(e)) throw e; break; }
     }
   }
-  throw last;
+  // Se tutti falliscono, l'errore utile è quello del modello principale, non dell'ultimo della lista.
+  throw first || last;
 }
 async function webSearch(key, question) {
   const body = { contents: [{ role: "user", parts: [{ text: "Cerca e riassumi in italiano, in 3-5 frasi con date e fonti, solo informazioni di calcio: " + question }] }], tools: [{ google_search: {} }], generationConfig: { temperature: 0.2, maxOutputTokens: 500 } };

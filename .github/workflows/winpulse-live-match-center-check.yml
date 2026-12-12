@@ -76,6 +76,13 @@ jobs:
           elif [ -n "${PR_BRANCH:-}" ]; then slug=$(echo "$PR_BRANCH" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9]/-/g' | cut -c1-28 | sed 's/-*$//'); t="https://$slug.winpulse.pages.dev"
           else t="https://winpulse.pages.dev"; fi
           echo "TARGET=${t%/}" >> "$GITHUB_ENV"; echo "Controllo: $t"
+      - name: Diagnostica Mister
+        if: github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        run: |
+          node scripts/probe-mister.mjs "$TARGET"
+          echo "--- con id ---"
+          WITH_ID=1 node scripts/probe-mister.mjs "$TARGET"
       - name: Aspetta che Cloudflare pubblichi questa versione
         shell: bash
         run: |
