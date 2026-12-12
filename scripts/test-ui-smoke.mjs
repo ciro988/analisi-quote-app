@@ -17,7 +17,7 @@ try {
   const pageIds = await page.locator("#navigation .nav-item[data-page]").evaluateAll(items =>
     [...new Set(items.map(item => item.dataset.page).filter(Boolean))]
   );
-  assert.equal(pageIds.length, 41, `Expected 41 navigation pages, found ${pageIds.length}`);
+  assert.equal(pageIds.length, 43, `Expected 43 navigation pages, found ${pageIds.length}`);
   assert.ok(pageIds.includes("oddsoutliers"), "Odds Outliers must be available in navigation");
 
   for (const id of pageIds) {

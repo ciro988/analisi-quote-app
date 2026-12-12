@@ -3,19 +3,21 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#071827">
+  <meta name="theme-color" content="#060912">
   <title>WINPULSE — Football Intelligence</title>
   <meta name="description" content="Analisi calcistica basata su dati pubblici verificabili.">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap">
   <link rel="stylesheet" href="./styles.css">
 </head>
 <body data-view="home">
   <div class="shell">
     <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#" data-page="home"><span class="brand-ball">⚽</span><span>WINPULSE<small>FOOTBALL INTELLIGENCE</small></span></a>
+      <a class="brand" href="#" data-page="home"><img class="brand-logo" src="./brand/mark.svg" alt="" width="40" height="40"><span class="brand-ball">⚽</span><span>WINPULSE<small>FOOTBALL INTELLIGENCE</small></span></a>
       <div class="side-label">MENU PRINCIPALE</div>
       <div class="nav-search-wrap"><span aria-hidden="true">⌕</span><input id="navSearch" type="search" placeholder="Cerca una funzione…" autocomplete="off" aria-label="Cerca nel menu"></div>
       <nav id="navigation" aria-label="Menu principale">
@@ -37,7 +39,8 @@
           <button class="nav-item" data-page="playerintel"><span class="nav-icon">🧬</span><span class="nav-text">Player Intelligence</span></button>
           <button class="nav-item" data-page="intelligence"><span class="nav-icon">✦</span><span class="nav-text">WINPULSE Intelligence</span></button>
         </div></details>
-        <details class="nav-group"><summary><span class="nav-group-icon">🎟</span><span>Quote e schedine</span><span class="nav-count">8</span></summary><div class="nav-submenu">
+        <details class="nav-group"><summary><span class="nav-group-icon">🎟</span><span>Quote e schedine</span><span class="nav-count">9</span></summary><div class="nav-submenu">
+          <button class="nav-item" data-page="smartslip"><span class="nav-icon">⚡</span><span class="nav-text">Schedina intelligente</span></button>
           <button class="nav-item" data-page="auto"><span class="nav-icon" aria-hidden="true">🤖</span><span class="nav-text">Simulatore schedina</span></button>
           <button class="nav-item" data-page="builder"><span class="nav-icon">🎟</span><span class="nav-text">La mia schedina</span></button>
           <button class="nav-item" data-page="odds"><span class="nav-icon">📈</span><span class="nav-text">Quote sportive</span></button>
@@ -58,7 +61,8 @@
           <button class="nav-item" data-page="streaks"><span class="nav-icon">📉</span><span class="nav-text">Serie e anomalie</span></button>
           <button class="nav-item" data-page="matcharchive"><span class="nav-icon">📚</span><span class="nav-text">Archivio partite</span></button>
         </div></details>
-        <details class="nav-group"><summary><span class="nav-group-icon">🏅</span><span>Giocate e affidabilità</span><span class="nav-count">10</span></summary><div class="nav-submenu">
+        <details class="nav-group"><summary><span class="nav-group-icon">🏅</span><span>Giocate e affidabilità</span><span class="nav-count">11</span></summary><div class="nav-submenu">
+          <button class="nav-item" data-page="mystats"><span class="nav-icon">📈</span><span class="nav-text">Le mie statistiche</span></button>
           <button class="nav-item" data-page="publicarchive"><span class="nav-icon">🏅</span><span class="nav-text">Risultati verificati</span></button>
           <button class="nav-item" data-page="predictions"><span class="nav-icon">✓</span><span class="nav-text">Registro previsioni</span></button>
           <button class="nav-item" data-page="ticketarchive"><span class="nav-icon">🎟</span><span class="nav-text">Archivio schedine</span></button>
@@ -75,8 +79,37 @@
     </aside>
     <button class="mobile-overlay" id="mobileOverlay" type="button" aria-label="Chiudi menu" tabindex="-1"></button>
     <main class="main">
-      <header class="topbar"><button class="mobile-menu" id="mobileMenu" aria-label="Apri menu" aria-controls="sidebar" aria-expanded="false">☰</button><div class="crumb" id="crumb">PANORAMICA</div><div class="top-actions"><span class="status"><i></i> SISTEMA DATI</span><button class="refresh" id="refresh">↻ Aggiorna</button></div></header>
-      <section class="hero"><div><div class="eyebrow">FOOTBALL DATA & MATCH INTELLIGENCE</div><h1>Leggi la partita.<br><em>Prima che inizi.</em></h1><p>Dati verificabili, modelli statistici e mercati analizzati senza inventare informazioni.</p></div><div class="hero-mark">⚽<small>WP / 01</small></div></section>
+      <header class="topbar"><button class="mobile-menu" id="mobileMenu" aria-label="Apri menu" aria-controls="sidebar" aria-expanded="false">☰</button><img class="top-logo" src="./brand/logo.svg" alt="WINPULSE"><div class="crumb" id="crumb">PANORAMICA</div><div class="top-actions"><span class="status"><i></i> SISTEMA DATI</span><button class="refresh" id="refresh">↻ Aggiorna</button></div></header>
+      <section class="hero">
+        <div>
+          <div class="eyebrow">● FOOTBALL INTELLIGENCE · AI</div>
+          <h1>Leggi la partita.<br><em>Prima che inizi.</em></h1>
+          <p>Probabilità su oltre 150 mercati, xG, arbitri e giocatori. Un modello che si ricontrolla da solo su migliaia di partite reali.</p>
+          <div class="hero-stats"><span><b>3.400+</b> partite di verifica</span><span><b>87</b> competizioni</span><span><b>150+</b> mercati per partita</span></div>
+          <div class="hero-cta"><button class="primary" type="button" data-page="analysis">Analizza una partita</button><button class="secondary" type="button" data-page="dailydoubles">Quota del giorno</button></div>
+        </div>
+        <div class="hero-visual" aria-hidden="true">
+          <svg viewBox="0 0 420 240" preserveAspectRatio="xMidYMid meet">
+            <defs>
+              <linearGradient id="hvG" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#C8FF3D"/><stop offset=".55" stop-color="#3DFFB0"/><stop offset="1" stop-color="#22D3EE"/></linearGradient>
+              <linearGradient id="hvB" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#3DFFB0" stop-opacity=".15"/><stop offset="1" stop-color="#C8FF3D" stop-opacity=".9"/></linearGradient>
+              <filter id="hvGlow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+            </defs>
+            <g stroke="rgba(148,163,184,.18)" fill="none" stroke-width="1.2">
+              <rect x="20" y="20" width="380" height="200" rx="18"/><line x1="210" y1="20" x2="210" y2="220"/><circle cx="210" cy="120" r="34"/>
+              <rect x="20" y="70" width="46" height="100"/><rect x="354" y="70" width="46" height="100"/>
+            </g>
+            <g opacity=".9"><rect class="wp-bar" x="250" y="130" width="18" height="70" rx="5" fill="url(#hvB)"/><rect class="wp-bar" x="276" y="110" width="18" height="90" rx="5" fill="url(#hvB)"/><rect class="wp-bar" x="302" y="85" width="18" height="115" rx="5" fill="url(#hvB)"/><rect class="wp-bar" x="328" y="120" width="18" height="80" rx="5" fill="url(#hvB)"/><rect class="wp-bar" x="354" y="98" width="18" height="102" rx="5" fill="url(#hvB)"/></g>
+            <path class="pulse-path" d="M30 140 H110 L128 92 L150 176 L166 118 L182 176 L204 92 L222 140 H400" fill="none" stroke="url(#hvG)" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" filter="url(#hvGlow)"/>
+            <circle class="pulse-dot" cx="400" cy="140" r="4" fill="none" stroke="#C8FF3D" stroke-width="2"/>
+            <circle cx="400" cy="140" r="5" fill="#C8FF3D"/>
+            <g font-family="Sora, Inter, sans-serif" font-weight="700">
+              <rect x="36" y="34" width="118" height="40" rx="12" fill="rgba(13,20,36,.85)" stroke="rgba(200,255,61,.35)"/><text x="48" y="59" fill="#EAF0F8" font-size="13">Over 1.5</text><text x="114" y="59" fill="#C8FF3D" font-size="13">81%</text>
+              <rect x="166" y="34" width="104" height="40" rx="12" fill="rgba(13,20,36,.85)" stroke="rgba(34,211,238,.35)"/><text x="178" y="59" fill="#EAF0F8" font-size="13">xG</text><text x="206" y="59" fill="#22D3EE" font-size="13">1.84</text>
+            </g>
+          </svg>
+        </div>
+      </section>
       <section class="toolbar"><div><label for="competition">CAMPIONATO</label><select id="competition"></select></div><div><label for="matchSelect">PARTITA SELEZIONATA</label><select id="matchSelect"><option value="">Seleziona una partita</option></select></div><div class="updated" id="updated">Caricamento fonti…</div></section>
       <div id="notice" class="notice" role="status">Connessione alle fonti pubbliche…</div>
       <section id="content" class="content" aria-live="polite"></section>
@@ -84,7 +117,7 @@
         <button type="button" data-page="home" class="on"><span aria-hidden="true">⌂</span>Oggi</button>
         <button type="button" data-page="analysis"><span aria-hidden="true">🧠</span>Partita</button>
         <button type="button" data-page="dailydoubles"><span aria-hidden="true">🎯</span>Quota 2–3</button>
-        <button type="button" data-page="auto"><span aria-hidden="true">🎟</span>Schedina</button>
+        <button type="button" data-page="smartslip"><span aria-hidden="true">⚡</span>Schedina</button>
         <button type="button" class="bottom-menu" onclick="document.getElementById('mobileMenu').click()"><span aria-hidden="true">☰</span>Menu</button>
       </nav>
       <footer>WINPULSE · Analisi statistiche indicative · Fonti e copertura dichiarate · Nessuna previsione garantisce vincite. · Football data provided by the Football-Data.org API (quando il servizio di recupero è attivo). · <a href="https://sportscore.com/" rel="dofollow" title="Sports data by SportScore">Powered by SportScore</a></footer>

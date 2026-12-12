@@ -1,0 +1,17 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 96" role="img" aria-label="WINPULSE">
+  <defs>
+    <linearGradient id="wpG2" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#C8FF3D"/><stop offset=".55" stop-color="#3DFFB0"/><stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="wpT" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#C8FF3D"/><stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <linearGradient id="wpBg2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#121A2E"/><stop offset="1" stop-color="#070B14"/></linearGradient>
+  </defs>
+  <rect x="3" y="3" width="90" height="90" rx="26" fill="url(#wpBg2)"/>
+  <rect x="3.75" y="3.75" width="88.5" height="88.5" rx="25.25" fill="none" stroke="url(#wpG2)" stroke-opacity=".55" stroke-width="1.5"/>
+  <path d="M14 50 H25 L32 30 L42 66 L48 42 L54 66 L64 30 L71 50 H82" fill="none" stroke="url(#wpG2)" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="82" cy="50" r="5.5" fill="#C8FF3D"/>
+  <text x="112" y="62" font-family="Sora, 'Space Grotesk', Inter, system-ui, sans-serif" font-size="44" font-weight="800" letter-spacing="1" fill="#F4F7FB">WIN<tspan fill="url(#wpT)">PULSE</tspan></text>
+  <text x="114" y="84" font-family="Inter, system-ui, sans-serif" font-size="12.5" font-weight="600" letter-spacing="4.2" fill="#8B9BB4">FOOTBALL INTELLIGENCE</text>
+</svg>
