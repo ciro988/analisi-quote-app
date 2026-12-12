@@ -1549,3 +1549,6 @@ footer{color:var(--wp-faint)!important;border-top:1px solid var(--wp-line)}
 .today-list{list-style:none;margin:0;padding:0}
 .today-list li{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid rgba(255,255,255,.07)}
 .today-why{opacity:.8!important;margin-top:3px}
+.live-alert-row{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin:6px 0 10px}
+.live-alert-toggle{display:flex;gap:8px;align-items:center;font-weight:700}
+.sheet-odds .best-book{display:block;font-size:11px;opacity:.7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px}
