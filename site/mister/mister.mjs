@@ -60,6 +60,8 @@ async function startAvatar() {
       retarget: { Neck: { z: -0.01, rx: -0.15 }, Neck1: { z: -0.01, rx: -0.15 }, Neck2: { z: -0.01, rx: -0.15 }, LeftShoulder: { rz: -0.3 }, RightShoulder: { rz: 0.3 }, scaleToEyesLevel: 1.0, origin: { y: -0.1 } },
       baseline: { headRotateX: -0.04, eyeBlinkLeft: 0.05, eyeBlinkRight: 0.05 }
     }, ev => { if (ev.lengthComputable) $("#misterLoading").textContent = "Mister sta arrivando… " + Math.round(100 * ev.loaded / ev.total) + "%"; });
+    // Pelle meno lucida: niente macchie chiare sul viso.
+    try { M.head.armature.traverse(o => { if (o.isMesh && /Head|Body/i.test(o.name) && o.material) { o.material.roughness = Math.max(0.72, o.material.roughness ?? 0); if ("specularIntensity" in o.material) o.material.specularIntensity = 0.25; o.material.needsUpdate = true; } }); } catch { /* */ }
     M.ready = true;
     $("#misterLoading").remove();
     document.getElementById("misterStage").classList.add("ready");
@@ -247,7 +249,7 @@ async function idleRoutine(name) {
     // La tazza segue la mano destra (posizione nel mondo), così resta sempre visibile davanti a lui.
     const T = await three(), m = await mug(), hand = h.armature.getObjectByName("RightHand"), v = new T.Vector3();
     m.scale.setScalar(1.35); h.scene.add(m); M.props.push(m);
-    const follow = () => { if (M.idle !== "caffe" || !m.parent) return; if (hand) { hand.getWorldPosition(v); m.position.set(v.x + 0.02, v.y + 0.1, v.z + 0.12); } requestAnimationFrame(follow); };
+    const follow = () => { if (M.idle !== "caffe" || !m.parent) return; if (hand) { hand.getWorldPosition(v); m.position.set(v.x + 0.01, v.y + 0.035, v.z + 0.1); } requestAnimationFrame(follow); };
     follow();
   } else if (name === "pisolino") {
     h.setMood("sleep"); h.setPoseFromTemplate(h.poseTemplates.sitting, 1500); freezeMoodPose();
