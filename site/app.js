@@ -2597,7 +2597,7 @@ function renderSmartSlip(c){
  c.querySelectorAll("[data-sm-day]").forEach(b=>b.addEventListener("click",()=>{read();const d=b.dataset.smDay;o.days=o.days.includes(d)?o.days.filter(x=>x!==d):[...o.days,d];render()}));
  const run=()=>{read();runSmartSlip()};
  $("#smartRun")?.addEventListener("click",run);$("#smartRun2")?.addEventListener("click",run);
- $("#smartSave")?.addEventListener("click",()=>{const r=state.smartResult;if(!r?.picks)return;const all=readSmartSlips();all.push({id:"s"+Date.now(),savedAt:new Date().toISOString(),stake:o.stake,odd:r.odd,prob:r.prob,picks:r.picks.map(p=>({home:p.fixture.home,away:p.fixture.away,date:dateKey(p.fixture.date),competition:p.fixture._competition||"",market:p.market,group:p.group,prob:p.prob,odd:p.odd,real:p.real}))});writeSmartSlips(all);$("#smartSave").textContent="Salvata ✓";$("#smartSave").disabled=true});
+ $("#smartSave")?.addEventListener("click",()=>{const r=state.smartResult;if(!r?.picks)return;const all=readSmartSlips();all.push({id:"s"+Date.now(),savedAt:new Date().toISOString(),stake:o.stake,odd:r.odd,prob:r.prob,picks:r.picks.map(p=>({home:p.fixture.home,away:p.fixture.away,date:dateKey(p.fixture.date),competition:p.fixture._competition||"",market:p.market,group:p.group,prob:p.prob,odd:p.odd,real:p.real}))});writeSmartSlips(all);$("#smartSave").textContent="Salvata ✓";$("#smartSave").disabled=true;syncSlips().catch(()=>{})});
  $("#smartToTicket")?.addEventListener("click",()=>{const r=state.smartResult;if(!r?.picks)return;for(const p of r.picks)if(!state.ticket.some(t=>t.home===p.fixture.home&&t.away===p.fixture.away&&t.market===p.market))state.ticket.push({home:p.fixture.home,away:p.fixture.away,date:p.fixture.date,competition:p.fixture._competition||"",market:p.market,prob:p.prob,odd:p.odd,bookmaker:p.bookmaker});persistTicket();setPage("builder")});
 }
 async function runSmartSlip(){
@@ -2628,8 +2628,9 @@ async function runSmartSlip(){
 }
 async function renderMyStats(c){
  const crumb=document.getElementById("crumb");if(crumb)crumb.textContent="LE MIE STATISTICHE";
+ if(syncCode()&&!state.syncPulled){state.syncPulled=true;syncSlips().then(()=>{if(state.page==="mystats")render()}).catch(e=>{state.syncError=e.message})}
  const slips=readSmartSlips();
- c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / PERSONALE</div><h2>Le mie statistiche</h2><p>Rendimento reale delle schedine che hai salvato con la Schedina intelligente.</p></div></div>'+(slips.length?'<div class="empty">Verifico i risultati…</div>':'<div class="empty">Non hai ancora salvato schedine. Creane una in "Schedina intelligente" e premi Salva: qui vedrai vinte, perse e quali mercati ti rendono di più.</div>');
+ c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / PERSONALE</div><h2>Le mie statistiche</h2><p>Rendimento reale delle schedine che hai salvato con la Schedina intelligente.</p></div></div>'+renderSyncCard()+(slips.length?'<div class="empty">Verifico i risultati…</div>':'<div class="empty">Non hai ancora salvato schedine. Creane una in "Schedina intelligente" e premi Salva: qui vedrai vinte, perse e quali mercati ti rendono di più.</div>');
  if(!slips.length)return;
  const comps=[...new Set(slips.flatMap(s=>s.picks.map(p=>p.competition)).filter(Boolean))],results={};
  await Promise.all(comps.map(async comp=>{try{results[comp]=(await loadResultsFor(comp)).filter(played)}catch{results[comp]=[]}}));
@@ -2644,7 +2645,7 @@ async function renderMyStats(c){
  }
  const pw=picksAll.filter(p=>p._res).length,avgP=picksAll.length?picksAll.reduce((a,p)=>a+p.prob,0)/picksAll.length:0;
  const table=(map,title)=>'<section class="panel"><h3>'+title+'</h3><div class="table-wrap"><table class="ref-table"><thead><tr><th></th><th>Eventi</th><th>Indovinati</th><th>Previsto</th><th>Reale</th></tr></thead><tbody>'+Object.entries(map).sort((a,b)=>b[1].n-a[1].n).map(([k,g])=>'<tr><td>'+esc(k)+'</td><td>'+g.n+'</td><td>'+g.w+'</td><td>'+(g.ps/g.n).toFixed(0)+'%</td><td class="'+(100*g.w/g.n>=g.ps/g.n?"sheet-good":"sheet-low")+'">'+(100*g.w/g.n).toFixed(0)+'%</td></tr>').join("")+'</tbody></table></div></section>';
- c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / PERSONALE</div><h2>Le mie statistiche</h2><p>Rendimento reale delle schedine salvate. Le giocate sono simulate: nessun denaro reale.</p></div></div>'+
+ c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / PERSONALE</div><h2>Le mie statistiche</h2><p>Rendimento reale delle schedine salvate. Le giocate sono simulate: nessun denaro reale.</p></div></div>'+renderSyncCard()+
  '<div class="grid"><div class="card"><div class="metric-label">SCHEDINE</div><div class="metric-value">'+slips.length+'</div><div class="metric-foot">'+pending+' in attesa</div></div><div class="card"><div class="metric-label">VINTE / PERSE</div><div class="metric-value">'+won+' / '+lost+'</div><div class="metric-foot">'+(won+lost?(100*won/(won+lost)).toFixed(0)+'% vinte':'—')+'</div></div><div class="card"><div class="metric-label">EVENTI INDOVINATI</div><div class="metric-value">'+(picksAll.length?(100*pw/picksAll.length).toFixed(0)+'%':'—')+'</div><div class="metric-foot">previsto in media '+avgP.toFixed(0)+'% · '+picksAll.length+' eventi chiusi</div></div><div class="card"><div class="metric-label">BILANCIO SIMULATO</div><div class="metric-value">'+(returned-staked>=0?'+':'')+'€'+(returned-staked).toFixed(2)+'</div><div class="metric-foot">giocati €'+staked.toFixed(2)+' · ROI '+(staked?((returned-staked)/staked*100).toFixed(1)+'%':'—')+'</div></div></div>'+
  (picksAll.length?table(byGroup,"Per tipo di mercato")+table(byComp,"Per campionato"):'')+
  '<section class="panel"><h3>Storico</h3><div class="fixture-list">'+slips.slice().reverse().map(s=>'<div class="fixture" style="display:block"><b>'+new Date(s.savedAt).toLocaleDateString("it-IT")+' · quota '+s.odd.toFixed(2)+' · '+s.picks.length+' eventi · <span class="'+(s._st==="won"?"sheet-good":s._st==="lost"?"sheet-low":"sheet-warn")+'">'+(s._st==="won"?"VINTA":s._st==="lost"?"PERSA":"IN ATTESA")+'</span></b><small>'+s.picks.map(p=>(p._res===true?"✅ ":p._res===false?"❌ ":"⏳ ")+esc(p.home+" – "+p.away+" · "+p.market)).join("<br>")+'</small></div>').join("")+'</div></section>';
@@ -2810,6 +2811,31 @@ function explainPick(match,model,name,history=state.results){
  const n=Math.min(...(model.sample||[0]));if(n<5)out.push("Attenzione: poche partite disponibili ("+n+"), stima meno solida.");
  return out.slice(0,4);
 }
+// ===== Schedine su tutti i dispositivi (punto 5): codice personale, nessun account =====
+function syncCode(){try{return localStorage.getItem("winpulse-sync-code")||""}catch{return ""}}
+function newSyncCode(){const a="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",r=crypto.getRandomValues(new Uint8Array(12));let s="";for(let i=0;i<12;i++){s+=a[r[i]%a.length];if(i===3||i===7)s+="-"}return "WP-"+s}
+async function syncSlips(){
+ const code=syncCode();if(!code)return null;
+ const res=await fetch("./api/slips",{method:"PUT",headers:{"content-type":"application/json"},body:JSON.stringify({code,slips:readSmartSlips()})});
+ const j=await res.json().catch(()=>({}));if(!res.ok)throw Error(j.error||"Sincronizzazione non riuscita");
+ writeSmartSlips(j.slips||[]);state.syncAt=new Date();return j.slips;
+}
+function renderSyncCard(){
+ const code=syncCode();
+ return '<section class="panel sync-card"><div class="section-head"><div><div class="auto-kicker">🔄 SINCRONIZZAZIONE</div><h3>Le tue schedine su tutti i dispositivi</h3><p class="small-note">'+(code?'Questo dispositivo è collegato. Inserisci lo stesso codice sugli altri dispositivi per vedere le stesse schedine. Tienilo per te: chi ha il codice vede le tue schedine.':'Crea un codice personale e inseriscilo sugli altri dispositivi: le schedine salvate si uniscono automaticamente. Non serve nessun account.')+'</p></div>'+(state.syncAt?'<span class="tag tag-good">AGGIORNATO '+state.syncAt.toLocaleTimeString("it-IT",{hour:"2-digit",minute:"2-digit"})+'</span>':'')+'</div>'+
+ (code?'<div class="sync-code">'+esc(code)+'</div><div class="actions" style="display:flex;gap:10px;flex-wrap:wrap"><button class="secondary" id="syncNow">↻ Sincronizza ora</button><button class="secondary" id="syncCopy">Copia codice</button><button class="secondary" id="syncOff">Scollega</button></div>':
+ '<div class="actions" style="display:flex;gap:10px;flex-wrap:wrap;align-items:end"><button class="primary" id="syncCreate">Crea il mio codice</button><label style="display:flex;flex-direction:column;gap:6px;font:700 10.5px Inter,sans-serif;letter-spacing:.08em">HO GIÀ UN CODICE<input id="syncInput" placeholder="WP-XXXX-XXXX-XXXX" style="padding:10px 12px;font:700 15px Sora,sans-serif;text-transform:uppercase;min-width:220px"></label><button class="secondary" id="syncJoin">Collega</button></div>')+
+ (state.syncError?'<div class="notice warn" style="margin-top:10px">'+esc(state.syncError)+'</div>':'')+'</section>';
+}
+document.addEventListener("click",e=>{
+ const id=e.target.id;if(!["syncCreate","syncJoin","syncNow","syncCopy","syncOff"].includes(id))return;e.preventDefault();state.syncError=null;
+ const done=()=>{if(state.page==="mystats")render()};
+ if(id==="syncCopy"){navigator.clipboard?.writeText(syncCode());e.target.textContent="Copiato ✓";return}
+ if(id==="syncOff"){try{localStorage.removeItem("winpulse-sync-code")}catch{}state.syncAt=null;return done()}
+ if(id==="syncCreate"){try{localStorage.setItem("winpulse-sync-code",newSyncCode())}catch{}}
+ if(id==="syncJoin"){const v=String(document.getElementById("syncInput")?.value||"").trim().toUpperCase();if(!/^WP-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(v)){state.syncError="Il codice deve avere il formato WP-XXXX-XXXX-XXXX.";return done()}try{localStorage.setItem("winpulse-sync-code",v)}catch{}}
+ e.target.disabled=true;syncSlips().catch(err=>{state.syncError=err.message}).finally(done);
+});
 function render(){const c=$("#content");if(!c)return;loadTeamLogos();const matches=matchOptions();if(state.page==="home"){const upcoming=matches.filter(x=>!x._played).slice(0,8);const freshness=dataFreshnessPanel();c.innerHTML=`<div class="section-head"><div><h2>Quadro generale</h2><p>Situazione della competizione selezionata</p></div><span class="tag">STAGIONE 2026/27</span></div><div class="grid"><div class="card"><div class="metric-label">SQUADRE IN CLASSIFICA</div><div class="metric-value">${state.table.length||"N/D"}</div><div class="metric-foot">Calcolate dai risultati conclusi</div></div><div class="card"><div class="metric-label">PARTITE CONCLUSE</div><div class="metric-value">${state.results.length}</div><div class="metric-foot">Risultati presenti nella fonte</div></div><div class="card"><div class="metric-label">CALENDARIO PUBBLICATO</div><div class="metric-value">${state.fixtures.length}</div><div class="metric-foot">Righe calendario disponibili</div></div><div class="card"><div class="metric-label">FONTI COLLEGATE</div><div class="metric-value">3</div><div class="metric-foot">Open Matchday · 11footy · PitchAPI</div></div></div>${freshness}<div class="split"><div><div class="section-head"><div><h2>Prossime partite</h2><p>Seleziona un evento per aprire l'analisi</p></div></div><div class="fixture-list">${upcoming.length?upcoming.map(r=>fixtureCard(r,matches.indexOf(r))).join(""):'<div class="empty">Nessuna partita futura pubblicata per questa competizione.</div>'}</div></div><div><div class="section-head"><div><h2>Prime posizioni</h2><p>Classifica ricalcolata dai risultati reali</p></div></div><div class="panel">${table(["#","SQUADRA","PG","PT"],state.table.slice(0,7).map((r,i)=>[`<b class="rank">${i+1}</b>`,teamBadge(r.team)+'<span class="team-name-cell">'+esc(r.team)+'</span>',r.PG,r.Pt]))}</div></div></div>`}
 else if(state.page==="leagues"){renderLeagueBrowser(c)}
 else if(state.page==="standings"){renderAdvancedStandings(c)}

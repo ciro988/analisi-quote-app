@@ -1518,3 +1518,5 @@ footer{color:var(--wp-faint)!important;border-top:1px solid var(--wp-line)}
 .why ul{margin:8px 0 2px;padding-left:18px;display:grid;gap:4px}
 .why li{color:#C9D4E5;font-size:13px;line-height:1.45}
 .why-top{margin:10px 0 0;padding:10px 14px;border:1px solid rgba(200,255,61,.2);border-radius:14px;background:rgba(200,255,61,.04)}
+
+.sync-code{font:800 clamp(20px,4vw,28px) Sora,sans-serif;letter-spacing:.08em;margin:8px 0 14px;background:var(--wp-grad);-webkit-background-clip:text;background-clip:text;color:transparent}
