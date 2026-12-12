@@ -1509,3 +1509,12 @@ footer{color:var(--wp-faint)!important;border-top:1px solid var(--wp-line)}
 .sim-grid input[type=range]{accent-color:var(--wp-lime);background:transparent!important;border:0!important}
 .sim-grid b{color:var(--wp-lime)}
 @media(max-width:720px){.sim-grid{grid-template-columns:1fr 1fr}.sim-grid label:first-child{grid-column:1/-1}}
+
+/* ===== Perché questa giocata ===== */
+.why{grid-column:1/-1;margin-top:4px}
+.why summary{cursor:pointer;color:var(--wp-lime);font:700 12.5px Inter,sans-serif;list-style:none}
+.why summary::-webkit-details-marker{display:none}
+.why summary:before{content:"💡 "}
+.why ul{margin:8px 0 2px;padding-left:18px;display:grid;gap:4px}
+.why li{color:#C9D4E5;font-size:13px;line-height:1.45}
+.why-top{margin:10px 0 0;padding:10px 14px;border:1px solid rgba(200,255,61,.2);border-radius:14px;background:rgba(200,255,61,.04)}

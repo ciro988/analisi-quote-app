@@ -2309,7 +2309,7 @@ function renderMarketSheet(match,model){
   '<div class="sheet-odds"><span title="Quota equa = 100 / probabilità">equa '+fmtOdd(r.fair)+'</span><span class="'+(r.odd?(r.odd>r.fair?"sheet-good":""):"muted")+'" title="'+esc(r.bookmaker)+'">book '+fmtOdd(r.odd)+'</span></div>'+
   '<button class="sheet-add" aria-label="Aggiungi alla schedina" data-market="'+esc(r.name)+'" data-prob="'+r.prob.toFixed(1)+'" data-odd="'+(r.odd||"")+'" data-book="'+esc(r.bookmaker)+'" '+(inTicket?'disabled':'')+'>'+(inTicket?'✓':'+')+'</button></div>'};
  return '<section class="panel sheet" id="marketSheet"><div class="section-head"><div><div class="auto-kicker">WINPULSE / PROBABILITÀ</div><h3>Tutte le probabilità della partita</h3><p class="small-note">'+rows.length+' mercati calcolati dalla stessa matrice dei risultati esatti (gol attesi '+model.lh.toFixed(2)+' – '+model.la.toFixed(2)+'). Corner, tiri e cartellini usano le frequenze storiche.</p>'+(model.market?'<div class="market-mix"><span>🧠 Modello <b>'+model.modelLh.toFixed(2)+' – '+model.modelLa.toFixed(2)+'</b></span><span>📈 Mercato <b>'+model.market.lh.toFixed(2)+' – '+model.market.la.toFixed(2)+'</b>'+(model.market.books?' · '+model.market.books+' bookmaker':'')+'</span><span>⚖️ Usato <b>'+model.lh.toFixed(2)+' – '+model.la.toFixed(2)+'</b> ('+Math.round(model.market.weight*100)+'% mercato)</span></div><p class="small-note">Le quote dei bookmaker contengono informazioni che le statistiche non vedono (infortuni, notizie, soldi giocati): per questo le probabilità uniscono modello e mercato. Mercato 1X2: '+(100*model.market.p1).toFixed(0)+'% · '+(100*model.market.px).toFixed(0)+'% · '+(100*model.market.p2).toFixed(0)+'%.</p>':'<p class="small-note">Quote di mercato non disponibili per questa partita: probabilità dal solo modello statistico.</p>')+'</div></div>'+
- '<div class="sheet-top">'+top.map((r,i)=>'<div class="sheet-pick"><span>#'+(i+1)+' PIÙ PROBABILE</span><b>'+esc(r.name)+'</b><strong>'+r.prob.toFixed(0)+'%</strong><small>'+(r.odd?'quota '+fmtOdd(r.odd):'quota equa '+fmtOdd(r.fair))+'</small></div>').join("")+'</div>'+
+ (top[0]?(()=>{let why=[];try{why=explainPick(match,model,top[0].name)}catch{}return why.length?'<details class="why why-top"><summary>Perché '+esc(top[0].name)+' è la più probabile?</summary><ul>'+why.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></details>':''})():'')+'<div class="sheet-top">'+top.map((r,i)=>'<div class="sheet-pick"><span>#'+(i+1)+' PIÙ PROBABILE</span><b>'+esc(r.name)+'</b><strong>'+r.prob.toFixed(0)+'%</strong><small>'+(r.odd?'quota '+fmtOdd(r.odd):'quota equa '+fmtOdd(r.fair))+'</small></div>').join("")+'</div>'+
  '<div class="sheet-controls"><div class="sheet-chips"><button class="'+(group==="all"?"on":"")+'" data-sheet-group="all">Tutti</button>'+groups.map(g=>'<button class="'+(g===group?"on":"")+'" data-sheet-group="'+esc(g)+'">'+esc(g)+'</button>').join("")+'</div>'+
  '<div class="sheet-filters"><label>PROBABILITÀ MINIMA<select id="sheetMin">'+[0,40,50,60,70,80].map(v=>'<option value="'+v+'" '+(v===min?"selected":"")+'>'+(v?v+"%":"Tutte")+'</option>').join("")+'</select></label>'+
  '<label>ORDINE<select id="sheetSort"><option value="prob" '+(state.sheetSort!=="group"?"selected":"")+'>Più probabili</option><option value="group" '+(state.sheetSort==="group"?"selected":"")+'>Per gruppo</option></select></label>'+
@@ -2540,7 +2540,7 @@ function smartCandidates(fixture,history,opts){
   if(opts.realOnly&&!real)continue;
   const odd=real||Math.max(1.01,+(100/r.prob*0.93).toFixed(2));
   if(odd<1.03)continue;
-  out.push({fixture,market:r.name,group:r.group,prob:r.prob,odd,real:!!real,bookmaker:q?.bookmaker||"",sample:r.sample});
+  out.push({fixture,market:r.name,group:r.group,prob:r.prob,odd,real:!!real,bookmaker:q?.bookmaker||"",sample:r.sample,model,history});
  }
  return out.sort((x,y)=>y.prob-x.prob).slice(0,14);
 }
@@ -2580,7 +2580,7 @@ function renderSmartSlip(c){
  const slipHtml=!res?'':res.error?'<div class="notice warn">'+esc(res.error)+'</div>':
   '<section class="panel slip"><div class="section-head"><div><div class="auto-kicker">LA TUA SCHEDINA</div><h3>'+res.picks.length+' eventi · quota '+res.odd.toFixed(2)+'</h3></div><span class="tag">'+(res.allReal?'QUOTE REALI':'QUOTE STIMATE DOVE MANCANO')+'</span></div>'+
   '<div class="grid"><div class="card"><div class="metric-label">PROBABILITÀ DI VINCITA</div><div class="metric-value">'+(res.prob>=10?res.prob.toFixed(1):res.prob>=.1?res.prob.toFixed(2):"<0,1")+'%</div><div class="metric-foot">prodotto delle stime calibrate</div></div><div class="card"><div class="metric-label">GIOCATA</div><div class="metric-value">€'+o.stake.toFixed(2)+'</div></div><div class="card"><div class="metric-label">VINCITA POTENZIALE</div><div class="metric-value">€'+Math.min(50000,o.stake*res.odd).toFixed(2)+'</div><div class="metric-foot">obiettivo €'+o.win.toFixed(2)+'</div></div></div>'+
-  '<div class="sheet-list">'+res.picks.map(p=>'<div class="sheet-row"><div class="sheet-name"><b>'+esc(p.fixture.home)+' – '+esc(p.fixture.away)+'</b><small>'+esc(p.fixture._competition||"")+' · '+fmtDate(p.fixture.date)+(p.fixture.time?' · '+esc(p.fixture.time):'')+'</small></div><div class="sheet-bar"><span style="width:'+p.prob.toFixed(1)+'%"></span><em>'+esc(p.market)+' · '+p.prob.toFixed(0)+'%</em></div><div class="sheet-odds"><span>'+p.odd.toFixed(2)+'</span><span class="'+(p.real?"":"muted")+'">'+(p.real?esc(p.bookmaker||"book"):"stimata")+'</span></div><span></span></div>').join("")+'</div>'+
+  '<div class="sheet-list">'+res.picks.map(p=>'<div class="sheet-row"><div class="sheet-name"><b>'+esc(p.fixture.home)+' – '+esc(p.fixture.away)+'</b><small>'+esc(p.fixture._competition||"")+' · '+fmtDate(p.fixture.date)+(p.fixture.time?' · '+esc(p.fixture.time):'')+'</small></div><div class="sheet-bar"><span style="width:'+p.prob.toFixed(1)+'%"></span><em>'+esc(p.market)+' · '+p.prob.toFixed(0)+'%</em></div><div class="sheet-odds"><span>'+p.odd.toFixed(2)+'</span><span class="'+(p.real?"":"muted")+'">'+(p.real?esc(p.bookmaker||"book"):"stimata")+'</span></div><span></span>'+(p.why?.length?'<details class="why"><summary>Perché questa giocata?</summary><ul>'+p.why.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></details>':'')+'</div>').join("")+'</div>'+
   '<div class="actions" style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="primary" id="smartSave">💾 Salva schedina</button><button class="secondary" id="smartToTicket">🎟 Copia in La mia schedina</button><button class="secondary" id="smartRun2">↻ Rigenera</button></div>'+
   '<p class="small-note">Ogni partita compare una sola volta, così non ci sono eventi collegati tra loro. Le quote "stimate" sono la quota equa meno un margine tipico del 7%: verificale sul tuo bookmaker. Nessuna stima è una garanzia.</p></section>';
  c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / OTTIMIZZATORE</div><h2>Schedina intelligente</h2><p>Scegli quanto giocare e quanto vuoi vincere: WINPULSE cerca la combinazione con la probabilità di vincita più alta che raggiunge il tuo obiettivo.</p></div></div>'+
@@ -2621,6 +2621,7 @@ async function runSmartSlip(){
   const target=o.win/o.stake;
   const best=optimiseSlip(byMatch,target,o.events);
   if(!best)throw Error("Con questi filtri non trovo una combinazione vicina alla quota "+target.toFixed(2)+". Prova più giorni, più campionati o un numero di eventi diverso.");
+  for(const p of best.picks){try{p.why=explainPick(p.fixture,p.model,p.market,p.history)}catch{p.why=[]}delete p.model;delete p.history}
   state.smartResult={picks:best.picks,odd:best.odd,prob:100*Math.exp(best.lp),allReal:best.picks.every(p=>p.real)};
  }catch(e){state.smartResult={error:e.message}}
  state.smartLoading=null;if(state.page==="smartslip")render();
@@ -2773,6 +2774,41 @@ function bindLiveSimulator(){
   if(e.type==="input"&&e.target.id==="simMin"){document.getElementById("simMinOut").textContent=state.liveSim[k].minute+"′";return}
   const y=window.scrollY;render();window.scrollTo(0,y)};
  box.addEventListener("change",upd);box.addEventListener("input",upd);
+}
+// ===== "Perché questa giocata" (punto 3): motivi in parole semplici, dai dati =====
+function teamRecent(team,history,n=6){
+ const rows=history.filter(r=>played(r)&&(r.home===team||r.away===team)).sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,n);
+ const g=rows.map(r=>{const home=r.home===team,f=num(home?r.ft_home:r.ft_away),a=num(home?r.ft_away:r.ft_home),xf=num(home?r.xg_home:r.xg_away),xa=num(home?r.xg_away:r.xg_home);return {f,a,xf,xa,t:f+a}});
+ if(!g.length)return null;
+ const avg=k=>{const v=g.map(x=>x[k]).filter(x=>x!==null&&Number.isFinite(x));return v.length?v.reduce((s,x)=>s+x,0)/v.length:null};
+ return {n:g.length,gf:avg("f"),ga:avg("a"),xgf:avg("xf"),xga:avg("xa"),o25:g.filter(x=>x.t>2.5).length,o15:g.filter(x=>x.t>1.5).length,btts:g.filter(x=>x.f>0&&x.a>0).length,w:g.filter(x=>x.f>x.a).length,d:g.filter(x=>x.f===x.a).length,l:g.filter(x=>x.f<x.a).length,cs:g.filter(x=>x.a===0).length,fts:g.filter(x=>x.f===0).length};
+}
+function explainPick(match,model,name,history=state.results){
+ const H=teamRecent(match.home,history),A=teamRecent(match.away,history),out=[],tot=model.lh+model.la;
+ const f1=v=>v==null?"N/D":v.toFixed(1);
+ const goalsy=/Over|Under|Goal|Multigol|gol casa|gol ospite|Pari|Dispari/.test(name);
+ const resulty=/^(1|X|2|1X|X2|12)( \+|$)|Handicap|vince a zero/.test(name);
+ if(goalsy){
+  const half=name.match(/^(1T|2T) /);
+  if(half&&model.lh1!=null){const h1=half[1]==="1T"?model.lh1:model.lh-model.lh1,a1=half[1]==="1T"?model.la1:model.la-model.la1;out.push("Gol attesi nel "+(half[1]==="1T"?"1°":"2°")+" tempo: "+(h1+a1).toFixed(2)+" ("+match.home+" "+h1.toFixed(2)+", "+match.away+" "+a1.toFixed(2)+").")}
+  out.push("Gol attesi in totale: "+tot.toFixed(2)+" ("+match.home+" "+model.lh.toFixed(2)+", "+match.away+" "+model.la.toFixed(2)+")"+(model.market?", già uniti alle quote dei bookmaker.":"."));
+  if(H&&A){
+   const isUnder=/Under|No Goal/.test(name);
+   if(!isUnder&&/Over|Goal/.test(name))out.push("Ultime "+H.n+" di "+match.home+": Over 2.5 "+H.o25+" volte, entrambe a segno "+H.btts+". Ultime "+A.n+" di "+match.away+": Over 2.5 "+A.o25+", entrambe a segno "+A.btts+".");
+   if(isUnder)out.push("Ultime partite: "+match.home+" Under 2.5 "+(H.n-H.o25)+"/"+H.n+", "+match.away+" "+(A.n-A.o25)+"/"+A.n+"; porta inviolata "+H.cs+" e "+A.cs+" volte.");
+   if(H.xgf!=null&&A.xgf!=null)out.push("xG recenti: "+match.home+" crea "+f1(H.xgf)+" e concede "+f1(H.xga)+" a partita, "+match.away+" crea "+f1(A.xgf)+" e concede "+f1(A.xga)+".");
+  }
+ }
+ if(resulty&&H&&A){
+  out.push("Forma ultime "+H.n+": "+match.home+" "+H.w+"V "+H.d+"N "+H.l+"P (gol "+f1(H.gf)+"–"+f1(H.ga)+"), "+match.away+" "+A.w+"V "+A.d+"N "+A.l+"P (gol "+f1(A.gf)+"–"+f1(A.ga)+").");
+  if(model.market)out.push("I bookmaker danno "+(100*model.market.p1).toFixed(0)+"% · "+(100*model.market.px).toFixed(0)+"% · "+(100*model.market.p2).toFixed(0)+"% per 1-X-2: il pronostico tiene conto anche di questo.");
+  if(H.xgf!=null&&A.xgf!=null)out.push("Differenza xG recente: "+match.home+" "+(H.xgf-H.xga>=0?"+":"")+(H.xgf-H.xga).toFixed(2)+", "+match.away+" "+(A.xgf-A.xga>=0?"+":"")+(A.xgf-A.xga).toFixed(2)+" a partita.");
+ }
+ const up=typeof upcomingFor==="function"?upcomingFor(match):null;
+ if(up?.lineups){const lu=up.lineups;out.push("Formazioni "+(lu.home?.confirmed&&lu.away?.confirmed?"ufficiali":"probabili")+": "+(lu.home?.formation||"?")+" contro "+(lu.away?.formation||"?")+".")}
+ if(up?.referee&&/ammonizioni|cartellini/i.test(name))out.push("Arbitro designato: "+up.referee+".");
+ const n=Math.min(...(model.sample||[0]));if(n<5)out.push("Attenzione: poche partite disponibili ("+n+"), stima meno solida.");
+ return out.slice(0,4);
 }
 function render(){const c=$("#content");if(!c)return;loadTeamLogos();const matches=matchOptions();if(state.page==="home"){const upcoming=matches.filter(x=>!x._played).slice(0,8);const freshness=dataFreshnessPanel();c.innerHTML=`<div class="section-head"><div><h2>Quadro generale</h2><p>Situazione della competizione selezionata</p></div><span class="tag">STAGIONE 2026/27</span></div><div class="grid"><div class="card"><div class="metric-label">SQUADRE IN CLASSIFICA</div><div class="metric-value">${state.table.length||"N/D"}</div><div class="metric-foot">Calcolate dai risultati conclusi</div></div><div class="card"><div class="metric-label">PARTITE CONCLUSE</div><div class="metric-value">${state.results.length}</div><div class="metric-foot">Risultati presenti nella fonte</div></div><div class="card"><div class="metric-label">CALENDARIO PUBBLICATO</div><div class="metric-value">${state.fixtures.length}</div><div class="metric-foot">Righe calendario disponibili</div></div><div class="card"><div class="metric-label">FONTI COLLEGATE</div><div class="metric-value">3</div><div class="metric-foot">Open Matchday · 11footy · PitchAPI</div></div></div>${freshness}<div class="split"><div><div class="section-head"><div><h2>Prossime partite</h2><p>Seleziona un evento per aprire l'analisi</p></div></div><div class="fixture-list">${upcoming.length?upcoming.map(r=>fixtureCard(r,matches.indexOf(r))).join(""):'<div class="empty">Nessuna partita futura pubblicata per questa competizione.</div>'}</div></div><div><div class="section-head"><div><h2>Prime posizioni</h2><p>Classifica ricalcolata dai risultati reali</p></div></div><div class="panel">${table(["#","SQUADRA","PG","PT"],state.table.slice(0,7).map((r,i)=>[`<b class="rank">${i+1}</b>`,teamBadge(r.team)+'<span class="team-name-cell">'+esc(r.team)+'</span>',r.PG,r.Pt]))}</div></div></div>`}
 else if(state.page==="leagues"){renderLeagueBrowser(c)}
