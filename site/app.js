@@ -1213,10 +1213,30 @@ function ruoloItaliano(value){
  if(/forward|striker|attacker|attacc|winger/.test(k))return "Attaccante";
  return raw;
 }
+// Statistiche giocatori: campionato per campionato si usa PitchAPI (aggiornato ogni giorno) quando è completo,
+// altrimenti l'archivio 11footy; i campionati che ha solo PitchAPI si mostrano comunque.
 async function loadPlayerIndex(){
- const pitch=await fetch("./data/players/pitchapi-index.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
- if(pitch&&pitch.ready===true)return pitch;
- return fetch("./data/players/index.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Indice giocatori non disponibile");return r.json()});
+ if(state.playerIndexPromise&&Date.now()-state.playerIndexAt<10*60000)return state.playerIndexPromise;
+ state.playerIndexAt=Date.now();
+ state.playerIndexPromise=(async()=>{
+  const read=u=>fetch(u,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
+  const [pitch,footy]=await Promise.all([read("./data/players/pitchapi-index.json"),read("./data/players/index.json")]);
+  if(!pitch&&!footy)throw Error("Indice giocatori non disponibile");
+  const out={...(footy||{}),competitions:{...(footy?.competitions||{})}};
+  let usedPitch=0;
+  for(const [comp,e] of Object.entries(pitch?.competitions||{})){
+   if(!e?.available)continue;
+   const old=out.competitions[comp];
+   if(e.ready||!old||!old.available){out.competitions[comp]={...e,source:"PitchAPI",partial:!e.ready};usedPitch++}
+  }
+  if(usedPitch&&pitch){out.source=footy?"PitchAPI + 11footy":"PitchAPI";out.pitchPublishedAt=pitch.publishedAt;out.pitchFresh=pitch.fresh}
+  // L'avviso "archivio vecchio" vale solo per i campionati rimasti su 11footy.
+  out.fresh=true;
+  for(const [comp,e] of Object.entries(out.competitions))if(e.source!=="PitchAPI"&&(footy?.fresh===false||e.stale))e.stale=true;
+  return out;
+ })();
+ state.playerIndexPromise.catch(()=>{state.playerIndexPromise=null});
+ return state.playerIndexPromise;
 }
 async function fetchPlayerCompetition(entry){
  const files=Array.isArray(entry.files)&&entry.files.length?entry.files:[entry.file];
@@ -1292,7 +1312,7 @@ function renderPlayers(c){
   const teamHeading=p.squadra!==lastPlayerTeam?'<div class="player-team-heading">'+esc(p.squadra)+'</div>':'';lastPlayerTeam=p.squadra;
   return teamHeading+'<article class="player-card"><div class="player-head"><div class="player-avatar"><span>'+esc(initials)+'</span><img hidden alt="Foto di '+esc(p.nome)+'" data-player-photo="'+esc(p.nome)+'"></div><div class="player-identity"><b>'+esc(p.nome)+'</b><span>'+esc(p.squadra)+' · '+esc(ruoloItaliano(p.ruolo))+'</span><small>'+esc(p.presenze)+' presenze · '+(p.minutiMedia==null?"N/D":esc(p.minutiMedia)+" min medi")+' · ultima: '+esc(p.ultimaPresenza||"N/D")+'</small></div></div><div class="player-metrics">'+metrics+'</div><details class="player-details"><summary>Tutte le statistiche · medie stagione / ultime 5 / ultime 10</summary><div class="player-detail-grid">'+allMetrics+'</div></details></article>'
  }).join("");
- const stale=(state.playerFeed.fresh===false||entry.stale||comp.stale)?'<div class="notice warn">Attenzione: archivio non aggiornato o copia precedente mantenuta dopo un refresh non riuscito. Release: '+esc(state.playerFeed.release||"N/D")+' · pubblicazione '+esc(state.playerFeed.publishedAt||"data non indicata")+' · età '+(Number.isFinite(Number(state.playerFeed.ageDays))?Number(state.playerFeed.ageDays).toFixed(1)+" giorni":"N/D")+'. Le medie sono storiche e non vanno considerate aggiornate al giorno di oggi.</div>':'';
+ const stale=entry.source==="PitchAPI"?'<div class="notice">Fonte: PitchAPI, aggiornata ogni giorno · ultima partita con statistiche '+esc(entry.latestMatchDate?fmtDate(entry.latestMatchDate):"N/D")+(entry.partial?' · copertura '+Math.round(100*(entry.coverage||0))+'% delle partite':'')+'.</div>':(state.playerFeed.fresh===false||entry.stale||comp.stale)?'<div class="notice warn">Attenzione: archivio non aggiornato o copia precedente mantenuta dopo un refresh non riuscito. Release: '+esc(state.playerFeed.release||"N/D")+' · pubblicazione '+esc(state.playerFeed.publishedAt||"data non indicata")+' · età '+(Number.isFinite(Number(state.playerFeed.ageDays))?Number(state.playerFeed.ageDays).toFixed(1)+" giorni":"N/D")+'. Le medie sono storiche e non vanno considerate aggiornate al giorno di oggi.</div>':'';
  const metricCount=metricNames.length;
  const withRecent=all.filter(p=>Object.values(p.ultime5||{}).some(v=>v&&Number(v.campione)>0)).length;
  const withMinutes=all.filter(p=>Number(p.minuti)>0).length;
@@ -1677,9 +1697,10 @@ function renderValueScanner(c){
 function renderOdds(c){
  const q=state.marketOdds,rows=q?.odds||[];
  const visible=rows.filter(r=>state.oddsMarket==="all"||(state.oddsMarket==="player"?(!!r.player||String(r.scope||"").toLowerCase()==="player"):r.market===state.oddsMarket));
- const content=visible.length?'<div class="fixture-list">'+visible.map(r=>'<article class="fixture" style="display:block"><b>'+esc(r.player?('Giocatore: '+r.player):(r.event||((r.home_team||"")+" – "+(r.away_team||""))))+'</b><small>'+esc(r.competition||r.league||"Competizione")+' · '+esc(r.market||r.market_name||"Mercato")+(r.line!=null?' · Linea '+esc(r.line):'')+' · '+esc(r.commence_time||r.start_time||"Orario N/D")+'</small>'+((r.bookmakers||[]).map(book=>'<div class="actions" style="margin-top:8px;flex-wrap:wrap"><b>'+esc(book.name||book.title||book.key)+'</b>'+Object.entries(book.outcomes||{}).map(([k,v])=>'<span class="tag">'+esc(k)+' '+(Number.isFinite(Number(v))?Number(v).toFixed(2):esc(v))+'</span>').join('')+'<small>'+esc(book.last_update||row.last_update||"Aggiornamento N/D")+'</small></div>').join(''))+'</article>').join('')+'</div>':'<div class="empty">Nessuna quota disponibile per i filtri selezionati. Le quote non vengono simulate.</div>';
+ const oddsLimit=state.oddsLimit||40,shown=visible.slice(0,oddsLimit);
+ const content=visible.length?'<div class="fixture-list">'+shown.map(r=>'<article class="fixture" style="display:block"><b>'+esc(r.player?('Giocatore: '+r.player):(r.event||((r.home_team||"")+" – "+(r.away_team||""))))+'</b><small>'+esc(r.competition||r.league||"Competizione")+' · '+esc(r.market||r.market_name||"Mercato")+(r.line!=null?' · Linea '+esc(r.line):'')+' · '+esc(r.commence_time||r.start_time||"Orario N/D")+'</small>'+((r.bookmakers||[]).map(book=>'<div class="actions" style="margin-top:8px;flex-wrap:wrap"><b>'+esc(book.name||book.title||book.key)+'</b>'+Object.entries(book.outcomes||{}).map(([k,v])=>'<span class="tag">'+esc(k)+' '+(Number.isFinite(Number(v))?Number(v).toFixed(2):esc(v))+'</span>').join('')+'<small>'+esc(book.last_update||r.last_update||"Aggiornamento N/D")+'</small></div>').join(''))+'</article>').join('')+'</div>'+(visible.length>shown.length?'<div style="margin:14px 0;text-align:center"><button class="secondary" data-odds-more="1">Mostra altre ('+(visible.length-shown.length)+' rimanenti)</button></div>':''):'<div class="empty">Nessuna quota disponibile per i filtri selezionati. Le quote non vengono simulate.</div>';
  c.innerHTML='<div class="section-head"><div><h2>Quote sportive</h2><p>Confronto automatico tra tutti i bookmaker coperti dal feed: viene selezionata la migliore quota reale disponibile, senza preferenze di marchio.</p></div><span class="tag">ODSS API</span></div><div class="panel"><div class="small-note">Aggiornamento automatico attivo: quote precaricate dal server ogni 6 ore. Non servono token o interventi manuali.</div><div class="actions" style="margin-top:10px"><button class="primary" id="refreshOdds" '+(state.oddsLoading?'disabled':'')+'>Aggiorna quote reali</button><select id="oddsMarket"><option value="all">Tutti i mercati</option><option value="1x2">1X2</option><option value="ou">Over / Under</option><option value="btts">Goal / No Goal</option><option value="player">Mercati giocatori</option></select></div><p class="small-note">Fonte: ODSS API · '+(q?rows.length+' righe · '+(q.bookmakerCount||0)+' bookmaker · '+(q.pagesFetched||1)+' pagine · aggiornato '+esc(q.fetchedAt||"N/D"):'nessun feed caricato')+'. Quota residua: '+esc(q?.quotaRemaining??"N/D")+'</p>'+(q?.errors?.length?'<div class="notice warn">'+esc(q.errors.join(" · "))+'</div>':'')+(q?.truncated?'<div class="notice warn">Il fornitore ha restituito una pagina parziale: alcuni mercati potrebbero non essere inclusi.</div>':'')+(q?'<p class="small-note">Player props: '+Number(q.playerOddsCount||0)+' righe. Le quote sono disponibili solo dove il bookmaker le pubblica.</p>':'')+(state.oddsError?'<div class="notice warn">'+esc(state.oddsError)+'</div>':'')+content+'<p class="small-note">Le quote possono cambiare o essere sospese. Le quote mostrate provengono dal feed reale; se un prezzo manca, non viene inventato.</p></div>';
- const market=c.querySelector("#oddsMarket");if(market){market.value=state.oddsMarket||"all";market.addEventListener("change",()=>{state.oddsMarket=market.value;render()})}
+ const market=c.querySelector("#oddsMarket");if(market){market.value=state.oddsMarket||"all";market.addEventListener("change",()=>{state.oddsMarket=market.value;state.oddsLimit=40;render()})}
 }
 async function loadOdds(){
  state.oddsLoading=true;state.oddsError=null;render();
@@ -2874,6 +2895,7 @@ function renderLiveAlertCard(){
  '<p class="small-note">Giocate seguite oggi: '+picks.length+' (schedine salvate + La mia schedina).</p>'+
  (st.length?'<div class="sheet-list">'+st.map(x=>'<div class="sheet-row"><div class="sheet-name"><b>'+esc(x.home)+' – '+esc(x.away)+'</b><small>'+(x.status==="finished"?"Finale":x.minute+"'")+' · '+x.h+'-'+x.a+'</small></div><div class="sheet-bar"><span style="width:'+x.prob.toFixed(0)+'%"></span><em>'+esc(x.market)+' · '+x.prob.toFixed(0)+'%</em></div></div>').join("")+'</div>':'')+'</section>';
 }
+document.addEventListener("click",e=>{const more=e.target.closest?.("[data-odds-more]");if(more&&state.page==="odds"){state.oddsLimit=(state.oddsLimit||40)+40;render()}});
 document.addEventListener("change",e=>{
  if(e.target.id==="liveAlertOn"){const c=liveAlertCfg();c.on=e.target.checked;saveLiveAlertCfg(c);if(c.on&&typeof Notification!=="undefined"&&Notification.permission==="default")Notification.requestPermission().then(()=>{if(state.page==="mystats")render()});startLiveAlerts()}
  if(e.target.id==="liveAlertThreshold"){const c=liveAlertCfg();c.threshold=Number(e.target.value)||85;saveLiveAlertCfg(c)}
