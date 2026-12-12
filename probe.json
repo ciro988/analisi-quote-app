@@ -1,0 +1,328 @@
+{
+ "matches_raw": [
+  200,
+  {
+   "data": {
+    "league": {
+     "id": "l_0ALvwF",
+     "name": "Serie A",
+     "season": "2026/2027",
+     "image_url": "https://cdn.pitchapi.dev/images/leagues/1e6b2d0d7b14ef10ae27"
+    },
+    "matches": [
+     141,
+     {
+      "id": "str",
+      "date": "str",
+      "time_utc": "str",
+      "status": "str",
+      "home_team": "dict",
+      "away_team": "dict",
+      "score_home": "int",
+      "score_away": "int"
+     }
+    ]
+   }
+  }
+ ],
+ "counts": [
+  0,
+  0
+ ],
+ "/date/2026-12-13": [
+  200,
+  {
+   "data": {
+    "date": "2026-12-13",
+    "matches": [
+     0,
+     null
+    ]
+   }
+  }
+ ],
+ "ids": {
+  "upcoming": null,
+  "finished": "m_4P6LBN"
+ },
+ "finished /matches/{id}": [
+  200,
+  {
+   "data": {
+    "id": "m_4P6LBN",
+    "league": {
+     "id": "l_0ALvwF",
+     "name": "Serie A",
+     "image_url": "https://cdn.pitchapi.dev/images/leagues/1e6b2d0d7b14ef10ae27"
+    },
+    "season": "2026/2027",
+    "home_team": {
+     "id": "t_2ur07g",
+     "name": "Udinese",
+     "image_url": "https://cdn.pitchapi.dev/images/teams/bf074b2992c5c0d8bb4fef"
+    },
+    "away_team": {
+     "id": "t_1YXpHZ",
+     "name": "Frosinone",
+     "image_url": "https://cdn.pitchapi.dev/images/teams/097fc95a83112a7fa163b2"
+    },
+    "date": "2026-12-11",
+    "time_utc": "2026-12-11T19:45:00Z",
+    "status": "finished",
+    "score_home": 2,
+    "score_away": 3,
+    "round_name": "15",
+    "has_playoff": false,
+    "referee": "Andrea Calzavara",
+    "stadium": "Bluenergy Stadium"
+   }
+  }
+ ],
+ "finished /matches/{id}/lineups": [
+  200,
+  {
+   "data": {
+    "match_id": "m_4P6LBN",
+    "home_team": {
+     "id": "t_2ur07g",
+     "name": "Udinese",
+     "image_url": "https://cdn.pitchapi.dev/images/teams/bf074b2992c5c0d8bb4fef"
+    },
+    "away_team": {
+     "id": "t_1YXpHZ",
+     "name": "Frosinone",
+     "image_url": "https://cdn.pitchapi.dev/images/teams/097fc95a83112a7fa163b2"
+    },
+    "home": {
+     "formation": "3-5-2",
+     "confirmed": true,
+     "lineup_type": "standard",
+     "coach": {
+      "name": "str"
+     },
+     "starters": [
+      11,
+      {
+       "player_id": "str",
+       "name": "str",
+       "shirt_number": "str",
+       "position_id": "int",
+       "is_captain": "bool",
+       "pitch_x": "float",
+       "pitch_y": "float"
+      }
+     ],
+     "subs": [
+      12,
+      {
+       "player_id": "str",
+       "name": "str",
+       "shirt_number": "str",
+       "position_id": "int",
+       "is_captain": "bool",
+       "pitch_x": "int",
+       "pitch_y": "int"
+      }
+     ]
+    },
+    "away": {
+     "formation": "4-2-3-1",
+     "confirmed": true,
+     "lineup_type": "standard",
+     "coach": {
+      "name": "str"
+     },
+     "starters": [
+      11,
+      {
+       "player_id": "str",
+       "name": "str",
+       "shirt_number": "str",
+       "position_id": "int",
+       "is_captain": "bool",
+       "pitch_x": "float",
+       "pitch_y": "float"
+      }
+     ],
+     "subs": [
+      15,
+      {
+       "player_id": "str",
+       "name": "str",
+       "shirt_number": "str",
+       "position_id": "int",
+       "is_captain": "bool",
+       "pitch_x": "int",
+       "pitch_y": "int"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "finished /matches/{id}/lineup": [
+  404,
+  "404 page not found\n"
+ ],
+ "finished /matches/{id}/events": [
+  200,
+  {
+   "data": {
+    "match_id": "m_4P6LBN",
+    "events": [
+     22,
+     {
+      "event_type": "str",
+      "minute": "int",
+      "minute_added": "int",
+      "period": "str",
+      "team_id": "str",
+      "player": "dict",
+      "score_home": "int",
+      "score_away": "int",
+      "is_own_goal": "bool",
+      "is_penalty": "bool"
+     }
+    ]
+   }
+  }
+ ],
+ "finished /matches/{id}/live": [
+  200,
+  {
+   "data": {
+    "match_id": "m_4P6LBN",
+    "status": "finished",
+    "live": false,
+    "clock": null,
+    "score_home": 2,
+    "score_away": 3,
+    "home_team": {
+     "id": "t_2ur07g",
+     "name": "Udinese",
+     "image_url": "https://cdn.pitchapi.dev/images/teams/bf074b2992c5c0d8bb4fef"
+    },
+    "away_team": {
+     "id": "t_1YXpHZ",
+     "name": "Frosinone",
+     "image_url": "https://cdn.pitchapi.dev/images/teams/097fc95a83112a7fa163b2"
+    },
+    "lineups": null,
+    "on_pitch": null,
+    "events": [
+     0,
+     null
+    ],
+    "stats": [
+     0,
+     null
+    ],
+    "fetched_at": null,
+    "age_seconds": null,
+    "stale": true
+   }
+  }
+ ],
+ "finished /matches/{id}/stats": [
+  200,
+  {
+   "data": {
+    "match_id": "m_4P6LBN",
+    "home_team": {
+     "id": "t_2ur07g",
+     "name": "Udinese",
+     "image_url": "https://cdn.pitchapi.dev/images/teams/bf074b2992c5c0d8bb4fef"
+    },
+    "away_team": {
+     "id": "t_1YXpHZ",
+     "name": "Frosinone",
+     "image_url": "https://cdn.pitchapi.dev/images/teams/097fc95a83112a7fa163b2"
+    },
+    "periods": [
+     3,
+     {
+      "period": "str",
+      "groups": "list"
+     }
+    ]
+   }
+  }
+ ],
+ "finished /matches/{id}/statistics": [
+  404,
+  "404 page not found\n"
+ ],
+ "finished /matches/{id}/momentum": [
+  200,
+  {
+   "data": {
+    "match_id": "m_4P6LBN",
+    "points": [
+     94,
+     {
+      "minute": "int",
+      "value": "int"
+     }
+    ]
+   }
+  }
+ ],
+ "finished /matches/{id}/shots": [
+  200,
+  {
+   "data": {
+    "match_id": "m_4P6LBN",
+    "periods": [
+     2,
+     {
+      "period": "str",
+      "shots": "list"
+     }
+    ]
+   }
+  }
+ ],
+ "finished /matches/{id}/injuries": [
+  404,
+  "404 page not found\n"
+ ],
+ "finished /matches/{id}/missing-players": [
+  404,
+  "404 page not found\n"
+ ],
+ "/live": [
+  404,
+  "404 page not found\n"
+ ],
+ "/matches/live": [
+  400,
+  {
+   "error": {
+    "code": "INVALID_PARAMETER",
+    "message": "invalid match ID"
+   }
+  }
+ ],
+ "/teams/t_2ur07g": [
+  200,
+  {
+   "data": {
+    "id": "t_2ur07g",
+    "name": "Udinese",
+    "image_url": "https://cdn.pitchapi.dev/images/teams/bf074b2992c5c0d8bb4fef"
+   }
+  }
+ ],
+ "/teams/t_2ur07g/injuries": [
+  404,
+  "404 page not found\n"
+ ],
+ "/teams/t_2ur07g/squad": [
+  404,
+  "404 page not found\n"
+ ],
+ "/injuries": [
+  404,
+  "404 page not found\n"
+ ]
+}
