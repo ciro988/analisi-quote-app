@@ -1,0 +1,3 @@
+[{"code":"WP-TEST-TEST-TEST","slips":[
+ {"id":"t1","savedAt":"2026-12-12T08:00:00Z","stake":10,"odd":2.4,"picks":[{"home":"Cagliari","away":"Venezia","date":"2026-12-12","competition":"Serie A","market":"Over 1.5","prob":75},{"home":"Lecce","away":"Sassuolo","date":"2026-12-12","competition":"Serie A","market":"1X","prob":70},{"home":"Como","away":"Bologna","date":"2026-12-12","competition":"Serie A","market":"Over 2.5","prob":55}]}
+]}]
