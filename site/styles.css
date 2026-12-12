@@ -1463,3 +1463,12 @@ footer{color:var(--wp-faint)!important;border-top:1px solid var(--wp-line)}
 
 @media(max-width:900px){.refresh{font-size:0!important;width:42px;height:40px;padding:0!important}.refresh:before{content:"↻";font-size:18px}
  .fixture{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto!important}.fixture b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
+
+/* ===== Schedina intelligente ===== */
+.smart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:14px;align-items:end}
+.smart-grid label{display:flex;flex-direction:column;gap:7px;font:700 10.5px Inter,sans-serif;letter-spacing:.1em}
+.smart-grid input,.smart-grid select{padding:11px 12px;font:600 15px Inter,sans-serif;min-height:46px}
+.smart-grid .sheet-check{flex-direction:row;align-items:center;letter-spacing:0;font-size:13px;color:var(--wp-ink)!important}
+.slip .sheet-row{grid-template-columns:minmax(0,1.2fr) minmax(140px,1.3fr) auto 0}
+.slip .sheet-bar em{font-family:Inter,sans-serif;font-size:12.5px}
+@media(max-width:720px){.slip .sheet-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name odds" "bar bar"}}
