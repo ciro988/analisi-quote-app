@@ -323,6 +323,11 @@ def post_process():
     except Exception as error:  # never block the player feed
         print("xG di squadra non aggiornato:", error)
     try:
+        import build_pitchapi_upcoming
+        build_pitchapi_upcoming.main()
+    except Exception as error:
+        print("Partite in arrivo non aggiornate:", error)
+    try:
         subprocess.run(["node", "scripts/tune_model.mjs"], check=False, timeout=900)
     except Exception as error:
         print("Ricalibrazione modello non eseguita:", error)
