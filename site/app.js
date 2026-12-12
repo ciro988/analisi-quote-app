@@ -2577,6 +2577,18 @@ function renderHeadToHead(match){
  '<p class="small-note">Con pochi precedenti il testa a testa è solo un\'indicazione: il modello non lo usa direttamente perché squadre e allenatori cambiano.</p></section>';
 }
 // ===== Schedina intelligente (punto 7) + Le mie statistiche (punto 8) =====
+// Mercati selezionabili nel Generatore: nome esatto oppure famiglia di mercati.
+const SMART_MARKET_FILTERS=[
+ ["1T Over 0.5","1T Over 0.5"],["1T Over 1.5","1T Over 1.5"],["1T Goal","1T Goal"],["1T","Tutto il 1° tempo",c=>c.group==="1° tempo"],
+ ["2T Over 0.5","2T Over 0.5"],["2T Over 1.5","2T Over 1.5"],["2T","Tutto il 2° tempo",c=>c.group==="2° tempo"],
+ ["Over 1.5","Over 1.5"],["Over 2.5","Over 2.5"],["Over 3.5","Over 3.5"],["OVER","Tutti gli Over finali",c=>/^Over \d\.5$/.test(c.market)],
+ ["Under 2.5","Under 2.5"],["Under 3.5","Under 3.5"],["UNDER","Tutti gli Under finali",c=>/^Under \d\.5$/.test(c.market)],
+ ["Goal","Goal"],["No Goal","No Goal"],
+ ["1","1"],["X","X"],["2","2"],["1X","1X"],["X2","X2"],["12","12"],
+ ["MULTI","Multigol",c=>c.group==="Multigol"],["SQUADRE","Gol di una squadra",c=>c.group==="Gol squadre"],["COMBO","Combo (esito + gol)",c=>c.group==="Combo"]
+];
+window.SMART_MARKET_FILTERS_KEYS=SMART_MARKET_FILTERS.map(x=>x[0]);
+function smartMarketOk(c,sel){if(!sel?.length)return true;return SMART_MARKET_FILTERS.some(([k,,fn])=>sel.includes(k)&&(fn?fn(c):c.market===k))}
 const SMART_TOP_COMPS=["Serie A","Premier League","La Liga","Bundesliga","Ligue 1","Champions League","Europa League","Conference League","Eredivisie","Primeira Liga","Serie B","Championship"];
 async function loadResultsFor(comp){
  const key=comp+":results";if(state.cache[key])return state.cache[key];
@@ -2664,36 +2676,52 @@ function writeSmartSlips(v){try{localStorage.setItem("winpulse-smart-slips",JSON
 function renderSmartSlip(c){
  const crumb=document.getElementById("crumb");if(crumb)crumb.textContent="GENERATORE SCHEDINA";
  const o=state.smartOpts||(state.smartOpts={stake:10,win:30,events:"auto",minProb:55,realOnly:false,scope:"top",days:[]});
+ o.comps||=[];o.markets||=[];
  const today=romeToday(),days=Array.from({length:7},(_,i)=>{const d=new Date(new Date(today+"T12:00:00Z").getTime()+i*86400000).toISOString().slice(0,10);return d});
  const dayLabel=(d,i)=>i===0?"Oggi":i===1?"Domani":new Date(d+"T12:00:00Z").toLocaleDateString("it-IT",{weekday:"short",day:"2-digit",month:"short",timeZone:"UTC"});
  const res=state.smartResult;
  const slipHtml=!res?'':res.error?'<div class="notice warn">'+esc(res.error)+'</div>':
   (res.notes||[]).map(n=>'<div class="notice">'+esc(n)+'</div>').join("")+'<section class="panel slip"><div class="section-head"><div><div class="auto-kicker">LA TUA SCHEDINA</div><h3>'+res.picks.length+' eventi · quota '+res.odd.toFixed(2)+'</h3></div><span class="tag">'+(res.allReal?'QUOTE REALI':'QUOTE STIMATE DOVE MANCANO')+'</span></div>'+
   '<div class="grid"><div class="card"><div class="metric-label">PROBABILITÀ DI VINCITA</div><div class="metric-value">'+(res.prob>=10?res.prob.toFixed(1):res.prob>=.1?res.prob.toFixed(2):"<0,1")+'%</div><div class="metric-foot">prodotto delle stime calibrate</div></div><div class="card"><div class="metric-label">GIOCATA</div><div class="metric-value">€'+o.stake.toFixed(2)+'</div></div><div class="card"><div class="metric-label">VINCITA POTENZIALE</div><div class="metric-value">€'+Math.min(50000,o.stake*res.odd).toFixed(2)+'</div><div class="metric-foot">obiettivo €'+o.win.toFixed(2)+'</div></div></div>'+
-  '<div class="sheet-list">'+res.picks.map(p=>'<div class="sheet-row"><div class="sheet-name"><b>'+esc(p.fixture.home)+' – '+esc(p.fixture.away)+'</b><small>'+esc(p.fixture._competition||"")+' · '+fmtDate(p.fixture.date)+(p.fixture.time?' · '+esc(p.fixture.time):'')+'</small></div><div class="sheet-bar"><span style="width:'+p.prob.toFixed(1)+'%"></span><em>'+esc(p.market)+' · '+p.prob.toFixed(0)+'%</em></div><div class="sheet-odds"><span>'+p.odd.toFixed(2)+'</span><span class="'+(p.real?"":"muted")+'">'+(p.real?'migliore: '+esc(p.bookmaker||"book")+(p.nBook>1?' (su '+p.nBook+')':''):"stimata")+'</span></div><span></span>'+(p.why?.length?'<details class="why"><summary>Perché questa giocata?</summary><ul>'+p.why.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></details>':'')+'</div>').join("")+'</div>'+
-  '<div class="actions" style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="primary" id="smartSave">💾 Salva schedina</button><button class="secondary" id="smartToTicket">🎟 Copia in La mia schedina</button><button class="secondary" id="smartRun2">↻ Rigenera</button></div>'+
+  '<div class="sheet-list">'+res.picks.map(p=>'<div class="sheet-row"><div class="sheet-name"><b>'+esc(p.fixture.home)+' – '+esc(p.fixture.away)+'</b><small>'+esc(p.fixture._competition||"")+' · '+fmtDate(p.fixture.date)+(p.fixture.time?' · '+esc(p.fixture.time):'')+'</small></div><div class="sheet-bar"><span style="width:'+p.prob.toFixed(1)+'%"></span><em>'+esc(p.market)+' · '+p.prob.toFixed(0)+'%</em></div><div class="sheet-odds"><span>'+p.odd.toFixed(2)+'</span><span class="'+(p.real?"":"muted")+'">'+(p.real?'migliore: '+esc(p.bookmaker||"book")+(p.nBook>1?' (su '+p.nBook+')':''):"stimata")+'</span></div><span></span>'+(p.why?.length?'<details class="why" open><summary>Statistiche</summary><ul>'+p.why.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></details>':'')+'</div>').join("")+'</div>'+
+  '<div class="actions" style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="primary" id="smartSave">💾 Salva schedina</button><button class="secondary" id="smartCopy">📋 Copia bolletta</button><button class="secondary" id="smartToTicket">🎟 Copia in La mia schedina</button><button class="secondary" id="smartRun2">↻ Rigenera</button></div>'+
   '<p class="small-note">Ogni partita compare una sola volta, così non ci sono eventi collegati tra loro. Le quote "stimate" sono la quota equa meno un margine tipico del 7%: verificale sul tuo bookmaker. Nessuna stima è una garanzia.</p></section>';
+ const allComps=Object.keys(COMPS),topC=SMART_TOP_COMPS.filter(x=>COMPS[x]),otherC=allComps.filter(x=>!topC.includes(x)).sort((a,b)=>a.localeCompare(b,"it"));
+ const compChip=x=>'<button class="'+(o.comps.includes(x)?"on":"")+'" data-sm-comp="'+esc(x)+'">'+esc(x)+'</button>';
+ const compsBlock=o.scope!=="pick"?'':'<div class="event-filter-head" style="margin-top:12px"><b>Campionati scelti ('+o.comps.length+')</b><small><button class="linkish" data-sm-comps="top">tutti i principali</button> · <button class="linkish" data-sm-comps="none">nessuno</button></small></div><div class="sheet-chips">'+topC.map(compChip).join("")+'</div><details style="margin-top:8px"'+(o.comps.some(x=>otherC.includes(x))?" open":"")+'><summary>Altri campionati ('+otherC.length+')</summary><div class="sheet-chips" style="margin-top:8px">'+otherC.map(compChip).join("")+'</div></details>';
+ const marketsBlock='<div class="event-filter-head" style="margin-top:12px"><b>Giocate da usare</b><small>Nessuna selezione = tutte · '+(o.markets.length?o.markets.length+' scelte · <button class="linkish" data-sm-mk-clear="1">azzera</button>':'es. solo Over, solo 1° tempo')+'</small></div><div class="sheet-chips">'+SMART_MARKET_FILTERS.map(([k,l])=>'<button class="'+(o.markets.includes(k)?"on":"")+'" data-sm-mk="'+esc(k)+'">'+esc(l)+'</button>').join("")+'</div>';
  c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / OTTIMIZZATORE</div><h2>Generatore schedina</h2><p>Scegli quanto giocare e quanto vuoi vincere: WINPULSE cerca la combinazione con la probabilità di vincita più alta che raggiunge il tuo obiettivo.</p></div></div>'+
  '<section class="panel smart-form"><div class="smart-grid">'+
  '<label>IMPORTO (€)<input id="smStake" type="number" min="1" step="1" value="'+o.stake+'"></label>'+
  '<label>VINCITA DESIDERATA (€, max 50.000)<input id="smWin" type="number" min="1.1" max="50000" step="1" value="'+o.win+'"></label>'+
  '<label>NUMERO EVENTI<select id="smEvents"><option value="auto" '+(o.events==="auto"?"selected":"")+'>Automatico (il più probabile)</option>'+Array.from({length:30},(_,i)=>'<option value="'+(i+1)+'" '+(String(o.events)===String(i+1)?"selected":"")+'>'+(i+1)+'</option>').join("")+'</select></label>'+
- '<label>SICUREZZA MINIMA PER EVENTO<select id="smMin">'+[[45,"45% · più scelta"],[55,"55% · bilanciata"],[65,"65% · prudente"],[75,"75% · molto prudente"]].map(([v,l])=>'<option value="'+v+'" '+(o.minProb===v?"selected":"")+'>'+l+'</option>').join("")+'</select></label>'+
- '<label>CAMPIONATI<select id="smScope"><option value="top" '+(o.scope==="top"?"selected":"")+'>Principali + coppe europee</option><option value="all" '+(o.scope==="all"?"selected":"")+'>Tutti i '+Object.keys(COMPS).length+' disponibili</option></select></label>'+
+ '<label>SICUREZZA MINIMA PER EVENTO<select id="smMin">'+[[30,"30% · tutto (anche rischioso)"],[40,"40% · ampia"],[45,"45% · più scelta"],[55,"55% · bilanciata"],[65,"65% · prudente"],[75,"75% · molto prudente"]].map(([v,l])=>'<option value="'+v+'" '+(o.minProb===v?"selected":"")+'>'+l+'</option>').join("")+'</select></label>'+
+ '<label>CAMPIONATI<select id="smScope"><option value="top" '+(o.scope==="top"?"selected":"")+'>Principali + coppe europee</option><option value="all" '+(o.scope==="all"?"selected":"")+'>Tutti i '+Object.keys(COMPS).length+' disponibili</option><option value="pick" '+(o.scope==="pick"?"selected":"")+'>Scelgo io i campionati</option></select></label>'+
  '<label class="sheet-check"><input type="checkbox" id="smReal" '+(o.realOnly?"checked":"")+'> Solo eventi con quota reale del bookmaker</label>'+
- '</div><div class="event-filter-head" style="margin-top:12px"><b>Giorni</b><small>Nessuna selezione = prossimi 3 giorni</small></div><div class="sheet-chips">'+days.map((d,i)=>'<button class="'+(o.days.includes(d)?"on":"")+'" data-sm-day="'+d+'">'+dayLabel(d,i)+'</button>').join("")+'</div>'+
+ '</div>'+compsBlock+marketsBlock+'<div class="event-filter-head" style="margin-top:12px"><b>Giorni</b><small>Nessuna selezione = prossimi 3 giorni</small></div><div class="sheet-chips">'+days.map((d,i)=>'<button class="'+(o.days.includes(d)?"on":"")+'" data-sm-day="'+d+'">'+dayLabel(d,i)+'</button>').join("")+'</div>'+
  '<div style="margin-top:14px"><button class="primary" id="smartRun" '+(state.smartLoading?"disabled":"")+'>'+(state.smartLoading?esc(state.smartLoading):"⚡ Crea la schedina più probabile")+'</button></div></section>'+slipHtml;
  const read=()=>{o.stake=Math.max(1,Number($("#smStake").value)||10);o.win=Math.min(50000,Math.max(o.stake*1.05,Number($("#smWin").value)||30));o.events=$("#smEvents").value;o.minProb=Number($("#smMin").value);o.scope=$("#smScope").value;o.realOnly=$("#smReal").checked};
+ c.querySelectorAll("[data-sm-comp]").forEach(b=>b.addEventListener("click",()=>{read();const x=b.dataset.smComp;o.comps=o.comps.includes(x)?o.comps.filter(y=>y!==x):[...o.comps,x];render()}));
+ c.querySelectorAll("[data-sm-comps]").forEach(b=>b.addEventListener("click",()=>{read();o.comps=b.dataset.smComps==="top"?[...new Set([...o.comps,...topC])]:[];render()}));
+ c.querySelectorAll("[data-sm-mk]").forEach(b=>b.addEventListener("click",()=>{read();const x=b.dataset.smMk;o.markets=o.markets.includes(x)?o.markets.filter(y=>y!==x):[...o.markets,x];render()}));
+ c.querySelectorAll("[data-sm-mk-clear]").forEach(b=>b.addEventListener("click",()=>{read();o.markets=[];render()}));
+ $("#smScope")?.addEventListener("change",()=>{read();if(o.scope==="pick"&&!o.comps.length)o.comps=[...topC];render()});
  c.querySelectorAll("[data-sm-day]").forEach(b=>b.addEventListener("click",()=>{read();const d=b.dataset.smDay;o.days=o.days.includes(d)?o.days.filter(x=>x!==d):[...o.days,d];render()}));
  const run=()=>{read();runSmartSlip()};
  $("#smartRun")?.addEventListener("click",run);$("#smartRun2")?.addEventListener("click",run);
  $("#smartSave")?.addEventListener("click",()=>{const r=state.smartResult;if(!r?.picks)return;const all=readSmartSlips();all.push({id:"s"+Date.now(),savedAt:new Date().toISOString(),stake:o.stake,odd:r.odd,prob:r.prob,picks:r.picks.map(p=>({home:p.fixture.home,away:p.fixture.away,date:dateKey(p.fixture.date),competition:p.fixture._competition||"",market:p.market,group:p.group,prob:p.prob,odd:p.odd,real:p.real}))});writeSmartSlips(all);$("#smartSave").textContent="Salvata ✓";$("#smartSave").disabled=true;if(!syncCode()){try{localStorage.setItem("winpulse-sync-code",newSyncCode())}catch{}}syncSlips().catch(()=>{})});
+ $("#smartCopy")?.addEventListener("click",async()=>{const r=state.smartResult;if(!r?.picks)return;
+  const txt="WINPULSE · bolletta ("+r.picks.length+" eventi)\n"+r.picks.map((p,i)=>(i+1)+") "+p.fixture.home+" – "+p.fixture.away+" · "+(p.fixture._competition||"")+" · "+fmtDate(p.fixture.date)+(p.fixture.time?" "+p.fixture.time:"")+"\n   "+p.market+" @ "+p.odd.toFixed(2)+(p.real?"":" (stimata)")+" · "+p.prob.toFixed(0)+"%").join("\n")+"\nQuota totale "+r.odd.toFixed(2)+" · Importo €"+o.stake.toFixed(2)+" · Vincita €"+Math.min(50000,o.stake*r.odd).toFixed(2);
+  let ok=false;try{await navigator.clipboard.writeText(txt);ok=true}catch{try{const t=document.createElement("textarea");t.value=txt;document.body.appendChild(t);t.select();ok=document.execCommand("copy");t.remove()}catch{}}
+  if(!ok&&navigator.share){try{await navigator.share({title:"Bolletta WINPULSE",text:txt});ok=true}catch{}}
+  const b=$("#smartCopy");if(b)b.textContent=ok?"Copiata ✓":"Copia non riuscita"});
  $("#smartToTicket")?.addEventListener("click",()=>{const r=state.smartResult;if(!r?.picks)return;for(const p of r.picks)if(!state.ticket.some(t=>t.home===p.fixture.home&&t.away===p.fixture.away&&t.market===p.market))state.ticket.push({home:p.fixture.home,away:p.fixture.away,date:p.fixture.date,competition:p.fixture._competition||"",market:p.market,prob:p.prob,odd:p.odd,bookmaker:p.bookmaker});persistTicket();setPage("builder")});
 }
 async function runSmartSlip(){
  const o=state.smartOpts;state.smartResult=null;state.smartLoading="Leggo i calendari…";render();
  try{
-  const comps=o.scope==="top"?SMART_TOP_COMPS.filter(x=>COMPS[x]):Object.keys(COMPS);
+  const comps=o.scope==="pick"?(o.comps||[]).filter(x=>COMPS[x]):o.scope==="top"?SMART_TOP_COMPS.filter(x=>COMPS[x]):Object.keys(COMPS);
+  if(!comps.length)throw Error("Scegli almeno un campionato.");
   const today=romeToday(),days=o.days.length?o.days:[0,1,2].map(i=>new Date(new Date(today+"T12:00:00Z").getTime()+i*86400000).toISOString().slice(0,10));
   const fixtures=(await getAllUpcomingForAuto(comps)).filter(r=>days.includes(dateKey(r.date))&&isFutureFixture(r));
   if(!fixtures.length)throw Error("Nessuna partita nei giorni scelti.");
@@ -2704,10 +2732,10 @@ async function runSmartSlip(){
   for(const [comp,list] of Object.entries(byComp)){
    const hist=(await loadResultsFor(comp)).filter(played);
    const mf=loadMarketFixtures(comp);for(let i=0;i<40&&mf?.loading;i++)await new Promise(r=>setTimeout(r,100));o.market=true;
-   for(const f of list){const cands=smartCandidates(f,hist,{...o,all:true});if(cands.length)byMatch.push(cands)}
+   for(const f of list){const cands=smartCandidates(f,hist,{...o,all:true}).filter(x=>smartMarketOk(x,o.markets));if(cands.length)byMatch.push(cands)}
    await new Promise(r=>setTimeout(r,0));
   }
-  if(!byMatch.length)throw Error(o.realOnly?"Nessuna partita ha quote reali abbinate: togli la spunta \"Solo quota reale\".":"Nessun evento supera la sicurezza minima scelta.");
+  if(!byMatch.length)throw Error(o.realOnly?"Nessuna partita ha quote reali abbinate: togli la spunta \"Solo quota reale\".":o.markets?.length?"Nessuna partita ha le giocate scelte sopra la sicurezza minima del "+o.minProb+"%: abbassala (per il 1° tempo prova 40% o 30%) o aggiungi altre giocate.":"Nessun evento supera la sicurezza minima scelta.");
   const target=o.win/o.stake;
   const best=optimiseSlip(byMatch,target,o.events);
   if(!best)throw Error("Con questi filtri non trovo eventi utilizzabili. Prova più giorni o più campionati.");
@@ -2930,7 +2958,8 @@ function teamRecent(team,history,n=6){
  const g=rows.map(r=>{const home=r.home===team,f=num(home?r.ft_home:r.ft_away),a=num(home?r.ft_away:r.ft_home),xf=num(home?r.xg_home:r.xg_away),xa=num(home?r.xg_away:r.xg_home);return {f,a,xf,xa,t:f+a}});
  if(!g.length)return null;
  const avg=k=>{const v=g.map(x=>x[k]).filter(x=>x!==null&&Number.isFinite(x));return v.length?v.reduce((s,x)=>s+x,0)/v.length:null};
- return {n:g.length,gf:avg("f"),ga:avg("a"),xgf:avg("xf"),xga:avg("xa"),o25:g.filter(x=>x.t>2.5).length,o15:g.filter(x=>x.t>1.5).length,btts:g.filter(x=>x.f>0&&x.a>0).length,w:g.filter(x=>x.f>x.a).length,d:g.filter(x=>x.f===x.a).length,l:g.filter(x=>x.f<x.a).length,cs:g.filter(x=>x.a===0).length,fts:g.filter(x=>x.f===0).length};
+ const ht=rows.map(r=>{const a=num(r.ht_home),b=num(r.ht_away);return a===null||b===null?null:a+b}).filter(x=>x!==null);
+ return {n1:ht.length,h1o05:ht.filter(x=>x>0.5).length,h1o15:ht.filter(x=>x>1.5).length,n:g.length,gf:avg("f"),ga:avg("a"),xgf:avg("xf"),xga:avg("xa"),o25:g.filter(x=>x.t>2.5).length,o15:g.filter(x=>x.t>1.5).length,btts:g.filter(x=>x.f>0&&x.a>0).length,w:g.filter(x=>x.f>x.a).length,d:g.filter(x=>x.f===x.a).length,l:g.filter(x=>x.f<x.a).length,cs:g.filter(x=>x.a===0).length,fts:g.filter(x=>x.f===0).length};
 }
 // Track record of the model on this market at a similar probability, measured on matches
 // never used for tuning (scripts/tune_model.mjs -> model-params.json marketReliability).
@@ -2950,6 +2979,7 @@ function explainPick(match,model,name,history=state.results,prob=null){
  const resulty=/^(1|X|2|1X|X2|12)( \+|$)|Handicap|vince a zero/.test(name);
  if(goalsy){
   const half=name.match(/^(1T|2T) /);
+  if(half&&H&&A&&H.n1&&A.n1)out.push("Ultime partite, gol nel 1° tempo: "+match.home+" almeno 1 gol in "+H.h1o05+"/"+H.n1+", 2 o più in "+H.h1o15+"/"+H.n1+"; "+match.away+" "+A.h1o05+"/"+A.n1+" e "+A.h1o15+"/"+A.n1+".");
   if(half&&model.lh1!=null){const h1=half[1]==="1T"?model.lh1:model.lh-model.lh1,a1=half[1]==="1T"?model.la1:model.la-model.la1;out.push("Gol attesi nel "+(half[1]==="1T"?"1°":"2°")+" tempo: "+(h1+a1).toFixed(2)+" ("+match.home+" "+h1.toFixed(2)+", "+match.away+" "+a1.toFixed(2)+").")}
   out.push("Gol attesi in totale: "+tot.toFixed(2)+" ("+match.home+" "+model.lh.toFixed(2)+", "+match.away+" "+model.la.toFixed(2)+")"+(model.market?", già uniti alle quote dei bookmaker.":"."));
   if(H&&A){
