@@ -85,6 +85,8 @@ try {
   for (let i = 0; i < 60; i++) { misterState = await mobile.evaluate(() => { const s = document.getElementById("misterStage"); return !s ? "assente" : s.classList.contains("ready") ? "3d" : s.classList.contains("no3d") ? "solo-voce" : "caricamento"; }); if (misterState === "3d" || misterState === "solo-voce") break; await mobile.waitForTimeout(1000); }
   await mobile.waitForTimeout(2500);
   await mobile.screenshot({ path: `${shotsDir}/00-mister.png` });
+  console.log("Mister dettagli:", JSON.stringify(await mobile.evaluate(() => { const c = document.querySelector("#misterAvatar canvas"), st = document.getElementById("misterStage"), r = st?.getBoundingClientRect(), h = window.__mister?.head; return { canvas: c ? [c.width, c.height, c.clientWidth, c.clientHeight] : null, stage: r ? [Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height)] : null, armature: !!h?.armature, view: h?.viewName, children: h?.scene?.children?.length }; })));
+  if (process.env.MISTER_BIG) { await mobile.evaluate(() => { const s = document.getElementById("misterStage"); s.style.width = "380px"; s.style.height = "640px"; s.style.bottom = "100px"; window.dispatchEvent(new Event("resize")); }); await mobile.waitForTimeout(2500); await mobile.screenshot({ path: `${shotsDir}/00-mister-big.png` }); }
   await mobile.evaluate(() => document.getElementById("misterTap")?.click());
   await mobile.waitForTimeout(800);
   await mobile.screenshot({ path: `${shotsDir}/00-mister-panel.png` });

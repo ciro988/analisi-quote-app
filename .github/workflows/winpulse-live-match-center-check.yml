@@ -87,7 +87,7 @@ jobs:
           done
           echo "::error::Cloudflare non ha pubblicato $marker su $TARGET entro 6 minuti."; exit 1
       - name: Apri tutte le pagine su computer e telefono
-        run: WINPULSE_URL="$TARGET" node scripts/test-ui-smoke.mjs
+        run: MISTER_BIG=1 WINPULSE_URL="$TARGET" node scripts/test-ui-smoke.mjs
       - name: Salva gli screenshot
         if: always()
         uses: actions/upload-artifact@v4
