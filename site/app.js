@@ -128,7 +128,7 @@ async function renderTrendFinder(c){
  if(!datasets.length){const loading=c.querySelector(".trend-loading");if(loading)loading.textContent="Nessun archivio è stato caricato. Controlla la connessione o prova un singolo campionato e premi Aggiorna.";return}
  const horizonEnd=new Date(romeToday()+"T00:00:00Z");horizonEnd.setUTCDate(horizonEnd.getUTCDate()+Number(state.trendHorizon));
  const future=datasets.flatMap(d=>d.fixtures.filter(f=>dateKey(f.date)<=horizonEnd.toISOString().slice(0,10)).map(f=>({...f,_results:d.results})));
- const candidates=[];
+ const candidates=[],trendBase={};
  for(const fixture of future){
   const homeRows=fixture._results.filter(r=>r.home===fixture.home);
   const awayRows=fixture._results.filter(r=>r.away===fixture.away);
@@ -137,7 +137,14 @@ async function renderTrendFinder(c){
    const a=trendStats(fixture._results,fixture.away,false,market,state.trendHistory,state.trendVenueMode);
    if(h.sample<state.trendMinSample||a.sample<state.trendMinSample||h.pct===null||a.pct===null)continue;
    h.lowerPct=trendWilsonLowerBound(h.hits,h.sample);a.lowerPct=trendWilsonLowerBound(a.hits,a.sample);
-   if(h.pct>=state.trendThreshold&&a.pct>=state.trendThreshold){const cleanFixture={...fixture};delete cleanFixture._results;candidates.push({fixture:cleanFixture,market,h,a,score:(h.lowerPct+a.lowerPct)/2,sampleQuality:trendSampleLabel(Math.min(h.sample,a.sample))})}
+   const baseKey=fixture._competition+"|"+market.id;
+   if(!(baseKey in trendBase)){const v=fixture._results.map(r=>market.test(r)).filter(x=>x!==null);trendBase[baseKey]=v.length>=20?v.filter(Boolean).length/v.length:null}
+   const base=trendBase[baseKey];
+   // Stima che unisce le due squadre e la media del campionato (pesata come 8 partite): i campioni piccoli contano meno.
+   const est=base===null?(h.lowerPct+a.lowerPct)/2:100*(h.hits+a.hits+8*base)/(h.sample+a.sample+8);
+   const lift=base===null?0:est-100*base;
+   if(base!==null&&(base>=0.9||lift<4))continue;
+   if(h.pct>=state.trendThreshold&&a.pct>=state.trendThreshold){const cleanFixture={...fixture};delete cleanFixture._results;candidates.push({fixture:cleanFixture,market,h,a,score:est,base:base===null?null:100*base,lift,sampleQuality:trendSampleLabel(Math.min(h.sample,a.sample))})}
   }
  }
  candidates.sort((a,b)=>b.score-a.score||dateKey(a.fixture.date).localeCompare(dateKey(b.fixture.date)));
@@ -151,7 +158,7 @@ async function renderTrendFinder(c){
  const stats='<div class="grid trend-summary"><div class="card"><div class="metric-label">COMPETIZIONI LETTE</div><div class="metric-value">'+covered+'/'+names.length+'</div><div class="metric-foot">Archivi caricati</div></div><div class="card"><div class="metric-label">PARTITE FUTURE</div><div class="metric-value">'+totalMatches+'</div><div class="metric-foot">Entro '+state.trendHorizon+' giorni</div></div><div class="card"><div class="metric-label">TREND TROVATI</div><div class="metric-value">'+filtered.length+'</div><div class="metric-foot">Entrambe le squadre sopra soglia</div></div><div class="card"><div class="metric-label">AGGIORNAMENTO ARCHIVIO</div><div class="metric-value trend-date">'+esc(freshness)+'</div><div class="metric-foot">Indice dati Open Matchday</div></div></div>';
  const homeLabel=state.trendVenueMode==="all"?"CASA · ULTIME GARE, OGNI SEDE":"CASA · ULTIME PARTITE IN CASA";const awayLabel=state.trendVenueMode==="all"?"TRASFERTA · ULTIME GARE, OGNI SEDE":"TRASFERTA · ULTIME PARTITE FUORI";const modeMethod=state.trendVenueMode==="all"?"indipendentemente dalla sede":"nella stessa sede della prossima gara";const cards=filtered.slice(0,80).map(x=>{
   const i=candidates.indexOf(x),f=x.fixture;
-  return '<article class="trend-result"><div class="trend-result-top"><span>'+esc(fmtDate(f.date))+' · '+esc(f._competition)+'</span><b>'+x.score.toFixed(0)+'% limite inferiore prudenziale</b></div><div class="trend-match">'+teamBadge(f.home)+'<strong>'+esc(f.home)+'</strong><span>–</span>'+teamBadge(f.away)+'<strong>'+esc(f.away)+'</strong></div><div class="trend-market">'+esc(x.market.label)+'</div><div class="trend-team-stats"><div><small>'+homeLabel+'</small><b>'+x.h.hits+'/'+x.h.sample+' · '+x.h.pct.toFixed(0)+'% osservati</b><small>Limite prudenziale 95%: '+x.h.lowerPct.toFixed(0)+'%</small></div><div><small>'+awayLabel+'</small><b>'+x.a.hits+'/'+x.a.sample+' · '+x.a.pct.toFixed(0)+'% osservati</b><small>Limite prudenziale 95%: '+x.a.lowerPct.toFixed(0)+'%</small></div></div><p class="small-note">'+x.sampleQuality+' · il limite prudenziale non è una probabilità di vincita.</p><button type="button" class="secondary trend-open" data-trend-open="'+i+'">Apri analisi partita →</button></article>';
+  return '<article class="trend-result"><div class="trend-result-top"><span>'+esc(fmtDate(f.date))+' · '+esc(f._competition)+'</span><b>'+x.score.toFixed(0)+'% stima'+(x.base!=null?' · media campionato '+x.base.toFixed(0)+'%':'')+'</b></div><div class="trend-match">'+teamBadge(f.home)+'<strong>'+esc(f.home)+'</strong><span>–</span>'+teamBadge(f.away)+'<strong>'+esc(f.away)+'</strong></div><div class="trend-market">'+esc(x.market.label)+'</div><div class="trend-team-stats"><div><small>'+homeLabel+'</small><b>'+x.h.hits+'/'+x.h.sample+' · '+x.h.pct.toFixed(0)+'% osservati</b><small>Limite prudenziale 95%: '+x.h.lowerPct.toFixed(0)+'%</small></div><div><small>'+awayLabel+'</small><b>'+x.a.hits+'/'+x.a.sample+' · '+x.a.pct.toFixed(0)+'% osservati</b><small>Limite prudenziale 95%: '+x.a.lowerPct.toFixed(0)+'%</small></div></div><p class="small-note">'+x.sampleQuality+' · il limite prudenziale non è una probabilità di vincita.</p><button type="button" class="secondary trend-open" data-trend-open="'+i+'">Apri analisi partita →</button></article>';
  }).join("");
  const noResults='<div class="empty">Nessun trend soddisfa tutti i criteri. Puoi abbassare la frequenza minima, ridurre il campione minimo o ampliare l’orizzonte.</div>';
  c.innerHTML=heading+controls+warning+stats+'<div class="section-head trend-list-head"><div><h2>Trend individuati</h2><p>Visualizzati '+Math.min(filtered.length,80)+' di '+filtered.length+' risultati · frequenze storiche '+(state.trendVenueMode==="all"?"su tutte le sedi":"casa/trasferta")+'</p></div></div><div class="trend-results-grid">'+(cards||noResults)+'</div><p class="small-note">Metodo: ogni squadra viene valutata '+modeMethod+' rispetto alla prossima gara. Il campione indicato esclude le osservazioni senza il dato del mercato. Le frequenze osservate descrivono lo storico e non sono probabilità previste. Il limite prudenziale è il limite inferiore dell’intervallo di Wilson al 95%, usato per evidenziare l’incertezza del campione; non è una probabilità di vincita. I risultati sono ordinati usando la media dei due limiti prudenziali, non la sola frequenza grezza. Fonte: Open Matchday. Aggiornamento archivio: '+esc(freshness)+'.</p>';
@@ -266,11 +273,12 @@ function csv(text){const rows=[];let row=[],v="",q=false;for(let i=0;i<text.leng
 function num(x){if(x===null||x===undefined||String(x).trim()==="")return null;const n=Number(x);return Number.isFinite(n)?n:null}
 function fmtDate(x){if(!x)return "Data N/D";const d=new Date(x);return isNaN(d)?"Data N/D":d.toLocaleDateString("it-IT",{day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"})}
 function played(r){return num(r.ft_home)!==null&&num(r.ft_away)!==null}
-async function load(kind){
- const key=state.competition+":"+kind;if(state.cache[key])return state.cache[key];
- const slug=COMPS[state.competition],localUrl="./data/teams/"+slug+"/"+kind+"_2627.csv";
- let res=await fetch(localUrl,{cache:"no-store"});
- if(!res.ok)res=await fetch(`${ROOT}/${slug}/${kind}_2627.csv`,{cache:"no-store"});
+function fetchTimeout(url,opts={},ms=15000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(url,{...opts,signal:c.signal}).finally(()=>clearTimeout(t))}
+async function load(kind,comp=state.competition){
+ const key=comp+":"+kind;if(state.cache[key])return state.cache[key];
+ const slug=COMPS[comp],localUrl="./data/teams/"+slug+"/"+kind+"_2627.csv";
+ let res=await fetchTimeout(localUrl,{cache:"no-store"}).catch(()=>({ok:false,status:0}));
+ if(!res.ok)res=await fetchTimeout(`${ROOT}/${slug}/${kind}_2627.csv`,{cache:"no-store"},20000).catch(()=>fetchTimeout(`${ROOT}/${slug}/${kind}_2627.csv`,{cache:"no-store"},25000));
  if(res.status===404)return [];
  if(!res.ok)throw Error("Fonte non disponibile (HTTP "+res.status+")");
  const data=csv(await res.text());state.cache[key]=data;return data
@@ -286,9 +294,12 @@ async function sourceLastUpdated(){
  }catch{return {date:null,fresh:false,ageDays:null,available:false,stale:true}}
 }
 async function loadCompetition(){
- setNotice("Lettura archivio locale e aggiornamenti della fonte…");
+ const comp=state.competition,ticket=(state.compTicket=(state.compTicket||0)+1);
+ setNotice("Carico "+comp+"…");
  try{
-  const [r,f,source]=await Promise.all([load("results"),load("fixtures"),sourceLastUpdated()]);
+  const [r,f,source]=await Promise.all([load("results",comp),load("fixtures",comp),sourceLastUpdated()]);
+  // Se nel frattempo è stato scelto un altro campionato, questi dati non servono più.
+  if(ticket!==state.compTicket||comp!==state.competition)return;
   state.results=r.filter(x=>played(x)&&dateKey(x.date)<=romeToday());state.fixtures=f;state.table=makeTable(state.results);state.updated=source.archiveDate||source.date;state.sourceStatus=source;
   const archiveLabel=source.archiveDate?source.archiveDate.toLocaleString("it-IT"):"non verificato";
   const sourceLabel=source.date?source.date.toLocaleString("it-IT"):"non verificato";
@@ -297,7 +308,7 @@ async function loadCompetition(){
   const freshness=source.stale||!source.fresh?" ATTENZIONE: dati della fonte non recenti o non verificati.":"";
   setNotice(`Archivio WINPULSE: ${state.results.length} risultati conclusi e ${f.length} righe di calendario. Ultima sincronizzazione archivio: ${archiveLabel}. Ultima pubblicazione Open Matchday: ${sourceLabel}.`+freshness,source.stale||!source.fresh);
   render()
- }catch(e){state.results=[];state.fixtures=[];state.table=[];state.updated=null;$("#updated").textContent="Dati non aggiornati";setNotice("Non riesco a leggere l'archivio: "+e.message+" · Le altre sezioni restano navigabili.",true);render()}
+ }catch(e){if(ticket!==state.compTicket)return;state.results=[];state.fixtures=[];state.table=[];state.updated=null;$("#updated").textContent="Dati non aggiornati";setNotice("Non riesco a leggere "+comp+(e.name==="AbortError"?" (connessione lenta)":": "+e.message)+". Riprova con Aggiorna o scegli un altro campionato.",true);render()}
 }
 function setNotice(t,w=false){const n=$("#notice");n.textContent=t;n.className="notice"+(w?" warn":"")}
 function makeTable(rows){const t={};for(const r of rows){const h=r.home,a=r.away,hg=num(r.ft_home),ag=num(r.ft_away);if(!h||!a||hg===null||ag===null)continue;for(const team of [h,a])t[team]??={team,PG:0,V:0,N:0,P:0,GF:0,GS:0,Pt:0};const x=t[h],y=t[a];x.PG++;y.PG++;x.GF+=hg;x.GS+=ag;y.GF+=ag;y.GS+=hg;if(hg>ag){x.V++;y.P++;x.Pt+=3}else if(hg<ag){y.V++;x.P++;y.Pt+=3}else{x.N++;y.N++;x.Pt++;y.Pt++}}return Object.values(t).map(x=>({...x,DR:x.GF-x.GS})).sort((a,b)=>b.Pt-a.Pt||b.DR-a.DR||b.GF-a.GF||a.team.localeCompare(b.team))}
@@ -1058,7 +1069,12 @@ async function loadTodayPicks(){
   for(const [comp,list] of Object.entries(byComp)){
    const hist=(await loadResultsFor(comp)).filter(played);
    const mf=loadMarketFixtures(comp);for(let i=0;i<40&&mf?.loading;i++)await new Promise(r=>setTimeout(r,100));
-   for(const f of list){const c=smartCandidates(f,hist,{minProb:55,realOnly:false,market:true}).filter(x=>x.odd>=1.3&&TODAY_GROUPS.includes(x.group))[0];if(c){try{c.why=explainPick(c.fixture,c.model,c.market,c.history,c.prob)}catch{c.why=[]}delete c.model;delete c.history;best.push(c)}}
+   // Per ogni mercato si calcola la probabilità media sulle partite di oggi: si sceglie la giocata che stacca di più quella media
+   // (non la più alta in assoluto, che darebbe sempre mercati quasi scontati con la stessa percentuale).
+   const allC=list.map(f=>smartCandidates(f,hist,{minProb:0,realOnly:false,market:true,all:true}).filter(x=>TODAY_GROUPS.includes(x.group)&&(!x.real||x.odd>=1.2)));
+   const avg={};for(const cs of allC)for(const x of cs){(avg[x.market]??=[]).push(x.prob)}
+   for(const k in avg)avg[k]=avg[k].reduce((a,b)=>a+b,0)/avg[k].length;
+   for(const cs of allC){const c=cs.filter(x=>avg[x.market]<78&&x.prob>=58).map(x=>({...x,lift:x.prob-avg[x.market]})).sort((a,b)=>(b.lift+b.prob*0.1)-(a.lift+a.prob*0.1))[0];if(c){try{c.why=explainPick(c.fixture,c.model,c.market,c.history,c.prob)}catch{c.why=[]}delete c.model;delete c.history;best.push(c)}}
    await new Promise(r=>setTimeout(r,0));
   }
   state.todayPicks={at:Date.now(),day:today,total:fixtures.length,picks:best.sort((a,b)=>b.prob-a.prob).slice(0,5)};
@@ -1078,7 +1094,7 @@ function dailyQuotaPanel(){
 function todayPicksPanel(){
  const t=state.todayPicks;
  if((!t||Date.now()-t.at>30*60000||t.day!==romeToday())&&!state.todayPicksLoading)setTimeout(loadTodayPicks,0);
- const head='<div class="section-head"><div><div class="auto-kicker">OGGI</div><h2>Le giocate più probabili di oggi</h2><p>Per ogni partita di oggi dei campionati principali, la giocata con la probabilità più alta e quota almeno 1.30.</p></div></div>';
+ const head='<div class="section-head"><div><div class="auto-kicker">OGGI</div><h2>Le giocate più probabili di oggi</h2><p>Per ogni partita di oggi dei campionati principali, la giocata che si distingue di più rispetto alla media delle partite di oggi (esclusi i mercati quasi scontati).</p></div></div>';
  const quick='<div class="today-quick"><button class="secondary" data-page="dailydoubles">🎯 Quota del giorno</button><button class="secondary" data-page="live">🔴 Live</button><button class="secondary" data-page="events">📅 Calendario</button><button class="secondary" data-page="smartslip">⚡ Crea schedina</button></div>';
  if(!t||(state.todayPicksLoading&&!t.picks?.length))return '<section class="panel today-panel">'+head+quick+'<div class="empty">Calcolo le giocate di oggi…</div></section>';
  if(t.error)return '<section class="panel today-panel">'+head+quick+'<div class="empty">'+esc(t.error)+'</div></section>';
@@ -1753,7 +1769,17 @@ async function runPlayerMarketAnalysis(selectedCompetitions,box){
  box.innerHTML='<div class="section-head"><div><h2>Proposte IA · mercati giocatori</h2><p>'+state.playerAutoCandidates.length+' proposte con statistiche abbinate a quote medie di mercato · '+totalPlayerQuotes+' righe player props nel feed.</p></div></div>'+warning+(html?'<div class="fixture-list">'+html+'</div>':'<div class="empty">Nessuna proposta abbinabile: servono nome giocatore e squadra corrispondenti, una statistica recente con almeno 3 osservazioni e un prezzo disponibile nel feed quote. Non vengono creati prezzi o giocatori ipotetici.</div>')+'<p class="small-note">La copertura dati considera numero di presenze osservate, fonti quota e aggiornamento dell’archivio (penalizzato se più vecchio di 8 giorni). Non è una probabilità di vincita né una valutazione della qualità del pronostico. Le frequenze recenti non sono probabilità predittive validate; verifica convocazione, titolarità e prezzo.</p>';
  state.playerPropsRenderedHTML=box.innerHTML;
 }
-async function getAllUpcomingForAuto(competitions=Object.keys(COMPS),onProgress=()=>{},horizon=7){
+const upcomingMemo=new Map();
+function getAllUpcomingForAuto(competitions=Object.keys(COMPS),onProgress=()=>{},horizon=7){
+ const key=competitions.slice().sort().join("|")+"#"+horizon,hit=upcomingMemo.get(key);
+ if(hit&&Date.now()-hit.at<10*60000)return hit.p;
+ // Se un elenco più ampio è già pronto o in corso, si filtra quello invece di riscaricare.
+ for(const [k,v] of upcomingMemo){if(Date.now()-v.at<10*60000&&k.endsWith("#"+horizon)){const names=new Set(k.split("#")[0].split("|"));if(competitions.every(c=>names.has(c)))return v.p.then(rows=>rows.filter(r=>competitions.includes(r._competition)))}}
+ const p=getAllUpcomingFresh(competitions,onProgress,horizon);
+ upcomingMemo.set(key,{at:Date.now(),p});p.catch(()=>upcomingMemo.delete(key));
+ return p;
+}
+async function getAllUpcomingFresh(competitions,onProgress,horizon){
  const selected=competitions.map(name=>({name,slug:COMPS[name]})).filter(x=>x.slug);
  if(!selected.length)return [];
  if(typeof Worker==="undefined")throw Error("Questo browser non supporta il motore isolato WINPULSE. Apri il sito con Chrome aggiornato.");
@@ -2591,7 +2617,7 @@ function smartCandidates(fixture,history,opts){
   if(odd<1.03)continue;
   out.push({fixture,market:r.name,group:r.group,prob:r.prob,odd,real:!!real,bookmaker:q?.bookmaker||"",nBook:q?.bookmakerCount||0,avgOdd:q?.averageOdd||null,sample:r.sample,model,history});
  }
- return out.sort((x,y)=>y.prob-x.prob).slice(0,14);
+ return out.sort((x,y)=>y.prob-x.prob).slice(0,opts.all?999:14);
 }
 // Pick at most one market per match maximising the joint probability while the total odd hits the target (±8%).
 function optimiseSlip(byMatch,targetOdd,events){
