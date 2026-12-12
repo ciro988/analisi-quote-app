@@ -33,7 +33,7 @@ jobs:
           def safe(label, fn):
               try: fn()
               except Exception as e: out[label + " ERROR"] = repr(e)
-          for p in ["/fixtures", "/fixtures?league_id=l_0ALvwF", "/leagues/l_0ALvwF/fixtures", "/fixtures/l_0ALvwF", "/date/2026-12-12", "/date/2026-12-11", "/date/2026-12-13?league=l_0ALvwF", "/leagues/l_0ALvwF/matches?status=scheduled", "/leagues/l_0ALvwF/matches?upcoming=true", "/matches?date=2026-12-13", "/live/matches"]:
+          for p in ["/leagues/l_0ALvwF/matches?status=upcoming", "/leagues/l_4WFCIZ/matches?status=upcoming", "/leagues/l_0bfbkO/matches?status=upcoming"]:
               def go(p=p):
                   st, body = get(p); out[p] = [st, shape(body)]
                   # keep first upcoming id for a lineup test
