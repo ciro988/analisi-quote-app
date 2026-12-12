@@ -1,0 +1,204 @@
+// Strumenti di "Mister": quello che l'assistente può fare sul sito WINPULSE.
+// Usano le stesse funzioni del sito (site/app.js), quindi i numeri sono identici a quelli mostrati nelle pagine.
+const W = window;
+const wp = () => W.__wp;
+const st = () => wp().state;
+const C = () => wp().C;
+const norm = s => String(s || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]/g, "");
+const sameTeam = (a, b) => { const x = norm(a).replace(/^(fc|ac|as|ss|us)/, ""), y = norm(b).replace(/^(fc|ac|as|ss|us)/, ""); return !!x && !!y && (x === y || (Math.min(x.length, y.length) >= 4 && (x.includes(y) || y.includes(x)))) || (typeof W.pitchSameTeam === "function" && W.pitchSameTeam(a, b)); };
+const r1 = v => Math.round(v * 10) / 10;
+
+// ---------- Ricerca partita ----------
+let allUpcoming = null;
+function upcomingIn(list, home, away) {
+  const today = W.romeToday();
+  const rows = (list || []).filter(r => W.dateKey(r.date) >= today && (!W.isFutureFixture || W.isFutureFixture(r)));
+  const hit = r => sameTeam(r.home, home) && (!away || sameTeam(r.away, away)) || (!away && sameTeam(r.away, home)) || (away && sameTeam(r.home, away) && sameTeam(r.away, home));
+  return rows.filter(hit).sort((a, b) => W.dateKey(a.date).localeCompare(W.dateKey(b.date)))[0] || null;
+}
+export async function findFixture(home, away) {
+  const s = st();
+  const local = upcomingIn((s.fixtures || []).map(r => ({ ...r, _competition: s.competition })), home, away);
+  if (local) return local;
+  if (s.eventsAll) { const f = upcomingIn(s.eventsAll, home, away); if (f) return f; }
+  // Indizio dal calendario PitchAPI (26 campionati) per sapere in che campionato cercare.
+  const up = (s.upcoming || []).find(u => sameTeam(u.home, home) && (!away || sameTeam(u.away, away)) || (!away && sameTeam(u.away, home)));
+  const comps = Object.keys(C().COMPS);
+  if (up?.competition && C().COMPS[up.competition]) { const f = upcomingIn(await W.getAllUpcomingForAuto([up.competition]), home, away); if (f) return f; }
+  if (!allUpcoming) allUpcoming = await W.getAllUpcomingForAuto(C().SMART_TOP_COMPS.filter(c => C().COMPS[c]));
+  let f = upcomingIn(allUpcoming, home, away); if (f) return f;
+  const rest = await W.getAllUpcomingForAuto(comps.filter(c => !C().SMART_TOP_COMPS.includes(c)));
+  allUpcoming = [...allUpcoming, ...rest];
+  return upcomingIn(allUpcoming, home, away);
+}
+async function modelFor(f) {
+  const comp = f._competition || st().competition;
+  const hist = (await W.loadResultsFor(comp)).filter(W.played);
+  const mf = W.loadMarketFixtures(comp); for (let i = 0; i < 50 && mf?.loading; i++) await new Promise(r => setTimeout(r, 100));
+  const base = W.estimate(f.home, f.away, hist);
+  if (!base?.ok) return { error: base?.reason || "Dati insufficienti per questa partita.", hist };
+  return { model: W.modelWithMarket(f, base, comp), hist, comp };
+}
+const label = f => f.home + " – " + f.away;
+
+// ---------- Strumenti ----------
+const KEY_MARKETS = ["1", "X", "2", "1X", "X2", "12", "Over 1.5", "Over 2.5", "Under 2.5", "Under 3.5", "Goal", "No Goal", "Multigol 1-3", "Multigol 2-4"];
+function marketRow(f, r) {
+  let q = null; try { q = W.bestPriceForMarket(f, r.name); } catch { /* nessuna quota */ }
+  const t = W.marketTrack ? W.marketTrack(r.name, r.prob) : null;
+  return { mercato: r.name, probabilita: r1(r.prob) + "%", quota_equa: r.prob > 0 ? +(100 / r.prob).toFixed(2) : null, miglior_quota: q?.odd ? +q.odd.toFixed(2) : null, bookmaker: q?.bookmaker || null, storico_modello: t ? Math.round(t.pct) + "% su " + t.n + " partite (stime " + t.label + ")" : null };
+}
+
+export const tools = {
+  async apri_pagina({ pagina }) {
+    W.setPage(pagina);
+    return { ok: true, pagina };
+  },
+
+  async apri_partita({ squadra_casa, squadra_ospite }) {
+    const f = await findFixture(squadra_casa, squadra_ospite);
+    if (!f) return { errore: "Non trovo questa partita nei prossimi 7 giorni." };
+    const s = st(), comp = f._competition || s.competition;
+    s.selected = { ...f };
+    if (comp !== s.competition) { s.competition = comp; const sel = document.getElementById("competition"); if (sel) sel.value = comp; await W.loadCompetition(); s.selected = { ...f }; }
+    W.setPage("analysis");
+    return { ok: true, partita: label(f), campionato: comp, data: W.dateKey(f.date), ora: f.time || null };
+  },
+
+  async dati_partita({ squadra_casa, squadra_ospite }) {
+    const f = await findFixture(squadra_casa, squadra_ospite);
+    if (!f) return { errore: "Non trovo questa partita nei prossimi 7 giorni." };
+    const m = await modelFor(f);
+    if (m.error) return { partita: label(f), errore: m.error };
+    const rows = W.marketSheet(m.model) || [];
+    const key = KEY_MARKETS.map(n => rows.find(r => r.name === n)).filter(Boolean).map(r => marketRow(f, r));
+    const top = rows.filter(r => r.prob <= 95 && r.group !== "Risultato esatto" && !KEY_MARKETS.includes(r.name)).sort((a, b) => b.prob - a.prob).slice(0, 5).map(r => marketRow(f, r));
+    const H = W.teamRecent ? W.teamRecent(f.home, m.hist) : null, A = W.teamRecent ? W.teamRecent(f.away, m.hist) : null;
+    const form = (n, x) => x ? `${n}: ${x.w}V ${x.d}N ${x.l}P nelle ultime ${x.n}, gol fatti ${x.gf?.toFixed?.(1) ?? "?"} e subiti ${x.ga?.toFixed?.(1) ?? "?"} a partita` : null;
+    const up = W.upcomingFor ? W.upcomingFor(f) : null;
+    return {
+      partita: label(f), campionato: m.comp, data: W.dateKey(f.date), ora: f.time || null,
+      gol_attesi: { casa: r1(m.model.lh), ospite: r1(m.model.la), totale: r1(m.model.lh + m.model.la) },
+      quote_di_mercato_usate: !!m.model.market,
+      forma: [form(f.home, H), form(f.away, A)].filter(Boolean),
+      arbitro: up?.referee || null,
+      formazioni: up?.lineups ? (up.lineups.home?.confirmed && up.lineups.away?.confirmed ? "ufficiali" : "probabili") : "non ancora disponibili",
+      mercati_principali: key, altri_mercati_probabili: top
+    };
+  },
+
+  async giocate_di_oggi() {
+    const s = st();
+    if (!s.todayPicks || s.todayPicks.day !== W.romeToday()) { await W.loadTodayPicks(); }
+    for (let i = 0; i < 300 && s.todayPicksLoading; i++) await new Promise(r => setTimeout(r, 200));
+    const t = s.todayPicks;
+    if (!t || t.error) return { errore: t?.error || "Non riesco a calcolare le giocate di oggi." };
+    return { partite_oggi: t.total, giocate: t.picks.map(p => ({ partita: p.fixture.home + " – " + p.fixture.away, campionato: p.fixture._competition, ora: p.fixture.time || null, mercato: p.market, probabilita: Math.round(p.prob) + "%", quota: +p.odd.toFixed(2), quota_reale: !!p.real, bookmaker: p.bookmaker || null, perche: (p.why || [])[0] || null })) };
+  },
+
+  async statistiche_giocatore({ nome, apri }) {
+    const idx = await (await fetch("./data/players/pitchapi-index.json", { cache: "no-store" })).json();
+    const s = st(), alias = C().PITCH_COMP_ALIAS || {};
+    const entries = Object.entries(idx.competitions || {});
+    const first = alias[s.competition] || s.competition;
+    entries.sort((a, b) => (b[0] === first) - (a[0] === first));
+    const q = norm(nome);
+    for (const [comp, entry] of entries) {
+      if (!entry?.file) continue;
+      let data; try { data = await (await fetch("./data/players/" + encodeURIComponent(entry.file))).json(); } catch { continue; }
+      const p = (data.players || []).find(x => norm(x.nome) === q) || (data.players || []).find(x => norm(x.nome).includes(q) || q.includes(norm(x.nome).split(" ").pop?.() || "@@"));
+      if (!p) continue;
+      const g = k => p.stagione?.[k];
+      const v = k => g(k) ? { totale: g(k).totale, a_partita: +(+g(k).media).toFixed(2), ultime: (g(k).ultimiValori || []).slice(0, 5) } : null;
+      if (apri) {
+        const wpComp = Object.keys(C().COMPS).find(c => (alias[c] || c) === comp) || comp;
+        if (C().COMPS[wpComp] && wpComp !== s.competition) { s.competition = wpComp; const sel = document.getElementById("competition"); if (sel) sel.value = wpComp; await W.loadCompetition(); }
+        W.setPage("players");
+        for (let i = 0; i < 60 && !document.getElementById("playerSearch"); i++) await new Promise(r => setTimeout(r, 200));
+        const input = document.getElementById("playerSearch"); if (input) { input.value = p.nome; W.render(); }
+      }
+      return { nome: p.nome, squadra: p.squadra, campionato: comp, presenze: p.presenze, minuti_medi: Math.round(p.minutiMedia || 0), ultima_presenza: p.ultimaPresenza, gol: v("Gol"), assist: v("Assist"), tiri: v("Tiri"), tiri_in_porta: v("Tiri in porta"), passaggi_chiave: v("Passaggi chiave"), ammonizioni: v("Ammonizioni"), aperta_pagina: !!apri };
+    }
+    return { errore: "Non trovo " + nome + " negli archivi giocatori (coperti i principali campionati e le coppe europee)." };
+  },
+
+  async aggiungi_alla_schedina({ squadra_casa, squadra_ospite, mercato }) {
+    const f = await findFixture(squadra_casa, squadra_ospite);
+    if (!f) return { errore: "Non trovo questa partita nei prossimi 7 giorni." };
+    const m = await modelFor(f);
+    if (m.error) return { errore: m.error };
+    const rows = W.marketSheet(m.model) || [];
+    const want = norm(String(mercato).replace(/,/g, ".").replace(/\bgol\b/i, "Goal").replace(/\bno gol\b/i, "No Goal"));
+    const r = rows.find(x => norm(x.name) === want) || rows.find(x => norm(x.name) === norm(mercato));
+    if (!r) return { errore: "Mercato non riconosciuto: " + mercato, mercati_simili: rows.filter(x => norm(x.name).includes(want.slice(0, 4))).slice(0, 8).map(x => x.name) };
+    const s = st();
+    if (s.ticket.some(t => t.home === f.home && t.away === f.away && t.market === r.name)) return { ok: true, gia_presente: true, mercato: r.name };
+    let q = null; try { q = W.bestPriceForMarket(f, r.name); } catch { /* */ }
+    s.ticket.push({ home: f.home, away: f.away, date: f.date, competition: f._competition || s.competition, market: r.name, prob: +r.prob.toFixed(1), odd: q?.odd || "", bookmaker: q?.bookmaker || "" });
+    W.persistTicket();
+    if (s.page === "builder" || s.page === "analysis") W.render();
+    return { ok: true, partita: label(f), mercato: r.name, probabilita: r1(r.prob) + "%", quota: q?.odd ? +q.odd.toFixed(2) : null, bookmaker: q?.bookmaker || null, eventi_in_schedina: s.ticket.length };
+  },
+
+  async togli_dalla_schedina({ squadra, tutto }) {
+    const s = st(), before = s.ticket.length;
+    s.ticket = tutto ? [] : s.ticket.filter(t => !(sameTeam(t.home, squadra) || sameTeam(t.away, squadra)));
+    W.persistTicket(); if (s.page === "builder") W.render();
+    return { ok: true, tolte: before - s.ticket.length, rimaste: s.ticket.length };
+  },
+
+  async leggi_schedina() {
+    const t = st().ticket;
+    if (!t.length) return { vuota: true };
+    const odds = t.map(x => Number(x.odd)), all = odds.every(o => o > 1);
+    return { eventi: t.map(x => ({ partita: x.home + " – " + x.away, mercato: x.market, probabilita: x.prob ? Math.round(x.prob) + "%" : null, quota: Number(x.odd) > 1 ? +Number(x.odd).toFixed(2) : null })), quota_totale: all ? +odds.reduce((a, b) => a * b, 1).toFixed(2) : null, probabilita_totale: Math.round(100 * t.reduce((a, x) => a * ((+x.prob || 0) / 100), 1) * 10) / 10 + "%" };
+  },
+
+  async salva_schedina({ importo }) {
+    const s = st(), t = s.ticket;
+    if (!t.length) return { errore: "La schedina è vuota." };
+    const odd = t.every(x => Number(x.odd) > 1) ? t.reduce((a, x) => a * Number(x.odd), 1) : 0;
+    const rec = { id: "m" + Date.now(), savedAt: new Date().toISOString(), stake: Number(importo) || 0, odd, prob: 100 * t.reduce((a, x) => a * ((+x.prob || 0) / 100), 1), picks: t.map(x => ({ home: x.home, away: x.away, date: W.dateKey(x.date), competition: x.competition || "", market: x.market, group: "", prob: +x.prob || 0, odd: Number(x.odd) || 0, real: Number(x.odd) > 1 })) };
+    W.writeSmartSlips([...W.readSmartSlips(), rec]);
+    try { if (!W.syncCode()) localStorage.setItem("winpulse-sync-code", W.newSyncCode()); await W.syncSlips(); } catch { /* sincronizzazione più tardi */ }
+    return { ok: true, eventi: t.length, quota: odd ? +odd.toFixed(2) : null, nota: "Salvata: la trovi in Le mie statistiche e la seguono gli avvisi e i bot." };
+  },
+
+  async crea_schedina({ importo, vincita, eventi, solo_oggi }) {
+    const s = st();
+    const o = s.smartOpts || (s.smartOpts = { stake: 10, win: 30, events: "auto", minProb: 55, realOnly: false, scope: "top", days: [] });
+    o.stake = Math.max(1, Number(importo) || 10); o.win = Math.min(50000, Math.max(o.stake * 1.05, Number(vincita) || o.stake * 3));
+    o.events = eventi ? String(Math.max(1, Math.min(30, Math.round(eventi)))) : "auto"; o.days = solo_oggi ? [W.romeToday()] : [];
+    W.setPage("smartslip");
+    await W.runSmartSlip();
+    const r = s.smartResult;
+    if (!r || r.error) return { errore: r?.error || "Non sono riuscito a creare la schedina." };
+    return { ok: true, eventi: r.picks.length, quota: +r.odd.toFixed(2), probabilita_vincita: r1(r.prob) + "%", vincita_potenziale: +(Math.min(50000, o.stake * r.odd)).toFixed(2), giocate: r.picks.map(p => p.fixture.home + " – " + p.fixture.away + ": " + p.market + " (" + Math.round(p.prob) + "%)") };
+  }
+};
+
+// Dove indicare le parti della pagina.
+export function targetFor(cosa) {
+  const byTitle = t => [...document.querySelectorAll("#content section, #content .panel")].find(x => (x.querySelector("h3,h2")?.textContent || "").toLowerCase().includes(t));
+  return ({
+    probabilita: () => document.getElementById("marketSheet"),
+    formazioni: () => document.getElementById("lineupPanel"),
+    arbitro: () => document.getElementById("refPanel"),
+    giocatori: () => document.getElementById("playerSheet"),
+    precedenti: () => byTitle("testa a testa") || byTitle("precedenti"),
+    schedina: () => document.querySelector(".slip") || byTitle("schedina"),
+    live: () => document.getElementById("livePanel"),
+    inizio: () => document.getElementById("content")
+  })[cosa]?.() || null;
+}
+
+export function context() {
+  const s = st();
+  const t = s.ticket || [];
+  return {
+    today: W.romeToday(),
+    page: s.page, competition: s.competition,
+    match: s.selected ? s.selected.home + " – " + s.selected.away + " (" + W.dateKey(s.selected.date) + ")" : "",
+    ticket: t.length ? t.map(x => x.home + "–" + x.away + " " + x.market).join("; ") : ""
+  };
+}

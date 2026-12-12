@@ -78,6 +78,18 @@ try {
     if (!text) failures.push({ page: activePage, error: "pagina vuota" });
     await mobile.screenshot({ path: `${shotsDir}/${String(pageIds.indexOf(id) + 1).padStart(2, "0")}-${id}.png` });
   }
+  // Mister: il personaggio 3D deve comparire (o, senza 3D, la versione solo voce) senza errori.
+  activePage = "mister";
+  await mobile.evaluate(() => { window.scrollTo(0, 0); document.querySelector('.bottom-nav [data-page="home"]')?.click(); });
+  let misterState = "assente";
+  for (let i = 0; i < 60; i++) { misterState = await mobile.evaluate(() => { const s = document.getElementById("misterStage"); return !s ? "assente" : s.classList.contains("ready") ? "3d" : s.classList.contains("no3d") ? "solo-voce" : "caricamento"; }); if (misterState === "3d" || misterState === "solo-voce") break; await mobile.waitForTimeout(1000); }
+  await mobile.waitForTimeout(2500);
+  await mobile.screenshot({ path: `${shotsDir}/00-mister.png` });
+  await mobile.evaluate(() => document.getElementById("misterTap")?.click());
+  await mobile.waitForTimeout(800);
+  await mobile.screenshot({ path: `${shotsDir}/00-mister-panel.png` });
+  console.log("Mister:", misterState);
+  if (misterState === "assente") failures.push({ page: "mister", error: "Mister non compare" });
   // Barra in basso: 5 sezioni.
   const bottom = await mobile.locator(".bottom-nav [data-section]").count();
   if (bottom !== 5) failures.push({ page: "barra-in-basso", error: `attese 5 sezioni, trovate ${bottom}` });
