@@ -27,12 +27,16 @@ on:
         description: "Indirizzo da controllare (es. anteprima Cloudflare)"
         required: false
         default: "https://winpulse.pages.dev"
+      publish_shots:
+        description: "Pubblica gli screenshot sul ramo claude/shots (controllo visivo)"
+        required: false
+        default: "no"
 concurrency:
   group: winpulse-live-checks-${{ github.ref }}
   cancel-in-progress: true
 
 permissions:
-  contents: read
+  contents: write
 jobs:
   live-match-center:
     runs-on: ubuntu-latest
@@ -91,6 +95,16 @@ jobs:
           name: winpulse-screenshot
           path: shots/
           retention-days: 7
+      - name: Pubblica gli screenshot su un ramo temporaneo
+        if: always() && inputs.publish_shots == 'yes'
+        shell: bash
+        run: |
+          set -e
+          cd shots
+          git init -q -b claude/shots
+          git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A && git commit -qm "screenshot"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" claude/shots
       - name: Verify published shared odds history
         if: env.TARGET == 'https://winpulse.pages.dev'
         shell: bash

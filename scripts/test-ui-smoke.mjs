@@ -58,7 +58,7 @@ try {
   // I vecchi indirizzi dei doppioni portano alla pagina che li sostituisce.
   for (const [oldId, newId] of [["auto", "smartslip"], ["fixturescout", "trends"], ["oddsmovement", "oddshistory"], ["archive", "ticketarchive"], ["matchcenter", "events"]]) {
     activePage = "alias-" + oldId;
-    await page.goto(baseUrl + "/#" + oldId, { waitUntil: "domcontentloaded" });
+    await page.goto(baseUrl + "/#" + oldId, { waitUntil: "domcontentloaded" }); await page.reload({ waitUntil: "domcontentloaded" });
     await page.waitForTimeout(2500);
     const view = await page.evaluate(() => document.body.dataset.view);
     if (view !== newId) failures.push({ page: activePage, error: `porta a ${view} invece di ${newId}` });

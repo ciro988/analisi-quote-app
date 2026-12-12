@@ -3044,4 +3044,4 @@ fetch("./data/pitchapi/model-params.json",{cache:"no-store"}).then(r=>r.ok?r.jso
 // Upcoming matches: designated referees and predicted/confirmed line-ups (PitchAPI, refreshed by the archive job).
 fetch("./data/pitchapi/upcoming.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{state.upcoming=d?.matches||[];if(state.page==="analysis")render()}).catch(()=>{state.upcoming=[]});
 // Deep links such as /#dailydoubles (used by notifications) open the right page.
-(()=>{const id=(location.hash||"").slice(1);if(/^[a-z0-9]+$/.test(id)&&(PAGE_ALIAS[id]||document.querySelector('#navigation [data-page="'+id+'"]')))setTimeout(()=>setPage(id),0)})();
+const openHashPage=()=>{const id=(location.hash||"").slice(1);if(/^[a-z0-9]+$/.test(id)&&(PAGE_ALIAS[id]||document.querySelector('#navigation [data-page="'+id+'"]')))setTimeout(()=>setPage(id),0)};openHashPage();window.addEventListener("hashchange",openHashPage);
