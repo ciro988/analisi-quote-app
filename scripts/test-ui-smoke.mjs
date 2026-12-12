@@ -39,7 +39,7 @@ try {
   const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
   page.on("pageerror", error => failures.push({ page: activePage, error: "JS: " + error.message }));
   await page.goto(baseUrl + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
-  await page.waitForSelector("#navigation .nav-item[data-page]", { timeout: 30000 });
+  await page.waitForSelector("#navigation .nav-item[data-page]", { state: "attached", timeout: 30000 });
   const pageIds = await page.locator("#navigation .nav-item[data-page]").evaluateAll(items =>
     [...new Set(items.map(item => item.dataset.page).filter(Boolean))]);
   assert.ok(pageIds.length >= 30, `Menu troppo corto: ${pageIds.length} pagine`);
@@ -68,7 +68,7 @@ try {
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
   mobile.on("pageerror", error => failures.push({ page: activePage, error: "JS telefono: " + error.message }));
   await mobile.goto(baseUrl + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
-  await mobile.waitForSelector("#navigation .nav-item[data-page]", { timeout: 30000 });
+  await mobile.waitForSelector("#navigation .nav-item[data-page]", { state: "attached", timeout: 30000 });
   for (const id of pageIds) {
     const text = await openPage(mobile, id);
     activePage = "telefono-" + id;
