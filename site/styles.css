@@ -1067,3 +1067,396 @@ body.menu-open .bottom-nav{display:none}
 .ref-table{width:100%;font-size:14px}
 .ref-table th,.ref-table td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line)}
 .ref-table td:not(:first-child),.ref-table th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
+
+/* ===== auto: conversione tema scuro (generata da scripts/darkify) ===== */
+.auto-comp-option{background:var(--wp-surface)!important}
+.auto-config-grid input,.auto-config-grid select{background:var(--wp-surface)!important}
+.auto-date-option{background:var(--wp-surface)!important}
+.auto-date-panel{background:var(--wp-surface)!important}
+.auto-disclaimer{background:var(--wp-surface)!important}
+.auto-empty{background:var(--wp-surface)!important}
+.auto-empty>span{background:var(--wp-surface)!important}
+.auto-result-note{background:var(--wp-surface)!important}
+.auto-status-card{background:var(--wp-surface)!important}
+.auto-step-title>span{background:var(--wp-surface)!important}
+.backtest-metric{background:var(--wp-surface)!important}
+.bottom-nav{background:var(--wp-surface)!important}
+.bottom-nav button.on{background:var(--wp-surface)!important}
+.card,.panel{background:var(--wp-surface)!important}
+.comparator-controls select{background:var(--wp-surface)!important}
+.competition-close{background:var(--wp-surface)!important}
+.competition-country-card{background:var(--wp-surface)!important}
+.competition-league-option{background:var(--wp-surface)!important}
+.competition-league-option.is-current{background:var(--wp-surface)!important}
+.competition-other{background:var(--wp-surface)!important}
+.competition-panel{background:var(--wp-surface)!important}
+.competition-search-wrap{background:var(--wp-surface)!important}
+.competition-trigger{background:var(--wp-surface)!important}
+.competition-trigger-action{background:var(--wp-surface)!important}
+.counter-grid>div{background:var(--wp-surface)!important}
+.data-health-grid>div{background:var(--wp-surface)!important}
+.data-quality-panel{background:var(--wp-surface)!important}
+.data-quality-panel .tag-good{background:var(--wp-surface)!important}
+.data-quality-panel .tag-warn{background:var(--wp-surface)!important}
+.empty{background:var(--wp-surface)!important}
+.event-comp select{background:var(--wp-surface)!important}
+.fixture{background:var(--wp-surface)!important}
+.fixture-player-sort-table th{background:var(--wp-surface)!important}
+.fixture-player-team{background:var(--wp-surface)!important}
+.fixture-vs{background:var(--wp-surface)!important}
+.fixture:hover{background:var(--wp-surface)!important}
+.intel-controls input,.intel-controls select{background:var(--wp-surface)!important}
+.market-select{background:var(--wp-surface)!important}
+.match-center-filters select{background:var(--wp-surface)!important}
+.match-compare-head{background:var(--wp-surface)!important}
+.match-coverage{background:var(--wp-surface)!important}
+.mi-explanation{background:var(--wp-surface)!important}
+.mi-prob i{background:var(--wp-surface)!important}
+.mi-summary>div{background:var(--wp-surface)!important}
+.notice{background:var(--wp-surface)!important}
+.notice.error{background:var(--wp-surface)!important}
+.notice.warn{background:var(--wp-surface)!important}
+.panel{background:var(--wp-surface)!important}
+.pitch-load-more{background:var(--wp-surface)!important}
+.pitch-match-option{background:var(--wp-surface)!important}
+.pitch-match-option:hover,.pitch-match-option.is-selected{background:var(--wp-surface)!important}
+.pitch-picker-count{background:var(--wp-surface)!important}
+.pitch-search-box{background:var(--wp-surface)!important}
+.pitch-selected-match{background:var(--wp-surface)!important}
+.player-card{background:var(--wp-surface)!important}
+.player-controls input,.player-controls select{background:var(--wp-surface)!important}
+.player-detail-row{background:var(--wp-surface)!important}
+.player-stat{background:var(--wp-surface)!important}
+.player-team-heading{background:var(--wp-surface)!important}
+.radar-signal{background:var(--wp-surface)!important}
+.refresh,.mobile-menu{background:var(--wp-surface)!important}
+.secondary{background:var(--wp-surface)!important}
+.secondary:hover,.refresh:hover{background:var(--wp-surface)!important}
+.sheet-add{background:var(--wp-surface)!important}
+.sheet-add:disabled{background:var(--wp-surface)!important}
+.sheet-add:hover{background:var(--wp-surface)!important}
+.sheet-bar{background:var(--wp-surface)!important}
+.sheet-chips button{background:var(--wp-surface)!important}
+.sheet-filters select{background:var(--wp-surface)!important}
+.sheet-pick{background:var(--wp-surface)!important}
+.sheet-row{background:var(--wp-surface)!important}
+.sheet-row:hover{background:var(--wp-surface)!important}
+.smart-alert-grid select,.player-props-controls select{background:var(--wp-surface)!important}
+.streak-controls select{background:var(--wp-surface)!important}
+.streak-count{background:var(--wp-surface)!important}
+.tag{background:var(--wp-surface)!important}
+.tag.gold{background:var(--wp-surface)!important}
+.tag.gray{background:var(--wp-surface)!important}
+.team-badge{background:var(--wp-surface)!important}
+.team-badge.has-logo{background:var(--wp-surface)!important}
+.toolbar{background:var(--wp-surface)!important}
+.toolbar select{background:var(--wp-surface)!important}
+.toolbar select:focus{background:var(--wp-surface)!important}
+.topbar{background:var(--wp-surface)!important}
+.trend-filter-grid select{background:var(--wp-surface)!important}
+.trend-league-current{background:var(--wp-surface)!important}
+.trend-league-current button{background:var(--wp-surface)!important}
+.trend-league-menu{background:var(--wp-surface)!important}
+.trend-league-menu>input{background:var(--wp-surface)!important}
+.trend-league-option{background:var(--wp-surface)!important}
+.trend-league-option:active,.trend-league-option.is-selected{background:var(--wp-surface)!important}
+.trend-result{background:var(--wp-surface)!important}
+.trend-search{background:var(--wp-surface)!important}
+.trend-team-stats>div{background:var(--wp-surface)!important}
+body{background:var(--wp-surface)!important}
+tbody tr:hover{background:var(--wp-surface)!important}
+tbody tr:hover td{background:var(--wp-surface)!important}
+.coverage-bars i{background:var(--wp-surface-2)!important}
+.secondary:hover,.refresh:hover{background:var(--wp-surface-2)!important}
+.auto-config-grid input,.auto-config-grid select{color:var(--wp-ink)!important}
+.auto-disclaimer b{color:var(--wp-ink)!important}
+.auto-empty b{color:var(--wp-ink)!important}
+.auto-status-card b{color:var(--wp-ink)!important}
+.auto-step-title b{color:var(--wp-ink)!important}
+.auto-studio-mark span{color:var(--wp-ink)!important}
+.competition-country-name{color:var(--wp-ink)!important}
+.competition-panel-head b{color:var(--wp-ink)!important}
+.competition-search-wrap input{color:var(--wp-ink)!important}
+.competition-trigger{color:var(--wp-ink)!important}
+.mi-columns h3{color:var(--wp-ink)!important}
+.pitch-selected-match b{color:var(--wp-ink)!important}
+.sheet-bar em{color:var(--wp-ink)!important}
+.auto-competition-details summary,.auto-advanced summary{color:var(--wp-muted)!important}
+.auto-competition-details summary:after,.auto-advanced summary:after{color:var(--wp-muted)!important}
+.auto-config-grid label{color:var(--wp-muted)!important}
+.auto-date-head b{color:var(--wp-muted)!important}
+.auto-date-head small{color:var(--wp-muted)!important}
+.auto-date-option b{color:var(--wp-muted)!important}
+.auto-disclaimer p{color:var(--wp-muted)!important}
+.auto-empty p{color:var(--wp-muted)!important}
+.auto-empty>span{color:var(--wp-muted)!important}
+.auto-result-note b{color:var(--wp-muted)!important}
+.auto-result-note span{color:var(--wp-muted)!important}
+.auto-status-card small{color:var(--wp-muted)!important}
+.auto-status-card span{color:var(--wp-muted)!important}
+.auto-step-title small{color:var(--wp-muted)!important}
+.auto-step-title>span{color:var(--wp-muted)!important}
+.comparator-controls label{color:var(--wp-muted)!important}
+.competition-close{color:var(--wp-muted)!important}
+.competition-group-title{color:var(--wp-muted)!important}
+.competition-league-option{color:var(--wp-muted)!important}
+.competition-league-option.is-current{color:var(--wp-muted)!important}
+.competition-league-option.is-current>span:last-child{color:var(--wp-muted)!important}
+.competition-no-results{color:var(--wp-muted)!important}
+.competition-other>summary{color:var(--wp-muted)!important}
+.competition-other>summary:after{color:var(--wp-muted)!important}
+.competition-panel-head small{color:var(--wp-muted)!important}
+.competition-search-wrap{color:var(--wp-muted)!important}
+.competition-trigger-action{color:var(--wp-muted)!important}
+.crumb{color:var(--wp-muted)!important}
+.data-quality-panel .tag-good{color:var(--wp-muted)!important}
+.data-quality-panel .tag-warn{color:var(--wp-muted)!important}
+.fixture-player-sort.active{color:var(--wp-muted)!important}
+.fixture-player-team h4{color:var(--wp-muted)!important}
+.live-score small{color:var(--wp-muted)!important}
+.live-state.is-finished{color:var(--wp-muted)!important}
+.live-state.is-live{color:var(--wp-muted)!important}
+.market strong{color:var(--wp-muted)!important}
+.match-compare-group h4{color:var(--wp-muted)!important}
+.mi-columns p{color:var(--wp-muted)!important}
+.mi-explanation b{color:var(--wp-muted)!important}
+.mi-explanation p{color:var(--wp-muted)!important}
+.mi-prob b{color:var(--wp-muted)!important}
+.mi-prob span{color:var(--wp-muted)!important}
+.mi-summary b{color:var(--wp-muted)!important}
+.mi-summary small{color:var(--wp-muted)!important}
+.mi-summary span{color:var(--wp-muted)!important}
+.mi-venue-row b{color:var(--wp-muted)!important}
+.mi-venue-row span{color:var(--wp-muted)!important}
+.notice{color:var(--wp-muted)!important}
+.notice.error{color:var(--wp-muted)!important}
+.notice.warn{color:var(--wp-muted)!important}
+.pitch-load-more{color:var(--wp-muted)!important}
+.pitch-match-date{color:var(--wp-muted)!important}
+.pitch-match-meta strong{color:var(--wp-muted)!important}
+.pitch-no-results{color:var(--wp-muted)!important}
+.pitch-picker-count{color:var(--wp-muted)!important}
+.pitch-picker-help{color:var(--wp-muted)!important}
+.pitch-picker-top label{color:var(--wp-muted)!important}
+.pitch-search-box{color:var(--wp-muted)!important}
+.pitch-selected-match small{color:var(--wp-muted)!important}
+.pitch-selected-match span{color:var(--wp-muted)!important}
+.player-details summary{color:var(--wp-muted)!important}
+.player-team-heading{color:var(--wp-muted)!important}
+.rank{color:var(--wp-muted)!important}
+.secondary{color:var(--wp-muted)!important}
+.sheet-add{color:var(--wp-muted)!important}
+.sheet-good{color:var(--wp-muted)!important}
+.sheet-low{color:var(--wp-muted)!important}
+.sheet-odds .sheet-good{color:var(--wp-muted)!important}
+.sheet-pick strong{color:var(--wp-muted)!important}
+.sheet-warn{color:var(--wp-muted)!important}
+.status{color:var(--wp-muted)!important}
+.status-lost-text{color:var(--wp-muted)!important}
+.status-won-text{color:var(--wp-muted)!important}
+.streak-controls label{color:var(--wp-muted)!important}
+.streak-count{color:var(--wp-muted)!important}
+.streak-sequence{color:var(--wp-muted)!important}
+.tag{color:var(--wp-muted)!important}
+.tag-good{color:var(--wp-muted)!important}
+.tag-warn{color:var(--wp-muted)!important}
+.tag.gold{color:var(--wp-muted)!important}
+.tag.gray{color:var(--wp-muted)!important}
+.team-badge{color:var(--wp-muted)!important}
+.trend-filter-grid label{color:var(--wp-muted)!important}
+.trend-league-current button{color:var(--wp-muted)!important}
+.trend-league-current small{color:var(--wp-muted)!important}
+.trend-league-empty{color:var(--wp-muted)!important}
+.trend-league-option b{color:var(--wp-muted)!important}
+.trend-league-option:active,.trend-league-option.is-selected{color:var(--wp-muted)!important}
+.trend-result-top b{color:var(--wp-muted)!important}
+.trend-search{color:var(--wp-muted)!important}
+.trend-team-stats b{color:var(--wp-muted)!important}
+.auto-competition-details,.auto-advanced{border-top-color:var(--wp-line)!important}
+.auto-config-grid input,.auto-config-grid select{border-color:var(--wp-line)!important}
+.auto-date-option{border-color:var(--wp-line)!important}
+.auto-date-panel{border-color:var(--wp-line)!important}
+.auto-disclaimer{border-color:var(--wp-line)!important}
+.auto-empty{border-color:var(--wp-line)!important}
+.auto-result-note{border-color:var(--wp-line)!important}
+.auto-status-card{border-color:var(--wp-line)!important}
+.card,.panel{border-color:var(--wp-line)!important}
+.card:hover{border-color:var(--wp-line)!important}
+.competition-country-card{border-color:var(--wp-line)!important}
+.competition-league-option{border-color:var(--wp-line)!important}
+.competition-league-option.is-current{border-color:var(--wp-line)!important}
+.competition-other{border-color:var(--wp-line)!important}
+.competition-panel{border-color:var(--wp-line)!important}
+.competition-search-wrap{border-color:var(--wp-line)!important}
+.competition-trigger{border-color:var(--wp-line)!important}
+.data-quality-panel{border-color:var(--wp-line)!important}
+.empty{border-color:var(--wp-line)!important}
+.mi-explanation{border-color:var(--wp-line)!important}
+.mi-summary>div{border-color:var(--wp-line)!important}
+.mi-venue-row{border-top-color:var(--wp-line)!important}
+.pitch-load-more{border-color:var(--wp-line)!important}
+.pitch-match-option{border-color:var(--wp-line)!important}
+.pitch-search-box{border-color:var(--wp-line)!important}
+.pitch-selected-match{border-color:var(--wp-line)!important}
+.secondary:hover,.refresh:hover{border-color:var(--wp-line)!important}
+.team-badge{border-color:var(--wp-line)!important}
+.team-badge.has-logo{border-color:var(--wp-line)!important}
+.toolbar{border-color:var(--wp-line)!important}
+td{border-bottom-color:var(--wp-line)!important}
+
+/* =====================================================================
+   WINPULSE · "Night Pulse" — tema scuro tecnologico
+   ===================================================================== */
+:root{
+ --wp-bg:#060912;--wp-bg-2:#0A1020;--wp-surface:#0D1424;--wp-surface-2:#111a2e;--wp-surface-3:#162139;
+ --wp-line:rgba(148,163,184,.14);--wp-line-strong:rgba(148,163,184,.24);
+ --wp-ink:#EAF0F8;--wp-muted:#8E9DB5;--wp-faint:#5F6E87;
+ --wp-lime:#C8FF3D;--wp-mint:#3DFFB0;--wp-cyan:#22D3EE;--wp-violet:#8B7CFF;--wp-red:#FF5C7A;--wp-amber:#FFC24D;
+ --wp-grad:linear-gradient(135deg,#C8FF3D 0%,#3DFFB0 52%,#22D3EE 100%);
+ --wp-radius:20px;--wp-radius-sm:12px;
+ /* old tokens remapped so every legacy rule follows the new theme */
+ --bg:var(--wp-bg);--panel:var(--wp-surface);--ink:var(--wp-ink);--muted:var(--wp-muted);--line:var(--wp-line);
+ --nav:#05080F;--nav2:#0A1020;--teal:var(--wp-mint);--cyan:var(--wp-cyan);--gold:var(--wp-amber);--red:var(--wp-red);--accent:var(--wp-lime);
+ --shadow:0 1px 0 rgba(255,255,255,.03) inset,0 20px 50px rgba(0,0,0,.35);
+ --shadow-hover:0 1px 0 rgba(255,255,255,.05) inset,0 24px 60px rgba(0,0,0,.45);
+ --focus:0 0 0 3px rgba(200,255,61,.35);
+ color-scheme:dark;
+}
+html{background:var(--wp-bg)}
+body{background:
+  radial-gradient(900px 520px at 85% -10%,rgba(61,255,176,.10),transparent 60%),
+  radial-gradient(700px 480px at -10% 30%,rgba(139,124,255,.10),transparent 60%),
+  linear-gradient(rgba(255,255,255,.018) 1px,transparent 1px) 0 0/44px 44px,
+  linear-gradient(90deg,rgba(255,255,255,.018) 1px,transparent 1px) 0 0/44px 44px,
+  var(--wp-bg)!important;background-attachment:fixed!important;color:var(--wp-ink);font-family:Inter,Manrope,system-ui,sans-serif}
+h1,h2,h3,h4,.section-head h2,.metric-value,.brand{font-family:Sora,Inter,system-ui,sans-serif}
+h1,h2,h3,h4,b,strong{color:var(--wp-ink)}
+p,small,.small-note,.metric-foot{color:var(--wp-muted)}
+a{color:var(--wp-mint)}
+::selection{background:rgba(200,255,61,.3);color:#fff}
+
+/* ---------- sidebar ---------- */
+.sidebar{background:linear-gradient(180deg,#05080F 0%,#070C18 100%)!important;border-right:1px solid var(--wp-line)}
+.brand{gap:12px!important;letter-spacing:.02em!important;margin-bottom:26px!important}
+.brand-logo{width:40px;height:40px;flex:0 0 40px;filter:drop-shadow(0 6px 18px rgba(61,255,176,.25))}
+.brand>span:last-child{font-weight:800;font-size:19px;color:#fff}
+.brand small{color:var(--wp-muted)!important;font:600 9.5px Inter,sans-serif!important;letter-spacing:.24em!important}
+.brand .brand-ball{display:none}
+.nav-item{color:#A7B4C9!important;border-radius:12px!important}
+.nav-item:hover{background:rgba(255,255,255,.05)!important;color:#fff!important}
+.nav-item.active{background:linear-gradient(90deg,rgba(200,255,61,.16),rgba(61,255,176,.06))!important;color:#fff!important;box-shadow:inset 3px 0 0 var(--wp-lime)!important}
+.nav-group summary{color:#DCE5F2!important}
+.nav-count{background:rgba(255,255,255,.06)!important;color:var(--wp-muted)!important}
+.nav-search-wrap,.nav-search-wrap input{background:rgba(255,255,255,.04)!important;border-color:var(--wp-line)!important;color:var(--wp-ink)!important}
+.side-bottom{border-top-color:var(--wp-line)!important}
+
+/* ---------- top bar ---------- */
+.topbar{background:rgba(6,9,18,.72)!important;border-bottom:1px solid var(--wp-line)!important;backdrop-filter:saturate(1.6) blur(14px)}
+.crumb{color:#fff!important;letter-spacing:.12em!important;font-size:11.5px!important}
+.refresh,.mobile-menu{background:rgba(255,255,255,.05)!important;border:1px solid var(--wp-line)!important;color:var(--wp-ink)!important}
+.status{color:var(--wp-muted)!important}
+.live-dot,.status i{background:var(--wp-mint)!important;box-shadow:0 0 0 4px rgba(61,255,176,.15)}
+.top-logo{display:none;height:26px}
+
+/* ---------- hero ---------- */
+.hero{position:relative;overflow:hidden;border-radius:28px!important;padding:34px 34px!important;min-height:250px!important;
+ background:radial-gradient(120% 140% at 100% 0%,rgba(61,255,176,.20) 0%,transparent 45%),radial-gradient(90% 120% at 0% 100%,rgba(139,124,255,.22) 0%,transparent 55%),linear-gradient(135deg,#0D1527,#080D19)!important;
+ border:1px solid var(--wp-line-strong);box-shadow:0 30px 80px rgba(0,0,0,.45)!important;display:grid!important;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:24px;align-items:center}
+.hero:after{display:none}
+.hero .eyebrow{color:var(--wp-lime)!important;font:700 11px Inter,sans-serif!important;letter-spacing:.22em!important;display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:rgba(200,255,61,.08);border:1px solid rgba(200,255,61,.25)}
+.hero h1{font-size:clamp(30px,4.4vw,54px)!important;line-height:1.04!important;letter-spacing:-.04em!important;color:#fff!important;margin:16px 0 12px!important}
+.hero h1 em{background:var(--wp-grad);-webkit-background-clip:text;background-clip:text;color:transparent!important;font-style:normal}
+.hero p{color:#B4C1D6!important;font-size:15px!important;max-width:520px}
+.hero-stats{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.hero-stats span{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--wp-line);font:600 12.5px Inter,sans-serif;color:#DCE5F2}
+.hero-stats b{font-family:Sora,sans-serif;color:var(--wp-lime)}
+.hero-cta{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+.hero-visual{position:relative;min-height:220px}
+.hero-visual svg{width:100%;height:100%;display:block}
+.hero-mark{display:none!important}
+.pulse-path{stroke-dasharray:900;stroke-dashoffset:900;animation:wpDraw 3.2s cubic-bezier(.6,.1,.2,1) infinite}
+.pulse-dot{animation:wpPing 3.2s ease-out infinite}
+.wp-bar{transform-origin:bottom;animation:wpGrow 3.2s ease-in-out infinite}
+.wp-bar:nth-of-type(2){animation-delay:.15s}.wp-bar:nth-of-type(3){animation-delay:.3s}.wp-bar:nth-of-type(4){animation-delay:.45s}.wp-bar:nth-of-type(5){animation-delay:.6s}
+@keyframes wpDraw{0%{stroke-dashoffset:900}55%{stroke-dashoffset:0}100%{stroke-dashoffset:-900}}
+@keyframes wpPing{0%,50%{r:4;opacity:1}100%{r:18;opacity:0}}
+@keyframes wpGrow{0%,100%{transform:scaleY(.55)}50%{transform:scaleY(1)}}
+@keyframes wpGlow{0%,100%{opacity:.5}50%{opacity:1}}
+
+/* ---------- surfaces ---------- */
+.card,.panel,.toolbar,.fixture,.sheet-list,.empty,.smart-alert-form,.event-filters{
+ background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.018))!important;border:1px solid var(--wp-line)!important;border-radius:var(--wp-radius)!important;box-shadow:var(--shadow)!important;color:var(--wp-ink)}
+.fixture{border-radius:var(--wp-radius-sm)!important;box-shadow:none!important}
+.fixture:hover,.card:hover{border-color:rgba(200,255,61,.35)!important;box-shadow:0 0 0 1px rgba(200,255,61,.12),var(--shadow-hover)!important}
+.empty{color:var(--wp-muted)!important;border-style:dashed!important}
+.metric-label{color:var(--wp-muted)!important;letter-spacing:.1em!important;font-size:10.5px!important}
+.metric-value{color:#fff!important;font-weight:700!important}
+.section-head h2{color:#fff!important}
+.auto-kicker{color:var(--wp-lime)!important;letter-spacing:.16em!important;font-size:10.5px!important}
+
+/* ---------- form controls ---------- */
+select,input,textarea{background:var(--wp-surface-2)!important;color:var(--wp-ink)!important;border:1px solid var(--wp-line-strong)!important;border-radius:12px!important}
+select:focus,input:focus{border-color:var(--wp-lime)!important;box-shadow:var(--focus)!important;outline:none}
+option{background:#0D1424;color:#EAF0F8}
+label{color:var(--wp-muted)!important}
+input[type=checkbox],input[type=radio]{accent-color:var(--wp-lime)}
+
+/* ---------- buttons ---------- */
+.primary,button.primary{background:var(--wp-grad)!important;color:#06110B!important;border:0!important;font-weight:800!important;box-shadow:0 10px 30px rgba(61,255,176,.25)!important;border-radius:14px!important}
+.primary:hover{filter:brightness(1.07);box-shadow:0 14px 38px rgba(61,255,176,.35)!important}
+.secondary,button.secondary{background:rgba(255,255,255,.05)!important;color:var(--wp-ink)!important;border:1px solid var(--wp-line-strong)!important;border-radius:14px!important}
+.secondary:hover{background:rgba(255,255,255,.09)!important}
+
+/* ---------- tags, notices ---------- */
+.tag{background:rgba(200,255,61,.1)!important;color:var(--wp-lime)!important;border:1px solid rgba(200,255,61,.25)!important;border-radius:999px!important}
+.tag-good{background:rgba(61,255,176,.1)!important;color:var(--wp-mint)!important;border-color:rgba(61,255,176,.3)!important}
+.tag-warn{background:rgba(255,194,77,.1)!important;color:var(--wp-amber)!important;border-color:rgba(255,194,77,.3)!important}
+.notice{background:rgba(61,255,176,.07)!important;color:#A8FFDD!important;border:1px solid rgba(61,255,176,.2)!important;border-radius:14px!important}
+.notice.warn{background:rgba(255,194,77,.07)!important;color:#FFD88A!important;border-color:rgba(255,194,77,.22)!important}
+.notice.error{background:rgba(255,92,122,.08)!important;color:#FFA3B5!important;border-color:rgba(255,92,122,.25)!important}
+
+/* ---------- tables ---------- */
+table{color:var(--wp-ink)}
+th{color:var(--wp-muted)!important;background:transparent!important;border-color:var(--wp-line)!important}
+td{border-color:var(--wp-line)!important}
+tbody tr:hover td{background:rgba(255,255,255,.03)!important}
+
+/* ---------- probability sheet ---------- */
+.sheet-row{background:transparent!important;border-top-color:var(--wp-line)!important}
+.sheet-row:hover{background:rgba(255,255,255,.03)!important}
+.sheet-bar{background:rgba(255,255,255,.06)!important;border-radius:10px!important}
+.sheet-bar span{background:var(--wp-grad)!important;border-radius:10px!important;opacity:.9}
+.sheet-bar em{color:#fff!important;text-shadow:0 1px 6px rgba(0,0,0,.6)}
+.sheet-pick{background:linear-gradient(160deg,rgba(200,255,61,.10),rgba(34,211,238,.04))!important;border:1px solid rgba(200,255,61,.22)!important;border-radius:18px!important}
+.sheet-pick span{color:var(--wp-lime)!important}
+.sheet-pick strong{background:var(--wp-grad);-webkit-background-clip:text;background-clip:text;color:transparent!important;font-family:Sora,sans-serif}
+.sheet-pick b{color:#fff!important}
+.sheet-chips button{background:rgba(255,255,255,.04)!important;color:#C9D4E5!important;border-color:var(--wp-line-strong)!important}
+.sheet-chips button.on{background:var(--wp-lime)!important;color:#06110B!important;border-color:var(--wp-lime)!important}
+.sheet-add{background:rgba(200,255,61,.08)!important;border-color:rgba(200,255,61,.3)!important;color:var(--wp-lime)!important}
+.sheet-add:disabled{background:rgba(61,255,176,.15)!important;color:var(--wp-mint)!important}
+.sheet-good{color:var(--wp-mint)!important}.sheet-warn{color:var(--wp-amber)!important}.sheet-low{color:var(--wp-red)!important}
+.sheet-odds{color:var(--wp-muted)!important}
+
+/* ---------- match hero ---------- */
+.match-hero{background:radial-gradient(120% 160% at 50% -40%,rgba(61,255,176,.16),transparent 60%),linear-gradient(180deg,#0E1628,#0A101E)!important;border:1px solid var(--wp-line-strong)!important;border-radius:24px!important;color:#fff!important}
+.match-hero b,.match-hero span{color:#fff!important}
+.match-hero small{color:var(--wp-muted)!important}
+
+/* ---------- live / bottom nav ---------- */
+.live-tabs button{background:rgba(255,255,255,.04)!important;color:#C9D4E5!important;border-color:var(--wp-line-strong)!important}
+.live-tabs button.active{background:var(--wp-lime)!important;color:#06110B!important;border-color:var(--wp-lime)!important}
+.live-statusline{background:rgba(255,255,255,.035)!important;border-color:var(--wp-line)!important;color:var(--wp-ink)!important}
+.bottom-nav{background:rgba(6,9,18,.88)!important;border-top:1px solid var(--wp-line)!important}
+.bottom-nav button{color:#8E9DB5!important}
+.bottom-nav button.on{color:#06110B!important;background:var(--wp-grad)!important}
+footer{color:var(--wp-faint)!important;border-top:1px solid var(--wp-line)}
+.mobile-overlay{background:rgba(2,4,9,.6)!important}
+
+@media(max-width:900px){
+ .hero{grid-template-columns:1fr;padding:24px 20px!important;border-radius:22px!important}
+ .hero-visual{min-height:150px;order:-1;margin-bottom:-6px}
+ .top-logo{display:block}
+ .crumb{display:none}
+}
+@media(prefers-reduced-motion:reduce){.pulse-path,.pulse-dot,.wp-bar{animation:none!important;stroke-dashoffset:0}}
