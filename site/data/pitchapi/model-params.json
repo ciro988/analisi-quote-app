@@ -1,0 +1,110 @@
+{
+ "generatedAt": "2026-12-12T00:03:02.853Z",
+ "adopted": false,
+ "params": {
+  "xgWeight": 0.6,
+  "halfLifeDays": 120,
+  "goalScale": 1,
+  "drawBoost": 0,
+  "temperature": 0.72
+ },
+ "defaults": {
+  "xgWeight": 0.6,
+  "halfLifeDays": 120,
+  "goalScale": 1,
+  "drawBoost": 0
+ },
+ "calibration": {
+  "temperature": 0.72,
+  "holdoutBrierBefore": 0.22323327281794536,
+  "holdoutBrierAfter": 0.22255945907393027,
+  "adopted": true
+ },
+ "sample": {
+  "leagues": 22,
+  "matches": 3399,
+  "fit": 2379,
+  "holdout": 1020,
+  "holdoutFrom": "2026-10-29"
+ },
+ "holdout": {
+  "before": {
+   "n": 1019,
+   "logLoss1x2": 1.0228981600639162,
+   "brier1x2": 0.6137396670496265,
+   "brierOver25": 0.25056849355778443,
+   "brierGoal": 0.2490122278753297,
+   "objective": 1.5224788814970305
+  },
+  "after": {
+   "n": 1019,
+   "logLoss1x2": 1.0264871657360934,
+   "brier1x2": 0.6161356399098271,
+   "brierOver25": 0.2510431283854936,
+   "brierGoal": 0.2507344556634022,
+   "objective": 1.5282647497849893
+  }
+ },
+ "reliability": [
+  {
+   "range": "0-10%",
+   "n": 7,
+   "predicted": 6.9,
+   "observed": 0
+  },
+  {
+   "range": "10-20%",
+   "n": 124,
+   "predicted": 16.5,
+   "observed": 13.7
+  },
+  {
+   "range": "20-30%",
+   "n": 1455,
+   "predicted": 26.1,
+   "observed": 24.2
+  },
+  {
+   "range": "30-40%",
+   "n": 1362,
+   "predicted": 35.2,
+   "observed": 37.2
+  },
+  {
+   "range": "40-50%",
+   "n": 1900,
+   "predicted": 45.1,
+   "observed": 47.7
+  },
+  {
+   "range": "50-60%",
+   "n": 1691,
+   "predicted": 54.6,
+   "observed": 54.3
+  },
+  {
+   "range": "60-70%",
+   "n": 930,
+   "predicted": 64.3,
+   "observed": 66.1
+  },
+  {
+   "range": "70-80%",
+   "n": 521,
+   "predicted": 74.4,
+   "observed": 79.7
+  },
+  {
+   "range": "80-90%",
+   "n": 157,
+   "predicted": 83.4,
+   "observed": 76.4
+  },
+  {
+   "range": "90-100%",
+   "n": 5,
+   "predicted": 92.1,
+   "observed": 80
+  }
+ ]
+}

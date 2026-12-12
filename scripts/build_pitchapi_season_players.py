@@ -6,6 +6,7 @@ modify the legacy 11footy index or any team-statistics data.
 """
 import json
 import re
+import sys
 from collections import defaultdict
 from datetime import date, datetime, timezone
 from pathlib import Path
@@ -313,5 +314,21 @@ def main():
         "competitions": {k: {"players": v["playerCount"], "coverage": v["coverage"], "finished": v["finishedMatches"], "archived": v["matchesWithStats"], "latest": v["latestMatchDate"], "ready": v["ready"]} for k,v in competition_index.items()},
     }, ensure_ascii=False))
 
+def post_process():
+    """Team xG and weekly-style self-calibration of the model, run after every archive refresh."""
+    import subprocess
+    try:
+        import build_team_xg
+        build_team_xg.main()
+    except Exception as error:  # never block the player feed
+        print("xG di squadra non aggiornato:", error)
+    try:
+        subprocess.run(["node", "scripts/tune_model.mjs"], check=False, timeout=900)
+    except Exception as error:
+        print("Ricalibrazione modello non eseguita:", error)
+
+
 if __name__ == "__main__":
     main()
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    post_process()

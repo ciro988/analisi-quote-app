@@ -343,7 +343,21 @@ function attachTeamXg(rows,xgRows,comp){
   if(x){r.xg_home=String(x.xg[0]);r.xg_away=String(x.xg[1]);n++}}
  return n;
 }
-const MODEL_PARAMS={xgWeight:0.6,halfLifeDays:120};
+// Pull over-confident probabilities toward 50% (temperature fitted weekly by scripts/tune_model.mjs),
+// then re-normalise three-way markets so they still sum to 100%.
+function calibrateProb(p){const T=MODEL_PARAMS.temperature||1;if(T===1)return p;const q=Math.min(.999,Math.max(.001,p/100));return 100/(1+Math.exp(-T*Math.log(q/(1-q))))}
+function calibrateMarketList(rows,get,set,skip){
+ if((MODEL_PARAMS.temperature||1)===1)return rows;
+ const by=new Map();for(const r of rows){if(skip&&skip(r))continue;set(r,calibrateProb(get(r)));by.set(r.name??r[0],r)}
+ const val=n=>by.has(n)?get(by.get(n)):null;
+ const triples=[["1","X","2"],["1T 1","1T X","1T 2"],["2T 1","2T X","2T 2"],["Più gol nel 1° tempo","Più gol nel 2° tempo","Stessi gol nei due tempi"]];
+ for(const h of ["-2","-1","+1","+2"])triples.push(["Handicap casa "+h+" · 1","Handicap casa "+h+" · X","Handicap casa "+h+" · 2"]);
+ for(const t of triples){const v=t.map(val);if(v.some(x=>x===null))continue;const sum=v.reduce((a,b)=>a+b,0);if(sum>0)t.forEach((n,i)=>set(by.get(n),100*v[i]/sum))}
+ for(const pre of ["","1T ","2T "]){const one=val(pre+"1"),x=val(pre+"X"),two=val(pre+"2");if(one===null||x===null||two===null)continue;
+  for(const [n,v] of [[pre+"1X",one+x],[pre+"X2",x+two],[pre+"12",one+two]])if(by.has(n))set(by.get(n),v)}
+ return rows;
+}
+const MODEL_PARAMS={xgWeight:0.6,halfLifeDays:120,goalScale:1,drawBoost:0,temperature:1};
 function estimate(home,away,history=state.results){
  if(state.teamXg&&history.length&&!history[history.length-1]._xgChecked)attachTeamXg(history,state.teamXg);
  const hm=history.filter(r=>r.home===home&&played(r)),am=history.filter(r=>r.away===away&&played(r));
@@ -360,11 +374,12 @@ function estimate(home,away,history=state.results){
  const shrink=(rows,key,prior)=>{let sw=0,sv=0;for(const r of rows){const v=val(r,key);if(v===null)continue;const w=ageW(r);sw+=w;sv+=w*v}return sw>0?(sv+3*prior)/(sw+3):null};
  const h={scored:shrink(hm,"ft_home",leagueH),conceded:shrink(hm,"ft_away",leagueA)},a={scored:shrink(am,"ft_away",leagueA),conceded:shrink(am,"ft_home",leagueH)};
  if([h.scored,h.conceded,a.scored,a.conceded].some(v=>v===null))return{ok:false,reason:"Dati gol insufficienti per una delle due squadre."};
- const lh=Math.max(.15,Math.min(4.5,leagueH*(h.scored/leagueH)*(a.conceded/leagueH)));
- const la=Math.max(.15,Math.min(4.5,leagueA*(a.scored/leagueA)*(h.conceded/leagueA)));
+ const lh=Math.max(.15,Math.min(4.5,leagueH*(h.scored/leagueH)*(a.conceded/leagueH)*(MODEL_PARAMS.goalScale||1)));
+ const la=Math.max(.15,Math.min(4.5,leagueA*(a.scored/leagueA)*(h.conceded/leagueA)*(MODEL_PARAMS.goalScale||1)));
  let lh1=null,la1=null;
  let p1=0,px=0,p2=0,o05=0,o15=0,o25=0,o35=0,gg=0,mass=0;
- for(let i=0;i<12;i++)for(let j=0;j<12;j++){const p=poisson(lh,i)*poisson(la,j);mass+=p;if(i>j)p1+=p;else if(i===j)px+=p;else p2+=p;if(i+j>=1)o05+=p;if(i+j>=2)o15+=p;if(i+j>=3)o25+=p;if(i+j>=4)o35+=p;if(i>0&&j>0)gg+=p}
+ const db=MODEL_PARAMS.drawBoost||0;
+ for(let i=0;i<12;i++)for(let j=0;j<12;j++){const p=poisson(lh,i)*poisson(la,j)*(i===j?1+db:1);mass+=p;if(i>j)p1+=p;else if(i===j)px+=p;else p2+=p;if(i+j>=1)o05+=p;if(i+j>=2)o15+=p;if(i+j>=3)o25+=p;if(i+j>=4)o35+=p;if(i>0&&j>0)gg+=p}
  const markets=[["1",p1],["X",px],["2",p2],["1X",p1+px],["X2",px+p2],["12",p1+p2],["Over 0.5",o05],["Over 1.5",o15],["Over 2.5",o25],["Over 3.5",o35],["Goal",gg],["No Goal",mass-gg]].map(([name,value])=>[name,100*value/mass]);const marketSamples={};for(const [name] of markets)marketSamples[name]=Math.min(hm.length,am.length);addComplementMarkets(markets,marketSamples,[["Over 0.5","Under 0.5"],["Over 1.5","Under 1.5"],["Over 2.5","Under 2.5"],["Over 3.5","Under 3.5"]]);
  const htHome=hm.map(r=>num(r.ht_home)).filter(v=>v!==null),htAway=am.map(r=>num(r.ht_away)).filter(v=>v!==null);
  if(htHome.length>=1&&htAway.length>=1){
@@ -415,6 +430,7 @@ function estimate(home,away,history=state.results){
  for(let i=0;i<=4;i++)for(let j=0;j<=4;j++)extra.push(["Risultato esatto "+i+"-"+j,100*poisson(lh,i)*poisson(la,j)/mass]);
  for(const item of extra){if(!markets.some(x=>x[0]===item[0])){markets.push(item);marketSamples[item[0]]=Math.min(hm.length,am.length)}}
  const htSample=lh1!=null?Math.min(htHome.length,htAway.length):null;
+ calibrateMarketList(markets,r=>r[1],(r,v)=>{r[1]=v},r=>/corner|tiri|falli|ammonizioni|Risultato esatto/i.test(r[0]));
  return{ok:true,lh,la,lh1,la1,htSample,sample:[hm.length,am.length],quality:Math.min(hm.length,am.length)>=3?"adeguato":"ridotto",marketSamples,markets};
 }
 // Full market sheet: every goal market comes from the same exact-score matrix, so all
@@ -422,8 +438,8 @@ function estimate(home,away,history=state.results){
 function marketSheet(model){
  if(!model?.ok)return null;
  const N=11,pmf=(l,k)=>poisson(l,k);
- const grid=(lh,la)=>{const g=[];let mass=0;for(let i=0;i<N;i++){g[i]=[];for(let j=0;j<N;j++){const p=pmf(lh,i)*pmf(la,j);g[i][j]=p;mass+=p}}for(let i=0;i<N;i++)for(let j=0;j<N;j++)g[i][j]/=mass;return g};
- const G=grid(model.lh,model.la);
+ const grid=(lh,la,db=0)=>{const g=[];let mass=0;for(let i=0;i<N;i++){g[i]=[];for(let j=0;j<N;j++){const p=pmf(lh,i)*pmf(la,j)*(i===j?1+db:1);g[i][j]=p;mass+=p}}for(let i=0;i<N;i++)for(let j=0;j<N;j++)g[i][j]/=mass;return g};
+ const G=grid(model.lh,model.la,MODEL_PARAMS.drawBoost||0);
  const P=test=>{let p=0;for(let i=0;i<N;i++)for(let j=0;j<N;j++)if(test(i,j))p+=G[i][j];return 100*p};
  const sample=Math.min(...model.sample),out=[];
  const add=(group,name,prob,n=sample)=>out.push({group,name,prob:Math.max(0,Math.min(100,prob)),sample:n});
@@ -478,6 +494,7 @@ function marketSheet(model){
  }
  // Statistiche (frequenze storiche già calcolate dal modello: corner, tiri, falli, cartellini)
  for(const [name,prob] of model.markets){if(/corner|tiri|falli|ammonizioni/i.test(name))add("Corner, tiri e cartellini",name,prob,model.marketSamples?.[name]??sample)}
+ calibrateMarketList(out,r=>r.prob,(r,v)=>{r.prob=v},r=>r.group==="Risultato esatto"||r.group==="Corner, tiri e cartellini");
  return out;
 }
 function modelBacktest(history){
@@ -905,6 +922,13 @@ function calculateChronologicalMarketAudit(records){
   return{name:market,total:rows.length,train:train.length,test:test.length,testStart:days[split]||null,testEnd:days.at(-1)||null,eligible,model,market:marketMetric,combined,modelVsMarket:skill(model,marketMetric),combinedVsMarket:skill(combined,marketMetric)};
  }).sort((a,b)=>b.total-a.total);
 }
+function renderModelTuning(){
+ const d=state.modelTuning;if(!d)return "";
+ const rows=(d.reliability||[]).map(b=>{const diff=b.observed-b.predicted;return '<tr><td>'+esc(b.range)+'</td><td>'+b.n+'</td><td>'+b.predicted.toFixed(1)+'%</td><td>'+b.observed.toFixed(1)+'%</td><td class="'+(Math.abs(diff)<=4?"sheet-good":Math.abs(diff)<=8?"sheet-warn":"sheet-low")+'">'+(diff>=0?"+":"")+diff.toFixed(1)+'</td></tr>'}).join("");
+ return '<section class="panel"><div class="section-head"><div><div class="auto-kicker">WINPULSE / AUTOCORREZIONE</div><h3>Quando diciamo X%, esce davvero X%?</h3><p class="small-note">Ultima ricalibrazione '+new Date(d.generatedAt).toLocaleString("it-IT")+' su '+d.sample.matches+' partite di '+d.sample.leagues+' campionati. Verifica sulle '+d.sample.holdout+' partite più recenti (dal '+fmtDate(d.sample.holdoutFrom)+'), mai usate per regolare il modello.</p></div></div>'+
+ '<div class="table-wrap"><table class="ref-table"><thead><tr><th>Probabilità stimata</th><th>Casi</th><th>Media stimata</th><th>Uscita reale</th><th>Scarto</th></tr></thead><tbody>'+rows+'</tbody></table></div>'+
+ '<p class="small-note">Correzione di fiducia: '+(d.calibration?.adopted?'attiva (fattore '+d.params.temperature+'): il modello tendeva a essere troppo sicuro, le percentuali vengono avvicinate al 50% quanto basta.':'non necessaria in questo momento.')+' Parametri: peso xG '+d.params.xgWeight+', emivita forma '+d.params.halfLifeDays+' giorni.</p></section>';
+}
 async function renderModelAccuracy(c){
  c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / MODEL AUDIT</div><h2>Model Accuracy Lab</h2><p>Caricamento delle previsioni archiviate e verifica delle metriche…</p></div></div><div class="empty">Lettura archivio condiviso e registro locale.</div>';
  let shared=[],sourceNotice="";
@@ -928,7 +952,7 @@ async function renderModelAccuracy(c){
  const chronoRows=chronological.map(x=>[esc(x.name),x.total,x.train,x.test,x.testStart&&x.testEnd?x.testStart+" → "+x.testEnd:"N/D",x.eligible?score(x.model.brier):"Campione insufficiente",x.eligible?score(x.market.brier):"N/D",x.eligible?score(x.combined.brier):"N/D",x.eligible?(x.modelVsMarket>=0?"+":"")+x.modelVsMarket.toFixed(1)+"%":"N/D",x.eligible?(x.combinedVsMarket>=0?"+":"")+x.combinedVsMarket.toFixed(1)+"%":"N/D"]);
  const models=[...result.byModel.entries()].sort((a,b)=>b[1].n-a[1].n).map(([k,v])=>[esc(k),v.n,(v.brier/v.n).toFixed(3)]);
  const sampleLabel=calibrated.length>=100?"Campione ampio":calibrated.length>=30?"Campione iniziale":"Campione insufficiente";
- c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / MODEL AUDIT</div><h2>Model Accuracy Lab</h2><p>Metriche calcolate sulle selezioni archiviate con probabilità registrata e risultato verificato.</p></div><span class="tag">'+sampleLabel.toUpperCase()+'</span></div>'+
+ c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / MODEL AUDIT</div><h2>Model Accuracy Lab</h2><p>Metriche calcolate sulle selezioni archiviate con probabilità registrata e risultato verificato.</p></div><span class="tag">'+sampleLabel.toUpperCase()+'</span></div>'+renderModelTuning()+
  (sourceNotice?'<div class="notice warn">'+esc(sourceNotice)+'</div>':'<div class="notice">Archivio condiviso sincronizzato · '+shared.length+' selezioni lette. Duplicati esclusi: '+result.duplicatesRemoved+'. Ogni partita e mercato conta una sola volta nelle metriche.</div>')+
  '<div class="grid"><div class="card"><div class="metric-label">SELEZIONI VERIFICATE</div><div class="metric-value">'+done.length+'</div><div class="metric-foot">'+result.wins+' positive · '+(done.length-result.wins)+' negative</div></div><div class="card"><div class="metric-label">PROBABILITÀ VALUTABILI</div><div class="metric-value">'+calibrated.length+'</div><div class="metric-foot">Campione per Brier e Log Loss</div></div><div class="card"><div class="metric-label">BRIER SCORE</div><div class="metric-value">'+score(result.brier)+'</div><div class="metric-foot">Più basso è meglio</div></div><div class="card"><div class="metric-label">LOG LOSS</div><div class="metric-value">'+score(result.logLoss)+'</div><div class="metric-foot">Penalizza le stime troppo sicure</div></div><div class="card"><div class="metric-label">ERRORE CALIBRAZIONE</div><div class="metric-value">'+(result.ece===null?"N/D":(100*result.ece).toFixed(1)+"%")+'</div><div class="metric-foot">Errore assoluto pesato per fascia</div></div><div class="card"><div class="metric-label">ROI TEORICO UNITARIO</div><div class="metric-value">'+(result.roi===null?"N/D":(result.roi>=0?"+":"")+result.roi.toFixed(1)+"%")+'</div><div class="metric-foot">'+result.roiN+' esiti con quota registrata · 1 unità per selezione</div></div></div>'+
  '<div class="panel"><h3>Calibrazione per fascia</h3><p class="small-note">Probabilità media dichiarata contro frequenza realmente osservata. Le fasce con meno di 10 casi sono evidenziate come campioni ridotti.</p>'+(calibration.length?table(["FASCIA","N","PROB. MEDIA","ESITI POSITIVI","SCARTO"],calibration.map((r)=>[r[0],r[1]<10?'<b>'+r[1]+' · ridotto</b>':r[1],...r.slice(2)])):'<div class="empty">Nessuna selezione con probabilità e risultato verificato.</div>')+'</div>'+
@@ -2586,3 +2610,5 @@ if(!state.alertTimerStarted){
 }
 // Team xG (PitchAPI) used by the model: loaded once, attached lazily to result rows.
 fetch("./data/pitchapi/team-xg.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.matches?.length){state.teamXg=d.matches;if(["analysis","home","radar","auto"].includes(state.page))render()}}).catch(()=>{});
+// Self-calibrated model parameters (scripts/tune_model.mjs, refreshed with the PitchAPI archive).
+fetch("./data/pitchapi/model-params.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.params){Object.assign(MODEL_PARAMS,d.params);state.modelTuning=d;if(["analysis","modelaccuracy"].includes(state.page))render()}}).catch(()=>{});
