@@ -1,31 +1,24 @@
 {
- "generatedAt": "2026-12-12T06:00:24.132Z",
+ "generatedAt": "2026-12-12T06:23:34.778Z",
  "adopted": false,
  "params": {
   "xgWeight": 0.6,
   "halfLifeDays": 120,
   "goalScale": 1,
   "drawBoost": 0,
-  "marketWeight": 0.6,
   "temperature": 0.72
  },
  "defaults": {
   "xgWeight": 0.6,
   "halfLifeDays": 120,
   "goalScale": 1,
-  "drawBoost": 0,
-  "marketWeight": 0.6
+  "drawBoost": 0
  },
  "calibration": {
   "temperature": 0.72,
-  "holdoutBrierBefore": 0.22323327281794536,
-  "holdoutBrierAfter": 0.22255945907393027,
+  "holdoutBrierBefore": 0.22323327281794528,
+  "holdoutBrierAfter": 0.22255945907393035,
   "adopted": true
- },
- "market": {
-  "weight": 0.6,
-  "adopted": false,
-  "matches": 0
  },
  "sample": {
   "leagues": 22,
@@ -37,16 +30,16 @@
  "holdout": {
   "before": {
    "n": 1019,
-   "logLoss1x2": 1.0228981600639162,
+   "logLoss1x2": 1.022898160063916,
    "brier1x2": 0.6137396670496265,
    "brierOver25": 0.25056849355778443,
-   "brierGoal": 0.2490122278753297,
-   "objective": 1.5224788814970305
+   "brierGoal": 0.24901222787532964,
+   "objective": 1.52247888149703
   },
   "after": {
    "n": 1019,
    "logLoss1x2": 1.0264871657360934,
-   "brier1x2": 0.6161356399098271,
+   "brier1x2": 0.6161356399098272,
    "brierOver25": 0.2510431283854936,
    "brierGoal": 0.2507344556634022,
    "objective": 1.5282647497849893
