@@ -79,10 +79,7 @@ jobs:
       - name: Diagnostica risultati live
         if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
-        run: |
-          for q in "limit=50" "limit=500" "limit=1000" "limit=200&status=live" "limit=200&live=1" "limit=200&popular=1" "limit=200&offset=200" "limit=200&page=2" "limit=200&date=2026-12-12"; do
-            curl -sS --max-time 30 "https://sportscore.com/api/widget/matches/?sport=football&src=winpulse.pages.dev&$q" -o /tmp/ss.json -w "$q HTTP %{http_code} %{size_download}B " ; node -e 'const d=JSON.parse(require("fs").readFileSync("/tmp/ss.json","utf8"));const m=d.matches||[];const live=m.filter(x=>x.status==="live"||x.live_minute);const pop=m.filter(x=>x.competition_popular);console.log("n="+m.length,"live="+live.length,"popolari="+pop.length,"prima="+(m[0]?.time||""),"ultima="+(m[m.length-1]?.time||""),"es.live="+live.slice(0,3).map(x=>x.home+"-"+x.away+" "+x.live_minute+"' "+x.competition).join(" ; "),"chiavi="+Object.keys(d).join(","))' || echo errore
-          done
+        run: node scripts/probe-live.mjs
       - name: Diagnostica Mister
         if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
