@@ -47,5 +47,39 @@ jobs:
             done
           done
 
+      - name: Controllo funzioni del sito vero
+        id: api
+        continue-on-error: true
+        shell: bash
+        env:
+          PITCHAPI_API_KEY: ${{ secrets.PITCHAPI_API_KEY }}
+        run: |
+          set -u
+          problems=""
+          check() { code=$(curl -sS -o /tmp/r.json -w '%{http_code}' --max-time 40 "$2" || echo 000); if [ "$code" != "200" ]; then problems="$problems $1(HTTP $code)"; echo "KO $1 -> $code"; else echo "OK $1"; fi; }
+          check "quote" "https://winpulse.pages.dev/api/odds"
+          check "live" "https://winpulse.pages.dev/api/live-scores"
+          check "previsioni" "https://winpulse.pages.dev/api/predictions"
+          check "quota-del-giorno" "https://winpulse.pages.dev/api/daily-doubles"
+          code=$(curl -sS -o /dev/null -w '%{http_code}' --max-time 30 "https://winpulse.pages.dev/api/pitch?kind=match&match=m_test000")
+          if [ "$code" = "503" ]; then problems="$problems dati-live(chiave-mancante)"; echo "KO pitch 503"; else echo "OK pitch ($code)"; fi
+          if [ -n "${PITCHAPI_API_KEY:-}" ]; then
+            left=$(curl -sS -D - -o /dev/null --max-time 30 -H "X-API-KEY: $PITCHAPI_API_KEY" https://api.pitchapi.dev/v1/leagues | tr -d '\r' | awk -F': ' 'tolower($1)=="x-quota-remaining"{print $2}')
+            echo "Richieste PitchAPI rimaste oggi: ${left:-N/D}"
+            if [ -n "$left" ] && [ "$left" -lt 2000 ]; then problems="$problems pitchapi(rimaste-$left)"; fi
+            if [ -z "$left" ]; then problems="$problems pitchapi(chiave-non-valida?)"; fi
+          fi
+          echo "problems=${problems# }" >> "$GITHUB_OUTPUT"
+          if [ -n "$problems" ]; then echo "::warning::Problemi: $problems"; exit 1; fi
+      - name: Notifica sul telefono se qualcosa non va
+        if: steps.api.outcome == 'failure'
+        shell: bash
+        env:
+          TOKEN: ${{ secrets.WINPULSE_AUTOMATION_TOKEN }}
+          PROBLEMS: ${{ steps.api.outputs.problems }}
+        run: |
+          [ -n "${TOKEN:-}" ] || { echo "Token automazione mancante: notifica non inviata."; exit 0; }
+          body=$(python3 -c 'import json,os;print(json.dumps({"title":"⚠️ WINPULSE: controllo non superato","body":("Da verificare: "+os.environ.get("PROBLEMS","sconosciuto"))[:230],"url":"/#datacontrol"}))')
+          curl -sS --max-time 30 -X POST -H "authorization: Bearer $TOKEN" -H "content-type: application/json" -d "$body" https://winpulse.pages.dev/api/push || true
       - name: Report completion
         run: echo "WINPULSE health check completed"
