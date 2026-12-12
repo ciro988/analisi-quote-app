@@ -8,4 +8,10 @@ const flat = []; const walk = x => { if (Array.isArray(x)) x.forEach(walk); else
 console.log("\npartite trovate:", flat.length, "| stati:", [...new Set(flat.map(x => x.status))].join("/"), "| chiavi partita:", Object.keys(flat[0] || {}).join(","));
 const started = flat.find(x => !/finish|upcoming|sched|not/i.test(String(x.status))) || flat.find(x => /start/i.test(String(x.status)));
 console.log("esempio in corso:", JSON.stringify(started || null).slice(0, 900));
-if (started) { const l = await get("/v1/matches/" + started.id + "/live"); console.log("\n== live HTTP", l.s, "chiavi:", l.j ? Object.keys(l.j).join(",") : l.t.slice(0, 200)); const c = { ...(l.j || {}) }; for (const k of Object.keys(c)) if (c[k] && typeof c[k] === "object" && JSON.stringify(c[k]).length > 400) c[k] = "[" + (Array.isArray(c[k]) ? "array " + c[k].length : "oggetto: " + Object.keys(c[k]).slice(0, 20).join(",")) + "]"; console.log(JSON.stringify(c).slice(0, 2500)); }
+const now = Date.now(), cand = flat.filter(x => { const t = Date.parse(x.time_utc); return now - t > 0 && now - t < 120 * 60000; }).slice(0, 4);
+console.log("candidate in corso per orario:", cand.length);
+for (const m of cand) { const l = await get("/v1/matches/" + m.id + "/live"); const d = l.j?.data || {};
+  console.log("\n== live", m.home_team.name, "-", m.away_team.name, m.time_utc, "HTTP", l.s, "| status:", JSON.stringify(d.status), "live:", d.live, "clock:", JSON.stringify(d.clock), "score:", d.score_home, d.score_away, "age:", d.age_seconds, "stale:", d.stale);
+  console.log("   events[0..3]:", JSON.stringify((d.events || []).slice(0, 4)).slice(0, 700));
+  console.log("   stats_halves:", JSON.stringify(d.stats_halves).slice(0, 500));
+}
