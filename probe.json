@@ -1,121 +1,5 @@
 {
- "/fixtures": [
-  404,
-  "404 page not found\n"
- ],
- "/fixtures?league_id=l_0ALvwF": [
-  404,
-  "404 page not found\n"
- ],
- "/leagues/l_0ALvwF/fixtures": [
-  404,
-  "404 page not found\n"
- ],
- "/fixtures/l_0ALvwF": [
-  404,
-  "404 page not found\n"
- ],
- "/date/2026-12-12": [
-  200,
-  {
-   "data": {
-    "date": "2026-12-12",
-    "matches": [
-     0,
-     null
-    ]
-   }
-  }
- ],
- "/date/2026-12-11": [
-  200,
-  {
-   "data": {
-    "date": "2026-12-11",
-    "matches": [
-     47,
-     {
-      "id": "str",
-      "league": "dict",
-      "home_team": "dict",
-      "away_team": "dict",
-      "time_utc": "str",
-      "status": "str",
-      "score_home": "int",
-      "score_away": "int"
-     }
-    ]
-   }
-  }
- ],
- "/date/2026-12-11 sample": [
-  {
-   "id": "m_2ty7u2",
-   "league": {
-    "id": "l_3v84VE",
-    "name": "Liga MX",
-    "image_url": "https://cdn.pitchapi.dev/images/leagues/aef301d348710cb29bbdd742e9043910b97b1a31fe19b1b2dd7bf76d29f08d58.webp"
-   },
-   "home_team": {
-    "id": "t_0cPdCL",
-    "name": "Cruz Azul",
-    "image_url": "https://cdn.pitchapi.dev/images/teams/fe9c41d206d33c9f5cf45e060a75310497cd557784148900e65b616bf062348f.webp"
-   },
-   "away_team": {
-    "id": "t_3aG59l",
-    "name": "Chivas",
-    "image_url": "https://cdn.pitchapi.dev/images/teams/55bc5f46df4a110a27c4e4b1dd806243aaf179b2f1ef074181dbce2b7e0d0e13.webp"
-   },
-   "time_utc": "2026-12-11T02:00:00Z",
-   "status": "finished",
-   "score_home": 2,
-   "score_away": 1
-  },
-  {
-   "id": "m_0ocVez",
-   "league": {
-    "id": "l_4MPd7x",
-    "name": "A-League",
-    "image_url": "https://cdn.pitchapi.dev/images/leagues/7344f72aeeed597befbaeb09ff4f027794ea6657a6c6264f2106507f3abd19fb.webp"
-   },
-   "home_team": {
-    "id": "t_0B1RYi",
-    "name": "Adelaide United",
-    "image_url": "https://cdn.pitchapi.dev/images/teams/73afdf4a1700fbece857532339d02297bc8eeeefc97d497df058d50645ce2f4f.webp"
-   },
-   "away_team": {
-    "id": "t_1mF1UZ",
-    "name": "Macarthur FC",
-    "image_url": "https://cdn.pitchapi.dev/images/teams/d31befa4948e701b891e63c269c18a659f39223ee6e1ba2ab5f417289900f9ad.webp"
-   },
-   "time_utc": "2026-12-11T08:40:00Z",
-   "status": "finished",
-   "score_home": 0,
-   "score_away": 1
-  }
- ],
- "/date/2026-12-13?league=l_0ALvwF": [
-  200,
-  {
-   "data": {
-    "date": "2026-12-13",
-    "matches": [
-     0,
-     null
-    ]
-   }
-  }
- ],
- "/leagues/l_0ALvwF/matches?status=scheduled": [
-  400,
-  {
-   "error": {
-    "code": "INVALID_PARAMETER",
-    "message": "invalid status, expected one of: played, upcoming, all"
-   }
-  }
- ],
- "/leagues/l_0ALvwF/matches?upcoming=true": [
+ "/leagues/l_0ALvwF/matches?status=upcoming": [
   200,
   {
    "data": {
@@ -126,7 +10,7 @@
      "image_url": "https://cdn.pitchapi.dev/images/leagues/1e6b2d0d7b14ef10ae27"
     },
     "matches": [
-     141,
+     239,
      {
       "id": "str",
       "date": "str",
@@ -134,57 +18,329 @@
       "status": "str",
       "home_team": "dict",
       "away_team": "dict",
-      "score_home": "int",
-      "score_away": "int"
+      "score_home": "NoneType",
+      "score_away": "NoneType"
      }
     ]
    }
   }
  ],
- "/leagues/l_0ALvwF/matches?upcoming=true sample": [
+ "/leagues/l_0ALvwF/matches?status=upcoming sample": [
   {
-   "id": "m_0l9deA",
-   "date": "2026-08-22",
-   "time_utc": "2026-08-22T16:30:00Z",
-   "status": "finished",
+   "id": "m_24Iqg9",
+   "date": "2026-12-12",
+   "time_utc": "2026-12-12T14:00:00Z",
+   "status": "not_started",
    "home_team": {
-    "id": "t_3CPHHF",
-    "name": "Inter",
-    "image_url": "https://cdn.pitchapi.dev/images/teams/66c6a85491df0b8111e1c35695ef712af120a2bf0aa9b03a877377889516611e.webp"
+    "id": "t_3V0mmv",
+    "name": "Cagliari",
+    "image_url": "https://cdn.pitchapi.dev/images/teams/fc041ee03885d9b8da088ad78d69f3a6b3c58cbad38c8aa8725af7edfb75fa62.webp"
    },
    "away_team": {
-    "id": "t_1pp2Qa",
-    "name": "Monza",
-    "image_url": "https://cdn.pitchapi.dev/images/teams/a5a467d0b57c46c33fa2b4b156dcadebe20de96e848a4a09fad642ad6d6bb7de.webp"
+    "id": "t_3TALFY",
+    "name": "Venezia",
+    "image_url": "https://cdn.pitchapi.dev/images/teams/ef4cf59b13e1d9d130d304bad00d700783a9783ba1c0469952db26a8a76a5b38.webp"
    },
-   "score_home": 4,
-   "score_away": 1
+   "score_home": null,
+   "score_away": null
   },
   {
-   "id": "m_1x7xSp",
-   "date": "2026-08-22",
-   "time_utc": "2026-08-22T16:30:00Z",
-   "status": "finished",
+   "id": "m_0Q8rfJ",
+   "date": "2026-12-12",
+   "time_utc": "2026-12-12T17:00:00Z",
+   "status": "not_started",
    "home_team": {
-    "id": "t_2ur07g",
-    "name": "Udinese",
-    "image_url": "https://cdn.pitchapi.dev/images/teams/bf074b2992c5c0d8bb4fefdf71b549070c402656ac2e6405a52e8ee9ef6c8801.webp"
+    "id": "t_35suku",
+    "name": "Lecce",
+    "image_url": "https://cdn.pitchapi.dev/images/teams/fd12bd6e2b68f30eee08cea1fb48d9fb43ce61b3e152f980732e2835fb8be9fd.webp"
    },
    "away_team": {
-    "id": "t_0oXTvZ",
-    "name": "Como",
-    "image_url": "https://cdn.pitchapi.dev/images/teams/35f069058222c070820cbf97102be4379a619b2c9892b41f0ee6c4d1920bdec9.webp"
+    "id": "t_20vMky",
+    "name": "Sassuolo",
+    "image_url": "https://cdn.pitchapi.dev/images/teams/6d1458229c36991186c0335b8d5656e50422806805f2bf064712147162e428c8.webp"
    },
-   "score_home": 1,
-   "score_away": 1
+   "score_home": null,
+   "score_away": null
   }
  ],
- "/matches?date=2026-12-13": [
-  404,
-  "404 page not found\n"
+ "upcoming": "m_24Iqg9",
+ "/leagues/l_4WFCIZ/matches?status=upcoming": [
+  200,
+  {
+   "data": {
+    "league": {
+     "id": "l_4WFCIZ",
+     "name": "Premier League",
+     "season": "2026/2027",
+     "image_url": "https://cdn.pitchapi.dev/images/leagues/91b2d9475023f0a6197a"
+    },
+    "matches": [
+     240,
+     {
+      "id": "str",
+      "date": "str",
+      "time_utc": "str",
+      "status": "str",
+      "home_team": "dict",
+      "away_team": "dict",
+      "score_home": "NoneType",
+      "score_away": "NoneType"
+     }
+    ]
+   }
+  }
  ],
- "/live/matches": [
-  404,
-  "404 page not found\n"
+ "/leagues/l_4WFCIZ/matches?status=upcoming sample": [
+  {
+   "id": "m_4XztkO",
+   "date": "2026-12-12",
+   "time_utc": "2026-12-12T15:00:00Z",
+   "status": "not_started",
+   "home_team": {
+    "id": "t_1c1ZPD",
+    "name": "Fulham",
+    "image_url": "https://cdn.pitchapi.dev/images/teams/8cbb72b70c5474cfb23bc99dc7e571266268c44c844f32f03f8a0f78eb19f3cc.webp"
+   },
+   "away_team": {
+    "id": "t_2ihyjC",
+    "name": "Brentford",
+    "image_url": "https://cdn.pitchapi.dev/images/teams/b914ebfd30484229c1ef50cb5af2d029a2d17cab7a76b3761c02125657b2a40a.webp"
+   },
+   "score_home": null,
+   "score_away": null
+  },
+  {
+   "id": "m_3jkanD",
+   "date": "2026-12-12",
+   "time_utc": "2026-12-12T15:00:00Z",
+   "status": "not_started",
+   "home_team": {
+    "id": "t_2C9laO",
+    "name": "Ipswich Town",
+    "image_url": "https://cdn.pitchapi.dev/images/teams/e07902d88b9a52a19170e00b0fadc79829ee9e3bff2d3dc3f71f63f997816209.webp"
+   },
+   "away_team": {
+    "id": "t_2eQl9k",
+    "name": "Newcastle United",
+    "image_url": "https://cdn.pitchapi.dev/images/teams/82b69b660b3a0448aa8ba25919df9f33e19c4116716f2f707b02fb9f6c333dc1.webp"
+   },
+   "score_home": null,
+   "score_away": null
+  }
+ ],
+ "/leagues/l_0bfbkO/matches?status=upcoming": [
+  200,
+  {
+   "data": {
+    "league": {
+     "id": "l_0bfbkO",
+     "name": "Champions League",
+     "season": "2026/2027",
+     "image_url": "https://cdn.pitchapi.dev/images/leagues/b1d686d355832acff303"
+    },
+    "matches": [
+     36,
+     {
+      "id": "str",
+      "date": "str",
+      "time_utc": "str",
+      "status": "str",
+      "home_team": "dict",
+      "away_team": "dict",
+      "score_home": "NoneType",
+      "score_away": "NoneType"
+     }
+    ]
+   }
+  }
+ ],
+ "/leagues/l_0bfbkO/matches?status=upcoming sample": [
+  {
+   "id": "m_32vbM6",
+   "date": "2027-01-19",
+   "time_utc": "2027-01-19T17:45:00Z",
+   "status": "not_started",
+   "home_team": {
+    "id": "t_0SGPHB",
+    "name": "Bod\u00f8/Glimt",
+    "image_url": "https://cdn.pitchapi.dev/images/teams/8e8bca727ae90fc0fba027bf099bdaf083ba1031aeacb0a8441f7f19039c8364.webp"
+   },
+   "away_team": {
+    "id": "t_3NIiXl",
+    "name": "Atl\u00e9tico Madrid",
+    "image_url": "https://cdn.pitchapi.dev/images/teams/e7ed0850dc75498dd5989ac217e4c9345476f9967d89385e5ece1ef5bcd8a330.webp"
+   },
+   "score_home": null,
+   "score_away": null
+  },
+  {
+   "id": "m_2PIcJh",
+   "date": "2027-01-19",
+   "time_utc": "2027-01-19T17:45:00Z",
+   "status": "not_started",
+   "home_team": {
+    "id": "t_15TWxO",
+    "name": "Galatasaray",
+    "image_url": "https://cdn.pitchapi.dev/images/teams/b2f762b5bacdd581c3d182ca109615814151ee90e37749cb276d5a9bda88b13a.webp"
+   },
+   "away_team": {
+    "id": "t_4KvHFN",
+    "name": "Feyenoord",
+    "image_url": "https://cdn.pitchapi.dev/images/teams/dcf2421ca736dcdb1b71522260d467a0681d0b4bad3308c2e912f58f37a3511d.webp"
+   },
+   "score_home": null,
+   "score_away": null
+  }
+ ],
+ "UP /matches/{id}": [
+  200,
+  {
+   "data": {
+    "id": "m_24Iqg9",
+    "league": {
+     "id": "l_0ALvwF",
+     "name": "Serie A",
+     "image_url": "https://cdn.pitchapi.dev/images/leagues/1e6b2d0d7b14ef10ae27"
+    },
+    "season": "2026/2027",
+    "home_team": {
+     "id": "t_3V0mmv",
+     "name": "Cagliari",
+     "image_url": "https://cdn.pitchapi.dev/images/teams/fc041ee03885d9b8da088a"
+    },
+    "away_team": {
+     "id": "t_3TALFY",
+     "name": "Venezia",
+     "image_url": "https://cdn.pitchapi.dev/images/teams/ef4cf59b13e1d9d130d304"
+    },
+    "date": "2026-12-12",
+    "time_utc": "2026-12-12T14:00:00Z",
+    "status": "not_started",
+    "score_home": null,
+    "score_away": null,
+    "round_name": "15",
+    "has_playoff": false,
+    "referee": "Ermanno Feliciani",
+    "stadium": null
+   }
+  }
+ ],
+ "UP /matches/{id}/lineups": [
+  200,
+  {
+   "data": {
+    "match_id": "m_24Iqg9",
+    "home_team": {
+     "id": "t_3V0mmv",
+     "name": "Cagliari",
+     "image_url": "https://cdn.pitchapi.dev/images/teams/fc041ee03885d9b8da088a"
+    },
+    "away_team": {
+     "id": "t_3TALFY",
+     "name": "Venezia",
+     "image_url": "https://cdn.pitchapi.dev/images/teams/ef4cf59b13e1d9d130d304"
+    },
+    "home": {
+     "formation": "4-3-2-1",
+     "confirmed": false,
+     "lineup_type": "predicted",
+     "coach": {
+      "name": "str"
+     },
+     "starters": [
+      11,
+      {
+       "player_id": "str",
+       "name": "str",
+       "shirt_number": "str",
+       "position_id": "int",
+       "is_captain": "bool",
+       "pitch_x": "float",
+       "pitch_y": "float"
+      }
+     ],
+     "subs": [
+      14,
+      {
+       "player_id": "str",
+       "name": "str",
+       "shirt_number": "str",
+       "position_id": "int",
+       "is_captain": "bool",
+       "pitch_x": "int",
+       "pitch_y": "int"
+      }
+     ]
+    },
+    "away": {
+     "formation": "3-5-2",
+     "confirmed": false,
+     "lineup_type": "predicted",
+     "coach": {
+      "name": "str"
+     },
+     "starters": [
+      11,
+      {
+       "player_id": "str",
+       "name": "str",
+       "shirt_number": "str",
+       "position_id": "int",
+       "is_captain": "bool",
+       "pitch_x": "float",
+       "pitch_y": "float"
+      }
+     ],
+     "subs": [
+      15,
+      {
+       "player_id": "str",
+       "name": "str",
+       "shirt_number": "str",
+       "position_id": "int",
+       "is_captain": "bool",
+       "pitch_x": "int",
+       "pitch_y": "int"
+      }
+     ]
+    }
+   }
+  }
+ ],
+ "UP /matches/{id}/live": [
+  200,
+  {
+   "data": {
+    "match_id": "m_24Iqg9",
+    "status": "not_started",
+    "live": false,
+    "clock": null,
+    "score_home": null,
+    "score_away": null,
+    "home_team": {
+     "id": "t_3V0mmv",
+     "name": "Cagliari",
+     "image_url": "https://cdn.pitchapi.dev/images/teams/fc041ee03885d9b8da088a"
+    },
+    "away_team": {
+     "id": "t_3TALFY",
+     "name": "Venezia",
+     "image_url": "https://cdn.pitchapi.dev/images/teams/ef4cf59b13e1d9d130d304"
+    },
+    "lineups": null,
+    "on_pitch": null,
+    "events": [
+     0,
+     null
+    ],
+    "stats": [
+     0,
+     null
+    ],
+    "fetched_at": null,
+    "age_seconds": null,
+    "stale": true
+   }
+  }
  ]
 }
