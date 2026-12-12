@@ -52,7 +52,7 @@ async function startAvatar() {
     const { TalkingHead } = await import("./talkinghead.mjs");
     M.head = new TalkingHead(box, {
       ttsEndpoint: "", lipsyncModules: ["it"], lipsyncLang: "it", cameraView: "full", cameraRotateEnable: false, cameraPanEnable: false, cameraZoomEnable: false,
-      modelPixelRatio: Math.min(W.devicePixelRatio || 1, 1.5), modelFPS: 30, avatarMood: "happy", lightAmbientIntensity: 2.2, lightDirectIntensity: 25
+      modelPixelRatio: Math.min(W.devicePixelRatio || 1, 1.5), modelFPS: 30, avatarMood: "happy"
     });
     await M.head.showAvatar({
       url: "./mister/mister.glb", body: "M", avatarMood: "happy", lipsyncLang: "it",
