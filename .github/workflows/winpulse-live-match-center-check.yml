@@ -79,7 +79,9 @@ jobs:
       - name: Diagnostica risultati live
         if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
-        run: node scripts/probe-live.mjs
+        env:
+          PITCHAPI_API_KEY: ${{ secrets.PITCHAPI_API_KEY }}
+        run: node scripts/probe-pitch-live.mjs
       - name: Diagnostica Mister
         if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
