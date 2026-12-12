@@ -3110,3 +3110,5 @@ fetch("./data/pitchapi/model-params.json",{cache:"no-store"}).then(r=>r.ok?r.jso
 fetch("./data/pitchapi/upcoming.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{state.upcoming=d?.matches||[];if(state.page==="analysis")render()}).catch(()=>{state.upcoming=[]});
 // Deep links such as /#dailydoubles (used by notifications) open the right page.
 const openHashPage=()=>{const id=(location.hash||"").slice(1);if(/^[a-z0-9]+$/.test(id)&&(PAGE_ALIAS[id]||document.querySelector('#navigation [data-page="'+id+'"]')))setTimeout(()=>setPage(id),0)};openHashPage();window.addEventListener("hashchange",openHashPage);
+// Accesso per Mister (assistente vocale): stato e costanti del sito.
+window.__wp={get state(){return state},get C(){return {COMPS,SMART_TOP_COMPS,TODAY_GROUPS,PITCH_COMP_ALIAS}}};
