@@ -1582,3 +1582,10 @@ footer{color:var(--wp-faint)!important;border-top:1px solid var(--wp-line)}
 #misterHint[hidden]{display:none}
 #misterZzz{position:absolute;top:18%;right:12%;color:#c8ff3d;font-weight:800;font-size:18px;letter-spacing:2px;animation:misterZ 2.6s ease-in-out infinite;text-shadow:0 0 10px rgba(200,255,61,.6)}
 @keyframes misterZ{0%{opacity:0;transform:translate(0,10px) scale(.8)}40%{opacity:1}100%{opacity:0;transform:translate(14px,-24px) scale(1.15)}}
+.dq-panel .dq-row{border:1px solid rgba(200,255,61,.25);border-radius:14px;padding:10px 12px;margin-top:8px;background:rgba(200,255,61,.05)}
+.dq-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.dq-pick{display:flex;justify-content:space-between;gap:10px;padding:6px 0;border-top:1px solid rgba(255,255,255,.06);font-size:14px}
+.dq-pick small{display:block;opacity:.6;font-size:12px}
+.dq-pick b{white-space:nowrap;color:#c8ff3d}
+.gen-cta{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin:12px 0;padding:14px 16px;font-size:17px;text-align:left}
+.gen-cta small{font-size:12px;font-weight:600;opacity:.8}

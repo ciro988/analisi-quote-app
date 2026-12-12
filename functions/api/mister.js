@@ -87,7 +87,7 @@ async function tts(key, text, voice) {
   for (const model of TTS_MODELS) {
     try {
       const data = await gemini(key, model, {
-        contents: [{ role: "user", parts: [{ text: "Leggi in italiano, con voce calda, naturale e amichevole, come un amico che parla di calcio al bar, ritmo vivace ma chiaro: " + text }] }],
+        contents: [{ role: "user", parts: [{ text }] }],
         generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } }
       });
       const part = (data.candidates?.[0]?.content?.parts || []).find(p => p.inlineData?.data);
