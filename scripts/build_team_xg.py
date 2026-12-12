@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from build_pitchapi_season_players import LEAGUE_NAMES, MATCH_DIR, PITCH, match_status_finished, metric_values  # noqa: E402
+from build_pitchapi_season_players import MATCH_DIR, PITCH, match_status_finished, metric_values, resolve_comp  # noqa: E402
 
 OUT = PITCH / "team-xg.json"
 
@@ -24,7 +24,8 @@ def main():
         except (OSError, ValueError):
             continue
         match = data.get("match") or {}
-        comp = LEAGUE_NAMES.get((data.get("competition") or {}).get("name") or (match.get("_league") or {}).get("name"))
+        lg = data.get("competition") or match.get("_league") or {}
+        comp = resolve_comp(lg.get("name"), lg.get("country_code"))
         if not comp or not match_status_finished(match.get("status")) or not data.get("playerStats"):
             continue
         home, away = match.get("home_team") or {}, match.get("away_team") or {}

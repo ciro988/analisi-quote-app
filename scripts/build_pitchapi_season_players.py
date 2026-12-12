@@ -20,22 +20,31 @@ SEASON = "2026/2027"
 READY_COVERAGE = 0.90
 FRESH_DAYS = 7
 
-LEAGUE_NAMES = {
-    "Serie A": "Serie A",
-    "Bundesliga": "Bundesliga",
-    "Premier League": "Premier League",
-    "LaLiga": "La Liga",
-    "Ligue 1": "Ligue 1",
-    "Liga Portugal": "Liga Portugal",
-    "Eredivisie": "Eredivisie",
-    "Champions League": "Champions League",
-    "UEFA Champions League": "Champions League",
-    "Europa League": "Europa League",
-    "UEFA Europa League": "Europa League",
-    "Conference League": "Conference League",
-    "UEFA Conference League": "Conference League",
-    "UEFA Europa Conference League": "Conference League",
+# PitchAPI (country code, league name) -> WINPULSE competition name.
+PITCH_MAP = {
+    ("ITA", "Serie A"): "Serie A", ("ENG", "Premier League"): "Premier League", ("ESP", "LaLiga"): "La Liga",
+    ("GER", "Bundesliga"): "Bundesliga", ("FRA", "Ligue 1"): "Ligue 1", ("NED", "Eredivisie"): "Eredivisie",
+    ("POR", "Liga Portugal"): "Liga Portugal",
+    ("ITA", "Serie B"): "Serie B", ("ENG", "Championship"): "Championship", ("GER", "2. Bundesliga"): "2. Bundesliga",
+    ("ESP", "LaLiga2"): "Segunda División", ("FRA", "Ligue 2"): "Ligue 2", ("BEL", "First Division A"): "Belgian Pro League",
+    ("TUR", "Super Lig"): "Süper Lig", ("BRA", "Serie A"): "Brasileirão Série A", ("ARG", "Liga Profesional"): "Liga Profesional Argentina",
+    ("USA", "MLS"): "MLS", ("SCO", "Premiership"): "Scottish Premiership", ("AUT", "Bundesliga"): "Austrian Bundesliga",
+    ("SUI", "Super League"): "Swiss Super League", ("GRE", "Super League 1"): "Greek Super League", ("KSA", "Saudi Pro League"): "Saudi Pro League",
+    ("JPN", "J. League"): "J1 League",
 }
+CUP_NAMES = {
+    "Champions League": "Champions League", "UEFA Champions League": "Champions League",
+    "Europa League": "Europa League", "UEFA Europa League": "Europa League",
+    "Conference League": "Conference League", "UEFA Conference League": "Conference League", "UEFA Europa Conference League": "Conference League",
+}
+# Backwards compatible name-only lookup (unambiguous names only).
+LEAGUE_NAMES = {**{name: comp for (cc, name), comp in PITCH_MAP.items() if sum(1 for k in PITCH_MAP if k[1] == name) == 1}, **CUP_NAMES}
+
+
+def resolve_comp(name, country_code=None):
+    if name in CUP_NAMES:
+        return CUP_NAMES[name]
+    return PITCH_MAP.get((str(country_code or "").upper(), name)) or (LEAGUE_NAMES.get(name) if not country_code else None)
 
 # Metric key -> (WINPULSE label, source field: value or total).
 METRICS = {
@@ -158,7 +167,7 @@ def main():
     by_comp = defaultdict(list)
     archived_ids = set()
     for meta in catalog:
-        comp = LEAGUE_NAMES.get(meta.get("competition"))
+        comp = resolve_comp(meta.get("competition"), meta.get("countryCode"))
         if not comp:
             continue
         if not match_status_finished(meta.get("status")):
@@ -284,7 +293,7 @@ def main():
             "stale": not fresh, "ready": ready_comp,
         }
     # Keep a stable seven-league index even before all competitions have data.
-    for comp in LEAGUE_NAMES.values():
+    for comp in sorted(set(PITCH_MAP.values()) | set(CUP_NAMES.values())):
         if comp not in competition_index:
             all_ready = False
             competition_index[comp] = {

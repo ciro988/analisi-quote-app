@@ -23,13 +23,12 @@ QUOTA_RESERVE = max(0, int(os.environ.get("PITCHAPI_QUOTA_RESERVE", "10")))
 
 # Country codes prevent collisions between competitions with the same display name.
 TARGET_LEAGUES = {
-    ("ITA", "Serie A"),
-    ("GER", "Bundesliga"),
-    ("ENG", "Premier League"),
-    ("ESP", "LaLiga"),
-    ("FRA", "Ligue 1"),
-    ("POR", "Liga Portugal"),
-    ("NED", "Eredivisie"),
+    ("ITA", "Serie A"), ("GER", "Bundesliga"), ("ENG", "Premier League"), ("ESP", "LaLiga"), ("FRA", "Ligue 1"),
+    ("POR", "Liga Portugal"), ("NED", "Eredivisie"),
+    ("ITA", "Serie B"), ("ENG", "Championship"), ("GER", "2. Bundesliga"), ("ESP", "LaLiga2"), ("FRA", "Ligue 2"),
+    ("BEL", "First Division A"), ("TUR", "Super Lig"), ("BRA", "Serie A"), ("ARG", "Liga Profesional"), ("USA", "MLS"),
+    ("SCO", "Premiership"), ("AUT", "Bundesliga"), ("SUI", "Super League"), ("GRE", "Super League 1"),
+    ("KSA", "Saudi Pro League"), ("JPN", "J. League"),
 }
 # UEFA club competitions: matched by name, whatever country code the catalogue uses.
 TARGET_INTERNATIONAL = {
