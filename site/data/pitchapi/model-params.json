@@ -1,24 +1,31 @@
 {
- "generatedAt": "2026-12-12T00:03:02.853Z",
+ "generatedAt": "2026-12-12T06:00:24.132Z",
  "adopted": false,
  "params": {
   "xgWeight": 0.6,
   "halfLifeDays": 120,
   "goalScale": 1,
   "drawBoost": 0,
+  "marketWeight": 0.6,
   "temperature": 0.72
  },
  "defaults": {
   "xgWeight": 0.6,
   "halfLifeDays": 120,
   "goalScale": 1,
-  "drawBoost": 0
+  "drawBoost": 0,
+  "marketWeight": 0.6
  },
  "calibration": {
   "temperature": 0.72,
   "holdoutBrierBefore": 0.22323327281794536,
   "holdoutBrierAfter": 0.22255945907393027,
   "adopted": true
+ },
+ "market": {
+  "weight": 0.6,
+  "adopted": false,
+  "matches": 0
  },
  "sample": {
   "leagues": 22,

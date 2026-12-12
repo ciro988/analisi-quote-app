@@ -1493,3 +1493,7 @@ footer{color:var(--wp-faint)!important;border-top:1px solid var(--wp-line)}
 
 .sheet-more{width:100%;margin-top:10px}
 @media(max-width:900px){.topbar{padding-right:4px!important}.top-actions{margin-right:2px}}
+
+.market-mix{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 4px}
+.market-mix span{padding:7px 11px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--wp-line);font-size:12.5px;color:var(--wp-muted)}
+.market-mix b{color:#fff;font-family:Sora,sans-serif}

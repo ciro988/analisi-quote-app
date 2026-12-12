@@ -328,6 +328,11 @@ def post_process():
     except Exception as error:
         print("Partite in arrivo non aggiornate:", error)
     try:
+        import archive_market_odds
+        archive_market_odds.main()
+    except Exception as error:
+        print("Archivio quote di mercato non aggiornato:", error)
+    try:
         subprocess.run(["node", "scripts/tune_model.mjs"], check=False, timeout=900)
     except Exception as error:
         print("Ricalibrazione modello non eseguita:", error)
