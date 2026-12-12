@@ -211,11 +211,17 @@ export const tools = {
     return { ok: true, eventi: t.length, quota: odd ? +odd.toFixed(2) : null, nota: "Salvata: la trovi in Le mie statistiche e la seguono gli avvisi e i bot." };
   },
 
-  async crea_schedina({ importo, vincita, eventi, solo_oggi }) {
+  async crea_schedina({ importo, vincita, eventi, solo_oggi, mercati, campionati, sicurezza }) {
     const s = st();
     const o = s.smartOpts || (s.smartOpts = { stake: 10, win: 30, events: "auto", minProb: 55, realOnly: false, scope: "top", days: [] });
     o.stake = Math.max(1, Number(importo) || 10); o.win = Math.min(50000, Math.max(o.stake * 1.05, Number(vincita) || o.stake * 3));
     o.events = eventi ? String(Math.max(1, Math.min(30, Math.round(eventi)))) : "auto"; o.days = solo_oggi ? [W.romeToday()] : [];
+    // Giocate da usare (es. solo Over, solo 1° tempo) e campionati scelti.
+    const keys = (W.SMART_MARKET_FILTERS_KEYS || []);
+    const nm = x => String(x || "").toLowerCase().replace(/primo tempo|1° tempo/g, "1t").replace(/secondo tempo|2° tempo/g, "2t").replace(/,/g, ".").replace(/\s+/g, " ").trim().split(" ").sort().join(" ");
+    o.markets = Array.isArray(mercati) ? mercati.map(m => keys.find(k => nm(k) === nm(m)) || ({ over: "OVER", under: "UNDER", multigol: "MULTI", combo: "COMBO" })[nm(m)] || null).filter(Boolean) : [];
+    if (Array.isArray(campionati) && campionati.length) { const all = Object.keys(C().COMPS); o.comps = campionati.map(c => all.find(x => x.toLowerCase() === String(c).toLowerCase()) || all.find(x => x.toLowerCase().includes(String(c).toLowerCase()))).filter(Boolean); o.scope = o.comps.length ? "pick" : "top"; } else o.scope = o.scope === "pick" ? "top" : o.scope || "top";
+    if (sicurezza) o.minProb = [30, 40, 45, 55, 65, 75].reduce((b, v) => Math.abs(v - sicurezza) < Math.abs(b - sicurezza) ? v : b, 55); else if (o.markets.some(k => /^1T|^2T/.test(k))) o.minProb = Math.min(o.minProb || 55, 40);
     W.setPage("smartslip");
     await W.runSmartSlip();
     const r = s.smartResult;
