@@ -1213,10 +1213,30 @@ function ruoloItaliano(value){
  if(/forward|striker|attacker|attacc|winger/.test(k))return "Attaccante";
  return raw;
 }
+// Statistiche giocatori: campionato per campionato si usa PitchAPI (aggiornato ogni giorno) quando è completo,
+// altrimenti l'archivio 11footy; i campionati che ha solo PitchAPI si mostrano comunque.
 async function loadPlayerIndex(){
- const pitch=await fetch("./data/players/pitchapi-index.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
- if(pitch&&pitch.ready===true)return pitch;
- return fetch("./data/players/index.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Indice giocatori non disponibile");return r.json()});
+ if(state.playerIndexPromise&&Date.now()-state.playerIndexAt<10*60000)return state.playerIndexPromise;
+ state.playerIndexAt=Date.now();
+ state.playerIndexPromise=(async()=>{
+  const read=u=>fetch(u,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
+  const [pitch,footy]=await Promise.all([read("./data/players/pitchapi-index.json"),read("./data/players/index.json")]);
+  if(!pitch&&!footy)throw Error("Indice giocatori non disponibile");
+  const out={...(footy||{}),competitions:{...(footy?.competitions||{})}};
+  let usedPitch=0;
+  for(const [comp,e] of Object.entries(pitch?.competitions||{})){
+   if(!e?.available)continue;
+   const old=out.competitions[comp];
+   if(e.ready||!old||!old.available){out.competitions[comp]={...e,source:"PitchAPI",partial:!e.ready};usedPitch++}
+  }
+  if(usedPitch&&pitch){out.source=footy?"PitchAPI + 11footy":"PitchAPI";out.pitchPublishedAt=pitch.publishedAt;out.pitchFresh=pitch.fresh}
+  // L'avviso "archivio vecchio" vale solo per i campionati rimasti su 11footy.
+  out.fresh=true;
+  for(const [comp,e] of Object.entries(out.competitions))if(e.source!=="PitchAPI"&&(footy?.fresh===false||e.stale))e.stale=true;
+  return out;
+ })();
+ state.playerIndexPromise.catch(()=>{state.playerIndexPromise=null});
+ return state.playerIndexPromise;
 }
 async function fetchPlayerCompetition(entry){
  const files=Array.isArray(entry.files)&&entry.files.length?entry.files:[entry.file];
@@ -1292,7 +1312,7 @@ function renderPlayers(c){
   const teamHeading=p.squadra!==lastPlayerTeam?'<div class="player-team-heading">'+esc(p.squadra)+'</div>':'';lastPlayerTeam=p.squadra;
   return teamHeading+'<article class="player-card"><div class="player-head"><div class="player-avatar"><span>'+esc(initials)+'</span><img hidden alt="Foto di '+esc(p.nome)+'" data-player-photo="'+esc(p.nome)+'"></div><div class="player-identity"><b>'+esc(p.nome)+'</b><span>'+esc(p.squadra)+' · '+esc(ruoloItaliano(p.ruolo))+'</span><small>'+esc(p.presenze)+' presenze · '+(p.minutiMedia==null?"N/D":esc(p.minutiMedia)+" min medi")+' · ultima: '+esc(p.ultimaPresenza||"N/D")+'</small></div></div><div class="player-metrics">'+metrics+'</div><details class="player-details"><summary>Tutte le statistiche · medie stagione / ultime 5 / ultime 10</summary><div class="player-detail-grid">'+allMetrics+'</div></details></article>'
  }).join("");
- const stale=(state.playerFeed.fresh===false||entry.stale||comp.stale)?'<div class="notice warn">Attenzione: archivio non aggiornato o copia precedente mantenuta dopo un refresh non riuscito. Release: '+esc(state.playerFeed.release||"N/D")+' · pubblicazione '+esc(state.playerFeed.publishedAt||"data non indicata")+' · età '+(Number.isFinite(Number(state.playerFeed.ageDays))?Number(state.playerFeed.ageDays).toFixed(1)+" giorni":"N/D")+'. Le medie sono storiche e non vanno considerate aggiornate al giorno di oggi.</div>':'';
+ const stale=entry.source==="PitchAPI"?'<div class="notice">Fonte: PitchAPI, aggiornata ogni giorno · ultima partita con statistiche '+esc(entry.latestMatchDate?fmtDate(entry.latestMatchDate):"N/D")+(entry.partial?' · copertura '+Math.round(100*(entry.coverage||0))+'% delle partite':'')+'.</div>':(state.playerFeed.fresh===false||entry.stale||comp.stale)?'<div class="notice warn">Attenzione: archivio non aggiornato o copia precedente mantenuta dopo un refresh non riuscito. Release: '+esc(state.playerFeed.release||"N/D")+' · pubblicazione '+esc(state.playerFeed.publishedAt||"data non indicata")+' · età '+(Number.isFinite(Number(state.playerFeed.ageDays))?Number(state.playerFeed.ageDays).toFixed(1)+" giorni":"N/D")+'. Le medie sono storiche e non vanno considerate aggiornate al giorno di oggi.</div>':'';
  const metricCount=metricNames.length;
  const withRecent=all.filter(p=>Object.values(p.ultime5||{}).some(v=>v&&Number(v.campione)>0)).length;
  const withMinutes=all.filter(p=>Number(p.minuti)>0).length;
