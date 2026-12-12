@@ -19,7 +19,7 @@ jobs:
           import fs from "node:fs";
           const url = process.argv[2]; fs.mkdirSync("shots", { recursive: true });
           const b = await chromium.launch();
-          const pages = ["home","analysis","dailydoubles","auto","events","standings","players","modelaccuracy","live"];
+          const pages = ["home","analysis","smartslip","mystats","alerts","dailydoubles","modelaccuracy","events"];
           const errors = [];
           for (const [w, h, mob, tag] of [[1440, 900, false, "d"], [390, 844, true, "m"]]) {
             const p = await b.newPage({ viewport: { width: w, height: h }, isMobile: mob, hasTouch: mob, deviceScaleFactor: 1 });
@@ -41,6 +41,11 @@ jobs:
           # keep images light: cap very tall full-page shots
           sudo apt-get install -y -qq imagemagick >/dev/null 2>&1 || true
           for f in shots/*.png; do convert "$f" -crop 1440x4200+0+0 +repage -resize '1000x>' "$f" 2>/dev/null || true; done
+      - name: Real UI smoke test
+        run: |
+          git fetch -q origin claude/fase1-grafica && git show FETCH_HEAD:scripts/test-ui-smoke.mjs > smoke.mjs
+          WINPULSE_URL=$(head -1 shots-request.txt) node smoke.mjs > shots/smoke.txt 2>&1 || echo "SMOKE FAILED" >> shots/smoke.txt
+          tail -5 shots/smoke.txt
       - name: Save shots
         run: |
           git config user.name "github-actions[bot]"
