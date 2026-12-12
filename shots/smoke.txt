@@ -1,0 +1,230 @@
+{
+  "url": "https://2a2393d7.winpulse.pages.dev",
+  "desktopPagesVisited": 44,
+  "mobilePagesVisited": 5,
+  "pageErrors": [],
+  "pages": [
+    {
+      "id": "home",
+      "crumb": "PANORAMICA",
+      "contentLength": 1456
+    },
+    {
+      "id": "dailydoubles",
+      "crumb": "I RADDOPPI DI GIORNATA",
+      "contentLength": 266
+    },
+    {
+      "id": "dailyreport",
+      "crumb": "DAILY REPORT",
+      "contentLength": 125
+    },
+    {
+      "id": "events",
+      "crumb": "TUTTI GLI EVENTI",
+      "contentLength": 137
+    },
+    {
+      "id": "live",
+      "crumb": "WINPULSE",
+      "contentLength": 1512
+    },
+    {
+      "id": "matchcenter",
+      "crumb": "MATCH CENTER",
+      "contentLength": 465
+    },
+    {
+      "id": "radar",
+      "crumb": "RADAR PARTITE",
+      "contentLength": 2792
+    },
+    {
+      "id": "alerts",
+      "crumb": "AVVISI INTELLIGENTI",
+      "contentLength": 3220
+    },
+    {
+      "id": "analysis",
+      "crumb": "ANALISI PARTITA",
+      "contentLength": 82
+    },
+    {
+      "id": "counter",
+      "crumb": "CONTROANALISI",
+      "contentLength": 4891
+    },
+    {
+      "id": "fixturescout",
+      "crumb": "FIXTURE SCOUT",
+      "contentLength": 9001
+    },
+    {
+      "id": "comparator",
+      "crumb": "CONFRONTO SQUADRE",
+      "contentLength": 1115
+    },
+    {
+      "id": "playerintel",
+      "crumb": "PLAYER INTELLIGENCE",
+      "contentLength": 2256
+    },
+    {
+      "id": "intelligence",
+      "crumb": "INTELLIGENCE HUB",
+      "contentLength": 3629
+    },
+    {
+      "id": "smartslip",
+      "crumb": "SCHEDINA INTELLIGENTE",
+      "contentLength": 713
+    },
+    {
+      "id": "auto",
+      "crumb": "GENERATORE STATISTICO",
+      "contentLength": 1673
+    },
+    {
+      "id": "builder",
+      "crumb": "SCHEDINA",
+      "contentLength": 568
+    },
+    {
+      "id": "odds",
+      "crumb": "QUOTE SPORTIVE",
+      "contentLength": 730
+    },
+    {
+      "id": "valuescanner",
+      "crumb": "VALUE BET SCANNER",
+      "contentLength": 222
+    },
+    {
+      "id": "oddsmovement",
+      "crumb": "ODDS MOVEMENT",
+      "contentLength": 802
+    },
+    {
+      "id": "oddsoutliers",
+      "crumb": "ODDS OUTLIERS",
+      "contentLength": 269
+    },
+    {
+      "id": "oddshistory",
+      "crumb": "STORICO QUOTE",
+      "contentLength": 8420
+    },
+    {
+      "id": "playerprops",
+      "crumb": "PLAYER PROPS FINDER",
+      "contentLength": 8420
+    },
+    {
+      "id": "leagues",
+      "crumb": "CAMPIONATI",
+      "contentLength": 2317
+    },
+    {
+      "id": "standings",
+      "crumb": "CLASSIFICHE",
+      "contentLength": 2328
+    },
+    {
+      "id": "teams",
+      "crumb": "STATISTICHE SQUADRE",
+      "contentLength": 5354
+    },
+    {
+      "id": "teamdna",
+      "crumb": "TEAM DNA",
+      "contentLength": 1745
+    },
+    {
+      "id": "players",
+      "crumb": "STATISTICHE GIOCATORI",
+      "contentLength": 126
+    },
+    {
+      "id": "playerarchive",
+      "crumb": "WINPULSE",
+      "contentLength": 3227
+    },
+    {
+      "id": "trends",
+      "crumb": "TREND FINDER",
+      "contentLength": 9000
+    },
+    {
+      "id": "streaks",
+      "crumb": "SERIE & ANOMALIE",
+      "contentLength": 1608
+    },
+    {
+      "id": "matcharchive",
+      "crumb": "ARCHIVIO PARTITE",
+      "contentLength": 11992
+    },
+    {
+      "id": "mystats",
+      "crumb": "LE MIE STATISTICHE",
+      "contentLength": 264
+    },
+    {
+      "id": "publicarchive",
+      "crumb": "RISULTATI VERIFICATI",
+      "contentLength": 273
+    },
+    {
+      "id": "predictions",
+      "crumb": "REGISTRO PREVISIONI",
+      "contentLength": 585
+    },
+    {
+      "id": "ticketarchive",
+      "crumb": "WINPULSE",
+      "contentLength": 242
+    },
+    {
+      "id": "archive",
+      "crumb": "ARCHIVIO",
+      "contentLength": 343
+    },
+    {
+      "id": "saved",
+      "crumb": "LE MIE ANALISI",
+      "contentLength": 326
+    },
+    {
+      "id": "performance",
+      "crumb": "PERFORMANCE TRACKER",
+      "contentLength": 1255
+    },
+    {
+      "id": "modelaccuracy",
+      "crumb": "MODEL ACCURACY LAB",
+      "contentLength": 4334
+    },
+    {
+      "id": "validation",
+      "crumb": "VERIFICA STORICA",
+      "contentLength": 2172
+    },
+    {
+      "id": "datacontrol",
+      "crumb": "DATA CONTROL",
+      "contentLength": 211
+    },
+    {
+      "id": "guide",
+      "crumb": "GUIDA GIOCATORE",
+      "contentLength": 1745
+    },
+    {
+      "id": "auto-date-selector",
+      "datesOffered": 7,
+      "today": "2026-12-12",
+      "tomorrow": "2026-12-13",
+      "customSelectionCount": 6
+    }
+  ]
+}
