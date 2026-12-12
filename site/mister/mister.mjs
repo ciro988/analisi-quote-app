@@ -244,8 +244,11 @@ async function idleRoutine(name) {
   clearProps(); M.idle = name;
   if (name === "caffe") {
     h.setMood("happy"); h.setPoseFromTemplate(h.poseTemplates.sitting, 1500); freezeMoodPose();
-    const m = await mug(), hand = h.armature.getObjectByName("RightHand");
-    if (hand) { m.scale.setScalar(1 / (hand.getWorldScale(new (await three()).Vector3()).x || 1)); m.position.set(0.02, 0.09, 0.04); m.rotation.set(0, 0, Math.PI / 2); hand.add(m); M.props.push(m); }
+    // La tazza segue la mano destra (posizione nel mondo), così resta sempre visibile davanti a lui.
+    const T = await three(), m = await mug(), hand = h.armature.getObjectByName("RightHand"), v = new T.Vector3();
+    m.scale.setScalar(1.35); h.scene.add(m); M.props.push(m);
+    const follow = () => { if (M.idle !== "caffe" || !m.parent) return; if (hand) { hand.getWorldPosition(v); m.position.set(v.x + 0.03, v.y + 0.07, v.z + 0.09); } requestAnimationFrame(follow); };
+    follow();
   } else if (name === "pisolino") {
     h.setMood("sleep"); h.setPoseFromTemplate(h.poseTemplates.sitting, 1500); freezeMoodPose();
     const d = await desk(); h.scene.add(d); M.props.push(d);
