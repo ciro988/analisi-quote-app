@@ -113,6 +113,36 @@ export const tools = {
     return { partite_oggi: t.total, giocate: t.picks.map(p => ({ partita: p.fixture.home + " – " + p.fixture.away, campionato: p.fixture._competition, ora: p.fixture.time || null, mercato: p.market, probabilita: Math.round(p.prob) + "%", quota: +p.odd.toFixed(2), quota_reale: !!p.real, bookmaker: p.bookmaker || null, perche: (p.why || [])[0] || null })) };
   },
 
+  // Le partite (oggi / domani / prossimi giorni) con la probabilità più alta per un certo mercato, es. "1T Over 1.5".
+  async migliori_per_mercato({ mercato, quanti, giorni, campionati }) {
+    const norm = x => String(x || "").toLowerCase().replace(/primo tempo|1° tempo|1 tempo/g, "1t").replace(/secondo tempo|2° tempo|2 tempo/g, "2t").replace(/,/g, ".").replace(/\s+/g, " ").trim();
+    const toks = x => x.split(" ").filter(Boolean).sort().join(" "), sameTokens = (a, b) => toks(a) === toks(b);
+    const want = norm(mercato); if (!want) return { errore: "Dimmi quale mercato, es. 1T Over 1.5, Over 2.5, Goal." };
+    const n = Math.max(1, Math.min(30, Math.round(+quanti || 10)));
+    const today = W.romeToday(), addDay = i => new Date(new Date(today + "T12:00:00Z").getTime() + i * 86400000).toISOString().slice(0, 10);
+    const g = String(giorni || "oggi").toLowerCase(), days = g === "domani" ? [addDay(1)] : /^\d+$/.test(g) ? Array.from({ length: Math.min(7, +g) }, (_, i) => addDay(i)) : g.startsWith("prossim") ? [0, 1, 2].map(addDay) : [today];
+    const comps = campionati === "tutti" ? Object.keys(C().COMPS) : C().SMART_TOP_COMPS.filter(c => C().COMPS[c]);
+    const fixtures = (await W.getAllUpcomingForAuto(comps)).filter(r => days.includes(W.dateKey(r.date)) && W.isFutureFixture(r));
+    if (!fixtures.length) return { errore: "Nessuna partita in programma nei giorni scelti." };
+    const byComp = {}; for (const f of fixtures) (byComp[f._competition] ||= []).push(f);
+    const rows = []; let nomeMercato = null;
+    for (const [comp, list] of Object.entries(byComp)) {
+      const hist = (await W.loadResultsFor(comp)).filter(W.played);
+      const mf = W.loadMarketFixtures(comp); for (let i = 0; i < 40 && mf?.loading; i++) await new Promise(r => setTimeout(r, 100));
+      for (const f of list) {
+        const cands = W.smartCandidates(f, hist, { minProb: 0, realOnly: false, market: true, all: true });
+        const c = cands.find(x => norm(x.market) === want) || cands.find(x => sameTokens(norm(x.market), want)) || cands.find(x => norm(x.market).includes(want));
+        if (c) { nomeMercato ||= c.market; rows.push(c); }
+      }
+      await new Promise(r => setTimeout(r, 0));
+    }
+    if (!rows.length) return { errore: "Non trovo il mercato '" + mercato + "'. Esempi di nomi: 1T Over 0.5, 1T Over 1.5, Over 2.5, Under 3.5, Goal, 1X, Multigol 2-4, Over 0.5 gol casa." };
+    rows.sort((a, b) => b.prob - a.prob);
+    const top = rows.slice(0, n);
+    return { mercato: nomeMercato, partite_valutate: rows.length, giorni: days, elenco: top.map(p => ({ partita: label(p.fixture), campionato: p.fixture._competition, data: W.dateKey(p.fixture.date), ora: p.fixture.time || null, probabilita: Math.round(p.prob) + "%", quota: +p.odd.toFixed(2), quota_reale: p.real })),
+      probabilita_tutte_insieme: Math.max(0.01, +(100 * top.reduce((x, p) => x * p.prob / 100, 1)).toFixed(2)) + "%" };
+  },
+
   async statistiche_giocatore({ nome, apri }) {
     const idx = await (await fetch("./data/players/pitchapi-index.json", { cache: "no-store" })).json();
     const s = st(), alias = C().PITCH_COMP_ALIAS || {};

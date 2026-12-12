@@ -337,7 +337,7 @@ async function ask(text) {
         else if (tools[call.name]) { try { out = await tools[call.name](call.args || {}); } catch (e) { out = { errore: e.message }; } }
         else out = { errore: "strumento sconosciuto" };
         if (call.name === "apri_partita" && out?.ok) setTimeout(() => goTo(document.getElementById("marketSheet")), 900);
-        parts.push({ functionResponse: { name: call.name, response: out && typeof out === "object" && !Array.isArray(out) ? out : { risultato: out } } });
+        parts.push({ functionResponse: { ...(call.id ? { id: call.id } : {}), name: call.name, response: out && typeof out === "object" && !Array.isArray(out) ? out : { risultato: out } } });
       }
       M.contents.push({ role: "user", parts });
     }
