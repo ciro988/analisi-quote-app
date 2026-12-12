@@ -2620,29 +2620,44 @@ function smartCandidates(fixture,history,opts){
  return out.sort((x,y)=>y.prob-x.prob).slice(0,opts.all?999:14);
 }
 // Pick at most one market per match maximising the joint probability while the total odd hits the target (±8%).
+// Pareto: per ogni partita tengo solo le giocate "efficienti" (a parità di quota la più probabile), su tutta la gamma di quote.
+function slipFront(cands){
+ const xs=cands.filter(c=>c.odd>=1.03&&c.prob>0).sort((a,b)=>a.odd-b.odd||b.prob-a.prob),out=[];let bestProb=-1;
+ for(let i=xs.length-1;i>=0;i--){if(xs[i].prob>bestProb){out.push(xs[i]);bestProb=xs[i].prob}}
+ out.reverse();if(out.length<=10)return out;
+ const keep=[];for(let i=0;i<10;i++)keep.push(out[Math.round(i*(out.length-1)/9)]);return [...new Set(keep)];
+}
+// Sceglie al massimo una giocata per partita: massima probabilità complessiva con quota totale da -3% a +12% dell'obiettivo.
+// "events" numerico = numero esatto se possibile, altrimenti il più vicino (mai di più). Se l'obiettivo non è raggiungibile
+// restituisce comunque la combinazione con la quota più vicina, segnalata con approx.
 function optimiseSlip(byMatch,targetOdd,events){
- const STEP=0.02,TOL=Math.log(1.08),T=Math.log(targetOdd),MAXB=Math.ceil((T+TOL)/STEP)+1;
- const maxK=events==="auto"?30:Number(events);
- let dp=new Map();dp.set("0|0",{lp:0,picks:[]});
- const matches=byMatch.slice().sort((a,b)=>b[0].prob-a[0].prob).slice(0,140);
+ const STEP=0.01,LO=Math.log(0.97),HI=Math.log(1.12),TOL=HI,T=Math.log(targetOdd),B=Math.ceil((T+TOL)/STEP)+1;
+ const auto=events==="auto",maxK=auto?30:Math.max(1,Number(events)||1);
+ const matches=byMatch.map(slipFront).filter(x=>x.length).sort((a,b)=>Math.max(...b.map(c=>c.prob))-Math.max(...a.map(c=>c.prob))).slice(0,140);
+ const W=B+1,S=(maxK+1)*W;
+ let lp=new Float64Array(S).fill(-Infinity);lp[0]=0;
+ const choice=[];
  for(const cands of matches){
-  const next=new Map(dp);
-  for(const [key,st] of dp){
-   const [k,b]=key.split("|").map(Number);if(k>=maxK)continue;
-   for(const c of cands){
-    const nb=b+Math.round(Math.log(c.odd)/STEP);if(nb>MAXB)continue;
-    const nk=k+1,nkey=nk+"|"+nb,lp=st.lp+Math.log(c.prob/100),cur=next.get(nkey);
-    if(!cur||lp>cur.lp)next.set(nkey,{lp,picks:[...st.picks,c]});
-   }
-  }
-  dp=next;
+  const nx=lp.slice(),ch=new Uint8Array(S),bins=cands.map(c=>Math.round(Math.log(c.odd)/STEP)),lps=cands.map(c=>Math.log(c.prob/100));
+  for(let k=maxK-1;k>=0;k--)for(let b=0;b<=B;b++){const v=lp[k*W+b];if(v===-Infinity)continue;
+   for(let ci=0;ci<cands.length;ci++){const nb=b+bins[ci];if(nb>B)continue;const t=(k+1)*W+nb,val=v+lps[ci];if(val>nx[t]){nx[t]=val;ch[t]=ci+1}}}
+  choice.push(ch);lp=nx;
  }
- let best=null;
- for(const [key,st] of dp){const [k,b]=key.split("|").map(Number);if(!k)continue;if(events!=="auto"&&k!==maxK)continue;
-  if(Math.abs(b*STEP-T)>TOL)continue;
-  const odd=st.picks.reduce((v,c)=>v*c.odd,1);if(Math.abs(Math.log(odd)-T)>TOL)continue;
-  if(!best||st.lp>best.lp)best={...st,odd};}
- return best;
+ const pick=(k,b)=>{const picks=[];for(let m=matches.length-1;m>=0&&k>0;m--){const ci=choice[m][k*W+b];if(!ci)continue;const c=matches[m][ci-1];picks.push(c);k--;b-=Math.round(Math.log(c.odd)/STEP)}return picks.reverse()};
+ let best=null,near=null;
+ const ks=auto?Array.from({length:maxK},(_,i)=>i+1):[maxK,...Array.from({length:maxK-1},(_,i)=>maxK-1-i)];
+ for(const k of ks){
+  for(let b=1;b<=B;b++){const v=lp[k*W+b];if(v===-Infinity)continue;
+   const gap=Math.abs(b*STEP-T);
+   if(gap<=TOL+STEP*k/2){const picks=pick(k,b),odd=picks.reduce((x,c)=>x*c.odd,1);const d=Math.log(odd)-T;if(d>=LO&&d<=HI&&(!best||v>best.lp))best={lp:v,picks,odd}}
+   if(!near||gap<near.gap-1e-9||(Math.abs(gap-near.gap)<1e-9&&v>near.lp))near={gap,lp:v,k,b};
+  }
+  if(!auto&&best)break; // numero richiesto (o il più vicino possibile) trovato
+ }
+ if(best)return {...best,k:best.picks.length};
+ if(!near)return null;
+ const picks=pick(near.k,near.b),odd=picks.reduce((x,c)=>x*c.odd,1);
+ return {lp:picks.reduce((x,c)=>x+Math.log(c.prob/100),0),picks,odd,approx:true,k:picks.length};
 }
 function readSmartSlips(){try{const v=JSON.parse(localStorage.getItem("winpulse-smart-slips")||"[]");return Array.isArray(v)?v:[]}catch{return []}}
 function writeSmartSlips(v){try{localStorage.setItem("winpulse-smart-slips",JSON.stringify(v.slice(-300)))}catch{}}
@@ -2653,7 +2668,7 @@ function renderSmartSlip(c){
  const dayLabel=(d,i)=>i===0?"Oggi":i===1?"Domani":new Date(d+"T12:00:00Z").toLocaleDateString("it-IT",{weekday:"short",day:"2-digit",month:"short",timeZone:"UTC"});
  const res=state.smartResult;
  const slipHtml=!res?'':res.error?'<div class="notice warn">'+esc(res.error)+'</div>':
-  '<section class="panel slip"><div class="section-head"><div><div class="auto-kicker">LA TUA SCHEDINA</div><h3>'+res.picks.length+' eventi · quota '+res.odd.toFixed(2)+'</h3></div><span class="tag">'+(res.allReal?'QUOTE REALI':'QUOTE STIMATE DOVE MANCANO')+'</span></div>'+
+  (res.notes||[]).map(n=>'<div class="notice">'+esc(n)+'</div>').join("")+'<section class="panel slip"><div class="section-head"><div><div class="auto-kicker">LA TUA SCHEDINA</div><h3>'+res.picks.length+' eventi · quota '+res.odd.toFixed(2)+'</h3></div><span class="tag">'+(res.allReal?'QUOTE REALI':'QUOTE STIMATE DOVE MANCANO')+'</span></div>'+
   '<div class="grid"><div class="card"><div class="metric-label">PROBABILITÀ DI VINCITA</div><div class="metric-value">'+(res.prob>=10?res.prob.toFixed(1):res.prob>=.1?res.prob.toFixed(2):"<0,1")+'%</div><div class="metric-foot">prodotto delle stime calibrate</div></div><div class="card"><div class="metric-label">GIOCATA</div><div class="metric-value">€'+o.stake.toFixed(2)+'</div></div><div class="card"><div class="metric-label">VINCITA POTENZIALE</div><div class="metric-value">€'+Math.min(50000,o.stake*res.odd).toFixed(2)+'</div><div class="metric-foot">obiettivo €'+o.win.toFixed(2)+'</div></div></div>'+
   '<div class="sheet-list">'+res.picks.map(p=>'<div class="sheet-row"><div class="sheet-name"><b>'+esc(p.fixture.home)+' – '+esc(p.fixture.away)+'</b><small>'+esc(p.fixture._competition||"")+' · '+fmtDate(p.fixture.date)+(p.fixture.time?' · '+esc(p.fixture.time):'')+'</small></div><div class="sheet-bar"><span style="width:'+p.prob.toFixed(1)+'%"></span><em>'+esc(p.market)+' · '+p.prob.toFixed(0)+'%</em></div><div class="sheet-odds"><span>'+p.odd.toFixed(2)+'</span><span class="'+(p.real?"":"muted")+'">'+(p.real?'migliore: '+esc(p.bookmaker||"book")+(p.nBook>1?' (su '+p.nBook+')':''):"stimata")+'</span></div><span></span>'+(p.why?.length?'<details class="why"><summary>Perché questa giocata?</summary><ul>'+p.why.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></details>':'')+'</div>').join("")+'</div>'+
   '<div class="actions" style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="primary" id="smartSave">💾 Salva schedina</button><button class="secondary" id="smartToTicket">🎟 Copia in La mia schedina</button><button class="secondary" id="smartRun2">↻ Rigenera</button></div>'+
@@ -2689,15 +2704,19 @@ async function runSmartSlip(){
   for(const [comp,list] of Object.entries(byComp)){
    const hist=(await loadResultsFor(comp)).filter(played);
    const mf=loadMarketFixtures(comp);for(let i=0;i<40&&mf?.loading;i++)await new Promise(r=>setTimeout(r,100));o.market=true;
-   for(const f of list){const cands=smartCandidates(f,hist,o);if(cands.length)byMatch.push(cands)}
+   for(const f of list){const cands=smartCandidates(f,hist,{...o,all:true});if(cands.length)byMatch.push(cands)}
    await new Promise(r=>setTimeout(r,0));
   }
   if(!byMatch.length)throw Error(o.realOnly?"Nessuna partita ha quote reali abbinate: togli la spunta \"Solo quota reale\".":"Nessun evento supera la sicurezza minima scelta.");
   const target=o.win/o.stake;
   const best=optimiseSlip(byMatch,target,o.events);
-  if(!best)throw Error("Con questi filtri non trovo una combinazione vicina alla quota "+target.toFixed(2)+". Prova più giorni, più campionati o un numero di eventi diverso.");
+  if(!best)throw Error("Con questi filtri non trovo eventi utilizzabili. Prova più giorni o più campionati.");
+  const want=o.events==="auto"?null:Number(o.events);
+  const notes=[];
+  if(best.approx)notes.push("La quota "+target.toFixed(2)+" non è raggiungibile con questi filtri: questa è la combinazione più vicina (quota "+best.odd.toFixed(2)+"). Per arrivarci servono più giorni, più campionati o una sicurezza minima più bassa.");
+  if(want&&best.picks.length<want)notes.push("Hai chiesto "+want+" eventi: ne bastano "+best.picks.length+" (con più eventi la probabilità di vincita scenderebbe, oppure non ci sono abbastanza partite).");
   for(const p of best.picks){try{p.why=explainPick(p.fixture,p.model,p.market,p.history,p.prob)}catch{p.why=[]}delete p.model;delete p.history}
-  state.smartResult={picks:best.picks,odd:best.odd,prob:100*Math.exp(best.lp),allReal:best.picks.every(p=>p.real)};
+  state.smartResult={picks:best.picks,odd:best.odd,prob:100*Math.exp(best.lp),allReal:best.picks.every(p=>p.real),notes};
  }catch(e){state.smartResult={error:e.message}}
  state.smartLoading=null;if(state.page==="smartslip")render();
 }
