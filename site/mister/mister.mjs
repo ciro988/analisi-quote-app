@@ -221,7 +221,7 @@ function freezeMoodPose() { const a = M.head?.animQueue?.find(x => x.template?.n
 function clearProps() { for (const o of M.props || []) { o.parent?.remove(o); } M.props = []; const z = document.getElementById("misterZzz"); if (z) z.remove(); }
 async function mug() {
   const T = await three(), g = new T.Group();
-  const white = new T.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.4 }), lime = new T.MeshStandardMaterial({ color: 0xc8ff3d, roughness: 0.5 }), coffee = new T.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.2 });
+  const white = new T.MeshStandardMaterial({ color: 0x1b2333, roughness: 0.35 }), lime = new T.MeshStandardMaterial({ color: 0xc8ff3d, roughness: 0.5 }), coffee = new T.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.2 });
   const body = new T.Mesh(new T.CylinderGeometry(0.038, 0.032, 0.09, 24), white); g.add(body);
   const band = new T.Mesh(new T.CylinderGeometry(0.0385, 0.0385, 0.018, 24, 1, true), lime); band.position.y = 0.012; g.add(band);
   const top = new T.Mesh(new T.CircleGeometry(0.034, 24), coffee); top.rotation.x = -Math.PI / 2; top.position.y = 0.04; g.add(top);
@@ -247,7 +247,7 @@ async function idleRoutine(name) {
     // La tazza segue la mano destra (posizione nel mondo), così resta sempre visibile davanti a lui.
     const T = await three(), m = await mug(), hand = h.armature.getObjectByName("RightHand"), v = new T.Vector3();
     m.scale.setScalar(1.35); h.scene.add(m); M.props.push(m);
-    const follow = () => { if (M.idle !== "caffe" || !m.parent) return; if (hand) { hand.getWorldPosition(v); m.position.set(v.x + 0.03, v.y + 0.07, v.z + 0.09); } requestAnimationFrame(follow); };
+    const follow = () => { if (M.idle !== "caffe" || !m.parent) return; if (hand) { hand.getWorldPosition(v); m.position.set(v.x + 0.02, v.y + 0.1, v.z + 0.12); } requestAnimationFrame(follow); };
     follow();
   } else if (name === "pisolino") {
     h.setMood("sleep"); h.setPoseFromTemplate(h.poseTemplates.sitting, 1500); freezeMoodPose();
