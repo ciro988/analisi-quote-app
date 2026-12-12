@@ -33,35 +33,26 @@ jobs:
           def safe(label, fn):
               try: fn()
               except Exception as e: out[label + " ERROR"] = repr(e)
-          fin = "m_4P6LBN"; up = None
-          def step1():
-              global up
-              st, ms = get("/leagues/l_0ALvwF/matches"); out["matches_raw"] = [st, shape(ms)]
-              rows = []
-              if isinstance(ms, dict):
-                  for k in ("matches", "items", "results", "data"):
-                      if isinstance(ms.get(k), list): rows = ms[k]; break
-              elif isinstance(ms, list): rows = ms
-              ups = [m for m in rows if isinstance(m, dict) and str(m.get("status")).lower() not in ("finished", "ft", "ended")]
-              out["counts"] = [len(rows), len(ups)]
-              if ups: up = ups[0].get("id"); out["upcoming_match"] = ups[0]
-          safe("step1", step1)
-          st, body = get("/date/2026-12-13"); out["/date/2026-12-13"] = [st, shape(body)]
-          if not up and isinstance(body, dict):
-              for k in ("matches", "items", "results", "data"):
-                  if isinstance(body.get(k), list) and body[k]: up = body[k][0].get("id"); break
-          out["ids"] = {"upcoming": up, "finished": fin}
-          paths = ["/matches/{id}", "/matches/{id}/lineups", "/matches/{id}/lineup", "/matches/{id}/events", "/matches/{id}/live", "/matches/{id}/stats", "/matches/{id}/statistics", "/matches/{id}/momentum", "/matches/{id}/shots", "/matches/{id}/injuries", "/matches/{id}/missing-players"]
-          for label, mid in (("upcoming", up), ("finished", fin)):
-              if not mid: continue
-              for p in paths:
-                  def go(p=p, mid=mid, label=label):
-                      st, body = get(p.replace("{id}", str(mid))); out[label + " " + p] = [st, shape(body)]
-                  safe(label + p, go)
-          for p in ["/live", "/matches/live", "/teams/t_2ur07g", "/teams/t_2ur07g/injuries", "/teams/t_2ur07g/squad", "/injuries"]:
-              def go2(p=p):
+          for p in ["/fixtures", "/fixtures?league_id=l_0ALvwF", "/leagues/l_0ALvwF/fixtures", "/fixtures/l_0ALvwF", "/date/2026-12-12", "/date/2026-12-11", "/date/2026-12-13?league=l_0ALvwF", "/leagues/l_0ALvwF/matches?status=scheduled", "/leagues/l_0ALvwF/matches?upcoming=true", "/matches?date=2026-12-13", "/live/matches"]:
+              def go(p=p):
                   st, body = get(p); out[p] = [st, shape(body)]
-              safe(p, go2)
+                  # keep first upcoming id for a lineup test
+                  if isinstance(body, dict):
+                      d = body.get("data", body)
+                      lst = None
+                      if isinstance(d, dict):
+                          for k in ("fixtures", "matches", "items"):
+                              if isinstance(d.get(k), list): lst = d[k]; break
+                      elif isinstance(d, list): lst = d
+                      if lst:
+                          out[p + " sample"] = lst[:2]
+                          for m in lst:
+                              if isinstance(m, dict) and str(m.get("status", "")).lower() not in ("finished",) and "upcoming" not in out:
+                                  out["upcoming"] = m.get("id") or m.get("match_id")
+              safe(p, go)
+          if out.get("upcoming"):
+              for p in ["/matches/{id}", "/matches/{id}/lineups", "/matches/{id}/live"]:
+                  st, body = get(p.replace("{id}", str(out["upcoming"]))); out["UP " + p] = [st, shape(body)]
           json.dump(out, open("probe.json", "w"), indent=1, default=str)
           PY
           python probe.py
