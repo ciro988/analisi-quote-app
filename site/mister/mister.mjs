@@ -108,7 +108,7 @@ function cleanForSpeech(t) { return String(t).replace(/[*_#`>|]/g, " ").replace(
 function speakSentence(text) {
   return new Promise(resolve => {
     const words = text.split(" ").filter(Boolean);
-    const rate = 1.05, wtimes = [], wdurations = []; let t = 0;
+    const rate = 1.2, wtimes = [], wdurations = []; let t = 0;
     for (const w of words) { const d = Math.max(140, w.replace(/[^\p{L}\p{N}]/gu, "").length * 62 / rate); wtimes.push(t); wdurations.push(d); t += d + 40; if (/[,;:]$/.test(w)) t += 180; }
     const lips = () => { try { M.head?.speakAudio({ words, wtimes, wdurations }, { lipsyncLang: "it" }); if (Math.random() < 0.6) M.head?.speakWithHands?.(); } catch { /* */ } };
     if (!W.speechSynthesis || !W.SpeechSynthesisUtterance) { lips(); setTimeout(resolve, t + 300); return; }
@@ -131,9 +131,36 @@ async function fetchVoice(text) {
   } catch { return null; }
 }
 function audioCtx() { return M.head?.audioCtx || (M.ctx ||= new (W.AudioContext || W.webkitAudioContext)()); }
+// Velocità della voce: 1 = originale. Accelera senza alzare il tono (WSOLA) e toglie i silenzi a inizio e fine frase.
+const VOICE_SPEED = 1.2;
+function trimSilence(x, rate) {
+  const thr = 0.012, pad = Math.round(rate * 0.04); let a = 0, b = x.length - 1;
+  while (a < b && Math.abs(x[a]) < thr) a++; while (b > a && Math.abs(x[b]) < thr) b--;
+  return x.subarray(Math.max(0, a - pad), Math.min(x.length, b + pad));
+}
+function timeStretch(x, rate, speed) {
+  if (speed <= 1.01 || x.length < rate * 0.2) return x;
+  const N = Math.round(rate * 0.03), Hs = N >> 1, Ha = Math.round(Hs * speed), tol = Math.round(rate * 0.006);
+  const win = new Float32Array(N); for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
+  const outLen = Math.ceil(x.length / speed) + N, y = new Float32Array(outLen), norm = new Float32Array(outLen);
+  let prev = 0, o = 0;
+  for (let ia = 0; ia + N + tol < x.length && o + N < outLen; ia += Ha, o += Hs) {
+    let best = 0;
+    if (o > 0) { let bc = -Infinity; const ref = prev + Hs;
+      for (let d = -tol; d <= tol; d += 2) { const st = ia + d; if (st < 0) continue; let c = 0; for (let i = 0; i < Hs; i += 2) c += x[st + i] * x[ref + i]; if (c > bc) { bc = c; best = d } } }
+    const st = Math.max(0, ia + best);
+    for (let i = 0; i < N; i++) { y[o + i] += x[st + i] * win[i]; norm[o + i] += win[i]; }
+    prev = st;
+  }
+  let end = outLen; while (end > 0 && norm[end - 1] === 0) end--;
+  for (let i = 0; i < end; i++) if (norm[i] > 1e-3) y[i] /= norm[i];
+  return y.subarray(0, end);
+}
 function pcmToBuffer(b64, rate) {
-  const bin = atob(b64), n = bin.length >> 1, ctx = audioCtx(), buf = ctx.createBuffer(1, n, rate), ch = buf.getChannelData(0);
-  for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v >= 32768) v -= 65536; ch[i] = v / 32768; }
+  const bin = atob(b64), n = bin.length >> 1, raw = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v >= 32768) v -= 65536; raw[i] = v / 32768; }
+  let x = raw; try { x = timeStretch(trimSilence(raw, rate), rate, VOICE_SPEED); } catch { x = raw; }
+  const buf = audioCtx().createBuffer(1, Math.max(1, x.length), rate); buf.getChannelData(0).set(x);
   return buf;
 }
 async function playVoice(text, d) {
