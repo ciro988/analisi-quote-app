@@ -2777,21 +2777,26 @@ async function runSmartSlip(){
   if(o.realOnly&&!state.marketOdds){state.smartLoading="Carico le quote…";render();try{await loadOdds()}catch{}}
   state.smartLoading="Calcolo "+fixtures.length+" partite…";render();
   const byComp={};for(const f of fixtures)(byComp[f._competition]||(byComp[f._competition]=[])).push(f);
-  const byMatch=[];
+  const byMatch=[],maxProbs=[];
+  // Quante partite resterebbero con una sicurezza più bassa: serve per suggerire cosa cambiare.
+  const advice=()=>{const lv=[75,65,55,45,40,30].filter(v=>v<o.minProb).map(v=>[v,maxProbs.filter(p=>p>=v).length]).filter(([,n])=>n>byMatch.length);
+   const dayTxt=o.days.length===1&&o.days[0]===today?" Aggiungi anche Domani per avere più partite.":"";
+   return "Partite che rispettano i filtri: "+byMatch.length+" su "+fixtures.length+" non ancora iniziate."+(lv.length?" Con sicurezza minima "+lv.slice(0,3).map(([v,n])=>v+"% sarebbero "+n).join(", ")+".":"")+(o.markets?.length?" Oppure aggiungi altre giocate.":"")+dayTxt};
   for(const [comp,list] of Object.entries(byComp)){
    const hist=(await loadResultsFor(comp)).filter(played);
    const mf=loadMarketFixtures(comp);for(let i=0;i<40&&mf?.loading;i++)await new Promise(r=>setTimeout(r,100));o.market=true;
-   for(const f of list){const cands=smartCandidates(f,hist,{...o,all:true}).filter(x=>smartMarketOk(x,o.markets));if(cands.length)byMatch.push(cands)}
+   for(const f of list){const allC=smartCandidates(f,hist,{...o,minProb:0,all:true}).filter(x=>smartMarketOk(x,o.markets));if(allC.length)maxProbs.push(Math.max(...allC.map(x=>x.prob)));const cands=allC.filter(x=>x.prob>=o.minProb);if(cands.length)byMatch.push(cands)}
    await new Promise(r=>setTimeout(r,0));
   }
-  if(!byMatch.length)throw Error(o.realOnly?"Nessuna partita ha quote reali abbinate: togli la spunta \"Solo quota reale\".":o.markets?.length?"Nessuna partita ha le giocate scelte sopra la sicurezza minima del "+o.minProb+"%: abbassala (per il 1° tempo prova 40% o 30%) o aggiungi altre giocate.":"Nessun evento supera la sicurezza minima scelta.");
+  if(!byMatch.length)throw Error((o.realOnly?"Nessuna partita ha quote reali abbinate: togli la spunta \"Solo quota reale\".":o.markets?.length?"Nessuna partita ha le giocate scelte sopra la sicurezza minima del "+o.minProb+"%: abbassala (per il 1° tempo prova 40% o 30%) o aggiungi altre giocate.":"Nessun evento supera la sicurezza minima scelta.")+" "+advice());
   const target=o.win/o.stake;
   const best=optimiseSlip(byMatch,target,o.events);
   if(!best)throw Error("Con questi filtri non trovo eventi utilizzabili. Prova più giorni o più campionati.");
   const want=o.events==="auto"?null:Number(o.events);
   const notes=[];
+  if(best.approx||(want&&best.picks.length<want))notes.push(advice());
   if(best.approx)notes.push("La quota "+target.toFixed(2)+" non è raggiungibile con questi filtri: questa è la combinazione più vicina (quota "+best.odd.toFixed(2)+"). Per arrivarci servono più giorni, più campionati o una sicurezza minima più bassa.");
-  if(want&&best.picks.length<want)notes.push("Hai chiesto "+want+" eventi: ne bastano "+best.picks.length+" (con più eventi la probabilità di vincita scenderebbe, oppure non ci sono abbastanza partite).");
+  if(want&&best.picks.length<want)notes.push(best.approx||byMatch.length<want?"Hai chiesto "+want+" eventi ma con questi filtri le partite adatte sono "+byMatch.length+".":"Hai chiesto "+want+" eventi: ne bastano "+best.picks.length+" per arrivare alla quota (con più eventi la probabilità di vincita scenderebbe).");
   for(const p of best.picks){try{p.why=explainPick(p.fixture,p.model,p.market,p.history,p.prob)}catch{p.why=[]}delete p.model;delete p.history}
   state.smartResult={picks:best.picks,odd:best.odd,prob:100*Math.exp(best.lp),allReal:best.picks.every(p=>p.real),notes};
  }catch(e){state.smartResult={error:e.message}}
