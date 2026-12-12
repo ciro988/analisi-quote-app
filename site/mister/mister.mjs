@@ -65,7 +65,7 @@ async function startAvatar() {
     M.ready = true;
     $("#misterLoading").remove();
     document.getElementById("misterStage").classList.add("ready");
-    document.addEventListener("visibilitychange", () => { if (!M.head) return; if (document.hidden) M.head.stop(); else M.head.start(); });
+    document.addEventListener("visibilitychange", () => { if (document.hidden) { pauseWake(); } else if (!M.listening && !M.speaking) { resumeWake(); } if (!M.head) return; if (document.hidden) M.head.stop(); else M.head.start(); });
     if (!store.get("mister-hello", false)) { store.set("mister-hello", true); setTimeout(() => { M.head.playGesture("handup", 2.5); }, 800); }
   } catch (e) {
     // Senza 3D Mister funziona lo stesso: voce e comandi restano attivi.
@@ -215,13 +215,13 @@ function startWake(fromTap = false) {
   wakeRec = new SR(); wakeRec.lang = "it-IT"; wakeRec.continuous = true; wakeRec.interimResults = false;
   wakeRec.onresult = e => {
     const last = e.results[e.results.length - 1]; if (!last?.isFinal) return;
-    const text = last[0].transcript.trim(), m = text.match(/\bmist(?:er|e|a|ar)\b[\s,!.]*(.*)$/i);
+    const text = last[0].transcript.trim(), m = text.match(/\b(?:mist(?:er|e|a|ar|ero)|mr\.?|miste r)\b[\s,!.]*(.*)$/i);
     if (!m) return;
     togglePanel(true); M.convo = true;
     if (m[1] && m[1].trim().length > 3) ask(m[1].trim()); else { gesture("handup"); say("Dimmi tutto!"); }
   };
   wakeRec.onend = () => { wakeRec = null; if (M.wake && !wakePaused && !M.listening) setTimeout(startWake, 400); };
-  wakeRec.onerror = e => { if (e.error === "not-allowed" || e.error === "service-not-allowed") { wakeRec = null; const h = $("#misterHint"); if (h) h.hidden = false; status("Tocca Mister per attivare il microfono."); } };
+  wakeRec.onerror = e => { if (e.error === "network" || e.error === "audio-capture") { wakePaused = true; setTimeout(() => { wakePaused = false; if (M.wake && !document.hidden) startWake(); }, 3000); } if (e.error === "not-allowed" || e.error === "service-not-allowed") { wakeRec = null; const h = $("#misterHint"); if (h) h.hidden = false; status("Tocca Mister per attivare il microfono."); } };
   wakeRec.onstart = () => { const h = $("#misterHint"); if (h) h.hidden = true; };
   try { wakeRec.start(); status("Dì \"Ehi Mister\""); } catch { wakeRec = null; const h = $("#misterHint"); if (h) h.hidden = false; }
 }

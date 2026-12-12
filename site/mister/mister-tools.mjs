@@ -143,6 +143,17 @@ export const tools = {
       probabilita_tutte_insieme: Math.max(0.01, +(100 * top.reduce((x, p) => x * p.prob / 100, 1)).toFixed(2)) + "%" };
   },
 
+  // Come sarebbero andate le schedine con gli stessi filtri nelle ultime settimane.
+  async verifica_passato({ settimane }) {
+    const s = st(), o = s.smartOpts;
+    if (!o) return { errore: "Prima crea una schedina o imposta i filtri nel Generatore." };
+    const weeks = [2, 4, 8].reduce((b, v) => Math.abs(v - (+settimane || 4)) < Math.abs(b - (+settimane || 4)) ? v : b, 4);
+    W.setPage("smartslip");
+    const bt = await W.backtestSmartSlip(o, weeks);
+    s.smartBacktest = bt; W.render();
+    return { settimane: weeks, schedine: bt.slips.length, vinte: bt.won, attese_dal_modello: +bt.expected.toFixed(1), eventi_indovinati: bt.picksWon + " su " + bt.picks, previsto_medio: Math.round(bt.avgProb) + "%", bilancio_euro_quote_stimate: +(bt.returned - bt.staked).toFixed(2), per_giocata: Object.entries(bt.byMarket).slice(0, 6).map(([k, g]) => k + ": " + g.w + "/" + g.n) };
+  },
+
   async statistiche_giocatore({ nome, apri }) {
     const idx = await (await fetch("./data/players/pitchapi-index.json", { cache: "no-store" })).json();
     const s = st(), alias = C().PITCH_COMP_ALIAS || {};
@@ -226,7 +237,7 @@ export const tools = {
     await W.runSmartSlip();
     const r = s.smartResult;
     if (!r || r.error) return { errore: r?.error || "Non sono riuscito a creare la schedina." };
-    return { ok: true, eventi: r.picks.length, quota: +r.odd.toFixed(2), probabilita_vincita: r1(r.prob) + "%", vincita_potenziale: +(Math.min(50000, o.stake * r.odd)).toFixed(2), giocate: r.picks.map(p => p.fixture.home + " – " + p.fixture.away + ": " + p.market + " (" + Math.round(p.prob) + "%)") };
+    return { ok: true, eventi: r.picks.length, quota: +r.odd.toFixed(2), probabilita_vincita: r1(r.prob) + "%", vincita_potenziale: +(Math.min(50000, o.stake * r.odd)).toFixed(2), giocate: r.picks.map(p => p.fixture.home + " – " + p.fixture.away + ": " + p.market + " (" + Math.round(p.prob) + "%)"), statistiche: r.picks.slice(0, 6).map(p => p.fixture.home + " – " + p.fixture.away + ": " + (p.why || []).filter(x => !/^Storico del modello/.test(x)).slice(0, 1).join(" ")), note: r.notes || [], consiglio: "Leggi in breve 1-2 statistiche delle partite più importanti, poi la quota e la vincita." };
   }
 };
 
