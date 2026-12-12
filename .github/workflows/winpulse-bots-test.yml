@@ -16,5 +16,8 @@ jobs:
       - name: Prova i bot senza inviare notifiche
         env:
           DRY_RUN: "1"
+          BOT_TEST_ANYTIME: "1"
+          BOT_TEST_SLIPS: scripts/bots/test-slips.json
+          BOT_TEST_STATE: '{"schedineInit":true}'
           PITCHAPI_API_KEY: ${{ secrets.PITCHAPI_API_KEY }}
         run: node scripts/bots/run.mjs formazioni,occasioni,schedine

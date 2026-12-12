@@ -79,7 +79,7 @@ async function pitch(path) {
 const side = s => s && typeof s === "object" ? { confirmed: !!s.confirmed, starters: (s.starters || []).map(p => ({ id: p.player_id, name: p.name })), subs: (s.subs || []).map(p => ({ id: p.player_id, name: p.name })) } : null;
 const playersCache = {};
 async function squadPlayers(comp) {
-  const key = (E.state && F("PITCH_COMP_ALIAS")[comp]) || comp;
+  const key = E.C.PITCH_COMP_ALIAS[comp] || comp;
   if (playersCache[key] !== undefined) return playersCache[key];
   try {
     const idx = await (await E.w.fetch("./data/players/pitchapi-index.json")).json();
@@ -117,11 +117,12 @@ async function botFormazioni() {
     const p0 = list[0], up = F("upcomingFor")({ home: p0.home, away: p0.away, date: p0.date, _competition: p0.competition });
     if (!up?.id || !up.time_utc) { console.log(" ", k, ": partita non trovata nei dati PitchAPI"); continue; }
     const mins = (new Date(up.time_utc) - Date.now()) / 60000;
-    if (mins > 100 || mins < -10) continue;
+    const ANY = DRY && process.env.BOT_TEST_ANYTIME === "1"; // solo prove: ignora orario e ufficialità
+    if (!ANY && (mins > 100 || mins < -10)) continue;
     if (state.lineups[up.id]) continue;
     let lu; try { lu = await pitch("/matches/" + up.id + "/lineups"); } catch (e) { console.log(" ", k, e.message); continue; }
     const home = side(lu?.home), away = side(lu?.away);
-    if (!home?.confirmed || !away?.confirmed) { console.log(" ", k, ": formazioni non ancora ufficiali"); continue; }
+    if (!home || !away || (!ANY && (!home.confirmed || !away.confirmed))) { console.log(" ", k, ": formazioni non ancora ufficiali"); continue; }
     state.lineups[up.id] = new Date().toISOString();
     const players = await squadPlayers(p0.competition);
     const aH = absences(p0.home, home, players), aA = absences(p0.away, away, players);
@@ -150,10 +151,10 @@ async function botOccasioni() {
   await F("loadOdds")();
   const odds = E.state.marketOdds?.odds?.length || 0;
   if (!odds) { console.log("Occasioni: quote non disponibili", E.state.oddsError || ""); return; }
-  const comps = F("SMART_TOP_COMPS").filter(c => F("COMPS")[c]);
+  const comps = E.C.SMART_TOP_COMPS.filter(c => E.C.COMPS[c]);
   const tomorrow = new Date(Date.parse(today + "T12:00:00Z") + 86400000).toISOString().slice(0, 10);
   const fixtures = (await F("getAllUpcomingForAuto")(comps)).filter(r => [today, tomorrow].includes(dateKey(r.date)) && F("isFutureFixture")(r));
-  const groups = F("TODAY_GROUPS"), found = [];
+  const groups = E.C.TODAY_GROUPS, found = [];
   for (const comp of [...new Set(fixtures.map(f => f._competition))]) {
     const hist = await history(comp); await marketReady(comp);
     for (const f of fixtures.filter(x => x._competition === comp)) {

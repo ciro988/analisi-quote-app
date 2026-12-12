@@ -41,12 +41,13 @@ export async function loadEngine({ siteDir = "site", waitMs = 5000 } = {}) {
     addEventListener() {}
   };
   w.console.error = () => {};
-  w.eval(fs.readFileSync(siteDir + "/app.js", "utf8") + ";globalThis.__state=state;");
+  // Le costanti (const) del sito restano chiuse nello script: le esportiamo qui.
+  w.eval(fs.readFileSync(siteDir + "/app.js", "utf8") + ";globalThis.__state=state;globalThis.__C={SMART_TOP_COMPS,TODAY_GROUPS,PITCH_COMP_ALIAS,COMPS};");
   w.document.dispatchEvent(new w.Event("DOMContentLoaded"));
   w.dispatchEvent(new w.Event("load"));
   await new Promise(r => setTimeout(r, waitMs));
   const fn = name => w.eval(name);
-  return { w, state: w.__state, fn };
+  return { w, state: w.__state, fn, C: w.__C };
 }
 
 // Piccolo client per le funzioni del sito riservate alle automazioni.
