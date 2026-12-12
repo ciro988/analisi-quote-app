@@ -11,7 +11,7 @@ for (let step = 1; step <= 3; step++) {
   if (d.text) { console.log("testo:", d.text); break; }
   if (d.calls) {
     console.log("strumenti chiesti:", JSON.stringify(d.calls).slice(0, 600));
-    const parts = [...(d.ready || []), ...d.calls.map(c => ({ functionResponse: { name: c.name, response: { esito: "ok", nota: "risposta di prova dalla diagnostica" } } }))];
+    const parts = [...(d.ready || []), ...d.calls.map(c => ({ functionResponse: { ...(process.env.WITH_ID ? { id: c.id } : {}), name: c.name, response: { esito: "ok", nota: "risposta di prova dalla diagnostica" } } }))];
     contents = [...d.contents, { role: "user", parts }];
   }
 }

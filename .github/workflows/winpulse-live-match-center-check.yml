@@ -79,7 +79,10 @@ jobs:
       - name: Diagnostica Mister
         if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
-        run: node scripts/probe-mister.mjs "$TARGET"
+        run: |
+          node scripts/probe-mister.mjs "$TARGET"
+          echo "--- con id ---"
+          WITH_ID=1 node scripts/probe-mister.mjs "$TARGET"
       - name: Aspetta che Cloudflare pubblichi questa versione
         shell: bash
         run: |
