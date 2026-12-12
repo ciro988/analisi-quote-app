@@ -1537,3 +1537,15 @@ footer{color:var(--wp-faint)!important;border-top:1px solid var(--wp-line)}
 .event-search{display:flex;flex-direction:column;gap:6px;font-size:12px;font-weight:700;letter-spacing:.06em;margin-bottom:10px}
 .event-search input{width:100%}
 .event-choice[hidden]{display:none!important}
+/* Sezioni e linguette */
+.section-tabs{display:flex;flex-direction:column;gap:6px;margin:6px 0 12px}
+.section-tabs[hidden]{display:none}
+.section-tabs-title{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;opacity:.7}
+.section-tabs-row{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+.section-tabs-row::-webkit-scrollbar{display:none}
+.section-tabs-row button{flex:0 0 auto;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:inherit;font-weight:700;font-size:13px;white-space:nowrap;cursor:pointer}
+.section-tabs-row button.on{background:linear-gradient(90deg,#C8FF3D,#3DFFB0);color:#06110a;border-color:transparent}
+.today-quick{display:flex;gap:8px;flex-wrap:wrap;margin:4px 0 12px}
+.today-list{list-style:none;margin:0;padding:0}
+.today-list li{display:flex;align-items:center;gap:12px;padding:12px 2px;border-bottom:1px solid rgba(255,255,255,.07)}
+.today-why{opacity:.8!important;margin-top:3px}
