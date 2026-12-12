@@ -7,7 +7,7 @@ on:
       - ".github/workflows/winpulse-pitchapi-archive.yml"
   workflow_dispatch:
   schedule:
-    - cron: "41 */6 * * *"
+    - cron: "41 */3 * * *"
 permissions:
   contents: write
 concurrency:
@@ -33,11 +33,11 @@ jobs:
         run: python -m pip install requests
       - name: Validate incremental collector
         run: python -m py_compile scripts/build_pitchapi_player_archive.py scripts/build_pitchapi_season_players.py
-      - name: Collect up to 500 missing or recent matches
+      - name: Collect up to 700 missing or recent matches
         if: ${{ env.PITCHAPI_API_KEY != '' }}
         env:
           PITCHAPI_API_KEY: ${{ secrets.PITCHAPI_API_KEY }}
-          PITCHAPI_MAX_MATCH_REQUESTS: "500"
+          PITCHAPI_MAX_MATCH_REQUESTS: "700"
           PITCHAPI_REFRESH_DAYS: "4"
           PITCHAPI_QUOTA_RESERVE: "1"
         run: python scripts/build_pitchapi_player_archive.py
