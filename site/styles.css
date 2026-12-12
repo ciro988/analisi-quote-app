@@ -1472,3 +1472,21 @@ footer{color:var(--wp-faint)!important;border-top:1px solid var(--wp-line)}
 .slip .sheet-row{grid-template-columns:minmax(0,1.2fr) minmax(140px,1.3fr) auto 0}
 .slip .sheet-bar em{font-family:Inter,sans-serif;font-size:12.5px}
 @media(max-width:720px){.slip .sheet-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"name odds" "bar bar"}}
+
+/* ===== Formazioni / live ===== */
+.lineup-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:14px;margin-top:10px}
+.lineup-col{border:1px solid var(--wp-line);border-radius:16px;padding:14px;background:rgba(255,255,255,.02)}
+.lineup-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.lineup-head h4{margin:0;display:flex;align-items:center;gap:8px}
+.lineup-formation{font:700 13px Sora,sans-serif;color:var(--wp-lime);margin:8px 0}
+.lineup-list{margin:0;padding:0;list-style:none;display:grid;gap:4px}
+.lineup-list li{display:flex;gap:10px;font-size:14px;color:var(--wp-ink)}
+.lineup-list li span{width:24px;color:var(--wp-muted);font-variant-numeric:tabular-nums;text-align:right}
+.lineup-missing{margin-top:10px;padding:10px;border-radius:12px;background:rgba(255,92,122,.07);border:1px solid rgba(255,92,122,.2)}
+.lineup-missing b{color:#FFA3B5;display:block;font-size:13px}
+.live-panel{border-color:rgba(255,92,122,.35)!important}
+.live-score{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:12px;text-align:center;margin:10px 0 14px}
+.live-score strong{font:800 34px Sora,sans-serif;color:#fff}
+.live-score small{grid-column:1/-1;color:var(--wp-red)}
+.live-pulse{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--wp-red);box-shadow:0 0 0 0 rgba(255,92,122,.6);animation:wpLive 1.4s infinite;margin-right:6px}
+@keyframes wpLive{0%{box-shadow:0 0 0 0 rgba(255,92,122,.6)}100%{box-shadow:0 0 0 10px rgba(255,92,122,0)}}
