@@ -1,0 +1,20 @@
+name: WINPULSE bot (prova)
+on:
+  push:
+    branches: [claude/bot]
+    paths: ["scripts/bots/**", ".github/workflows/winpulse-bots-test.yml"]
+jobs:
+  bots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save jsdom@24
+      - name: Prova i bot senza inviare notifiche
+        env:
+          DRY_RUN: "1"
+          PITCHAPI_API_KEY: ${{ secrets.PITCHAPI_API_KEY }}
+        run: node scripts/bots/run.mjs formazioni,occasioni,schedine

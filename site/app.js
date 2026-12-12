@@ -2636,7 +2636,7 @@ function renderSmartSlip(c){
  c.querySelectorAll("[data-sm-day]").forEach(b=>b.addEventListener("click",()=>{read();const d=b.dataset.smDay;o.days=o.days.includes(d)?o.days.filter(x=>x!==d):[...o.days,d];render()}));
  const run=()=>{read();runSmartSlip()};
  $("#smartRun")?.addEventListener("click",run);$("#smartRun2")?.addEventListener("click",run);
- $("#smartSave")?.addEventListener("click",()=>{const r=state.smartResult;if(!r?.picks)return;const all=readSmartSlips();all.push({id:"s"+Date.now(),savedAt:new Date().toISOString(),stake:o.stake,odd:r.odd,prob:r.prob,picks:r.picks.map(p=>({home:p.fixture.home,away:p.fixture.away,date:dateKey(p.fixture.date),competition:p.fixture._competition||"",market:p.market,group:p.group,prob:p.prob,odd:p.odd,real:p.real}))});writeSmartSlips(all);$("#smartSave").textContent="Salvata ✓";$("#smartSave").disabled=true;syncSlips().catch(()=>{})});
+ $("#smartSave")?.addEventListener("click",()=>{const r=state.smartResult;if(!r?.picks)return;const all=readSmartSlips();all.push({id:"s"+Date.now(),savedAt:new Date().toISOString(),stake:o.stake,odd:r.odd,prob:r.prob,picks:r.picks.map(p=>({home:p.fixture.home,away:p.fixture.away,date:dateKey(p.fixture.date),competition:p.fixture._competition||"",market:p.market,group:p.group,prob:p.prob,odd:p.odd,real:p.real}))});writeSmartSlips(all);$("#smartSave").textContent="Salvata ✓";$("#smartSave").disabled=true;if(!syncCode()){try{localStorage.setItem("winpulse-sync-code",newSyncCode())}catch{}}syncSlips().catch(()=>{})});
  $("#smartToTicket")?.addEventListener("click",()=>{const r=state.smartResult;if(!r?.picks)return;for(const p of r.picks)if(!state.ticket.some(t=>t.home===p.fixture.home&&t.away===p.fixture.away&&t.market===p.market))state.ticket.push({home:p.fixture.home,away:p.fixture.away,date:p.fixture.date,competition:p.fixture._competition||"",market:p.market,prob:p.prob,odd:p.odd,bookmaker:p.bookmaker});persistTicket();setPage("builder")});
 }
 async function runSmartSlip(){
@@ -2721,7 +2721,7 @@ document.addEventListener("change",e=>{
 setTimeout(startLiveAlerts,4000);
 async function renderMyStats(c){
  const crumb=document.getElementById("crumb");if(crumb)crumb.textContent="LE MIE STATISTICHE";
- if(syncCode()&&!state.syncPulled){state.syncPulled=true;syncSlips().then(()=>{if(state.page==="mystats")render()}).catch(e=>{state.syncError=e.message})}
+ if(!syncCode()&&readSmartSlips().length){try{localStorage.setItem("winpulse-sync-code",newSyncCode())}catch{}}if(syncCode()&&!state.syncPulled){state.syncPulled=true;syncSlips().then(()=>{if(state.page==="mystats")render()}).catch(e=>{state.syncError=e.message})}
  const slips=readSmartSlips();
  c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / PERSONALE</div><h2>Le mie statistiche</h2><p>Rendimento reale delle schedine che hai salvato con la Schedina intelligente.</p></div></div>'+renderSyncCard()+renderLiveAlertCard()+(slips.length?'<div class="empty">Verifico i risultati…</div>':'<div class="empty">Non hai ancora salvato schedine. Creane una in "Schedina intelligente" e premi Salva: qui vedrai vinte, perse e quali mercati ti rendono di più.</div>');
  if(!slips.length)return;
