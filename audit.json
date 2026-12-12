@@ -1,0 +1,676 @@
+{
+ "base": "https://claude-menu-web.winpulse.pages.dev",
+ "list": [
+  {
+   "page": "avvio",
+   "errors": [
+    "console: Failed to load resource: the server responded with a status of 503 ()",
+    "console: Access to fetch at 'https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=Lazio' from origin 'https://claude-menu-web.winpulse.pages.dev' has been block",
+    "console: Failed to load resource: net::ERR_FAILED",
+    "console: Access to fetch at 'https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=Roma' from origin 'https://claude-menu-web.winpulse.pages.dev' has been blocke",
+    "console: Failed to load resource: net::ERR_FAILED"
+   ],
+   "failed": [
+    "503 /api/daily-doubles",
+    "https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=Lazio net::ERR_FAILED",
+    "https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=Roma net::ERR_FAILED"
+   ],
+   "requests": 95,
+   "bytes": 7647168,
+   "longTasks": 0,
+   "longest": 0,
+   "ms": null,
+   "firstContent": 622
+  },
+  {
+   "page": "home",
+   "errors": [
+    "console: Failed to load resource: the server responded with a status of 404 ()"
+   ],
+   "failed": [
+    "404 https://raw.githubusercontent.com/oladeeayo/open-matchday/master/data/POR_1_primeira-liga/"
+   ],
+   "requests": 2,
+   "bytes": 2888,
+   "longTasks": 151,
+   "longest": 302,
+   "ms": 40119,
+   "stuck": true,
+   "chars": 2052,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "dailydoubles",
+   "errors": [
+    "console: Failed to load resource: the server responded with a status of 503 ()"
+   ],
+   "failed": [
+    "503 /api/daily-doubles"
+   ],
+   "requests": 1,
+   "bytes": 47,
+   "longTasks": 16,
+   "longest": 379,
+   "ms": 1140,
+   "stuck": false,
+   "chars": 266,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "radar",
+   "errors": [],
+   "failed": [],
+   "requests": 0,
+   "bytes": 0,
+   "longTasks": 17,
+   "longest": 321,
+   "ms": 909,
+   "stuck": false,
+   "chars": 2361,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "events",
+   "errors": [],
+   "failed": [],
+   "requests": 176,
+   "bytes": 271050,
+   "longTasks": 21,
+   "longest": 459,
+   "ms": 2678,
+   "stuck": false,
+   "chars": 27470,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "live",
+   "errors": [],
+   "failed": [],
+   "requests": 1,
+   "bytes": 0,
+   "longTasks": 18,
+   "longest": 315,
+   "ms": 1392,
+   "stuck": false,
+   "chars": 1148,
+   "nd": 0,
+   "warn": 1,
+   "sample": ""
+  },
+  {
+   "page": "dailyreport",
+   "errors": [],
+   "failed": [],
+   "requests": 59,
+   "bytes": 128229,
+   "longTasks": 34,
+   "longest": 416,
+   "ms": 8129,
+   "stuck": true,
+   "chars": 75,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "alerts",
+   "errors": [],
+   "failed": [],
+   "requests": 0,
+   "bytes": 0,
+   "longTasks": 18,
+   "longest": 289,
+   "ms": 1345,
+   "stuck": false,
+   "chars": 3253,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "analysis",
+   "errors": [],
+   "failed": [],
+   "requests": 13,
+   "bytes": 872596,
+   "longTasks": 16,
+   "longest": 321,
+   "ms": 900,
+   "stuck": false,
+   "chars": 530,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "counter",
+   "errors": [],
+   "failed": [],
+   "requests": 0,
+   "bytes": 0,
+   "longTasks": 16,
+   "longest": 331,
+   "ms": 885,
+   "stuck": false,
+   "chars": 4043,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "comparator",
+   "errors": [],
+   "failed": [],
+   "requests": 0,
+   "bytes": 0,
+   "longTasks": 16,
+   "longest": 331,
+   "ms": 897,
+   "stuck": false,
+   "chars": 1111,
+   "nd": 1,
+   "warn": 1,
+   "sample": "Le medie sono descrittive. I dati non disponibili restano N/D e non vengono sostituiti con zero."
+  },
+  {
+   "page": "intelligence",
+   "errors": [],
+   "failed": [],
+   "requests": 2,
+   "bytes": 0,
+   "longTasks": 16,
+   "longest": 337,
+   "ms": 1005,
+   "stuck": false,
+   "chars": 3434,
+   "nd": 5,
+   "warn": 1,
+   "sample": "Errore calibrazione"
+  },
+  {
+   "page": "smartslip",
+   "errors": [],
+   "failed": [],
+   "requests": 0,
+   "bytes": 0,
+   "longTasks": 16,
+   "longest": 327,
+   "ms": 904,
+   "stuck": false,
+   "chars": 1203,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "builder",
+   "errors": [],
+   "failed": [],
+   "requests": 0,
+   "bytes": 0,
+   "longTasks": 16,
+   "longest": 326,
+   "ms": 851,
+   "stuck": false,
+   "chars": 568,
+   "nd": 1,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "odds",
+   "errors": [
+    "console: Failed to load resource: the server responded with a status of 503 ()"
+   ],
+   "failed": [
+    "503 /api/odds?content=match"
+   ],
+   "requests": 1,
+   "bytes": 95,
+   "longTasks": 16,
+   "longest": 327,
+   "ms": 889,
+   "stuck": false,
+   "chars": 646,
+   "nd": 1,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "valuescanner",
+   "errors": [
+    "console: Failed to load resource: the server responded with a status of 503 ()"
+   ],
+   "failed": [
+    "503 /api/odds?content=match"
+   ],
+   "requests": 1,
+   "bytes": 95,
+   "longTasks": 18,
+   "longest": 333,
+   "ms": 1547,
+   "stuck": false,
+   "chars": 222,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "oddsoutliers",
+   "errors": [
+    "console: Failed to load resource: the server responded with a status of 503 ()"
+   ],
+   "failed": [
+    "503 /api/odds?content=match"
+   ],
+   "requests": 1,
+   "bytes": 95,
+   "longTasks": 18,
+   "longest": 365,
+   "ms": 1537,
+   "stuck": false,
+   "chars": 269,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "oddshistory",
+   "errors": [],
+   "failed": [],
+   "requests": 1,
+   "bytes": 0,
+   "longTasks": 14,
+   "longest": 387,
+   "ms": 898,
+   "stuck": false,
+   "chars": 269,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "playerprops",
+   "errors": [],
+   "failed": [],
+   "requests": 0,
+   "bytes": 0,
+   "longTasks": 16,
+   "longest": 324,
+   "ms": 900,
+   "stuck": false,
+   "chars": 1325,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "leagues",
+   "errors": [],
+   "failed": [],
+   "requests": 0,
+   "bytes": 0,
+   "longTasks": 16,
+   "longest": 324,
+   "ms": 887,
+   "stuck": false,
+   "chars": 2317,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "standings",
+   "errors": [],
+   "failed": [],
+   "requests": 13,
+   "bytes": 877704,
+   "longTasks": 14,
+   "longest": 339,
+   "ms": 667,
+   "stuck": false,
+   "chars": 2238,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "teams",
+   "errors": [],
+   "failed": [],
+   "requests": 4,
+   "bytes": 205455,
+   "longTasks": 17,
+   "longest": 332,
+   "ms": 968,
+   "stuck": false,
+   "chars": 5286,
+   "nd": 1,
+   "warn": 1,
+   "sample": "Su telefono, scorri orizzontalmente ciascuna tabella. N/D significa dato non disponibile, mai zero. Per consultare un altro campionato selezionalo dal menu in a"
+  },
+  {
+   "page": "performance",
+   "errors": [],
+   "failed": [],
+   "requests": 0,
+   "bytes": 0,
+   "longTasks": 16,
+   "longest": 340,
+   "ms": 892,
+   "stuck": false,
+   "chars": 1255,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "teamdna",
+   "errors": [],
+   "failed": [],
+   "requests": 0,
+   "bytes": 0,
+   "longTasks": 16,
+   "longest": 342,
+   "ms": 915,
+   "stuck": false,
+   "chars": 1745,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "players",
+   "errors": [],
+   "failed": [],
+   "requests": 3,
+   "bytes": 84800,
+   "longTasks": 21,
+   "longest": 328,
+   "ms": 3324,
+   "stuck": false,
+   "chars": 40458,
+   "nd": 0,
+   "warn": 2,
+   "sample": "Non disponibile"
+  },
+  {
+   "page": "playerintel",
+   "errors": [],
+   "failed": [],
+   "requests": 2,
+   "bytes": 0,
+   "longTasks": 22,
+   "longest": 344,
+   "ms": 3431,
+   "stuck": false,
+   "chars": 3934,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "playerarchive",
+   "errors": [],
+   "failed": [],
+   "requests": 1,
+   "bytes": 0,
+   "longTasks": 20,
+   "longest": 714,
+   "ms": 2609,
+   "stuck": false,
+   "chars": 3054,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "trends",
+   "errors": [],
+   "failed": [],
+   "requests": 7,
+   "bytes": 315228,
+   "longTasks": 15,
+   "longest": 351,
+   "ms": 652,
+   "stuck": false,
+   "chars": 3054,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "streaks",
+   "errors": [],
+   "failed": [],
+   "requests": 13,
+   "bytes": 790736,
+   "longTasks": 16,
+   "longest": 361,
+   "ms": 670,
+   "stuck": false,
+   "chars": 1574,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "matcharchive",
+   "errors": [],
+   "failed": [],
+   "requests": 2,
+   "bytes": 0,
+   "longTasks": 22,
+   "longest": 366,
+   "ms": 3275,
+   "stuck": false,
+   "chars": 11992,
+   "nd": 1,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "mystats",
+   "errors": [],
+   "failed": [],
+   "requests": 0,
+   "bytes": 0,
+   "longTasks": 16,
+   "longest": 348,
+   "ms": 701,
+   "stuck": false,
+   "chars": 955,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "ticketarchive",
+   "errors": [],
+   "failed": [],
+   "requests": 0,
+   "bytes": 0,
+   "longTasks": 16,
+   "longest": 347,
+   "ms": 919,
+   "stuck": false,
+   "chars": 242,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "saved",
+   "errors": [],
+   "failed": [],
+   "requests": 0,
+   "bytes": 0,
+   "longTasks": 13,
+   "longest": 336,
+   "ms": 649,
+   "stuck": false,
+   "chars": 326,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "modelaccuracy",
+   "errors": [
+    "console: Failed to load resource: the server responded with a status of 503 ()"
+   ],
+   "failed": [
+    "503 /api/predictions"
+   ],
+   "requests": 1,
+   "bytes": 67,
+   "longTasks": 18,
+   "longest": 379,
+   "ms": 1587,
+   "stuck": false,
+   "chars": 4277,
+   "nd": 4,
+   "warn": 4,
+   "sample": "ERRORE CALIBRAZIONE"
+  },
+  {
+   "page": "predictions",
+   "errors": [],
+   "failed": [],
+   "requests": 0,
+   "bytes": 0,
+   "longTasks": 16,
+   "longest": 351,
+   "ms": 921,
+   "stuck": false,
+   "chars": 585,
+   "nd": 1,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "validation",
+   "errors": [],
+   "failed": [],
+   "requests": 0,
+   "bytes": 0,
+   "longTasks": 17,
+   "longest": 358,
+   "ms": 1036,
+   "stuck": false,
+   "chars": 2201,
+   "nd": 0,
+   "warn": 3,
+   "sample": "ERRORE DI CALIBRAZIONE"
+  },
+  {
+   "page": "publicarchive",
+   "errors": [
+    "console: Failed to load resource: the server responded with a status of 503 ()"
+   ],
+   "failed": [
+    "503 /api/predictions"
+   ],
+   "requests": 1,
+   "bytes": 67,
+   "longTasks": 16,
+   "longest": 340,
+   "ms": 1582,
+   "stuck": false,
+   "chars": 273,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  },
+  {
+   "page": "guide",
+   "errors": [],
+   "failed": [],
+   "requests": 0,
+   "bytes": 0,
+   "longTasks": 16,
+   "longest": 339,
+   "ms": 666,
+   "stuck": false,
+   "chars": 1745,
+   "nd": 1,
+   "warn": 1,
+   "sample": "Le probabilità dei singoli eventi non si moltiplicano automaticamente quando gli eventi sono correlati, soprattutto se appartengono alla stessa partita. Senza u"
+  },
+  {
+   "page": "datacontrol",
+   "errors": [
+    "console: Failed to load resource: the server responded with a status of 503 ()",
+    "console: Failed to load resource: the server responded with a status of 503 ()",
+    "console: Failed to load resource: the server responded with a status of 503 ()",
+    "console: Failed to load resource: the server responded with a status of 503 ()"
+   ],
+   "failed": [
+    "503 /api/daily-doubles",
+    "503 /api/odds",
+    "503 /api/predictions",
+    "503 /api/push?latest=1"
+   ],
+   "requests": 22,
+   "bytes": 256,
+   "longTasks": 14,
+   "longest": 326,
+   "ms": 921,
+   "stuck": false,
+   "chars": 211,
+   "nd": 0,
+   "warn": 0,
+   "sample": ""
+  }
+ ],
+ "api": {
+  "/api/live-scores": {
+   "ms": 1144,
+   "status": 200,
+   "size": 44740
+  },
+  "/api/daily-doubles": {
+   "ms": 1198,
+   "status": 503,
+   "size": 47
+  },
+  "/api/odds": {
+   "ms": 1099,
+   "status": 503,
+   "size": 95
+  },
+  "/api/predictions": {
+   "ms": 1101,
+   "status": 503,
+   "size": 67
+  },
+  "/api/match-results": {
+   "ms": 1131,
+   "status": 200,
+   "size": 13177
+  },
+  "/api/push?latest=1": {
+   "ms": 1143,
+   "status": 503,
+   "size": 47
+  },
+  "/data/teams/index.json": {
+   "ms": 1119,
+   "status": 200,
+   "size": 22734
+  },
+  "/data/model-params.json": {
+   "ms": 1169,
+   "status": 200,
+   "size": 13177
+  }
+ }
+}
