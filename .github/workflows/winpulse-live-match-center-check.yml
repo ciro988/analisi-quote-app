@@ -82,6 +82,13 @@ jobs:
         env:
           PITCHAPI_API_KEY: ${{ secrets.PITCHAPI_API_KEY }}
         run: node scripts/probe-pitch-live.mjs
+      - name: Copia dei dati quote per analisi
+        if: github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        run: |
+          mkdir -p shots
+          curl -sS --max-time 60 -H "Origin: $TARGET" "$TARGET/api/odds" -o shots/odds.json -w "odds HTTP %{http_code} %{size_download}B\n"
+          gzip -9 shots/odds.json; ls -la shots/odds.json.gz
       - name: Diagnostica Mister
         if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
