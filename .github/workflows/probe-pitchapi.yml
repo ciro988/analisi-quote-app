@@ -11,18 +11,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: pip install -q requests
-      - name: Run upcoming builder from work branch
+      - name: List catalog
         env:
           PITCHAPI_API_KEY: ${{ secrets.PITCHAPI_API_KEY }}
         run: |
-          git fetch -q origin claude/fase1-grafica
-          git checkout -q FETCH_HEAD -- scripts site/data/pitchapi/leagues.json
-          python scripts/build_pitchapi_upcoming.py
-          cp site/data/pitchapi/upcoming.json /tmp/upcoming.json
-          git reset -q
-          git checkout -q HEAD -- . 
-          git clean -fdq scripts site || true
-          cp /tmp/upcoming.json probe.json
+          python - <<'PY'
+          import json, os, requests
+          r = requests.get("https://api.pitchapi.dev/v1/leagues", headers={"X-API-KEY": os.environ["PITCHAPI_API_KEY"]}, timeout=30).json()
+          data = r.get("data", r)
+          items = data.get("leagues") if isinstance(data, dict) else data
+          json.dump([{k: x.get(k) for k in ("id", "name", "country_code", "country", "is_free", "season", "type")} for x in items], open("probe.json", "w"), indent=0, ensure_ascii=False)
+          PY
       - name: Save
         run: |
           git config user.name "github-actions[bot]"
