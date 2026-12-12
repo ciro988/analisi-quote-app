@@ -2,7 +2,8 @@
 // su Cloudflare). Gli strumenti che comandano il sito girano nel browser; la ricerca sul web gira qui.
 const json = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
-const MODELS = ["gemini-2.5-flash", "gemini-2.5-flash-lite"];
+// Google cambia spesso i modelli disponibili: si prova in ordine e si passa al successivo se uno non c'è più.
+const MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3-flash", "gemini-2.5-flash"];
 
 const PAGES = {
   home: "Oggi (giocate più probabili di oggi)", dailydoubles: "Quota del giorno", radar: "Migliori occasioni", events: "Calendario partite", live: "Risultati live",
@@ -50,11 +51,15 @@ async function gemini(key, model, body) {
   if (!res.ok) { const e = Error(data?.error?.message || "Gemini HTTP " + res.status); e.status = res.status; throw e; }
   return data;
 }
-async function withFallback(key, body) {
+const unavailable = e => [404, 429, 500, 503].includes(e.status) || (e.status === 400 && /no longer available|not found|not supported|unsupported|thinking/i.test(e.message));
+async function withFallback(key, body, models = MODELS) {
   let last;
-  for (const model of MODELS) {
-    try { return { data: await gemini(key, model, body), model }; }
-    catch (e) { last = e; if (![429, 404, 500, 503].includes(e.status)) throw e; }
+  for (const model of models) {
+    // I modelli 3.x non accettano thinkingBudget: usano un livello di ragionamento.
+    const b = JSON.parse(JSON.stringify(body));
+    if (b.generationConfig?.thinkingConfig) b.generationConfig.thinkingConfig = /^gemini-2/.test(model) ? { thinkingBudget: 0 } : { thinkingLevel: "low" };
+    try { return { data: await gemini(key, model, b), model }; }
+    catch (e) { last = e; if (!unavailable(e)) throw e; }
   }
   throw last;
 }
@@ -108,7 +113,7 @@ export async function onRequestPost({ request, env }) {
     }
     return json({ text: "Ho cercato tanto ma non ho trovato niente di sicuro. Riprova con una domanda più precisa.", contents: body.contents });
   } catch (e) {
-    const msg = e.status === 429 ? "Per oggi ho finito le risposte gratuite di Google. Ci risentiamo domani, oppure guarda i dati direttamente sul sito." : "Problema con il cervello di Mister: " + e.message;
-    return json({ error: msg, status: e.status || 500 }, e.status === 429 ? 429 : 502);
+    const msg = e.status === 429 ? "Per oggi ho finito le risposte gratuite di Google. Ci risentiamo domani, oppure guarda i dati direttamente sul sito." : "Scusa, adesso non riesco a ragionare. Riprova tra un attimo.";
+    return json({ error: msg, detail: String(e.message || "").slice(0, 300), status: e.status || 500 }, e.status === 429 ? 429 : 502);
   }
 }

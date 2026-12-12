@@ -168,7 +168,7 @@ async function ask(text) {
     for (let step = 0; step < 6; step++) {
       const res = await fetch("./api/mister", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ contents: M.contents, ctx: context() }) });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok || data.error) { M.contents.pop(); await say(data.error || "Non riesco a collegarmi, riprova tra poco."); break; }
+      if (!res.ok || data.error) { M.contents.pop(); if (data.detail) console.warn("Mister:", data.detail); await say(data.error || "Non riesco a collegarmi, riprova tra poco."); break; }
       M.contents = data.contents || M.contents;
       if (data.text) { mood("happy"); await say(data.text); break; }
       const parts = [...(data.ready || [])];
