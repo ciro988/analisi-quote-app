@@ -101,6 +101,10 @@ jobs:
           echo "::error::Cloudflare non ha pubblicato $marker su $TARGET entro 6 minuti."; exit 1
       - name: Apri tutte le pagine su computer e telefono
         run: WINPULSE_URL="$TARGET" node scripts/test-ui-smoke.mjs
+      - name: Audit completo (tempi e problemi)
+        if: always() && github.event_name == 'workflow_dispatch'
+        continue-on-error: true
+        run: WINPULSE_URL="$TARGET" node scripts/audit-site.mjs
       - name: Salva gli screenshot
         if: always()
         uses: actions/upload-artifact@v4
