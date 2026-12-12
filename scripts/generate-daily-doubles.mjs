@@ -1,4 +1,6 @@
 import { readFile } from "node:fs/promises";
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
 
 const BASE = "https://winpulse.pages.dev";
 const DATA = "https://raw.githubusercontent.com/oladeeayo/open-matchday/master/data/";
@@ -94,7 +96,29 @@ for (const feed of usableFeeds) {
     });
   }
 }
+// Same engine as the website (xG, recent form, self-calibration) for league matches;
+// the legacy cross-league profile model below is kept for cup ties between different leagues.
+const siteModel = (() => {
+  try {
+    const ex = (x, y) => { const i = appSource.indexOf(x), j = appSource.indexOf(y, i); if (i < 0 || j < 0) throw Error("missing " + x); return appSource.slice(i, j); };
+    const sb = { state: {}, quoteRowsForMatch: () => [], num: v => v === null || v === undefined || v === "" ? null : Number(v), played: r => r.ft_home !== "" && r.ft_home != null && Number.isFinite(Number(r.ft_home)) && Number.isFinite(Number(r.ft_away)) };
+    vm.createContext(sb);
+    vm.runInContext(ex("function poisson(", "function modelBacktest(") + "\n" + ex("const PITCH_COMP_ALIAS", "function loadPitchPlayers(") + "\n" + ex("function calculateOddsOutliers(", "function renderOddsOutliers(") + ";globalThis.E=estimate;globalThis.P=MODEL_PARAMS;globalThis.A=attachTeamXg;", sb);
+    try { const tuned = JSON.parse(readFileSync("site/data/pitchapi/model-params.json", "utf8")); if (tuned?.params) Object.assign(sb.P, tuned.params); } catch {}
+    try { const xg = JSON.parse(readFileSync("site/data/pitchapi/team-xg.json", "utf8")).matches; for (const feed of usableFeeds) sb.A(feed.rows, xg, competitionNames.get(feed.slug)); } catch {}
+    return sb;
+  } catch (error) { console.log("Modello del sito non disponibile, uso il modello di riserva:", error.message); return null; }
+})();
 function estimate(homeName, awayName) {
+  const feed = usableFeeds.find(f => f.teams.has(homeName) && f.teams.has(awayName));
+  if (siteModel && feed) {
+    const e = siteModel.E(homeName, awayName, feed.rows);
+    if (e.ok && Math.min(...e.sample) >= 3) {
+      const get = k => e.markets.find(x => x[0] === k)?.[1];
+      const keys = ["1", "X", "2", "1X", "X2", "12", "Over 1.5", "Over 2.5", "Under 3.5", "Goal", "No Goal"];
+      if (keys.every(k => Number.isFinite(get(k)))) return { sample: Math.min(...e.sample), homeSample: e.sample[0], awaySample: e.sample[1], sourceHome: feed.slug, sourceAway: feed.slug, p: Object.fromEntries(keys.map(k => [k, get(k)])) };
+    }
+  }
   const h = profiles.get(norm(homeName)), a = profiles.get(norm(awayName));
   if (!h || !a || h.homeN < 3 || a.awayN < 3) return null;
   const values = [h.homeFor, h.homeAgainst, a.awayFor, a.awayAgainst, h.leagueHome, h.leagueAway, a.leagueHome, a.leagueAway];
