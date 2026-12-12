@@ -1030,7 +1030,7 @@ body{background:radial-gradient(1200px 500px at 100% -10%,#d9f3ef 0%,transparent
 .topbar{position:sticky;top:0;z-index:30;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:saturate(1.4) blur(10px);-webkit-backdrop-filter:saturate(1.4) blur(10px);margin:0 0 18px;padding:0;height:58px}
 .crumb{font-size:12px;color:var(--ink);font-weight:800}
 /* hero e avviso fonti solo nella panoramica: nelle altre pagine si va subito al contenuto */
-body:not([data-view="home"]) .hero,body:not([data-view="home"]) #notice{display:none}
+body:not([data-view="home"]) .hero,body:not([data-view="home"]) #notice{display:none!important}
 .hero{min-height:0;padding:26px 30px}
 .hero h1{font-size:clamp(26px,3.6vw,40px)}
 /* selettore campionato/partita più compatto */
@@ -1378,7 +1378,7 @@ a{color:var(--wp-mint)}
 .pulse-dot{animation:wpPing 3.2s ease-out infinite}
 .wp-bar{transform-origin:bottom;animation:wpGrow 3.2s ease-in-out infinite}
 .wp-bar:nth-of-type(2){animation-delay:.15s}.wp-bar:nth-of-type(3){animation-delay:.3s}.wp-bar:nth-of-type(4){animation-delay:.45s}.wp-bar:nth-of-type(5){animation-delay:.6s}
-@keyframes wpDraw{0%{stroke-dashoffset:900}55%{stroke-dashoffset:0}100%{stroke-dashoffset:-900}}
+@keyframes wpDraw{0%{stroke-dashoffset:900}40%{stroke-dashoffset:0}85%{stroke-dashoffset:0}100%{stroke-dashoffset:-900}}
 @keyframes wpPing{0%,50%{r:4;opacity:1}100%{r:18;opacity:0}}
 @keyframes wpGrow{0%,100%{transform:scaleY(.55)}50%{transform:scaleY(1)}}
 @keyframes wpGlow{0%,100%{opacity:.5}50%{opacity:1}}
@@ -1460,3 +1460,6 @@ footer{color:var(--wp-faint)!important;border-top:1px solid var(--wp-line)}
  .crumb{display:none}
 }
 @media(prefers-reduced-motion:reduce){.pulse-path,.pulse-dot,.wp-bar{animation:none!important;stroke-dashoffset:0}}
+
+@media(max-width:900px){.refresh{font-size:0!important;width:42px;height:40px;padding:0!important}.refresh:before{content:"↻";font-size:18px}
+ .fixture{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto!important}.fixture b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
