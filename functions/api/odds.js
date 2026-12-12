@@ -88,39 +88,29 @@ export async function onRequestGet(context) {
 
       const pageOdds = Array.isArray(payload.odds) ? payload.odds : [];
       for (const row of pageOdds) {
+        // Risposta compatta: per ogni bookmaker solo chiave, nome (se diverso) e quote. Prima erano 19 MB e bloccavano il telefono.
+        let rowUpdate = row.last_update || null;
         const bookmakers = (Array.isArray(row.bookmakers) ? row.bookmakers : [])
-          .filter(book => book.is_exchange !== true)
-          .map(book => ({
-            key: book.key || null,
-            name: book.name || book.title || book.key || "Bookmaker",
-            title: book.title || null,
-            country: book.country || null,
-            is_exchange: false,
-            outcomes: book.outcomes || {},
-            last_update: book.last_update || null
-          }));
+          .filter(book => book.is_exchange !== true && book.outcomes && Object.keys(book.outcomes).length)
+          .map(book => {
+            if (book.last_update && (!rowUpdate || book.last_update > rowUpdate)) rowUpdate = book.last_update;
+            const key = book.key || null, name = book.name || book.title || book.key || "Bookmaker";
+            const out = { key, outcomes: book.outcomes };
+            if (name !== key) out.name = name;
+            return out;
+          });
         for (const book of bookmakers) if (book.key) books.add(book.key);
-        if (bookmakers.length) allOdds.push({
-          event_id: row.event_id || null,
-          event: row.event || null,
-          sport: row.sport || null,
-          league: row.league || row.competition || null,
-          competition: row.competition || null,
-          market: row.market || null,
-          market_key: row.market_key || null,
-          market_name: row.market_name || null,
-          line: row.line ?? null,
-          period: row.period || null,
-          time_period: row.time_period || null,
-          scope: row.scope || null,
-          player: row.player || null,
-          home_team: row.home_team || null,
-          away_team: row.away_team || null,
-          commence_time: row.commence_time || null,
-          start_time: row.start_time || null,
-          last_update: row.last_update || null,
-          bookmakers
-        });
+        if (bookmakers.length) {
+          // Bookmaker con quote identiche (stessa piattaforma) raggruppati: [[chiavi], quote].
+          const groups = new Map();
+          for (const b of bookmakers) { const k = JSON.stringify(b.outcomes); if (!groups.has(k)) groups.set(k, [[], b.outcomes]); groups.get(k)[0].push(b.name ? b.key + "=" + b.name : b.key); }
+          const item = { event_id: row.event_id || null, event: row.event || null, league: row.league || row.competition || null, market: row.market || null, home_team: row.home_team || null, away_team: row.away_team || null, commence_time: row.commence_time || row.start_time || null, b: [...groups.values()] };
+          for (const k of ["market_key", "market_name", "period", "time_period", "player"]) if (row[k]) item[k] = row[k];
+          if (row.line != null) item.line = row.line;
+          if (row.scope && row.scope !== "match") item.scope = row.scope;
+          if (rowUpdate) item.last_update = String(rowUpdate).slice(0, 16);
+          allOdds.push(item);
+        }
       }
 
       nextAfter = payload.next_after || null;

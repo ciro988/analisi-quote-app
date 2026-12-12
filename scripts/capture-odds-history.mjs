@@ -1,4 +1,5 @@
 import fs from "node:fs/promises";
+const expandBooks = row => { if (Array.isArray(row.b) && !row.bookmakers) { row.bookmakers = row.b.flatMap(([keys, outcomes]) => keys.map(k => { const i = k.indexOf("="); return i > 0 ? { key: k.slice(0, i), name: k.slice(i + 1), outcomes } : { key: k, name: k, outcomes }; })); delete row.b; } return row; };
 
 export function buildSnapshot(payload, capturedAt = new Date().toISOString()) {
   if (!payload || payload.mock || !Array.isArray(payload.odds) || !payload.odds.length) {
@@ -12,7 +13,7 @@ export function buildSnapshot(payload, capturedAt = new Date().toISOString()) {
     market: row.market || row.market_name || "",
     line: row.line ?? null,
     commence_time: row.commence_time || row.start_time || "",
-    bookmakers: (row.bookmakers || []).filter(book => book.is_exchange !== true).map(book => ({
+    bookmakers: (expandBooks(row).bookmakers || []).filter(book => book.is_exchange !== true).map(book => ({
       name: book.name || book.title || book.key || "Bookmaker",
       updated: book.last_update || null,
       outcomes: book.outcomes || {}

@@ -181,6 +181,7 @@ if (!upcomingFixtures.length) {
 
 // Il feed quote è paginato: ogni pagina viene letta una sola volta e non si
 // utilizzano mai prezzi dimostrativi o quote inventate.
+const expandBooks = row => { if (Array.isArray(row.b) && !row.bookmakers) { row.bookmakers = row.b.flatMap(([keys, outcomes]) => keys.map(k => { const i = k.indexOf("="); return i > 0 ? { key: k.slice(0, i), name: k.slice(i + 1), outcomes } : { key: k, name: k, outcomes }; })); delete row.b; } return row; };
 const odds = []; let cursor = ""; const seen = new Set();
 for (let pageNo = 0; pageNo < 4; pageNo++) {
   const url = BASE + "/api/odds?content=match" + (cursor ? "&after=" + encodeURIComponent(cursor) : "");
@@ -188,7 +189,7 @@ for (let pageNo = 0; pageNo < 4; pageNo++) {
   if (!response.ok) throw new Error("Odds endpoint HTTP " + response.status);
   const payload = await response.json();
   if (!Array.isArray(payload.odds)) throw new Error("Feed quote non valido.");
-  odds.push(...payload.odds);
+  odds.push(...payload.odds.map(expandBooks));
   cursor = payload.next_after || "";
   if (!cursor) break;
   if (seen.has(cursor)) throw new Error("Cursore quote ripetuto.");
