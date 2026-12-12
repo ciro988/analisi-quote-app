@@ -20,7 +20,7 @@ const str = d => ({ type: "STRING", description: d });
 const num = d => ({ type: "NUMBER", description: d });
 const TOOLS = [
   { name: "apri_pagina", description: "Apre una pagina del sito WINPULSE.", parameters: S({ pagina: { type: "STRING", enum: Object.keys(PAGES), description: "Pagina: " + Object.entries(PAGES).map(([k, v]) => k + "=" + v).join(", ") } }, ["pagina"]) },
-  { name: "apri_partita", description: "Trova una partita in programma (anche di altri campionati) e apre la sua scheda con probabilità, mercati, formazioni e arbitro.", parameters: S({ squadra_casa: str("Squadra di casa o una delle due squadre"), squadra_ospite: str("Squadra ospite (facoltativa)") }, ["squadra_casa"]) },
+  { name: "apri_partita", description: "Trova una partita in programma (anche di altri campionati), apre la sua scheda e restituisce GIÀ tutti i dati del modello (gol attesi, forma, probabilità, quote): dopo questo NON serve chiamare dati_partita.", parameters: S({ squadra_casa: str("Squadra di casa o una delle due squadre"), squadra_ospite: str("Squadra ospite (facoltativa)") }, ["squadra_casa"]) },
   { name: "dati_partita", description: "Restituisce i dati del modello WINPULSE per una partita: gol attesi, forma, probabilità dei mercati principali, storico del modello, migliori quote. Usalo SEMPRE prima di parlare di una partita.", parameters: S({ squadra_casa: str("Squadra di casa o una delle due"), squadra_ospite: str("Squadra ospite (facoltativa)") }, ["squadra_casa"]) },
   { name: "giocate_di_oggi", description: "Le giocate più probabili di oggi secondo WINPULSE (una per partita, quota almeno 1.30).", parameters: S({}) },
   { name: "statistiche_giocatore", description: "Statistiche stagionali e ultime partite di un giocatore (gol, assist, tiri, ecc.). Con apri=true apre anche la pagina del giocatore.", parameters: S({ nome: str("Nome del giocatore"), apri: { type: "BOOLEAN", description: "Apri la pagina delle statistiche" } }, ["nome"]) },
@@ -56,10 +56,14 @@ async function withFallback(key, body, models = MODELS) {
   let last;
   for (const model of models) {
     // I modelli 3.x non accettano thinkingBudget: usano un livello di ragionamento.
-    const b = JSON.parse(JSON.stringify(body));
-    if (b.generationConfig?.thinkingConfig) b.generationConfig.thinkingConfig = /^gemini-2/.test(model) ? { thinkingBudget: 0 } : { thinkingLevel: "low" };
-    try { return { data: await gemini(key, model, b), model }; }
-    catch (e) { last = e; if (!unavailable(e)) throw e; }
+    // Ragionamento minimo per rispondere in fretta (i modelli 3.x usano un livello, i 2.x un budget).
+    const levels = /^gemini-2/.test(model) ? [{ thinkingBudget: 0 }] : [{ thinkingLevel: "minimal" }, { thinkingLevel: "low" }];
+    for (const level of levels) {
+      const b = JSON.parse(JSON.stringify(body));
+      if (b.generationConfig?.thinkingConfig) b.generationConfig.thinkingConfig = level;
+      try { return { data: await gemini(key, model, b), model }; }
+      catch (e) { last = e; if (e.status === 400 && /thinking/i.test(e.message)) continue; if (!unavailable(e)) throw e; break; }
+    }
   }
   throw last;
 }
@@ -76,12 +80,38 @@ async function webSearch(key, question) {
   }
 }
 
+// Voce di Mister: sintesi vocale neurale di Gemini (voce maschile). Restituisce audio PCM 16 bit in base64.
+const TTS_MODELS = ["gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview", "gemini-2.5-flash-preview-tts"];
+async function tts(key, text, voice) {
+  let last;
+  for (const model of TTS_MODELS) {
+    try {
+      const data = await gemini(key, model, {
+        contents: [{ role: "user", parts: [{ text: "Leggi in italiano, con voce calda, naturale e amichevole, come un amico che parla di calcio al bar, ritmo vivace ma chiaro: " + text }] }],
+        generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } }
+      });
+      const part = (data.candidates?.[0]?.content?.parts || []).find(p => p.inlineData?.data);
+      if (!part) throw Object.assign(Error("nessun audio"), { status: 500 });
+      const rate = +(String(part.inlineData.mimeType || "").match(/rate=(\d+)/)?.[1] || 24000);
+      return { audio: part.inlineData.data, rate, model };
+    } catch (e) { last = e; if (!unavailable(e) && e.status !== 400) throw e; }
+  }
+  throw last;
+}
+
 export async function onRequestPost({ request, env }) {
   const key = env.GEMINI_API_KEY;
   if (!key) return json({ error: "Mister non è ancora attivo: manca la chiave GEMINI_API_KEY nelle impostazioni Cloudflare." }, 503);
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) return json({ error: "Origine non valida." }, 403);
   let x; try { x = await request.json(); } catch { return json({ error: "JSON non valido." }, 400); }
+  if (typeof x.tts === "string") {
+    const text = x.tts.slice(0, 600).trim();
+    if (!text) return json({ error: "Testo vuoto." }, 400);
+    const voice = ["Charon", "Orus", "Puck", "Fenrir", "Iapetus", "Algenib", "Achird"].includes(x.voice) ? x.voice : "Charon";
+    try { return json(await tts(key, text, voice)); }
+    catch (e) { return json({ error: "Voce non disponibile", detail: String(e.message || "").slice(0, 200), status: e.status || 500 }, e.status === 429 ? 429 : 503); }
+  }
   const contents = Array.isArray(x.contents) ? x.contents.slice(-30) : [];
   if (!contents.length) return json({ error: "Nessun messaggio." }, 400);
   if (JSON.stringify(contents).length > 120000) return json({ error: "Conversazione troppo lunga: ricominciamo." }, 413);

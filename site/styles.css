@@ -1580,3 +1580,5 @@ footer{color:var(--wp-faint)!important;border-top:1px solid var(--wp-line)}
 
 #misterHint{position:absolute;right:150px;bottom:150px;width:170px;pointer-events:auto;font-size:12px;line-height:1.3;text-align:left;padding:8px 10px;border-radius:14px 14px 4px 14px;border:1px solid rgba(200,255,61,.5);background:rgba(10,15,28,.95);color:#eaf0f8;box-shadow:0 8px 20px rgba(0,0,0,.4)}
 #misterHint[hidden]{display:none}
+#misterZzz{position:absolute;top:18%;right:12%;color:#c8ff3d;font-weight:800;font-size:18px;letter-spacing:2px;animation:misterZ 2.6s ease-in-out infinite;text-shadow:0 0 10px rgba(200,255,61,.6)}
+@keyframes misterZ{0%{opacity:0;transform:translate(0,10px) scale(.8)}40%{opacity:1}100%{opacity:0;transform:translate(14px,-24px) scale(1.15)}}
