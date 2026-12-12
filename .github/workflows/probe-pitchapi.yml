@@ -1,0 +1,60 @@
+name: Sonda PitchAPI (temporanea)
+on:
+  push:
+    branches: [claude/shots-runner]
+    paths: [probe-request.txt]
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q requests
+      - name: Probe
+        env:
+          PITCHAPI_API_KEY: ${{ secrets.PITCHAPI_API_KEY }}
+        run: |
+          cat > probe.py <<'PY'
+          import json, os, requests
+          B = "https://api.pitchapi.dev/v1"; S = requests.Session(); S.headers.update({"X-API-KEY": os.environ["PITCHAPI_API_KEY"], "Accept": "application/json"})
+          out = {}
+          def get(path):
+              try:
+                  r = S.get(B + path, timeout=30)
+                  try: body = r.json()
+                  except Exception: body = r.text[:300]
+                  return r.status_code, body
+              except Exception as e: return -1, str(e)
+          def shape(o, depth=0):
+              if isinstance(o, dict): return {k: shape(v, depth+1) if depth < 3 else type(v).__name__ for k, v in list(o.items())[:25]}
+              if isinstance(o, list): return [len(o), shape(o[0], depth+1) if o else None]
+              return (str(o)[:60] if isinstance(o, str) else o)
+          st, leagues = get("/leagues"); items = leagues.get("leagues") or leagues.get("items") or leagues.get("data") or [] if isinstance(leagues, dict) else []
+          sa = next((l for l in items if l.get("name") == "Serie A" and l.get("country_code") == "ITA"), None)
+          out["leagues"] = [st, len(items)]
+          st, ms = get(f"/leagues/{sa['id']}/matches")
+          rows = ms.get("matches") or ms.get("items") or ms.get("data") or [] if isinstance(ms, dict) else []
+          upcoming = [m for m in rows if str(m.get("status")).lower() not in ("finished", "ft", "ended")]
+          finished = [m for m in rows if str(m.get("status")).lower() in ("finished", "ft", "ended")]
+          out["matches"] = [st, len(rows), len(upcoming), len(finished), shape(rows[0]) if rows else None]
+          up = upcoming[0]["id"] if upcoming else None; fin = finished[-1]["id"] if finished else None
+          out["ids"] = {"upcoming": up, "finished": fin, "upcoming_match": upcoming[0] if upcoming else None}
+          paths = ["/matches/{id}", "/matches/{id}/lineups", "/matches/{id}/lineup", "/lineups/{id}", "/matches/{id}/events", "/matches/{id}/live", "/matches/{id}/stats", "/matches/{id}/statistics", "/matches/{id}/momentum", "/matches/{id}/shots", "/matches/{id}/injuries", "/matches/{id}/missing-players", "/live", "/matches/live", "/date/2026-12-13"]
+          for label, mid in (("upcoming", up), ("finished", fin)):
+              for p in paths:
+                  if "{id}" not in p and label == "finished": continue
+                  st, body = get(p.replace("{id}", str(mid)))
+                  out[label + " " + p] = [st, shape(body)]
+          t = None
+          if rows: t = (rows[0].get("home_team") or {}).get("id")
+          for p in ["/teams/{t}", "/teams/{t}/injuries", "/teams/{t}/squad", "/injuries"]:
+              st, body = get(p.replace("{t}", str(t))); out[p] = [st, shape(body)]
+          json.dump(out, open("probe.json", "w"), indent=1, default=str)
+          PY
+          python probe.py
+      - name: Save
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add probe.json && git commit -qm "probe result" && git push origin HEAD:claude/shots-runner
