@@ -16,11 +16,25 @@ function upcomingIn(list, home, away) {
   const hit = r => sameTeam(r.home, home) && (!away || sameTeam(r.away, away)) || (!away && sameTeam(r.away, home)) || (away && sameTeam(r.home, away) && sameTeam(r.away, home));
   return rows.filter(hit).sort((a, b) => W.dateKey(a.date).localeCompare(W.dateKey(b.date)))[0] || null;
 }
+const found = new Map();
+// Scarica in sottofondo i calendari dei campionati principali, così le ricerche dopo sono immediate.
+export async function prefetch() {
+  if (allUpcoming) return;
+  try { allUpcoming = await W.getAllUpcomingForAuto(C().SMART_TOP_COMPS.filter(c => C().COMPS[c])); } catch { /* riproverà alla prima domanda */ }
+}
 export async function findFixture(home, away) {
+  const key = norm(home) + "|" + norm(away);
+  if (found.has(key)) return found.get(key);
+  const f = await findFixtureSlow(home, away);
+  if (f) found.set(key, f);
+  return f;
+}
+async function findFixtureSlow(home, away) {
   const s = st();
   const local = upcomingIn((s.fixtures || []).map(r => ({ ...r, _competition: s.competition })), home, away);
   if (local) return local;
   if (s.eventsAll) { const f = upcomingIn(s.eventsAll, home, away); if (f) return f; }
+  if (allUpcoming) { const f = upcomingIn(allUpcoming, home, away); if (f) return f; }
   // Indizio dal calendario PitchAPI (26 campionati) per sapere in che campionato cercare.
   const up = (s.upcoming || []).find(u => sameTeam(u.home, home) && (!away || sameTeam(u.away, away)) || (!away && sameTeam(u.away, home)));
   const comps = Object.keys(C().COMPS);
@@ -49,25 +63,7 @@ function marketRow(f, r) {
   return { mercato: r.name, probabilita: r1(r.prob) + "%", quota_equa: r.prob > 0 ? +(100 / r.prob).toFixed(2) : null, miglior_quota: q?.odd ? +q.odd.toFixed(2) : null, bookmaker: q?.bookmaker || null, storico_modello: t ? Math.round(t.pct) + "% su " + t.n + " partite (stime " + t.label + ")" : null };
 }
 
-export const tools = {
-  async apri_pagina({ pagina }) {
-    W.setPage(pagina);
-    return { ok: true, pagina };
-  },
-
-  async apri_partita({ squadra_casa, squadra_ospite }) {
-    const f = await findFixture(squadra_casa, squadra_ospite);
-    if (!f) return { errore: "Non trovo questa partita nei prossimi 7 giorni." };
-    const s = st(), comp = f._competition || s.competition;
-    s.selected = { ...f };
-    if (comp !== s.competition) { s.competition = comp; const sel = document.getElementById("competition"); if (sel) sel.value = comp; await W.loadCompetition(); s.selected = { ...f }; }
-    W.setPage("analysis");
-    return { ok: true, partita: label(f), campionato: comp, data: W.dateKey(f.date), ora: f.time || null };
-  },
-
-  async dati_partita({ squadra_casa, squadra_ospite }) {
-    const f = await findFixture(squadra_casa, squadra_ospite);
-    if (!f) return { errore: "Non trovo questa partita nei prossimi 7 giorni." };
+async function datiFor(f) {
     const m = await modelFor(f);
     if (m.error) return { partita: label(f), errore: m.error };
     const rows = W.marketSheet(m.model) || [];
@@ -85,8 +81,29 @@ export const tools = {
       formazioni: up?.lineups ? (up.lineups.home?.confirmed && up.lineups.away?.confirmed ? "ufficiali" : "probabili") : "non ancora disponibili",
       mercati_principali: key, altri_mercati_probabili: top
     };
+}
+
+export const tools = {
+  async apri_pagina({ pagina }) {
+    W.setPage(pagina);
+    return { ok: true, pagina };
   },
 
+  async apri_partita({ squadra_casa, squadra_ospite }) {
+    const f = await findFixture(squadra_casa, squadra_ospite);
+    if (!f) return { errore: "Non trovo questa partita nei prossimi 7 giorni." };
+    const s = st(), comp = f._competition || s.competition;
+    s.selected = { ...f };
+    if (comp !== s.competition) { s.competition = comp; const sel = document.getElementById("competition"); if (sel) sel.value = comp; await W.loadCompetition(); s.selected = { ...f }; }
+    W.setPage("analysis");
+    return { ok: true, pagina_aperta: true, ...(await datiFor(f)) };
+  },
+
+  async dati_partita({ squadra_casa, squadra_ospite }) {
+    const f = await findFixture(squadra_casa, squadra_ospite);
+    if (!f) return { errore: "Non trovo questa partita nei prossimi 7 giorni." };
+    return datiFor(f);
+  },
   async giocate_di_oggi() {
     const s = st();
     if (!s.todayPicks || s.todayPicks.day !== W.romeToday()) { await W.loadTodayPicks(); }

@@ -92,6 +92,16 @@ try {
   await mobile.screenshot({ path: `${shotsDir}/00-mister-panel.png` });
   console.log("Mister:", misterState);
   if (misterState === "assente") failures.push({ page: "mister", error: "Mister non compare" });
+  // Animazioni di Mister quando non è in uso (screenshot per il controllo visivo).
+  for (const routine of ["caffe", "pisolino"]) {
+    activePage = "mister-" + routine;
+    await mobile.goto(baseUrl + "/?misteridle=" + routine, { waitUntil: "domcontentloaded" });
+    for (let i = 0; i < 40; i++) { const ok = await mobile.evaluate(() => document.getElementById("misterStage")?.classList.contains("ready")); if (ok) break; await mobile.waitForTimeout(1000); }
+    await mobile.waitForTimeout(6000);
+    await mobile.evaluate(() => { const s = document.getElementById("misterStage"); if (s) { s.style.width = "360px"; s.style.height = "600px"; } window.dispatchEvent(new Event("resize")); });
+    await mobile.waitForTimeout(2500);
+    await mobile.screenshot({ path: `${shotsDir}/00-mister-${routine}.png` });
+  }
   // Barra in basso: 5 sezioni.
   const bottom = await mobile.locator(".bottom-nav [data-section]").count();
   if (bottom !== 5) failures.push({ page: "barra-in-basso", error: `attese 5 sezioni, trovate ${bottom}` });

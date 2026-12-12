@@ -1,10 +1,10 @@
 // "Mister" — l'assistente vocale di WINPULSE: personaggio 3D che parla, ascolta ("Ehi Mister") e comanda il sito.
-import { tools, targetFor, context } from "./mister-tools.mjs";
+import { tools, targetFor, context, prefetch } from "./mister-tools.mjs";
 
 const W = window;
 const $ = s => document.querySelector(s);
 const store = { get(k, d) { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* */ } } };
-const M = { head: null, ready: false, speaking: false, listening: false, wake: store.get("mister-wake", true), convo: false, contents: [], busy: false, homeTimer: null };
+const M = { head: null, ready: false, speaking: false, listening: false, wake: store.get("mister-wake", true), convo: false, tts: true, idle: null, lastUse: Date.now(), contents: [], busy: false, homeTimer: null };
 W.__mister = M;
 
 // ---------------- Interfaccia ----------------
@@ -35,7 +35,7 @@ function buildUI() {
   // Torna nell'angolo quando si cambia pagina dal menu.
   document.addEventListener("click", e => { if (e.target.closest("[data-page]") && !e.target.closest("#misterPanel")) goHome(); }, true);
 }
-function togglePanel(open) { $("#misterPanel").hidden = !open; document.body.classList.toggle("mister-open", open); }
+function togglePanel(open) { if (open) wakeUpIdle(); $("#misterPanel").hidden = !open; document.body.classList.toggle("mister-open", open); }
 function status(t) { const s = $("#misterStatus"); if (s) s.textContent = t; }
 function log(who, text) {
   const box = $("#misterLog"); if (!box) return;
@@ -60,6 +60,8 @@ async function startAvatar() {
       retarget: { Neck: { z: -0.01, rx: -0.15 }, Neck1: { z: -0.01, rx: -0.15 }, Neck2: { z: -0.01, rx: -0.15 }, LeftShoulder: { rz: -0.3 }, RightShoulder: { rz: 0.3 }, scaleToEyesLevel: 1.0, origin: { y: -0.1 } },
       baseline: { headRotateX: -0.04, eyeBlinkLeft: 0.05, eyeBlinkRight: 0.05 }
     }, ev => { if (ev.lengthComputable) $("#misterLoading").textContent = "Mister sta arrivando… " + Math.round(100 * ev.loaded / ev.total) + "%"; });
+    // Pelle meno lucida: niente macchie chiare sul viso.
+    try { M.head.armature.traverse(o => { if (o.isMesh && /Head|Body/i.test(o.name) && o.material) { o.material.roughness = Math.max(0.72, o.material.roughness ?? 0); if ("specularIntensity" in o.material) o.material.specularIntensity = 0.25; o.material.needsUpdate = true; } }); } catch { /* */ }
     M.ready = true;
     $("#misterLoading").remove();
     document.getElementById("misterStage").classList.add("ready");
@@ -98,7 +100,7 @@ let voices = [];
 function loadVoices() { voices = (W.speechSynthesis?.getVoices?.() || []).filter(v => /^it(-|_|$)/i.test(v.lang)); }
 if (W.speechSynthesis) { loadVoices(); W.speechSynthesis.onvoiceschanged = loadVoices; }
 function pickVoice() {
-  const male = voices.find(v => /luca|diego|cosimo|giorgio|male|uomo|itd|itc/i.test(v.name));
+  const male = voices.find(v => /luca|diego|cosimo|giorgio|male|uomo|itd|itc|-itc-|-itd-/i.test(v.name + " " + v.voiceURI));
   return male || voices.find(v => /google/i.test(v.name)) || voices[0] || null;
 }
 function cleanForSpeech(t) { return String(t).replace(/[*_#`>|]/g, " ").replace(/\s+/g, " ").trim(); }
@@ -116,12 +118,48 @@ function speakSentence(text) {
     setTimeout(end, t + 8000); // rete di sicurezza
   });
 }
+// Voce maschile neurale (Gemini). Se non disponibile, si usa la voce del telefono.
+const VOICE = "Charon";
+async function fetchVoice(text) {
+  if (!M.tts) return null;
+  try {
+    const r = await fetch("./api/mister", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tts: text, voice: VOICE }) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok || !d.audio) { if (r.status === 429 || r.status === 503) { M.tts = false; setTimeout(() => { M.tts = true; }, 10 * 60000); } return null; }
+    return d;
+  } catch { return null; }
+}
+function audioCtx() { return M.head?.audioCtx || (M.ctx ||= new (W.AudioContext || W.webkitAudioContext)()); }
+function pcmToBuffer(b64, rate) {
+  const bin = atob(b64), n = bin.length >> 1, ctx = audioCtx(), buf = ctx.createBuffer(1, n, rate), ch = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v >= 32768) v -= 65536; ch[i] = v / 32768; }
+  return buf;
+}
+async function playVoice(text, d) {
+  const buf = pcmToBuffer(d.audio, d.rate || 24000), ms = buf.duration * 1000;
+  try { if (audioCtx().state !== "running") await audioCtx().resume(); } catch { /* */ }
+  if (audioCtx().state !== "running") return false;
+  const words = text.split(" ").filter(Boolean), weights = words.map(w => Math.max(2, w.length)), tot = weights.reduce((a, b) => a + b, 0);
+  let t = 120; const wtimes = [], wdurations = [];
+  for (const w of weights) { const dd = (ms - 250) * w / tot; wtimes.push(t); wdurations.push(dd * 0.9); t += dd; }
+  if (M.head?.armature) { try { M.head.speakAudio({ audio: buf, words, wtimes, wdurations }, { lipsyncLang: "it" }); if (Math.random() < 0.6) M.head.speakWithHands?.(); } catch { return false; } }
+  else { const src = audioCtx().createBufferSource(); src.buffer = buf; src.connect(audioCtx().destination); src.start(); }
+  await new Promise(r => setTimeout(r, ms + 150));
+  return true;
+}
 async function say(text) {
   log("mister", text);
   const clean = cleanForSpeech(text); if (!clean) return;
-  M.speaking = true; status("Parla…"); pauseWake();
-  const parts = clean.match(/[^.!?]+[.!?]*/g) || [clean];
-  for (const s of parts) { if (s.trim()) await speakSentence(s.trim()); }
+  M.speaking = true; status("Parla…"); pauseWake(); wakeUpIdle();
+  const parts = (clean.match(/[^.!?]+[.!?]*/g) || [clean]).map(x => x.trim()).filter(Boolean);
+  // Frasi corte unite a due a due: meno richieste, voce più fluida.
+  const chunks = []; for (const p of parts) { if (chunks.length && (chunks[chunks.length - 1] + " " + p).length < 160) chunks[chunks.length - 1] += " " + p; else chunks.push(p); }
+  let next = fetchVoice(chunks[0]);
+  for (let i = 0; i < chunks.length; i++) {
+    const d = await next;
+    next = i + 1 < chunks.length ? fetchVoice(chunks[i + 1]) : null;
+    if (!(d && await playVoice(chunks[i], d))) await speakSentence(chunks[i]);
+  }
   M.speaking = false;
   if (M.convo && SR && !M.busyFollow) { status("Ti ascolto…"); setTimeout(() => listenOnce(true), 250); return; }
   status(M.wake ? "Dì \"Ehi Mister\"" : "Pronto"); resumeWake();
@@ -163,11 +201,95 @@ function stopWake(temporary = false) { if (!temporary) wakePaused = false; try {
 function pauseWake() { wakePaused = true; try { wakeRec?.abort(); } catch { /* */ } wakeRec = null; }
 function resumeWake() { wakePaused = false; if (M.wake) setTimeout(startWake, 500); }
 
+// Frase breve mentre lavora, così non resta in silenzio.
+const FILLERS = {
+  apri_partita: ["Fammi aprire la partita…", "Un attimo che te la apro…"], dati_partita: ["Fammi dare un'occhiata ai numeri…", "Un secondo che guardo bene…"],
+  crea_schedina: ["Ti preparo la schedina, dammi un attimo…"], giocate_di_oggi: ["Vediamo cosa offre la giornata…"], statistiche_giocatore: ["Vediamo un po' le sue statistiche…"],
+  aggiungi_alla_schedina: ["Te la metto subito in schedina…"], cerca_sul_web: ["Faccio una ricerca veloce…"]
+};
+function filler(tool) {
+  const list = FILLERS[tool]; if (!list) return;
+  const t = list[Math.floor(Math.random() * list.length)];
+  log("mister", t);
+  // Voce del telefono: parte subito, senza aspettare la rete.
+  if (W.speechSynthesis && W.SpeechSynthesisUtterance) { const u = new SpeechSynthesisUtterance(t); u.lang = "it-IT"; u.rate = 1.08; u.pitch = 0.9; const v = pickVoice(); if (v) u.voice = v; W.speechSynthesis.speak(u); }
+  try { M.head?.speakAudio({ words: t.split(" "), wtimes: t.split(" ").map((_, i) => i * 280), wdurations: t.split(" ").map(() => 250) }, { lipsyncLang: "it" }); } catch { /* */ }
+}
+
+// ---------------- Animazioni quando non è in uso ----------------
+let THREE = null;
+async function three() { if (!THREE) THREE = await import("three"); return THREE; }
+function freezeMoodPose() { const a = M.head?.animQueue?.find(x => x.template?.name === "pose"); if (a) a.ts[0] = Infinity; }
+function clearProps() { for (const o of M.props || []) { o.parent?.remove(o); } M.props = []; const z = document.getElementById("misterZzz"); if (z) z.remove(); }
+async function mug() {
+  const T = await three(), g = new T.Group();
+  const white = new T.MeshStandardMaterial({ color: 0x1b2333, roughness: 0.35 }), lime = new T.MeshStandardMaterial({ color: 0xc8ff3d, roughness: 0.5 }), coffee = new T.MeshStandardMaterial({ color: 0x3b2314, roughness: 0.2 });
+  const body = new T.Mesh(new T.CylinderGeometry(0.038, 0.032, 0.09, 24), white); g.add(body);
+  const band = new T.Mesh(new T.CylinderGeometry(0.0385, 0.0385, 0.018, 24, 1, true), lime); band.position.y = 0.012; g.add(band);
+  const top = new T.Mesh(new T.CircleGeometry(0.034, 24), coffee); top.rotation.x = -Math.PI / 2; top.position.y = 0.04; g.add(top);
+  const handle = new T.Mesh(new T.TorusGeometry(0.022, 0.006, 8, 16, Math.PI), white); handle.position.x = 0.04; handle.rotation.z = -Math.PI / 2; g.add(handle);
+  return g;
+}
+async function desk() {
+  const T = await three(), g = new T.Group();
+  const wood = new T.MeshStandardMaterial({ color: 0x2a2f3a, roughness: 0.6 }), metal = new T.MeshStandardMaterial({ color: 0x111622, roughness: 0.4 }), screen = new T.MeshStandardMaterial({ color: 0x0b1222, emissive: 0x3dffb0, emissiveIntensity: 0.25 });
+  const top = new T.Mesh(new T.BoxGeometry(0.9, 0.04, 0.42), wood); top.position.y = 0.42; g.add(top);
+  for (const x of [-0.41, 0.41]) for (const z of [-0.17, 0.17]) { const leg = new T.Mesh(new T.BoxGeometry(0.035, 0.42, 0.035), metal); leg.position.set(x, 0.21, z); g.add(leg); }
+  const lap = new T.Mesh(new T.BoxGeometry(0.32, 0.012, 0.22), metal); lap.position.set(0.18, 0.446, 0); g.add(lap);
+  const scr = new T.Mesh(new T.BoxGeometry(0.32, 0.2, 0.01), screen); scr.position.set(0.18, 0.55, -0.11); scr.rotation.x = -0.25; g.add(scr);
+  const m = await mug(); m.position.set(-0.25, 0.485, 0.05); g.add(m);
+  g.position.set(0, 0, 0.34);
+  return g;
+}
+async function idleRoutine(name) {
+  const h = M.head; if (!h?.armature || M.busy || M.speaking || M.listening) return;
+  clearProps(); M.idle = name;
+  if (name === "caffe") {
+    h.setMood("happy"); h.setPoseFromTemplate(h.poseTemplates.sitting, 1500); freezeMoodPose();
+    // La tazza segue la mano destra (posizione nel mondo), così resta sempre visibile davanti a lui.
+    const T = await three(), m = await mug(), hand = h.armature.getObjectByName("RightHand"), v = new T.Vector3();
+    m.scale.setScalar(1.35); h.scene.add(m); M.props.push(m);
+    const follow = () => { if (M.idle !== "caffe" || !m.parent) return; if (hand) { hand.getWorldPosition(v); m.position.set(v.x + 0.01, v.y + 0.035, v.z + 0.1); } requestAnimationFrame(follow); };
+    follow();
+  } else if (name === "pisolino") {
+    h.setMood("sleep"); h.setPoseFromTemplate(h.poseTemplates.sitting, 1500); freezeMoodPose();
+    const d = await desk(); h.scene.add(d); M.props.push(d);
+    const z = document.createElement("div"); z.id = "misterZzz"; z.textContent = "Z z z"; document.getElementById("misterStage")?.append(z);
+  } else if (name === "stiracchiata") {
+    h.setMood("happy"); gesture("handup"); setTimeout(() => gesture("shrug"), 3000); setTimeout(() => { if (M.idle === "stiracchiata") M.idle = null; }, 7000);
+  } else if (name === "passeggiata") {
+    h.setMood("happy");
+    try { await h.playAnimation("./mister/walking.fbx", null, 6); } catch { /* */ }
+    setTimeout(() => { if (M.idle === "passeggiata") { try { h.stopAnimation(); } catch { /* */ } M.idle = null; } }, 6500);
+  }
+}
+function wakeUpIdle() {
+  M.lastUse = Date.now();
+  if (!M.idle || !M.head?.armature) { M.idle = null; return; }
+  const was = M.idle; M.idle = null; clearProps();
+  try { M.head.stopAnimation?.(); M.head.setMood("happy"); M.head.setPoseFromTemplate(M.head.poseTemplates.side, 800); } catch { /* */ }
+  if (was === "pisolino") gesture("handup");
+}
+function idleLoop() {
+  setInterval(() => {
+    const open = !document.getElementById("misterPanel")?.hidden;
+    if (M.idle || open || M.busy || M.speaking || M.listening || document.hidden) return;
+    const quiet = Date.now() - M.lastUse;
+    if (quiet < 45000) return;
+    const r = Math.random();
+    idleRoutine(quiet > 5 * 60000 ? "pisolino" : r < 0.4 ? "caffe" : r < 0.65 ? "stiracchiata" : r < 0.85 ? "passeggiata" : "pisolino");
+  }, 15000);
+  // Dopo un po' si cambia attività.
+  setInterval(() => { if (M.idle === "caffe" && Date.now() - M.lastUse > 4 * 60000) wakeUpIdle(); }, 60000);
+}
+
 // ---------------- Cervello ----------------
 async function ask(text) {
   if (M.busy) return;
+  wakeUpIdle();
   M.busy = true; togglePanel(true); log("tu", text); status("Ci penso…"); mood("neutral");
   M.contents.push({ role: "user", parts: [{ text }] });
+  let saidFiller = false;
   try {
     for (let step = 0; step < 6; step++) {
       const res = await fetch("./api/mister", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ contents: M.contents, ctx: context() }) });
@@ -176,6 +298,7 @@ async function ask(text) {
       M.contents = data.contents || M.contents;
       if (data.text) { mood("happy"); await say(data.text); break; }
       const parts = [...(data.ready || [])];
+      if (!saidFiller && (data.calls || []).length) { saidFiller = true; filler(data.calls[0].name); }
       for (const call of data.calls || []) {
         status("Sto facendo: " + call.name.replace(/_/g, " "));
         let out;
@@ -197,7 +320,12 @@ async function ask(text) {
 function boot() {
   buildUI();
   if (store.get("mister-on", true) === false) { $("#misterStage").hidden = true; $("#misterBadge").hidden = false; return; }
-  startAvatar();
+  startAvatar().then(() => {
+    idleLoop();
+    const forced = new URLSearchParams(location.search).get("misteridle");
+    if (forced) setTimeout(() => idleRoutine(forced), 1500);
+  });
+  setTimeout(prefetch, 4000);
   if (!SR) return;
   if (M.wake) startWake(); else { const h = $("#misterHint"); if (h) h.hidden = false; }
 }
