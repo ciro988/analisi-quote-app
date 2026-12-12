@@ -129,7 +129,9 @@ async function renderTrendFinder(c){
  const horizonEnd=new Date(romeToday()+"T00:00:00Z");horizonEnd.setUTCDate(horizonEnd.getUTCDate()+Number(state.trendHorizon));
  const future=datasets.flatMap(d=>d.fixtures.filter(f=>dateKey(f.date)<=horizonEnd.toISOString().slice(0,10)).map(f=>({...f,_results:d.results})));
  const candidates=[],trendBase={};
+ let trendTick=Date.now();
  for(const fixture of future){
+  if(Date.now()-trendTick>40){await new Promise(r=>setTimeout(r,0));trendTick=Date.now()}
   const homeRows=fixture._results.filter(r=>r.home===fixture.home);
   const awayRows=fixture._results.filter(r=>r.away===fixture.away);
   for(const market of TREND_MARKETS.filter(m=>state.trendMarket==="all"||m.id===state.trendMarket)){
@@ -1123,6 +1125,7 @@ function teamBadge(name){
 function loadTeamLogos(){
  const comp=state.competition,league=TEAM_LEAGUES[comp];
  if(!league||state.teamLogoLoading?.[comp]||state.teamLogoDone?.[comp])return;
+ try{if(Number(localStorage.getItem("winpulse-logos-blocked-until")||0)>Date.now()){(state.teamLogoDone=state.teamLogoDone||{})[comp]=true;const saved=JSON.parse(localStorage.getItem("winpulse-team-logos:"+comp)||"null");if(saved?.logos)Object.assign(state.teamLogos=state.teamLogos||{},saved.logos);return}}catch{}
  state.teamLogoLoading=state.teamLogoLoading||{};state.teamLogoDone=state.teamLogoDone||{};state.teamLogos=state.teamLogos||{};
  const names=[...new Set((state.results||[]).concat(state.fixtures||[]).flatMap(r=>[r.home,r.away]).filter(Boolean))];
  const keys=names.map(teamLogoKey);
@@ -1157,13 +1160,9 @@ function loadTeamLogos(){
   });
   await Promise.all(workers);
  })
- .catch(async()=>{
-  const missing=names.filter(name=>!logos[teamLogoKey(name)]);
-  let cursor=0;
-  const workers=Array.from({length:Math.min(3,missing.length)},async()=>{
-   while(cursor<missing.length){const name=missing[cursor++];await searchOne(name)}
-  });
-  await Promise.all(workers);
+ .catch(()=>{
+  // Il servizio dei loghi ha rifiutato (limite o blocco del browser): niente altre richieste per 6 ore, restano le iniziali.
+  try{localStorage.setItem("winpulse-logos-blocked-until",String(Date.now()+6*3600000))}catch{}
  })
  .finally(()=>{
   Object.assign(state.teamLogos,logos);
@@ -1227,7 +1226,7 @@ async function loadPlayerIndex(){
   for(const [comp,e] of Object.entries(pitch?.competitions||{})){
    if(!e?.available)continue;
    const old=out.competitions[comp];
-   if(e.ready||!old||!old.available){out.competitions[comp]={...e,source:"PitchAPI",partial:!e.ready};usedPitch++}
+   if(e.ready||!old||!old.available){out.competitions[comp]={...e,source:"PitchAPI",partial:!e.ready,fallbackFiles:old?.available?(Array.isArray(old.files)&&old.files.length?old.files:[old.file]).filter(Boolean):[]};usedPitch++}
   }
   if(usedPitch&&pitch){out.source=footy?"PitchAPI + 11footy":"PitchAPI";out.pitchPublishedAt=pitch.publishedAt;out.pitchFresh=pitch.fresh}
   // L'avviso "archivio vecchio" vale solo per i campionati rimasti su 11footy.
@@ -1240,9 +1239,22 @@ async function loadPlayerIndex(){
 }
 async function fetchPlayerCompetition(entry){
  const files=Array.isArray(entry.files)&&entry.files.length?entry.files:[entry.file];
- const parts=await Promise.all(files.map(file=>fetch("./data/players/"+encodeURIComponent(file),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Feed giocatori non disponibile: "+file);return r.json()})));
- const first=parts[0]||{};
- return{...first,players:parts.flatMap(part=>part.players||[])};
+ const get=file=>fetch("./data/players/"+encodeURIComponent(file),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Feed giocatori non disponibile: "+file);return r.json()});
+ const [parts,old]=await Promise.all([Promise.all(files.map(get)),Promise.all((entry.fallbackFiles||[]).map(f=>get(f).catch(()=>null)))]);
+ const first=parts[0]||{},players=parts.flatMap(part=>part.players||[]);
+ // PitchAPI non dà ruolo e foto: si prendono dall'archivio precedente abbinando nome (e squadra se possibile).
+ const oldPlayers=old.filter(Boolean).flatMap(x=>x.players||[]);
+ if(oldPlayers.length){
+  const norm=x=>String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
+  const byName=new Map();for(const p of oldPlayers){const k=norm(p.nome);if(!byName.has(k))byName.set(k,[]);byName.get(k).push(p)}
+  const bySurname=new Map();for(const p of oldPlayers){const k=norm(p.nome).split(" ").pop()+"|"+norm(p.squadra).split(" ")[0];if(!bySurname.has(k))bySurname.set(k,p)}
+  for(const p of players){
+   if(p.ruolo&&p.ruolo!=="Non disponibile"&&p.foto)continue;
+   const list=byName.get(norm(p.nome))||[],hit=list.find(x=>norm(x.squadra).split(" ")[0]===norm(p.squadra).split(" ")[0])||list[0]||bySurname.get(norm(p.nome).split(" ").pop()+"|"+norm(p.squadra).split(" ")[0]);
+   if(hit){if((!p.ruolo||p.ruolo==="Non disponibile")&&hit.ruolo)p.ruolo=hit.ruolo;if(!p.foto&&hit.foto)p.foto=hit.foto}
+  }
+ }
+ return{...first,players};
 }
 function renderPlayerIntelligence(c){
  const index=state.playerIntelIndex;
