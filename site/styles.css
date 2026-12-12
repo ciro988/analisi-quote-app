@@ -1060,3 +1060,10 @@ body:not([data-view="home"]) .hero,body:not([data-view="home"]) #notice{display:
  .hero-mark{display:none}
 }
 body.menu-open .bottom-nav{display:none}
+
+/* ===== Arbitro / H2H ===== */
+.ref-grid{margin:12px 0}
+.table-wrap{overflow-x:auto;margin-top:12px}
+.ref-table{width:100%;font-size:14px}
+.ref-table th,.ref-table td{padding:9px 10px;text-align:left;border-bottom:1px solid var(--line)}
+.ref-table td:not(:first-child),.ref-table th:not(:first-child){text-align:right;font-variant-numeric:tabular-nums}
