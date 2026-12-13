@@ -6,9 +6,10 @@
 //  - occasioni:  cerca giocate molto probabili pagate da un bookmaker più del giusto (ogni 3 ore).
 //  - quote:      segue le quote principali (1X2, Over/Under 2.5, Goal/No Goal) e avvisa quando una
 //                quota crolla (−12% o più rispetto alla prima lettura): spesso vuol dire notizie o soldi in arrivo.
+//  - settimana:  il lunedì mattina manda il resoconto della settimana appena finita (quote del giorno e schedine salvate).
 // Uso: node scripts/bots/run.mjs [auto|schedine,formazioni,occasioni]   (DRY_RUN=1 per non inviare nulla)
 import fs from "node:fs";
-import { loadEngine, api } from "./engine.mjs";
+import { loadEngine, api, SITE_URL } from "./engine.mjs";
 
 const TOKEN = process.env.WINPULSE_AUTOMATION_TOKEN || "";
 const PITCH_KEY = process.env.PITCHAPI_API_KEY || "";
@@ -17,7 +18,7 @@ const arg = process.argv[2] || "auto";
 const romeNow = () => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map(x => [x.type, x.value])); return { h: +p.hour, m: +p.minute }; };
 const now = romeNow();
 const wanted = arg === "auto"
-  ? ["schedine", "formazioni", ...(now.m < 30 ? ["quote"] : []), ...([8, 11, 14, 17, 20].includes(now.h) && now.m < 30 ? ["occasioni"] : [])]
+  ? ["schedine", "formazioni", ...(now.m < 30 ? ["quote"] : []), ...(now.h === 9 && new Date().toLocaleDateString("en-US", { timeZone: "Europe/Rome", weekday: "short" }) === "Mon" ? ["settimana"] : []), ...([8, 11, 14, 17, 20].includes(now.h) && now.m < 30 ? ["occasioni"] : [])]
   : arg.split(",");
 console.log("Bot da eseguire:", wanted.join(", "), DRY ? "(prova: nessuna notifica)" : "");
 
@@ -230,8 +231,31 @@ async function botQuote(IT) {
   if (keys.length > 1500) for (const k of keys.sort((a, b) => state.oddsBase[a][2] - state.oddsBase[b][2]).slice(1500)) { delete state.oddsBase[k]; delete state.dropNotified[k]; }
 }
 
+// ---------------- 5) Resoconto settimanale (lunedì mattina) ----------------
+async function botSettimana() {
+  const monday = new Date(Date.parse(today + "T12:00:00Z")); while (monday.getUTCDay() !== 1) monday.setUTCDate(monday.getUTCDate() - 1);
+  const from = new Date(monday.getTime() - 7 * 86400000).toISOString().slice(0, 10), to = new Date(monday.getTime() - 86400000).toISOString().slice(0, 10);
+  if (state.weekReport === from) { console.log("Settimana: resoconto già inviato per", from); return; }
+  const parts = [];
+  try {
+    const d = await fetch(SITE_URL + "/api/daily-doubles", { signal: AbortSignal.timeout(45000) }).then(r => r.json());
+    const rows = (d.dailyDoubles || []).filter(x => x.day >= from && x.day <= to);
+    const won = rows.filter(x => x.status === "won"), lost = rows.filter(x => x.status === "lost");
+    if (won.length + lost.length) {
+      const units = won.reduce((a, x) => a + Number(x.total_odds) - 1, 0) - lost.length;
+      parts.push(`Quote del giorno: ${won.length} vinte e ${lost.length} perse (${units >= 0 ? "+" : ""}${units.toFixed(2)} unità)`);
+    }
+  } catch (e) { console.log("Settimana: quote del giorno non lette", e.message); }
+  const mine = allSlips.filter(s => { const day = String(s.savedAt || "").slice(0, 10); return day >= from && day <= to; });
+  const st = mine.map(s => state.slips?.[s.code + ":" + s.id]).filter(Boolean);
+  if (st.length) parts.push(`Le tue schedine: ${st.filter(x => x === "won").length} vinte su ${st.length}`);
+  state.weekReport = from;
+  if (!parts.length) { console.log("Settimana: niente da riassumere."); return; }
+  await notify("📊 La tua settimana", parts.join(" · ") + ". Apri Il mio saldo per il bilancio in euro.", "/#bankroll");
+}
+
 for (const name of wanted) {
-  try { await ({ schedine: botSchedine, formazioni: botFormazioni, occasioni: botOccasioni, quote: () => botQuote(IT) })[name]?.(); }
+  try { await ({ schedine: botSchedine, formazioni: botFormazioni, occasioni: botOccasioni, quote: () => botQuote(IT), settimana: botSettimana })[name]?.(); }
   catch (e) { console.log("Errore nel bot", name + ":", e.message); }
 }
 // Pulizia memoria: formazioni più vecchie di 2 giorni.

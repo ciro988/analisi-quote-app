@@ -101,18 +101,52 @@ for (const feed of usableFeeds) {
 const siteModel = (() => {
   try {
     const ex = (x, y) => { const i = appSource.indexOf(x), j = appSource.indexOf(y, i); if (i < 0 || j < 0) throw Error("missing " + x); return appSource.slice(i, j); };
-    const sb = { state: {}, quoteRowsForMatch: () => [], num: v => v === null || v === undefined || v === "" ? null : Number(v), played: r => r.ft_home !== "" && r.ft_home != null && Number.isFinite(Number(r.ft_home)) && Number.isFinite(Number(r.ft_away)) };
+    const sb = { state: {}, dateKey, quoteRowsForMatch: () => [], num: v => v === null || v === undefined || v === "" ? null : Number(v), played: r => r.ft_home !== "" && r.ft_home != null && Number.isFinite(Number(r.ft_home)) && Number.isFinite(Number(r.ft_away)) };
     vm.createContext(sb);
-    vm.runInContext(ex("function poisson(", "function modelBacktest(") + "\n" + ex("const PITCH_COMP_ALIAS", "function loadPitchPlayers(") + "\n" + ex("function calculateOddsOutliers(", "function renderOddsOutliers(") + ";globalThis.E=estimate;globalThis.P=MODEL_PARAMS;globalThis.A=attachTeamXg;", sb);
+    vm.runInContext(ex("function poisson(", "function modelBacktest(") + "\n" + ex("const PITCH_COMP_ALIAS", "function loadPitchPlayers(") + "\n" + ex("function calculateOddsOutliers(", "function renderOddsOutliers(") + "\n" + ex("function upcomingFor(", "function lineupStatus(") + "\n" + ex("function absenceImpact(", "function renderLivePanel(") + ";globalThis.E=estimate;globalThis.P=MODEL_PARAMS;globalThis.A=attachTeamXg;globalThis.ADJ=absenceAdjust;globalThis.PCA=PITCH_COMP_ALIAS;", sb);
+    // Formazioni e titolari assenti (stessa correzione della scheda partita del sito).
+    try { sb.state.upcoming = JSON.parse(readFileSync("site/data/pitchapi/upcoming.json", "utf8")).matches || []; } catch { sb.state.upcoming = []; }
+    sb.state.pitchPlayers = {};
+    let playerIndex = null;
+    try { playerIndex = JSON.parse(readFileSync("site/data/players/pitchapi-index.json", "utf8")).competitions || {}; } catch {}
+    sb.loadPitchPlayers = comp => {
+      const key = sb.PCA[comp] || comp;
+      if (!(key in sb.state.pitchPlayers)) {
+        let entry = null;
+        try { const file = playerIndex?.[key]?.file; if (file) entry = { data: JSON.parse(readFileSync("site/data/players/" + file, "utf8")) }; } catch {}
+        sb.state.pitchPlayers[key] = entry;
+      }
+      return sb.state.pitchPlayers[key];
+    };
     try { const tuned = JSON.parse(readFileSync("site/data/pitchapi/model-params.json", "utf8")); if (tuned?.params) Object.assign(sb.P, tuned.params); } catch {}
     try { const xg = JSON.parse(readFileSync("site/data/pitchapi/team-xg.json", "utf8")).matches; for (const feed of usableFeeds) sb.A(feed.rows, xg, competitionNames.get(feed.slug)); } catch {}
     return sb;
   } catch (error) { console.log("Modello del sito non disponibile, uso il modello di riserva:", error.message); return null; }
 })();
-function estimate(homeName, awayName) {
+function absenceMarkets(lh, la, db = 0) {
+  let p1 = 0, px = 0, p2 = 0, o15 = 0, o25 = 0, u35 = 0, gg = 0, mass = 0;
+  for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) {
+    const p = poisson(lh, i) * poisson(la, j) * (i === j ? 1 + db : 1); mass += p;
+    if (i > j) p1 += p; else if (i === j) px += p; else p2 += p;
+    if (i + j >= 2) o15 += p; if (i + j >= 3) o25 += p; if (i + j <= 3) u35 += p; if (i > 0 && j > 0) gg += p;
+  }
+  const s = 100 / mass;
+  return [["1", p1 * s], ["X", px * s], ["2", p2 * s], ["1X", (p1 + px) * s], ["X2", (px + p2) * s], ["12", (p1 + p2) * s], ["Over 1.5", o15 * s], ["Over 2.5", o25 * s], ["Under 3.5", u35 * s], ["Goal", gg * s], ["No Goal", (mass - gg) * s]];
+}
+function estimate(homeName, awayName, fixture = null) {
   const feed = usableFeeds.find(f => f.teams.has(homeName) && f.teams.has(awayName));
   if (siteModel && feed) {
-    const e = siteModel.E(homeName, awayName, feed.rows);
+    let e = siteModel.E(homeName, awayName, feed.rows);
+    if (e.ok && fixture && siteModel.ADJ) {
+      try {
+        const adj = siteModel.ADJ({ home: homeName, away: awayName, date: dateKey(fixture.date), _competition: competitionNames.get(feed.slug) || feed.slug }, e);
+        if (adj && (adj.lh !== e.lh || adj.la !== e.la)) {
+          const cut = [adj.absences?.home?.cut || 0, adj.absences?.away?.cut || 0];
+          console.log("Assenze:", homeName, "-", awayName, "gol attesi -" + Math.round(100 * cut[0]) + "% / -" + Math.round(100 * cut[1]) + "%");
+          e = { ...e, markets: absenceMarkets(adj.lh, adj.la, siteModel.P.drawBoost || 0) };
+        }
+      } catch (error) { console.log("Correzione assenze non applicata:", error.message); }
+    }
     if (e.ok && Math.min(...e.sample) >= 3) {
       const get = k => e.markets.find(x => x[0] === k)?.[1];
       const keys = ["1", "X", "2", "1X", "X2", "12", "Over 1.5", "Over 2.5", "Under 3.5", "Goal", "No Goal"];
@@ -265,7 +299,7 @@ function bestPrice(fixture, market) {
 const candidates = [];
 for (const fixture of upcomingFixtures) {
   if (usedTeams.has(norm(fixture.home)) || usedTeams.has(norm(fixture.away))) continue;
-  const model = estimate(fixture.home, fixture.away);
+  const model = estimate(fixture.home, fixture.away, fixture);
   if (!model) continue;
   for (const market of Object.keys(model.p)) {
     const probability = model.p[market];

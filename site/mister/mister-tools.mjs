@@ -51,7 +51,7 @@ async function modelFor(f) {
   const mf = W.loadMarketFixtures(comp); for (let i = 0; i < 50 && mf?.loading; i++) await new Promise(r => setTimeout(r, 100));
   const base = W.estimate(f.home, f.away, hist);
   if (!base?.ok) return { error: base?.reason || "Dati insufficienti per questa partita.", hist };
-  return { model: W.modelWithMarket(f, base, comp), hist, comp };
+  return { model: W.modelWithMarket(f, W.absenceAdjust ? W.absenceAdjust({ ...f, _competition: comp }, base) : base, comp), hist, comp };
 }
 const label = f => f.home + " – " + f.away;
 
@@ -84,6 +84,40 @@ async function datiFor(f) {
 }
 
 export const tools = {
+  // Probabilità vera della schedina attuale e bookmaker dove conviene giocarla.
+  async probabilita_schedina({ margine }) {
+    const t = (st().ticket || []).filter(x => Number(x.odd) > 1);
+    if (!t.length) return { errore: "La schedina è vuota o le giocate non hanno ancora la quota." };
+    const m = Number.isFinite(+margine) ? +margine : 5;
+    const ps = t.map(x => x.prob > 0 && x.prob < 100 ? x.prob / 100 : (1 / x.odd) / (1 + m / 100));
+    const P = ps.reduce((a, b) => a * b, 1), tot = t.reduce((a, x) => a * x.odd, 1);
+    const weak = t.map((x, i) => ({ x, p: ps[i] })).sort((a, b) => a.p - b.p).slice(0, 2).map(w => ({ partita: w.x.home + " – " + w.x.away, mercato: w.x.market, probabilita: r1(100 * w.p) + "%", senza_questa: r1(100 * P / w.p) + "%" }));
+    let dove = null;
+    try {
+      if (!st().marketOdds && W.loadOdds) await W.loadOdds();
+      const plan = W.bookPlan(st().ticket || []), best = plan.full[0], sisal = plan.full.find(z => z.b === "sisal");
+      if (best) dove = { bookmaker: W.bookLabel(best.b), quota_totale: +best.odd.toFixed(2), quota_sisal: sisal ? +sisal.odd.toFixed(2) : null, in_piu_su_sisal: sisal ? r1(100 * (best.odd / sisal.odd - 1)) + "%" : null };
+    } catch { /* quote non disponibili */ }
+    return { eventi: t.length, quota_totale: +tot.toFixed(2), probabilita_vera: (100 * P < 1 ? (100 * P).toFixed(2) : r1(100 * P)) + "%", una_volta_su: P > 0 ? Math.round(1 / P) : null, eventi_piu_a_rischio: weak, dove_giocarla: dove, nota: "Stima tolto il margine del bookmaker; dove l'utente ha una stima WINPULSE si usa quella." };
+  },
+  async probabilita_scalata({ partenza, obiettivo, quota, margine }) {
+    const s0 = +partenza || 1, tgt = +obiettivo || 100, q = +quota || 1.3, m = Number.isFinite(+margine) ? +margine : 5;
+    if (!(q > 1 && tgt > s0)) return { errore: "Servono una quota maggiore di 1 e un obiettivo più alto della partenza." };
+    const n = Math.ceil(Math.log(tgt / s0) / Math.log(q) - 1e-9), p1 = (1 / q) / (1 + m / 100), P = Math.pow(p1, n);
+    return { vittorie_di_fila: n, arrivo: +(s0 * Math.pow(q, n)).toFixed(2), probabilita_ogni_passo: r1(100 * p1) + "%", probabilita_totale: (100 * P < 1 ? (100 * P).toFixed(2) : r1(100 * P)) + "%", una_volta_su: Math.round(1 / P) };
+  },
+  async il_mio_saldo() {
+    let s = { limit: 0, entries: [] }; try { s = JSON.parse(localStorage.getItem("winpulse-bankroll") || "null") || s; } catch {}
+    const ym = W.romeToday().slice(0, 7), e = (s.entries || []).filter(x => String(x.date).slice(0, 7) === ym);
+    const giocato = e.reduce((a, x) => a + (+x.stake || 0), 0), vinto = e.reduce((a, x) => a + (+x.win || 0), 0);
+    return { mese: ym, giocate: e.length, giocato: +giocato.toFixed(2), vinto: +vinto.toFixed(2), saldo: +(vinto - giocato).toFixed(2), tetto: +s.limit || null, tetto_usato: s.limit ? Math.round(100 * giocato / s.limit) + "%" : null, nota: e.length ? "" : "Nessuna giocata registrata in 'Il mio saldo' questo mese." };
+  },
+  async quote_in_calo({ quante }) {
+    const d = await fetch("./api/odds-drops", { cache: "no-store" }).then(r => r.json()).catch(() => null);
+    const rows = (d?.rows || []).filter(x => Date.parse(x.start) > Date.now()).slice(0, Math.max(1, Math.min(10, Math.round(+quante || 5))));
+    if (!rows.length) return { quote_in_calo: [], nota: "Nessun crollo di quota in questo momento." };
+    return { quote_in_calo: rows.map(x => ({ partita: x.home + " – " + x.away, campionato: x.competition, mercato: x.market, da: x.from, a: x.to, calo: Math.round(x.drop) + "%" })), aggiornato: d.updatedAt };
+  },
   async apri_pagina({ pagina }) {
     W.setPage(pagina);
     return { ok: true, pagina };
