@@ -1,3 +1,4 @@
+import { pitchResults } from "../_lib/pitch-results.js";
 const notify=async(env,msg)=>{try{if(!env.WINPULSE_DB||typeof env.WINPULSE_DB.batch!=="function")return;const {broadcast}=await import("../../lib/push.js");await broadcast(env.WINPULSE_DB,msg)}catch{}};
 async function ensureSchema(env){
  const db=env.WINPULSE_DB;
@@ -161,7 +162,8 @@ async function updateResults(env,rows,request){
  await Promise.all(comps.map(async slug=>{
   try{const response=await fetch("https://raw.githubusercontent.com/oladeeayo/open-matchday/master/data/"+slug+"/results_2627.csv",{headers:{"cache-control":"no-cache"}});if(response.ok)feeds[slug]=csvRows(await response.text())}catch{}
  }));
- const [sportScore,fallback,overrides]=await Promise.all([loadSportScoreResults(rows),loadFootballDataResults(env,rows),loadManualOverrides(request)]);
+ const openPicks=rows.filter(r=>r.status!=="won"&&r.status!=="lost").flatMap(r=>(r.selections||[]).filter(p=>p.result!=="won"&&p.result!=="lost"));
+ const [pitch,sportScore,fallback,overrides]=await Promise.all([pitchResults(env,openPicks,p=>[dateKey(p.date),teamKey(p.home),teamKey(p.away)].join("|")).catch(()=>new Map()),loadSportScoreResults(rows),loadFootballDataResults(env,rows),loadManualOverrides(request)]);
  const checkedAt=new Date().toISOString();
  for(const row of rows){
   if(row.status==="won"||row.status==="lost")continue;
@@ -172,6 +174,10 @@ async function updateResults(env,rows,request){
    let match=feed.find(x=>teamKey(x.home)===teamKey(p.home)&&teamKey(x.away)===teamKey(p.away)&&dateKey(x.date)===dateKey(p.date));
    let resultSource="Open Matchday",resultSourceUrl="https://github.com/oladeeayo/open-matchday";
    const key=[dateKey(p.date),teamKey(p.home),teamKey(p.away)].join("|");
+   if(!match||scoreValue(match.ft_home)===null||scoreValue(match.ft_away)===null){
+    const fromPitch=pitch.get(key);
+    if(fromPitch){match=fromPitch;resultSource="PitchAPI";resultSourceUrl="https://pitchapi.dev";}
+   }
    if(!match||scoreValue(match.ft_home)===null||scoreValue(match.ft_away)===null){
     const secondary=sportScore.get(key);
     if(secondary){match=secondary;resultSource=secondary.source;resultSourceUrl=secondary.sourceUrl;}

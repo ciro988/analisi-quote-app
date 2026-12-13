@@ -1,8 +1,15 @@
-// Diagnostica: esegue la funzione /api/live-scores con la chiave PitchAPI e riassume il risultato.
-const { onRequestGet } = await import("../functions/api/live-scores.js");
-const t = Date.now(); const r = await onRequestGet({ env: { PITCHAPI_API_KEY: process.env.PITCHAPI_API_KEY } }); const d = await r.json();
-console.log("HTTP", r.status, "in", Date.now() - t, "ms | fonte:", d.provider, "| partite:", d.count, "| live:", d.live, d.error || "", d.note || "");
-const live = (d.matches || []).filter(m => m.status === "live");
-for (const m of live.slice(0, 8)) console.log("LIVE", m.live_minute, m.period, m.home, m.home_score + "-" + m.away_score, m.away, "|", m.competition, "| HT", m.ht_home ?? "-", m.ht_away ?? "-", "| eventi", (m.events || []).length);
-const fin = (d.matches || []).filter(m => m.status === "finished"); console.log("finite:", fin.length, "es:", fin.slice(-2).map(m => m.home + " " + m.home_score + "-" + m.away_score + " " + m.away + " HT " + (m.ht_home ?? "-") + "-" + (m.ht_away ?? "-")).join(" ; "));
-console.log("programmate:", (d.matches || []).filter(m => m.status === "scheduled").length, "| es. campi:", Object.keys(live[0] || d.matches?.[0] || {}).join(","));
+// Diagnostica: risultati finali da PitchAPI per alcune partite (usa PITCHAPI_API_KEY, non la stampa).
+const { pitchResults } = await import("../functions/_lib/pitch-results.js");
+const picks = [
+  { date: "2026-12-12", home: "Fleetwood Town", away: "Swindon Town" },
+  { date: "2026-12-12", home: "Sampdoria", away: "Vicenza" },
+  { date: "2026-12-12", home: "Lecce", away: "Sassuolo" },
+  { date: "2026-12-12", home: "Stevenage", away: "Stockport County" },
+  { date: "2026-12-13", home: "Bandirmaspor", away: "Kayserispor" },
+  { date: "2026-12-13", home: "Willem II", away: "ADO Den Haag" },
+  { date: "2026-12-10", home: "Jagiellonia", away: "Crystal Palace" },
+];
+const t = Date.now();
+const r = await pitchResults({ PITCHAPI_API_KEY: process.env.PITCHAPI_API_KEY }, picks, p => p.date + "|" + p.home + "|" + p.away);
+console.log("ms", Date.now() - t);
+for (const p of picks) { const x = r.get(p.date + "|" + p.home + "|" + p.away); console.log("ESITO", p.date, p.home, "-", p.away, "=>", x ? x.ft_home + "-" + x.ft_away + (x.ht_home != null ? " (HT " + x.ht_home + "-" + x.ht_away + ")" : "") : "non trovata/non finita"); }
