@@ -34,7 +34,9 @@ export async function pitchResults(env, picks, keyOf) {
   const all = lists.flatMap(l => l?.matches || []);
   let snapshots = 0;
   for (const p of picks) {
-    const m = all.find(x => romeDay(x.time_utc) === String(p.date).slice(0, 10) && sameTeam(x.home_team?.name, p.home) && sameTeam(x.away_team?.name, p.away));
+    // La stessa partita può comparire due volte (es. una "rinviata" e una "finita"): si preferisce quella finita.
+    const cands = all.filter(x => romeDay(x.time_utc) === String(p.date).slice(0, 10) && sameTeam(x.home_team?.name, p.home) && sameTeam(x.away_team?.name, p.away));
+    const m = cands.find(x => x.status === "finished" && x.score_home != null) || cands.find(x => !/postpon|cancel|abandon/i.test(String(x.status))) || cands[0];
     if (!m) continue;
     let h = m.score_home, a = m.score_away, finished = m.status === "finished", ht = null;
     const ago = Date.now() - Date.parse(m.time_utc);
