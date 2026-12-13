@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const source = await readFile(new URL("../functions/api/match-results.js", import.meta.url), "utf8");
-const moduleUrl = "data:text/javascript;base64," + Buffer.from(source).toString("base64");
+const moduleUrl = new URL("../functions/api/match-results.js", import.meta.url).href; // import diretto: il file usa ../_lib/
 const { onRequestPost } = await import(moduleUrl);
 
 globalThis.fetch = async input => {
