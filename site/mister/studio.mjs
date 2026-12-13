@@ -245,8 +245,9 @@ async function record(j, btn, out) {
     const ext = type.includes("mp4") ? "mp4" : "webm", blob = new Blob(chunks, { type: type.split(";")[0] }), name = "winpulse-mister-" + new Date().toISOString().slice(0, 10) + "." + ext;
     overlay.remove();
     const file = new File([blob], name, { type: blob.type });
-    say('✅ Video pronto (' + Math.round(total) + ' secondi, ' + ext.toUpperCase() + '). <button class="secondary" id="stShare">Condividi o salva</button>');
-    const share = async () => { try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: j.titolo || "WINPULSE" }); return; } } catch (e) { if (e?.name === "AbortError") return; } const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); };
+    const url = URL.createObjectURL(blob), mb = (blob.size / 1048576).toFixed(1);
+    say('✅ Video pronto: ' + Math.round(total) + ' secondi, ' + ext.toUpperCase() + ', ' + mb + ' MB.<div class="actions" style="margin-top:10px;flex-wrap:wrap"><a class="primary" id="stDl" href="' + url + '" download="' + name + '" style="text-decoration:none">⬇️ Scarica il video</a><button class="secondary" id="stShare" type="button">📤 Condividi</button></div><video src="' + url + '" controls playsinline style="width:100%;max-width:320px;margin-top:10px;border-radius:14px;background:#000"></video><small class="small-note" style="display:block">Il video si salva nella cartella Download del telefono. Resta qui finché non chiudi la pagina.</small>');
+    const share = async () => { try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: j.titolo || "WINPULSE" }); return; } } catch (e) { if (e?.name === "AbortError") return; } out.querySelector("#stDl").click(); };
     out.querySelector("#stShare").addEventListener("click", share);
   } catch (e) {
     try { if (rec && rec.state !== "inactive") rec.stop(); } catch { /* */ }
