@@ -2839,7 +2839,21 @@ async function runSmartSlip(){
   if(best.approx||(want&&best.picks.length<want))notes.push(advice());
   if(best.approx)notes.push("La quota "+target.toFixed(2)+" non è raggiungibile con questi filtri: questa è la combinazione più vicina (quota "+best.odd.toFixed(2)+"). Per arrivarci servono più giorni, più campionati o una sicurezza minima più bassa.");
   if(want&&best.picks.length<want)notes.push(best.approx||byMatch.length<want?"Hai chiesto "+want+" eventi ma con questi filtri le partite adatte sono "+byMatch.length+".":"Hai chiesto "+want+" eventi: ne bastano "+best.picks.length+" per arrivare alla quota (con più eventi la probabilità di vincita scenderebbe).");
-  for(const p of best.picks){try{p.why=explainPick(p.fixture,p.model,p.market,p.history,p.prob)}catch{p.why=[]}delete p.model;delete p.history}
+  for(const p of best.picks){try{p.why=explainPick(p.fixture,p.model,p.market,p.history,p.prob)}catch{p.why=[]}
+   // Perché proprio questa giocata: confronto con l'alternativa più sicura sulla stessa partita e avviso se va contro il favorito.
+   try{
+    const cs=byMatch.find(list=>list.includes(p))||[];
+    // Probabilità 1-X-2 dal modello completo (non solo dalle giocate sopra la sicurezza minima).
+    const mp=n=>{const x=(p.model?.markets||[]).find(y=>y[0]===n);return x?{prob:Number(x[1])}:cs.find(y=>y.market===n)||null};
+    const fav=[["1",mp("1")],["X",mp("X")],["2",mp("2")]].filter(x=>x[1]&&Number.isFinite(x[1].prob)).sort((a,b)=>b[1].prob-a[1].prob)[0];
+    const covers={"1":["1"],"X":["X"],"2":["2"],"1X":["1","X"],"X2":["X","2"],"12":["1","2"]}[p.market];
+    const safer=cs.filter(x=>x!==p&&x.group===p.group&&x.prob>p.prob+5).sort((a,b)=>b.prob-a.prob)[0];
+    const extra=[];
+    if(covers&&fav&&!covers.includes(fav[0])&&fav[1].prob>=34)extra.push("⚠️ Va contro il favorito: per il modello il segno più probabile è "+(fav[0]==="1"?p.fixture.home:fav[0]==="2"?p.fixture.away:"il pareggio")+" ("+fav[1].prob.toFixed(0)+"%). È una giocata di valore, non la più sicura.");
+    if(safer)extra.push("Perché "+p.market+": "+p.prob.toFixed(0)+"% a quota "+p.odd.toFixed(2)+". L'alternativa più sicura è "+safer.market+" ("+safer.prob.toFixed(0)+"%) ma a quota "+safer.odd.toFixed(2)+": per arrivare alla quota "+target.toFixed(2)+" serviva una quota più alta. Se preferisci la sicurezza, alza la sicurezza minima o abbassa la vincita.");
+    p.why=[...extra,...(p.why||[])];
+   }catch{}
+   delete p.model;delete p.history}
   state.smartResult={picks:best.picks,odd:best.odd,prob:100*Math.exp(best.lp),allReal:best.picks.every(p=>p.real),notes};
  }catch(e){state.smartResult={error:e.message}}
  state.smartLoading=null;if(state.page==="smartslip")render();
