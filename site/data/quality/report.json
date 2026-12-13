@@ -1,35 +1,35 @@
 {
-  "generatedAt": "2026-12-12T18:31:25.019703+00:00",
+  "generatedAt": "2026-12-13T09:10:44.993346+00:00",
   "policy": "Audit in sola lettura; nessuna correzione automatica. Campionati brasiliani esclusi su richiesta.",
   "summary": {
     "checks": 4,
-    "issues": 17,
+    "issues": 14,
     "errors": 0,
-    "warnings": 17
+    "warnings": 14
   },
   "sources": [
     {
       "source": "Open Matchday",
       "competitionsAudited": 82,
-      "sourceAgeDays": 1.2
+      "sourceAgeDays": 0.8
     },
     {
       "source": "11footy",
       "release": "11footy-2026-11-10",
-      "ageDays": 31.0,
+      "ageDays": 32.3,
       "players": 8787
     },
     {
       "source": "PitchAPI",
-      "release": "pitchapi-20261212",
-      "players": 14172,
-      "readyCompetitions": 22,
+      "release": "pitchapi-20261213",
+      "players": 14258,
+      "readyCompetitions": 25,
       "totalCompetitions": 26
     },
     {
       "source": "11footy matches",
       "release": "11footy-2026-11-10",
-      "ageDays": 31.8,
+      "ageDays": 32.4,
       "competitions": 8
     }
   ],
@@ -109,32 +109,14 @@
     {
       "level": "warning",
       "source": "PitchAPI",
-      "competition": "J1 League",
-      "message": "Non pronta: copertura 81.0%, 307/379 gare con dati."
-    },
-    {
-      "level": "warning",
-      "source": "PitchAPI",
-      "competition": "Liga Profesional Argentina",
-      "message": "Non pronta: copertura 83.6%, 427/511 gare con dati."
-    },
-    {
-      "level": "warning",
-      "source": "PitchAPI",
-      "competition": "MLS",
-      "message": "Non pronta: copertura 83.5%, 447/535 gare con dati."
-    },
-    {
-      "level": "warning",
-      "source": "PitchAPI",
       "competition": "Brasileirão Série A",
-      "message": "Non pronta: copertura 77.2%, 264/342 gare con dati."
+      "message": "Non pronta: copertura 100.0%, 342/342 gare con dati."
     },
     {
       "level": "warning",
       "source": "11footy matches",
       "competition": "Archivio partite",
-      "message": "Release 11footy-2026-11-10 pubblicata 31.8 giorni fa."
+      "message": "Release 11footy-2026-11-10 pubblicata 32.4 giorni fa."
     }
   ]
 }
