@@ -1,4 +1,4 @@
-const CACHE="winpulse-shell-v125";
+const CACHE="winpulse-shell-v126";
 const SHELL=["./","./index.html","./styles.css","./app.js","./generator-worker.js","./manifest.webmanifest","./icon.svg","./icons/icon-192.png","./icons/icon-512.png","./icons/maskable-512.png","./icons/apple-touch-icon.png"];
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
@@ -12,7 +12,8 @@ self.addEventListener("fetch",event=>{
   return;
  }
  if(request.mode==="navigate"){
-  event.respondWith(fetch(request,{cache:"no-store"}).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put("./index.html",copy))}return response}).catch(()=>caches.match("./index.html")));
+  const isShell=url.pathname==="/"||url.pathname.endsWith("/index.html");
+  event.respondWith(fetch(request,{cache:"no-store"}).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(isShell?"./index.html":request,copy))}return response}).catch(()=>caches.match(isShell?"./index.html":request).then(hit=>hit||caches.match("./index.html"))));
   return;
  }
  const coreAsset=url.pathname.endsWith(".mjs")||url.pathname.endsWith("/app.js")||url.pathname.endsWith("/generator-worker.js")||url.pathname.endsWith("/styles.css")||url.pathname.endsWith("/manifest.webmanifest");

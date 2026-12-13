@@ -4,6 +4,8 @@
 //                ricalcola le probabilità tenendo conto dei titolari abituali assenti e ti avvisa
 //                se manca un giocatore importante o se la probabilità scende.
 //  - occasioni:  cerca giocate molto probabili pagate da un bookmaker più del giusto (ogni 3 ore).
+//  - quote:      segue le quote principali (1X2, Over/Under 2.5, Goal/No Goal) e avvisa quando una
+//                quota crolla (−12% o più rispetto alla prima lettura): spesso vuol dire notizie o soldi in arrivo.
 // Uso: node scripts/bots/run.mjs [auto|schedine,formazioni,occasioni]   (DRY_RUN=1 per non inviare nulla)
 import fs from "node:fs";
 import { loadEngine, api } from "./engine.mjs";
@@ -15,7 +17,7 @@ const arg = process.argv[2] || "auto";
 const romeNow = () => { const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).formatToParts(new Date()).map(x => [x.type, x.value])); return { h: +p.hour, m: +p.minute }; };
 const now = romeNow();
 const wanted = arg === "auto"
-  ? ["schedine", "formazioni", ...([8, 11, 14, 17, 20].includes(now.h) && now.m < 30 ? ["occasioni"] : [])]
+  ? ["schedine", "formazioni", ...(now.m < 30 ? ["quote"] : []), ...([8, 11, 14, 17, 20].includes(now.h) && now.m < 30 ? ["occasioni"] : [])]
   : arg.split(",");
 console.log("Bot da eseguire:", wanted.join(", "), DRY ? "(prova: nessuna notifica)" : "");
 
@@ -33,6 +35,7 @@ async function notify(title, body, url) {
   if (!DRY) { try { const r = await client.notify(title, body.slice(0, 230), url); console.log("  inviata a", r.sent, "dispositivi su", r.subscribers); } catch (e) { console.log("  invio non riuscito:", e.message); } }
 }
 
+const IT = /^(snai|sisal|pokerstars|betpassion|betitaly|elabet|winbet|fastbet|zonagioco|vincitu|codere|betsson|netwin|starcasino|eurobet|williamhill|bgame|totosi|sunbet|perlaplay|bwin|giocodigitale|admiralbet|starvegas|sportium|stanleybet|domusbet|daznbet|gioca7|staryes|netbet|casinosanremo|sportbet|888sport_it|leovegas|betflag|goldbet|lottomatica|planetwin365|eplay24|betwin360|bet365|better|unibet_it|betfair)$/i;
 const E = await loadEngine();
 const F = E.fn;
 const dateKey = F("dateKey"), romeToday = F("romeToday"), played = F("played");
@@ -151,7 +154,6 @@ async function botOccasioni() {
   state.value ||= {};
   await F("loadOdds")();
   // Solo bookmaker con licenza italiana (ADM): le altre quote non sono giocabili dall'Italia.
-  const IT = /^(snai|sisal|pokerstars|betpassion|betitaly|elabet|winbet|fastbet|zonagioco|vincitu|codere|betsson|netwin|starcasino|eurobet|williamhill|bgame|totosi|sunbet|perlaplay|bwin|giocodigitale|admiralbet|starvegas|sportium|stanleybet|domusbet|daznbet|gioca7|staryes|netbet|casinosanremo|sportbet|888sport_it|leovegas|betflag|goldbet|lottomatica|planetwin365|eplay24|betwin360|bet365|better|unibet_it|betfair)$/i;
   for (const row of E.state.marketOdds?.odds || []) row.bookmakers = (row.bookmakers || []).filter(b => IT.test(String(b.name || b.key || "")));
   const odds = E.state.marketOdds?.odds?.length || 0;
   if (!odds) { console.log("Occasioni: quote non disponibili", E.state.oddsError || ""); return; }
@@ -179,8 +181,57 @@ async function botOccasioni() {
   for (const k of Object.keys(state.value)) if (k.slice(0, 10) < today) delete state.value[k];
 }
 
+// ---------------- 4) Quote in calo ----------------
+const DROP_MIN = 0.12;
+const MAIN_MARKETS = { "1x2": { HOME: "1", DRAW: "X", AWAY: "2" }, btts: { YES: "Goal", NO: "No Goal" }, ou: { OVER: "Over", UNDER: "Under" } };
+function expandRow(row) {
+  if (Array.isArray(row.b) && !row.bookmakers) return row.b.flatMap(([keys, outcomes]) => keys.map(k => { const i = k.indexOf("="); return { name: i > 0 ? k.slice(i + 1) : k, key: i > 0 ? k.slice(0, i) : k, outcomes }; }));
+  return row.bookmakers || [];
+}
+const median = a => { const s = a.slice().sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
+async function botQuote(IT) {
+  state.oddsBase ||= {};
+  if (!E.state.marketOdds) await F("loadOdds")();
+  const rows = E.state.marketOdds?.odds || [];
+  if (!rows.length) { console.log("Quote: non disponibili", E.state.oddsError || ""); return; }
+  const nowMs = Date.now(), nowIso = new Date().toISOString(), drops = [];
+  for (const row of rows) {
+    const market = String(row.market || row.market_name || "").toLowerCase(), names = MAIN_MARKETS[market];
+    if (!names) continue;
+    const line = row.line ?? null;
+    if (market === "ou" && Number(line) !== 2.5) continue;
+    const start = Date.parse(row.commence_time || row.start_time || "");
+    if (!(start > nowMs + 10 * 60000) || start > nowMs + 2 * 86400000) continue;
+    const home = row.home_team || row.home || "", away = row.away_team || row.away || "";
+    if (!home || !away) continue;
+    const books = expandRow(row).filter(b => b.is_exchange !== true && IT.test(String(b.key || b.name || "")));
+    if (books.length < 2) continue;
+    for (const [code, label] of Object.entries(names)) {
+      const vals = books.map(b => Number(b.outcomes?.[code])).filter(v => v > 1.01 && v < 50);
+      if (vals.length < 2) continue;
+      const odd = median(vals), key = [home, away, market, line ?? "", code].join("|");
+      const base = state.oddsBase[key];
+      if (!base) { state.oddsBase[key] = [odd, Math.round(nowMs / 1000), Math.round(start / 1000)]; continue; }
+      const [bo, bt] = base, drop = (bo - odd) / bo;
+      if (drop >= DROP_MIN && bo >= 1.3) drops.push({ key, home, away, competition: row.competition || row.league || "", market: label + (market === "ou" ? " " + line : ""), from: +bo.toFixed(2), to: +odd.toFixed(2), drop: +(100 * drop).toFixed(1), since: new Date(bt * 1000).toISOString(), start: new Date(start).toISOString(), books: vals.length });
+    }
+  }
+  drops.sort((a, b) => b.drop - a.drop);
+  state.oddsDrops = { updatedAt: nowIso, rows: drops.slice(0, 40).map(({ key, ...x }) => x) };
+  state.dropNotified ||= {};
+  const fresh = drops.filter(x => { const old = state.dropNotified[x.key]; return !old || x.drop >= old + 5; }).slice(0, 3);
+  for (const x of fresh) state.dropNotified[x.key] = x.drop;
+  console.log(`Quote: ${Object.keys(state.oddsBase).length} quote seguite, ${drops.length} in calo, ${fresh.length} nuove.`);
+  if (fresh.length) await notify(`📉 ${fresh.length === 1 ? "Quota in calo" : fresh.length + " quote in calo"}`, fresh.map(x => `${x.home}–${x.away} ${x.market}: ${x.from.toFixed(2)} → ${x.to.toFixed(2)} (−${x.drop.toFixed(0)}%)`).join(" · "), "/#oddsdrops");
+  // Pulizia: partite iniziate.
+  for (const [k, v] of Object.entries(state.oddsBase)) if (!Array.isArray(v) || v[2] * 1000 < nowMs) { delete state.oddsBase[k]; delete state.dropNotified[k]; }
+  // Tetto alla memoria (il salvataggio dei bot ha un limite): tiene le partite più vicine.
+  const keys = Object.keys(state.oddsBase);
+  if (keys.length > 1500) for (const k of keys.sort((a, b) => state.oddsBase[a][2] - state.oddsBase[b][2]).slice(1500)) { delete state.oddsBase[k]; delete state.dropNotified[k]; }
+}
+
 for (const name of wanted) {
-  try { await ({ schedine: botSchedine, formazioni: botFormazioni, occasioni: botOccasioni })[name]?.(); }
+  try { await ({ schedine: botSchedine, formazioni: botFormazioni, occasioni: botOccasioni, quote: () => botQuote(IT) })[name]?.(); }
   catch (e) { console.log("Errore nel bot", name + ":", e.message); }
 }
 // Pulizia memoria: formazioni più vecchie di 2 giorni.

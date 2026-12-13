@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#060912">
+<title>WINPULSE · Risultati verificati</title>
+<meta name="description" content="Tutte le quote del giorno WINPULSE, registrate prima delle partite: vinte, perse e rendimento. Nessuna schedina cancellata.">
+<meta property="og:title" content="WINPULSE · Risultati verificati">
+<meta property="og:description" content="Le quote del giorno registrate prima delle partite, con vinte, perse e rendimento reale.">
+<meta property="og:image" content="/icons/icon-512.png">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<style>
+:root{--bg:#060912;--card:#0e1528;--line:#1f2a45;--txt:#e8eefc;--mut:#8d9abb;--good:#3dffb0;--bad:#ff5d6c;--warn:#ffc53d;--lime:#c8ff3d}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 50% -200px,#14213f 0,var(--bg) 60%);color:var(--txt);font:15px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+main{max-width:760px;margin:0 auto;padding:22px 16px 60px}
+header{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+header img{width:44px;height:44px;border-radius:12px}
+h1{font-size:22px;margin:0;letter-spacing:.5px}
+h1 small{display:block;font-size:11px;color:var(--mut);letter-spacing:2px;font-weight:600}
+.lead{color:var(--mut);margin:12px 0 18px}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:620px){.grid{grid-template-columns:repeat(4,1fr)}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px}
+.lbl{font-size:11px;letter-spacing:1.2px;color:var(--mut);font-weight:700}
+.val{font-size:26px;font-weight:800;margin-top:4px}
+.foot{font-size:12px;color:var(--mut)}
+.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}
+section{margin-top:22px}
+h2{font-size:17px;margin:0 0 10px}
+.chart{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px}
+.chart svg{width:100%;height:auto;display:block}
+.slip{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.slip-head{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.slip-head b{font-size:15px}
+.tag{font-size:11px;font-weight:800;letter-spacing:1px;padding:4px 8px;border-radius:8px;white-space:nowrap}
+.tag.won{background:rgba(61,255,176,.15);color:var(--good)}.tag.lost{background:rgba(255,93,108,.15);color:var(--bad)}.tag.pending{background:rgba(255,197,61,.13);color:var(--warn)}
+.pick{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding:8px 0 0;margin-top:8px;font-size:13px}
+.pick small{display:block;color:var(--mut)}
+.note{color:var(--mut);font-size:12px;margin-top:22px}
+.cta{display:inline-block;margin-top:14px;padding:11px 16px;border-radius:12px;background:linear-gradient(135deg,var(--lime),var(--good));color:#060912;font-weight:800;text-decoration:none}
+.share{background:transparent;border:1px solid var(--line);color:var(--txt);border-radius:12px;padding:10px 14px;font-weight:700;margin-left:8px;cursor:pointer}
+.empty{background:var(--card);border:1px dashed var(--line);border-radius:16px;padding:18px;color:var(--mut);text-align:center}
+</style>
+</head>
+<body>
+<main>
+<header><img src="/icons/icon-192.png" alt=""><h1>WINPULSE<small>RISULTATI VERIFICATI</small></h1></header>
+<p class="lead">Ogni quota del giorno viene registrata con data e ora <b>prima</b> che le partite inizino. Vinte e perse restano tutte: nessuna schedina viene cancellata.</p>
+<div id="app"><div class="empty">Carico lo storico…</div></div>
+<p class="note">Rendimento calcolato puntando 1 unità su ogni schedina alla quota registrata. I risultati passati non garantiscono quelli futuri. Il gioco è vietato ai minori e può causare dipendenza.</p>
+</main>
+<script>
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const day=d=>new Date(String(d).slice(0,10)+"T12:00:00").toLocaleDateString("it-IT",{weekday:"short",day:"numeric",month:"short"});
+function chart(done){
+  if(done.length<2)return "";
+  let u=0;const pts=[0,...done.map(x=>u+=x.status==="won"?Number(x.total_odds)-1:-1)];
+  const W=700,H=220,P=28,min=Math.min(0,...pts),max=Math.max(0,...pts),span=max-min||1;
+  const X=i=>P+(W-2*P)*i/(pts.length-1),Y=v=>H-P-(H-2*P)*(v-min)/span;
+  const d=pts.map((v,i)=>(i?"L":"M")+X(i).toFixed(1)+" "+Y(v).toFixed(1)).join(" ");
+  const last=pts[pts.length-1],col=last>=0?"#3dffb0":"#ff5d6c";
+  return '<section><h2>Andamento (unità)</h2><div class="chart"><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Andamento del rendimento"><line x1="'+P+'" x2="'+(W-P)+'" y1="'+Y(0)+'" y2="'+Y(0)+'" stroke="#2a3757" stroke-dasharray="4 5"/><path d="'+d+'" fill="none" stroke="'+col+'" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="'+X(pts.length-1)+'" cy="'+Y(last)+'" r="5" fill="'+col+'"/><text x="'+(W-P)+'" y="'+(Y(last)-10)+'" fill="'+col+'" font-size="15" font-weight="700" text-anchor="end">'+(last>=0?"+":"")+last.toFixed(2)+' u</text></svg></div></section>';
+}
+async function load(){
+  const app=document.getElementById("app");
+  try{
+    const r=await fetch("/api/daily-doubles",{cache:"no-store"}),data=await r.json();
+    if(!r.ok)throw Error(data.error||"non disponibile");
+    const rows=(data.dailyDoubles||[]).slice().sort((a,b)=>String(b.published_at).localeCompare(String(a.published_at)));
+    const done=rows.filter(x=>x.status==="won"||x.status==="lost").reverse();
+    const won=done.filter(x=>x.status==="won").length,lost=done.length-won,pending=rows.length-done.length;
+    const units=done.reduce((a,x)=>a+(x.status==="won"?Number(x.total_odds)-1:-1),0),roi=done.length?100*units/done.length:0;
+    let streak=0,kind="";for(let i=done.length-1;i>=0;i--){if(!kind)kind=done[i].status;if(done[i].status!==kind)break;streak++}
+    let best=0,cur=0;for(const x of done){cur=x.status==="won"?cur+1:0;best=Math.max(best,cur)}
+    const avgOdd=done.length?done.reduce((a,x)=>a+Number(x.total_odds),0)/done.length:0;
+    const tag=s=>'<span class="tag '+s+'">'+(s==="won"?"VINTA":s==="lost"?"PERSA":"IN ATTESA")+'</span>';
+    app.innerHTML='<div class="grid">'+
+      '<div class="card"><div class="lbl">VINTE / PERSE</div><div class="val">'+won+' / '+lost+'</div><div class="foot">'+pending+' in attesa</div></div>'+
+      '<div class="card"><div class="lbl">% VINTE</div><div class="val">'+(done.length?(100*won/done.length).toFixed(0)+"%":"—")+'</div><div class="foot">quota media '+(avgOdd?avgOdd.toFixed(2):"—")+'</div></div>'+
+      '<div class="card"><div class="lbl">RENDIMENTO</div><div class="val '+(units>=0?"good":"bad")+'">'+(units>=0?"+":"")+units.toFixed(2)+' u</div><div class="foot">ROI '+(roi>=0?"+":"")+roi.toFixed(1)+'%</div></div>'+
+      '<div class="card"><div class="lbl">SERIE ATTUALE</div><div class="val '+(kind==="won"?"good":kind==="lost"?"bad":"")+'">'+(streak?streak+(kind==="won"?" ✅":" ❌"):"—")+'</div><div class="foot">record: '+best+' vinte di fila</div></div>'+
+      '</div>'+chart(done)+
+      '<section><h2>Le ultime schedine</h2>'+(rows.length?rows.slice(0,30).map(x=>'<div class="slip"><div class="slip-head"><div><b>'+day(x.day)+' · quota '+Number(x.total_odds).toFixed(2)+'</b><div class="foot">registrata il '+new Date(x.published_at).toLocaleString("it-IT",{day:"numeric",month:"short",hour:"2-digit",minute:"2-digit"})+'</div></div>'+tag(x.status)+'</div>'+
+        (x.selections||[]).map(p=>'<div class="pick"><div><b>'+esc(p.home)+' – '+esc(p.away)+'</b><small>'+esc(p.competition||"")+' · '+esc(p.market)+'</small></div><div style="text-align:right">'+(p.result==="won"?"✅":p.result==="lost"?"❌":"⏳")+' <b>'+Number(p.odd).toFixed(2)+'</b>'+(p.score?'<small>'+esc(p.score)+'</small>':'')+'</div></div>').join("")+'</div>').join(""):'<div class="empty">Ancora nessuna schedina registrata.</div>')+'</section>'+
+      '<a class="cta" href="/">Apri WINPULSE</a><button class="share" id="share">Condividi</button>';
+    document.getElementById("share").onclick=async()=>{const d={title:"WINPULSE · Risultati verificati",text:"Le quote del giorno di WINPULSE: "+won+" vinte, "+lost+" perse.",url:location.origin+"/risultati"};try{if(navigator.share)await navigator.share(d);else{await navigator.clipboard.writeText(d.url);document.getElementById("share").textContent="Link copiato"}}catch{}};
+  }catch(e){app.innerHTML='<div class="empty">Storico non disponibile in questo momento ('+esc(e.message)+').</div>'}
+}
+load();
+</script>
+</body>
+</html>
