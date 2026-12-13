@@ -72,7 +72,7 @@ async function loadSportScoreResults(rows){
  for(const row of rows)for(const p of row.selections||[]){
   if(p.result==="won"||p.result==="lost")continue;
   const kickoff=romeKickoffTimestamp(p.date,p.time);
-  if(kickoff!==null&&Date.now()<kickoff+215*60*1000)continue;
+  if(kickoff!==null&&Date.now()<kickoff+135*60*1000)continue;
   if(kickoff===null&&dateKey(p.date)>=today)continue;
   const utcDate=kickoff!==null?new Date(kickoff).toISOString().slice(0,10):dateKey(p.date);
   if(!/^\d{4}-\d{2}-\d{2}$/.test(utcDate))continue;
@@ -192,7 +192,7 @@ async function updateResults(env,rows,request){
    }
    if(!match)return p;
    const kickoff=romeKickoffTimestamp(p.date,p.time||match.time),today=romeToday();
-   if(kickoff!==null&&Date.now()<kickoff+215*60*1000)return p;
+   if(kickoff!==null&&Date.now()<kickoff+135*60*1000)return p;
    if(kickoff===null&&dateKey(p.date)>=today)return p;
    const outcome=settle(match,p);
    return outcome?{...p,result:outcome,score:scoreValue(match.ft_home)+"-"+scoreValue(match.ft_away),resultSource,resultSourceUrl,resultVerifiedAt:checkedAt}:p;
