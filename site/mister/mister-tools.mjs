@@ -63,7 +63,7 @@ function marketRow(f, r) {
   return { mercato: r.name, probabilita: r1(r.prob) + "%", quota_equa: r.prob > 0 ? +(100 / r.prob).toFixed(2) : null, miglior_quota: q?.odd ? +q.odd.toFixed(2) : null, bookmaker: q?.bookmaker || null, storico_modello: t ? Math.round(t.pct) + "% su " + t.n + " partite (stime " + t.label + ")" : null };
 }
 
-async function datiFor(f) {
+export async function datiFor(f) {
     const m = await modelFor(f);
     if (m.error) return { partita: label(f), errore: m.error };
     const rows = W.marketSheet(m.model) || [];

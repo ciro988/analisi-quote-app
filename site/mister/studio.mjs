@@ -1,0 +1,190 @@
+// Studio video di WINPULSE: Mister presenta le statistiche in un video verticale 9:16 (60-80 secondi),
+// registrato direttamente nel telefono. Gratis: testo e voce da Gemini, personaggio 3D TalkingHead.
+import { tools, findFixture, datiFor } from "./mister-tools.mjs";
+import { trimSilence, timeStretch } from "./mister.mjs";
+
+const W = window, st = () => W.__wp.state;
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const KEY = "winpulse-studio";
+const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || "null") || {}; } catch { return {}; } };
+const save = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* */ } };
+const VOICE = "Charon", SPEED = 1.1;
+
+// Niente quote né bookmaker nei dati che arrivano al testo del video.
+function clean(x) {
+  if (Array.isArray(x)) return x.map(clean);
+  if (x && typeof x === "object") { const o = {}; for (const [k, v] of Object.entries(x)) { if (/quota|bookmaker|book|odd/i.test(k)) continue; o[k] = clean(v); } return o; }
+  return x;
+}
+
+async function gatherData(s) {
+  if (s.topic === "partita") {
+    if (!s.home) throw Error("Scrivi almeno la squadra di casa.");
+    const f = await findFixture(s.home, s.away || "");
+    if (!f) throw Error("Non trovo questa partita nei prossimi giorni.");
+    const d = await datiFor(f);
+    if (d.errore) throw Error(d.errore);
+    return { topic: "analisi statistica della partita " + d.partita, data: clean(d) };
+  }
+  if (s.topic === "settimana") {
+    const r = await fetch("./api/daily-doubles", { cache: "no-store" }).then(x => x.json());
+    const since = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+    const rows = (r.dailyDoubles || []).filter(x => x.day >= since && (x.status === "won" || x.status === "lost"));
+    if (!rows.length) throw Error("Nessuna giocata del giorno chiusa negli ultimi 7 giorni.");
+    return { topic: "i risultati verificati della settimana delle giocate del giorno di WINPULSE, registrate prima delle partite", data: {
+      vinte: rows.filter(x => x.status === "won").length, perse: rows.filter(x => x.status === "lost").length,
+      giocate: rows.map(x => ({ giorno: x.day, esito: x.status === "won" ? "vinta" : "persa", partite: (x.selections || []).map(p => ({ partita: p.home + " – " + p.away, mercato: p.market, probabilita_stimata: Math.round(p.prob) + "%", risultato: p.score || null, esito: p.result })) }))
+    } };
+  }
+  const t = await tools.giocate_di_oggi();
+  if (t.errore) throw Error(t.errore);
+  return { topic: "le giocate statisticamente più probabili di oggi secondo il modello WINPULSE", data: clean({ partite_analizzate: t.partite_oggi, giocate: (t.giocate || []).slice(0, 5) }) };
+}
+
+export function mountStudio(c) {
+  const s = Object.assign({ topic: "oggi", seconds: 70, home: "", away: "" }, load());
+  c.innerHTML = '<div class="section-head"><div><div class="auto-kicker">WINPULSE / STUDIO VIDEO</div><h2>Studio video con Mister</h2><p>Crea un video verticale da 60-80 secondi per YouTube Shorts e TikTok: Mister presenta le statistiche con la sua voce. Gratis, si registra sul telefono.</p></div></div>' +
+    '<div class="panel"><h3>1. Di cosa parla</h3><div class="calc-grid"><label>Argomento<select id="stTopic"><option value="oggi">Le giocate più probabili di oggi</option><option value="partita">Una partita</option><option value="settimana">I risultati della settimana</option></select></label>' +
+    '<label>Durata<select id="stSecs"><option value="60">60 secondi</option><option value="70">70 secondi</option><option value="80">80 secondi</option></select></label></div>' +
+    '<div class="calc-grid" id="stMatch" style="margin-top:8px"><label>Squadra di casa<input id="stHome" type="text" placeholder="es. Inter"></label><label>Squadra ospite<input id="stAway" type="text" placeholder="es. Milan"></label></div>' +
+    '<div class="actions" style="margin-top:12px"><button class="primary" id="stWrite">✍️ Scrivi il testo</button></div><div id="stMsg"></div></div>' +
+    '<div id="stScript"></div>' +
+    '<p class="small-note">Il video parla solo di statistiche: niente nomi di bookmaker, quote da giocare o inviti a scommettere. Quando lo carichi, segnala su YouTube e TikTok che è un contenuto creato con l\'IA.</p>';
+  const $ = q => c.querySelector(q);
+  $("#stTopic").value = s.topic; $("#stSecs").value = String(s.seconds); $("#stHome").value = s.home; $("#stAway").value = s.away;
+  const showMatch = () => { $("#stMatch").style.display = $("#stTopic").value === "partita" ? "" : "none"; };
+  showMatch();
+  const read = () => { s.topic = $("#stTopic").value; s.seconds = +$("#stSecs").value; s.home = $("#stHome").value.trim(); s.away = $("#stAway").value.trim(); save(s); };
+  c.addEventListener("change", e => { if (e.target.id === "stTopic") showMatch(); read(); });
+  const msg = (t, warn) => { $("#stMsg").innerHTML = t ? '<div class="notice' + (warn ? " warn" : "") + '" style="margin-top:10px">' + t + '</div>' : ""; };
+  $("#stWrite").addEventListener("click", async () => {
+    read(); const b = $("#stWrite"); b.disabled = true; msg("Raccolgo i numeri…");
+    try {
+      const d = await gatherData(s);
+      msg("Mister scrive il testo…");
+      const r = await fetch("./api/mister", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ script: { ...d, seconds: s.seconds } }) });
+      const j = await r.json(); if (!r.ok) throw Error(j.error || "Testo non disponibile");
+      s.script = j; save(s); msg(""); drawScript();
+    } catch (e) { msg(esc(e.message), true); }
+    finally { b.disabled = false; }
+  });
+  function drawScript() {
+    const j = s.script; if (!j) { $("#stScript").innerHTML = ""; return; }
+    const words = j.segmenti.reduce((a, x) => a + x.testo.split(/\s+/).length, 0);
+    $("#stScript").innerHTML = '<div class="panel"><h3>2. Il testo</h3><label class="calc-grid"><span>Titolo<input id="stTitle" type="text" value="' + esc(j.titolo || "") + '"></span></label>' +
+      '<p class="small-note">' + words + ' parole · circa ' + Math.round(words / 2.6) + ' secondi. Puoi correggere ogni frase e la scritta a schermo.</p>' +
+      j.segmenti.map((x, i) => '<div class="st-seg"><input type="text" data-sc="' + i + '" value="' + esc(x.schermo) + '" placeholder="Scritta a schermo"><textarea data-tx="' + i + '" rows="2">' + esc(x.testo) + '</textarea></div>').join("") +
+      '<div class="actions" style="margin-top:12px;flex-wrap:wrap"><button class="primary" id="stRec">🎬 Registra il video</button><button class="secondary" id="stCopy">📋 Copia titolo, descrizione e hashtag</button></div><div id="stRecMsg"></div></div>';
+    c.querySelectorAll("[data-tx]").forEach(t => t.addEventListener("input", () => { j.segmenti[+t.dataset.tx].testo = t.value; save(s); }));
+    c.querySelectorAll("[data-sc]").forEach(t => t.addEventListener("input", () => { j.segmenti[+t.dataset.sc].schermo = t.value; save(s); }));
+    $("#stTitle").addEventListener("input", e => { j.titolo = e.target.value; save(s); });
+    $("#stCopy").addEventListener("click", async () => { const txt = (j.titolo || "") + "\n\n" + (j.descrizione || "") + "\nContenuto creato con l'IA. Statistiche, non certezze. 18+\n\n" + (j.hashtag || []).join(" "); try { await navigator.clipboard.writeText(txt); $("#stCopy").textContent = "✅ Copiato"; } catch { prompt("Copia il testo:", txt); } });
+    $("#stRec").addEventListener("click", () => record(j, $("#stRec"), $("#stRecMsg")));
+  }
+  drawScript();
+}
+
+// ---------------- Registrazione ----------------
+function pcmToBuffer(ctx, b64, rate) {
+  const bin = atob(b64), n = bin.length >> 1, raw = new Float32Array(n);
+  for (let i = 0; i < n; i++) { let v = bin.charCodeAt(2 * i) | (bin.charCodeAt(2 * i + 1) << 8); if (v >= 32768) v -= 65536; raw[i] = v / 32768; }
+  let x = raw; try { x = timeStretch(trimSilence(raw, rate), rate, SPEED); } catch { x = raw; }
+  const buf = ctx.createBuffer(1, Math.max(1, x.length), rate); buf.getChannelData(0).set(x); return buf;
+}
+async function voice(text) {
+  for (let i = 0; i < 4; i++) {
+    const r = await fetch("./api/mister", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tts: text, voice: VOICE }) });
+    const d = await r.json().catch(() => ({}));
+    if (r.ok && d.audio) return d;
+    if (r.status === 429 || r.status === 503) { await new Promise(res => setTimeout(res, 12000 * (i + 1))); continue; }
+    throw Error(d.error || "voce non disponibile");
+  }
+  throw Error("La voce di Mister è occupata (limite gratuito di Google). Riprova tra qualche minuto.");
+}
+function wrap(g, text, max) { const out = []; let line = ""; for (const w of String(text).split(/\s+/)) { const t = line ? line + " " + w : w; if (g.measureText(t).width > max && line) { out.push(line); line = w; } else line = t; } if (line) out.push(line); return out; }
+function round(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+
+async function record(j, btn, out) {
+  const say = (t, warn) => { out.innerHTML = t ? '<div class="notice' + (warn ? " warn" : "") + '" style="margin-top:10px">' + t + '</div>' : ""; };
+  if (typeof MediaRecorder === "undefined" || !HTMLCanvasElement.prototype.captureStream) { say("Questo browser non può registrare video. Usa Chrome aggiornato.", true); return; }
+  const segs = j.segmenti.filter(x => x.testo.trim());
+  btn.disabled = true;
+  const overlay = document.createElement("div"); overlay.className = "st-overlay";
+  overlay.innerHTML = '<canvas width="1080" height="1920"></canvas><div class="st-avatar"></div><div class="st-status">Preparo lo studio…</div><button class="secondary st-stop" type="button">Annulla</button>';
+  document.body.appendChild(overlay);
+  const status = t => { overlay.querySelector(".st-status").textContent = t; };
+  let cancelled = false; overlay.querySelector(".st-stop").onclick = () => { cancelled = true; };
+  const main = W.__mister; try { main?.head?.stop(); W.speechSynthesis?.cancel(); } catch { /* */ }
+  let head = null, rec = null;
+  try {
+    // 1. Personaggio
+    const { TalkingHead } = await import("./talkinghead.mjs");
+    const box = overlay.querySelector(".st-avatar"), dpr = W.devicePixelRatio || 1;
+    head = new TalkingHead(box, { ttsEndpoint: "", lipsyncModules: ["it"], lipsyncLang: "it", cameraView: "upper", cameraRotateEnable: false, cameraPanEnable: false, cameraZoomEnable: false, modelPixelRatio: 2 / dpr, modelFPS: 30, avatarMood: "happy", lightAmbientIntensity: 1.7, lightDirectColor: 0xffe8d2, lightDirectIntensity: 22, lightSpotIntensity: 8, lightSpotColor: 0xc8ff3d, lightSpotPhi: 0.2, lightSpotTheta: 3.6 });
+    try { await head.audioCtx.resume(); } catch { /* */ }
+    status("Mister si prepara…");
+    await head.showAvatar({ url: "./mister/mister.glb", body: "M", avatarMood: "happy", lipsyncLang: "it", retarget: { Neck: { z: -0.01, rx: -0.15 }, Neck1: { z: -0.01, rx: -0.15 }, Neck2: { z: -0.01, rx: -0.15 }, LeftShoulder: { rz: -0.3 }, RightShoulder: { rz: 0.3 }, scaleToEyesLevel: 1.0, origin: { y: -0.1 } }, baseline: { headRotateX: -0.04, eyeBlinkLeft: 0.05, eyeBlinkRight: 0.05 } });
+    try { head.armature.traverse(o => { if (o.isMesh && /Head|Body/i.test(o.name) && o.material) { o.material.roughness = Math.max(0.72, o.material.roughness ?? 0); if ("specularIntensity" in o.material) o.material.specularIntensity = 0.25; o.material.needsUpdate = true; } }); } catch { /* */ }
+    // 2. Voce di tutte le frasi prima di registrare
+    const bufs = [];
+    for (let i = 0; i < segs.length; i++) { if (cancelled) throw Error("annullato"); status("Preparo la voce " + (i + 1) + "/" + segs.length + "…"); const d = await voice(segs[i].testo); bufs.push(pcmToBuffer(head.audioCtx, d.audio, d.rate || 24000)); }
+    // 3. Composizione del fotogramma (dentro il disegno 3D, quando l'immagine del personaggio è pronta)
+    const cv = overlay.querySelector("canvas"), g = cv.getContext("2d"), glc = box.querySelector("canvas");
+    let logo = null; try { logo = new Image(); logo.src = "./icons/icon-192.png"; await logo.decode(); } catch { logo = null; }
+    let cur = -1, segStart = 0, t0 = performance.now();
+    const acc = g.createLinearGradient(0, 0, 1080, 0); acc.addColorStop(0, "#C8FF3D"); acc.addColorStop(.55, "#3DFFB0"); acc.addColorStop(1, "#22D3EE");
+    const F = (w, s) => w + " " + s + "px Sora, Inter, system-ui, sans-serif";
+    const compose = () => {
+      const t = (performance.now() - t0) / 1000;
+      const bg = g.createLinearGradient(0, 0, 1080, 1920); bg.addColorStop(0, "#14213f"); bg.addColorStop(1, "#060912"); g.fillStyle = bg; g.fillRect(0, 0, 1080, 1920);
+      g.save(); g.globalAlpha = .14; g.strokeStyle = "#3DFFB0"; g.lineWidth = 5; g.beginPath(); for (let x = 0; x <= 1080; x += 12) { const y = 1180 + Math.sin(x / 80 + t * 2) * 26; x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.restore();
+      if (glc && glc.width) { const h = 1330, w = h * glc.width / glc.height; g.drawImage(glc, (1080 - w) / 2, 470, w, h); }
+      if (logo) g.drawImage(logo, 60, 70, 84, 84);
+      g.fillStyle = "#e8eefc"; g.font = F(800, 46); g.fillText("WINPULSE", 162, 118); g.fillStyle = "#8d9abb"; g.font = F(600, 24); g.fillText("STATISTICHE DI CALCIO", 164, 152);
+      g.fillStyle = "#e8eefc"; g.font = F(800, 50); wrap(g, j.titolo || "", 960).slice(0, 2).forEach((l, i) => g.fillText(l, 60, 240 + i * 62));
+      const seg = segs[cur];
+      if (seg?.schermo) { const k = Math.min(1, (t - segStart) / .35), sc = .85 + .15 * k; g.save(); g.globalAlpha = k; g.translate(540, 450); g.scale(sc, sc); g.font = F(800, 66); const ls = wrap(g, seg.schermo, 880).slice(0, 2), bw = Math.min(980, Math.max(...ls.map(l => g.measureText(l).width)) + 80), bh = ls.length * 78 + 40; round(g, -bw / 2, -bh / 2, bw, bh, 30); g.fillStyle = "rgba(8,12,24,.82)"; g.fill(); g.strokeStyle = "rgba(200,255,61,.7)"; g.lineWidth = 4; g.stroke(); g.fillStyle = acc; g.textAlign = "center"; ls.forEach((l, i) => g.fillText(l, 0, -bh / 2 + 20 + 62 + i * 78)); g.restore(); g.textAlign = "left"; }
+      if (seg) { g.font = F(700, 44); const ls = wrap(g, seg.testo, 940).slice(0, 4), bh = ls.length * 58 + 44; round(g, 50, 1700 - bh, 980, bh, 26); g.fillStyle = "rgba(6,9,18,.78)"; g.fill(); g.fillStyle = "#ffffff"; ls.forEach((l, i) => g.fillText(l, 76, 1700 - bh + 62 + i * 58)); }
+      g.fillStyle = "#8d9abb"; g.font = F(600, 28); g.textAlign = "center"; g.fillText("Statistiche, non certezze · Contenuto creato con l'IA · 18+", 540, 1860); g.textAlign = "left";
+    };
+    const rr = head.renderer, render0 = rr.render.bind(rr);
+    rr.render = (scene, cam) => { render0(scene, cam); try { compose(); } catch { /* */ } };
+    // 4. Audio + video in un unico file
+    const dest = head.audioCtx.createMediaStreamDestination(); head.audioReverbNode.connect(dest);
+    const stream = new MediaStream([...cv.captureStream(30).getVideoTracks(), ...dest.stream.getAudioTracks()]);
+    const types = ["video/mp4;codecs=avc1,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm"], type = types.find(x => MediaRecorder.isTypeSupported(x)) || "video/webm";
+    rec = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 6e6 }); const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+    const stopped = new Promise(r => rec.onstop = r);
+    const total = bufs.reduce((a, b) => a + b.duration + .35, 1.6);
+    rec.start(500); t0 = performance.now(); status("● Registrazione…");
+    try { head.playGesture("handup", 2); } catch { /* */ }
+    await new Promise(r => setTimeout(r, 700));
+    for (let i = 0; i < segs.length; i++) {
+      if (cancelled) break;
+      cur = i; segStart = (performance.now() - t0) / 1000;
+      status("● Registrazione " + Math.round(segStart) + "/" + Math.round(total) + " s");
+      const buf = bufs[i], ms = buf.duration * 1000, words = segs[i].testo.split(/\s+/).filter(Boolean), wts = words.map(w => Math.max(2, w.length)), tot = wts.reduce((a, b) => a + b, 0);
+      let tt = 120; const wtimes = [], wdurations = []; for (const w of wts) { const dd = (ms - 250) * w / tot; wtimes.push(tt); wdurations.push(dd * .9); tt += dd; }
+      head.speakAudio({ audio: buf, words, wtimes, wdurations }, { lipsyncLang: "it" });
+      if (i % 3 === 1) try { head.speakWithHands?.(); } catch { /* */ }
+      await new Promise(r => setTimeout(r, ms + 350));
+    }
+    cur = segs.length - 1; await new Promise(r => setTimeout(r, 900));
+    rec.stop(); await stopped;
+    if (cancelled) throw Error("annullato");
+    const ext = type.includes("mp4") ? "mp4" : "webm", blob = new Blob(chunks, { type: type.split(";")[0] }), name = "winpulse-mister-" + new Date().toISOString().slice(0, 10) + "." + ext;
+    overlay.remove();
+    const file = new File([blob], name, { type: blob.type });
+    say('✅ Video pronto (' + Math.round(total) + ' secondi, ' + ext.toUpperCase() + '). <button class="secondary" id="stShare">Condividi o salva</button>');
+    const share = async () => { try { if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: j.titolo || "WINPULSE" }); return; } } catch (e) { if (e?.name === "AbortError") return; } const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000); };
+    out.querySelector("#stShare").addEventListener("click", share);
+  } catch (e) {
+    try { if (rec && rec.state !== "inactive") rec.stop(); } catch { /* */ }
+    overlay.remove();
+    if (e.message !== "annullato") say("Registrazione non riuscita: " + esc(e.message), true);
+  } finally {
+    try { head?.stop(); head?.renderer?.dispose?.(); head?.audioCtx?.close?.(); } catch { /* */ }
+    try { main?.head?.start(); } catch { /* */ }
+    btn.disabled = false;
+  }
+}

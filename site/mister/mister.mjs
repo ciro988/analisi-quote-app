@@ -133,12 +133,12 @@ async function fetchVoice(text) {
 function audioCtx() { return M.head?.audioCtx || (M.ctx ||= new (W.AudioContext || W.webkitAudioContext)()); }
 // Velocità della voce: 1 = originale. Accelera senza alzare il tono (WSOLA) e toglie i silenzi a inizio e fine frase.
 const VOICE_SPEED = 1.2;
-function trimSilence(x, rate) {
+export function trimSilence(x, rate) {
   const thr = 0.012, pad = Math.round(rate * 0.04); let a = 0, b = x.length - 1;
   while (a < b && Math.abs(x[a]) < thr) a++; while (b > a && Math.abs(x[b]) < thr) b--;
   return x.subarray(Math.max(0, a - pad), Math.min(x.length, b + pad));
 }
-function timeStretch(x, rate, speed) {
+export function timeStretch(x, rate, speed) {
   if (speed <= 1.01 || x.length < rate * 0.2) return x;
   const N = Math.round(rate * 0.03), Hs = N >> 1, Ha = Math.round(Hs * speed), tol = Math.round(rate * 0.006);
   const win = new Float32Array(N); for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);

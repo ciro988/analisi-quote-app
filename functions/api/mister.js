@@ -120,6 +120,30 @@ export async function onRequestPost({ request, env }) {
     try { return json(await tts(key, text, voice)); }
     catch (e) { return json({ error: "Voce non disponibile", detail: String(e.message || "").slice(0, 200), status: e.status || 500 }, e.status === 429 ? 429 : 503); }
   }
+  // Studio video: testo per un video verticale di 60-80 secondi con i dati forniti dal sito.
+  if (x.script && typeof x.script === "object") {
+    const data = JSON.stringify(x.script.data || {}).slice(0, 12000), topic = String(x.script.topic || "statistiche").slice(0, 80);
+    const secs = Math.max(45, Math.min(120, +x.script.seconds || 70)), words = Math.round(secs * 2.7);
+    const prompt = `Scrivi il testo parlato di un video verticale per YouTube Shorts e TikTok, condotto da "Mister", il personaggio di WINPULSE: l'amico del bar che di calcio sa tutto, caloroso e diretto, mai volgare. Argomento: ${topic}.
+Durata: circa ${secs} secondi, cioè circa ${words} parole in tutto (non meno di ${Math.round(words * 0.9)}).
+Regole obbligatorie:
+- Usa SOLO i numeri presenti nei dati qui sotto, arrotondati e detti in modo naturale. Non inventare nulla.
+- È un video di STATISTICHE: non nominare bookmaker o siti di scommesse, non dire quote da giocare, non invitare a scommettere, puntare o giocare, non promettere vincite. Parla di probabilità, forma, gol attesi, tendenze.
+- Prima frase: un gancio forte che faccia restare a guardare (massimo 12 parole).
+- Chiudi con: "Sono statistiche, non certezze." e un invito a iscriversi al canale per la prossima analisi.
+- Niente elenchi, emoji, asterischi o link. Frasi brevi da leggere a voce.
+Dividi il testo in 8-12 segmenti. Per ogni segmento dai anche "schermo": la scritta grande da mostrare a video (massimo 5 parole, con il numero chiave se c'è).
+Rispondi solo con JSON: {"titolo": "titolo del video, massimo 60 caratteri", "segmenti": [{"testo": "...", "schermo": "..."}], "descrizione": "2 frasi per la descrizione del video, senza link", "hashtag": ["#calcio", "..."]}
+Dati: ${data}`;
+    try {
+      const { data: out } = await withFallback(key, { contents: [{ role: "user", parts: [{ text: prompt }] }], generationConfig: { temperature: 0.8, maxOutputTokens: 2500, responseMimeType: "application/json", thinkingConfig: { thinkingBudget: 0 } } });
+      const text = (out.candidates?.[0]?.content?.parts || []).map(p => p.text || "").join("");
+      const j = JSON.parse(text.replace(/^```(?:json)?|```$/g, "").trim());
+      if (!Array.isArray(j.segmenti) || !j.segmenti.length) throw Error("testo non valido");
+      j.segmenti = j.segmenti.slice(0, 16).map(s => ({ testo: String(s.testo || "").slice(0, 400), schermo: String(s.schermo || "").slice(0, 60) })).filter(s => s.testo);
+      return json(j);
+    } catch (e) { return json({ error: "Non riesco a scrivere il testo adesso: " + String(e.message || e).slice(0, 160) }, 503); }
+  }
   const contents = Array.isArray(x.contents) ? x.contents.slice(-30) : [];
   if (!contents.length) return json({ error: "Nessun messaggio." }, 400);
   if (JSON.stringify(contents).length > 120000) return json({ error: "Conversazione troppo lunga: ricominciamo." }, 413);
