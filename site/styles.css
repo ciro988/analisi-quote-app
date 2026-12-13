@@ -1626,3 +1626,11 @@ footer{color:var(--wp-faint)!important;border-top:1px solid var(--wp-line)}
 .bank-bar span{display:block;height:100%;border-radius:6px}
 @media(max-width:720px){.calc-row{grid-template-columns:18px 1fr 64px 64px 24px}}
 body[data-view="calculator"] .toolbar,body[data-view="bankroll"] .toolbar,body[data-view="oddsdrops"] .toolbar{display:none!important}
+
+/* Avviso maggiore età */
+.age-gate{position:fixed;inset:0;z-index:10000;background:rgba(4,7,14,.92);display:flex;align-items:center;justify-content:center;padding:20px;backdrop-filter:blur(6px)}
+.age-card{max-width:420px;background:#0e1528;border:1px solid rgba(61,255,176,.35);border-radius:22px;padding:24px;text-align:center;color:#e8eefc}
+.age-card h2{margin:12px 0 8px;font-size:22px}.age-card p{opacity:.85;margin:0 0 16px}
+.age-card img{border-radius:14px}.age-actions{display:flex;flex-direction:column;gap:10px;margin-bottom:14px}
+.age-card small{opacity:.7;display:block;line-height:1.5}.age-card a{color:#3dffb0}
+.legal-links{display:flex;flex-wrap:wrap;gap:6px 12px;padding:10px 14px 18px;font-size:12px;opacity:.75}.legal-links a{color:inherit}

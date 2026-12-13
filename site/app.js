@@ -1536,7 +1536,7 @@ function bookPlan(items){
  return {rows,covered:covered.length,full};
 }
 function renderBookPlan(items){
- const head='<section class="panel" id="bookPlan"><div class="section-head"><div><div class="auto-kicker">WINPULSE / DOVE GIOCARLA</div><h3>Miglior quota per la tua schedina</h3><p>Una multipla va giocata tutta sullo stesso bookmaker: qui vedi dove la quota totale è più alta.</p></div></div>';
+ const head='<section class="panel" id="bookPlan"><div class="section-head"><div><div class="auto-kicker">WINPULSE / CONFRONTO QUOTE</div><h3>Confronto quote della tua schedina</h3><p>Una multipla si compone presso un solo operatore: qui vedi quale pubblica la quota totale più alta per queste selezioni.</p></div></div>';
  const real=items.filter(x=>x.home&&x.away&&x.market&&!x.player);
  if(!real.length)return head+'<p class="small-note">Aggiungi delle partite alla schedina per confrontare i bookmaker.</p></section>';
  if(!state.marketOdds)return head+(state.oddsLoading?'<p class="small-note">Carico le quote dei bookmaker…</p>':'<div class="actions"><button class="secondary" id="bookPlanLoad">Confronta i bookmaker</button></div>')+'</section>';
@@ -1544,9 +1544,9 @@ function renderBookPlan(items){
  if(!plan.covered)return head+'<p class="small-note">Per queste partite il feed non ha ancora quote dei bookmaker italiani.</p></section>';
  const sisal=plan.full.find(z=>z.b==="sisal"),best=plan.full[0];
  const top=plan.full.slice(0,6).map((z,i)=>'<tr'+(i===0?' class="calc-on"':'')+'><td>'+esc(bookLabel(z.b))+'</td><td>'+z.odd.toFixed(2)+'</td><td>'+(sisal&&z.b!=="sisal"?((z.odd/sisal.odd-1)*100>=0?"+":"")+((z.odd/sisal.odd-1)*100).toFixed(1)+'%':'—')+'</td></tr>').join("");
- const msg=!best?'<div class="notice">Nessun bookmaker italiano ha quotato <b>tutte</b> le '+real.length+' partite: puoi confrontare evento per evento qui sotto.</div>':'<div class="notice"><b>Giocala su '+esc(bookLabel(best.b))+'</b>: quota totale '+best.odd.toFixed(2)+(sisal&&best.b!=="sisal"?', il '+((best.odd/sisal.odd-1)*100).toFixed(1)+'% in più che su Sisal ('+sisal.odd.toFixed(2)+'). Con 10 € vinceresti '+(10*(best.odd-sisal.odd)).toFixed(2)+' € in più.':best.b==="sisal"?': Sisal è già il migliore.':'.')+'</div>';
+ const msg=!best?'<div class="notice">Nessun bookmaker italiano ha quotato <b>tutte</b> le '+real.length+' partite: puoi confrontare evento per evento qui sotto.</div>':'<div class="notice">Quota totale più alta: <b>'+esc(bookLabel(best.b))+'</b> ('+best.odd.toFixed(2)+')'+(sisal&&best.b!=="sisal"?', '+((best.odd/sisal.odd-1)*100).toFixed(1)+'% sopra Sisal ('+sisal.odd.toFixed(2)+').':best.b==="sisal"?': coincide con Sisal.':'.')+'</div>';
  const per=plan.rows.map(r=>{const e=Object.entries(r.byBook).sort((a,b)=>b[1]-a[1]);return '<div class="fixture"><div><b>'+esc(r.x.home)+' – '+esc(r.x.away)+'</b><small>'+esc(r.x.market)+'</small></div><div style="text-align:right">'+(e.length?'<b>'+e[0][1].toFixed(2)+'</b><small>'+esc(bookLabel(e[0][0]))+(r.byBook.sisal?' · Sisal '+r.byBook.sisal.toFixed(2):'')+'</small>':'<small>quota non trovata</small>')+'</div></div>'}).join("");
- return head+msg+(plan.full.length?'<div class="table-wrap"><table class="ref-table"><thead><tr><th>Bookmaker</th><th>Quota totale</th><th>vs Sisal</th></tr></thead><tbody>'+top+'</tbody></table></div>':'')+'<h4 style="margin:14px 0 6px">Evento per evento</h4><div class="fixture-list">'+per+'</div><p class="small-note">Solo bookmaker con licenza italiana (ADM). Le quote cambiano: controllale prima di giocare. Il bonus multipla dei bookmaker non è incluso.</p></section>';
+ return head+msg+(plan.full.length?'<div class="table-wrap"><table class="ref-table"><thead><tr><th>Bookmaker</th><th>Quota totale</th><th>vs Sisal</th></tr></thead><tbody>'+top+'</tbody></table></div>':'')+'<h4 style="margin:14px 0 6px">Evento per evento</h4><div class="fixture-list">'+per+'</div><p class="small-note">Solo operatori con concessione ADM. Confronto informativo, nessun accordo con gli operatori. Le quote cambiano di continuo e i bonus non sono inclusi. 18+</p></section>';
 }
 function renderMatchOdds(match){
  if(!state.marketOdds)return '<div class="panel"><h3>Quote sportive per questa partita</h3><p class="small-note">Carica le quote dalla sezione Quote sportive disponibili: appariranno qui quando il feed copre questa partita.</p><button class="secondary" id="refreshOdds" type="button">Aggiorna quote sportive</button></div>';
@@ -3355,7 +3355,7 @@ if(navSearch){navSearch.addEventListener("input",()=>{const q=navSearch.value.tr
 loadCompetition();
 // Keep visible pre-match lists in sync with kickoff times (Europe/Rome).
 setInterval(()=>{populateMatches();if(state.page==="auto"&&state.autoCandidates?.some(x=>!isFutureFixture(x.r))){state.autoCandidates=[];const box=$("#autoResults");if(box)box.innerHTML='<div class="notice warn">Una o più partite hanno raggiunto l’orario d’inizio. La proposta è stata disattivata: genera nuovamente per usare solo partite future.</div>'}if(["home","leagues"].includes(state.page))render();if(["odds","oddsoutliers","valuescanner"].includes(state.page)&&!state.oddsLoading&&Date.now()-state.marketOddsFetchedAt>21000000)loadOdds()},30000);
-if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=20261213-features3").catch(()=>{}))}
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=20261213-legal").catch(()=>{}))}
 
 async function renderPublicPredictions(c){
  c.innerHTML='<div class="section-head"><div><h2>WINPULSE · Risultati verificati</h2><p>Archivio condiviso delle proposte registrate al momento della generazione.</p></div><button class="secondary" id="reloadPublicPredictions">Aggiorna</button></div><div class="empty">Caricamento archivio condiviso…</div>';
@@ -3622,7 +3622,7 @@ function renderCashout(body,s){
   const o=body.querySelector("#coOut"),offer=+s.co.offer,win=+s.co.win,ps=s.co.rows.map(r=>+r.prob).filter(v=>v>0);
   if(!(offer>0&&win>0)||!ps.length){o.innerHTML='<div class="notice">Inserisci l\'offerta, la vincita possibile e la % di ogni giocata ancora aperta.</div>';return}
   const P=ps.reduce((a,v)=>a*Math.min(100,v)/100,1),fair=win*P,ratio=offer/fair;
-  const verdict=ratio>=1.02?['sheet-good','Offerta buona: ti danno più del valore giusto. Incassare conviene.']:ratio>=.93?['sheet-good','Offerta giusta: incassare o continuare si equivalgono, decidi in base a quanto rischio vuoi correre.']:ratio>=.8?['sheet-warn','Offerta un po\' bassa: il bookmaker si tiene '+(fair-offer).toFixed(2)+' € di margine. Conviene solo se vuoi andare sul sicuro.']:['sheet-low','Offerta troppo bassa: vale circa '+fair.toFixed(2)+' €, te ne danno '+offer.toFixed(2)+'. Meglio continuare, a meno che tu non voglia chiudere a ogni costo.'];
+  const verdict=ratio>=1.02?['sheet-good','L\'offerta è sopra il valore stimato della schedina.']:ratio>=.93?['sheet-good','L\'offerta è in linea con il valore stimato.']:ratio>=.8?['sheet-warn','Offerta sotto il valore stimato: l\'operatore trattiene '+(fair-offer).toFixed(2)+' € di margine rispetto al valore stimato.']:['sheet-low','Offerta molto sotto il valore stimato: circa '+fair.toFixed(2)+' € contro '+offer.toFixed(2)+' € offerti.'];
   o.innerHTML='<div class="grid"><div class="card"><div class="metric-label">PROBABILITÀ DI VINCERE</div><div class="metric-value">'+fmtPct(P)+'</div><div class="metric-foot">'+ps.length+' giocate ancora aperte</div></div><div class="card"><div class="metric-label">VALORE GIUSTO</div><div class="metric-value">€'+fair.toFixed(2)+'</div><div class="metric-foot">vincita × probabilità</div></div><div class="card"><div class="metric-label">OFFERTA</div><div class="metric-value '+verdict[0]+'">€'+offer.toFixed(2)+'</div><div class="metric-foot">'+Math.round(100*ratio)+'% del valore giusto</div></div></div><div class="notice"><b class="'+verdict[0]+'">'+verdict[1]+'</b></div><p class="small-note">Le probabilità live sono stime del modello WINPULSE dal minuto e dal risultato: non sanno di espulsioni recenti o infortuni in campo. Le giocate sono trattate come indipendenti.</p>';
  }
  out();
@@ -3690,3 +3690,13 @@ async function dailyDoubleVideo(item,btn){
  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},3000);
  }finally{if(btn){btn.disabled=false;btn.textContent=old}}
 }
+
+// ===== Accesso riservato ai maggiorenni =====
+(()=>{try{
+ if(localStorage.getItem("winpulse-18")==="1"||typeof document==="undefined"||!document.body)return;
+ const box=document.createElement("div");box.className="age-gate";box.setAttribute("role","dialog");box.setAttribute("aria-modal","true");
+ box.innerHTML='<div class="age-card"><img src="./icons/icon-192.png" alt="" width="64" height="64"><h2>Sito riservato ai maggiorenni</h2><p>WINPULSE pubblica statistiche e quote sul calcio. Il gioco con vincita in denaro è vietato ai minori di 18 anni e può causare dipendenza.</p><div class="age-actions"><button class="primary" id="age-yes">Ho almeno 18 anni</button><button class="secondary" id="age-no">Non ho 18 anni</button></div><small>Entrando accetti i <a href="/legal/termini">Termini d\'uso</a> e l\'<a href="/legal/privacy">Informativa privacy</a>. Aiuto: Telefono Verde 800 558822.</small></div>';
+ document.body.appendChild(box);
+ box.querySelector("#age-yes").addEventListener("click",()=>{try{localStorage.setItem("winpulse-18","1")}catch{}box.remove()});
+ box.querySelector("#age-no").addEventListener("click",()=>{box.querySelector(".age-card").innerHTML='<h2>Torna quando sarai maggiorenne</h2><p>WINPULSE non è disponibile per chi ha meno di 18 anni.</p>'});
+}catch{}})();

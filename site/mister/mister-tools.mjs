@@ -84,7 +84,7 @@ async function datiFor(f) {
 }
 
 export const tools = {
-  // Probabilità vera della schedina attuale e bookmaker dove conviene giocarla.
+  // Probabilità vera della schedina attuale e confronto delle quote totali tra operatori.
   async probabilita_schedina({ margine }) {
     const t = (st().ticket || []).filter(x => Number(x.odd) > 1);
     if (!t.length) return { errore: "La schedina è vuota o le giocate non hanno ancora la quota." };
@@ -98,7 +98,7 @@ export const tools = {
       const plan = W.bookPlan(st().ticket || []), best = plan.full[0], sisal = plan.full.find(z => z.b === "sisal");
       if (best) dove = { bookmaker: W.bookLabel(best.b), quota_totale: +best.odd.toFixed(2), quota_sisal: sisal ? +sisal.odd.toFixed(2) : null, in_piu_su_sisal: sisal ? r1(100 * (best.odd / sisal.odd - 1)) + "%" : null };
     } catch { /* quote non disponibili */ }
-    return { eventi: t.length, quota_totale: +tot.toFixed(2), probabilita_vera: (100 * P < 1 ? (100 * P).toFixed(2) : r1(100 * P)) + "%", una_volta_su: P > 0 ? Math.round(1 / P) : null, eventi_piu_a_rischio: weak, dove_giocarla: dove, nota: "Stima tolto il margine del bookmaker; dove l'utente ha una stima WINPULSE si usa quella." };
+    return { eventi: t.length, quota_totale: +tot.toFixed(2), probabilita_vera: (100 * P < 1 ? (100 * P).toFixed(2) : r1(100 * P)) + "%", una_volta_su: P > 0 ? Math.round(1 / P) : null, eventi_piu_a_rischio: weak, quota_piu_alta: dove, nota: "Stima tolto il margine del bookmaker; dove l'utente ha una stima WINPULSE si usa quella." };
   },
   async probabilita_scalata({ partenza, obiettivo, quota, margine }) {
     const s0 = +partenza || 1, tgt = +obiettivo || 100, q = +quota || 1.3, m = Number.isFinite(+margine) ? +margine : 5;

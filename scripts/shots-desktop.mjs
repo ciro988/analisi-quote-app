@@ -6,6 +6,7 @@ fs.mkdirSync("shots", { recursive: true });
 const browser = await chromium.launch({ headless: true });
 for (const [name, w, h] of [["d1366", 1366, 768], ["d1920", 1920, 1080], ["t1024", 1024, 768], ["d1280", 1280, 720]]) {
   const page = await browser.newPage({ viewport: { width: w, height: h } });
+  await page.addInitScript(() => { try { localStorage.setItem("winpulse-18", "1"); } catch {} });
   await page.goto(base + "/", { waitUntil: "domcontentloaded", timeout: 90000 });
   await page.waitForSelector("#navigation .nav-item[data-page]", { state: "attached", timeout: 60000 });
   await page.waitForTimeout(3500);

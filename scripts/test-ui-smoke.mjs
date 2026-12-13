@@ -37,6 +37,7 @@ async function openPage(page, id) {
 try {
   // ---- Computer ----
   const page = await browser.newPage({ viewport: { width: 1365, height: 900 } });
+  await page.addInitScript(() => { try { localStorage.setItem("winpulse-18", "1"); } catch {} });
   page.on("pageerror", error => failures.push({ page: activePage, error: "JS: " + error.message }));
   await page.goto(baseUrl + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
   await page.waitForSelector("#navigation .nav-item[data-page]", { state: "attached", timeout: 30000 });
@@ -66,6 +67,7 @@ try {
 
   // ---- Telefono ----
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 1 });
+  await mobile.addInitScript(() => { try { localStorage.setItem("winpulse-18", "1"); } catch {} });
   mobile.on("pageerror", error => failures.push({ page: activePage, error: "JS telefono: " + error.message }));
   await mobile.goto(baseUrl + "/", { waitUntil: "domcontentloaded", timeout: 60000 });
   await mobile.waitForSelector("#navigation .nav-item[data-page]", { state: "attached", timeout: 30000 });
