@@ -19,7 +19,7 @@ function clean(x) {
 
 // Giocatori: probabili marcatori, tiratori e falli (le ammonizioni dei singoli non sono nella fonte gratuita).
 const PM = [["segna", "Gol", 1, true], ["tiri_2_o_piu", "Tiri", 2, true], ["tiri_in_porta_1_o_piu", "Tiri in porta", 1, true], ["falli_2_o_piu", "Falli commessi", 2, false]];
-async function playerData(f, ga) {
+export async function playerData(f, ga) {
   const comp = f._competition || st().competition;
   let feed = W.loadPitchPlayers(comp);
   for (let i = 0; i < 80 && feed?.loading; i++) { await new Promise(r => setTimeout(r, 150)); feed = W.loadPitchPlayers(comp); }
