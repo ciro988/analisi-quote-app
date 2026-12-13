@@ -1,20 +1,30 @@
 {
+  "id": "/",
   "name": "WINPULSE — Football Intelligence",
   "short_name": "WINPULSE",
   "description": "Analisi calcistica e statistiche basate su dati pubblici verificabili.",
   "lang": "it-IT",
-  "start_url": "./",
-  "scope": "./",
+  "dir": "ltr",
+  "start_url": "/?source=app",
+  "scope": "/",
   "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
   "orientation": "portrait-primary",
   "background_color": "#060912",
   "theme_color": "#060912",
+  "categories": ["sports", "news"],
+  "prefer_related_applications": false,
   "icons": [
-    {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    }
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Quota del giorno", "short_name": "Quota", "url": "/#dailydoubles", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Migliori occasioni", "short_name": "Occasioni", "url": "/#radar", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Live", "short_name": "Live", "url": "/#live", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Le mie statistiche", "short_name": "Le mie giocate", "url": "/#mystats", "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }

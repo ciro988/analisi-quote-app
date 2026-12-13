@@ -1,5 +1,5 @@
-const CACHE="winpulse-shell-v124";
-const SHELL=["./","./index.html","./styles.css","./app.js","./generator-worker.js","./manifest.webmanifest","./icon.svg"];
+const CACHE="winpulse-shell-v125";
+const SHELL=["./","./index.html","./styles.css","./app.js","./generator-worker.js","./manifest.webmanifest","./icon.svg","./icons/icon-192.png","./icons/icon-512.png","./icons/maskable-512.png","./icons/apple-touch-icon.png"];
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",event=>{
@@ -23,5 +23,5 @@ self.addEventListener("fetch",event=>{
  event.respondWith(caches.match(request).then(hit=>hit||fetch(request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(request,copy))}return response})));
 });
 // Web push: payload-less pings; the text comes from /api/push?latest=1
-self.addEventListener("push",event=>{event.waitUntil(fetch("/api/push?latest=1",{cache:"no-store"}).then(r=>r.json()).catch(()=>({title:"WINPULSE",body:"Ci sono novità sul sito.",url:"/"})).then(m=>self.registration.showNotification(m.title||"WINPULSE",{body:m.body||"",icon:"./icon.svg",badge:"./icon.svg",data:{url:m.url||"/"},tag:"winpulse"})))});
+self.addEventListener("push",event=>{event.waitUntil(fetch("/api/push?latest=1",{cache:"no-store"}).then(r=>r.json()).catch(()=>({title:"WINPULSE",body:"Ci sono novità sul sito.",url:"/"})).then(m=>self.registration.showNotification(m.title||"WINPULSE",{body:m.body||"",icon:"./icons/icon-192.png",badge:"./icons/icon-192.png",data:{url:m.url||"/"},tag:"winpulse"})))});
 self.addEventListener("notificationclick",event=>{event.notification.close();const url=event.notification.data?.url||"/";event.waitUntil(self.clients.matchAll({type:"window",includeUncontrolled:true}).then(list=>{for(const c of list){if("focus" in c){c.navigate(url);return c.focus()}}return self.clients.openWindow(url)}))});

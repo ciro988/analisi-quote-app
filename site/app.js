@@ -3257,7 +3257,7 @@ if(navSearch){navSearch.addEventListener("input",()=>{const q=navSearch.value.tr
 loadCompetition();
 // Keep visible pre-match lists in sync with kickoff times (Europe/Rome).
 setInterval(()=>{populateMatches();if(state.page==="auto"&&state.autoCandidates?.some(x=>!isFutureFixture(x.r))){state.autoCandidates=[];const box=$("#autoResults");if(box)box.innerHTML='<div class="notice warn">Una o più partite hanno raggiunto l’orario d’inizio. La proposta è stata disattivata: genera nuovamente per usare solo partite future.</div>'}if(["home","leagues"].includes(state.page))render();if(["odds","oddsoutliers","valuescanner"].includes(state.page)&&!state.oddsLoading&&Date.now()-state.marketOddsFetchedAt>21000000)loadOdds()},30000);
-if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=20261211-generator-coverage-v2").catch(()=>{}))}
+if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js?v=20261213-app-install").catch(()=>{}))}
 
 async function renderPublicPredictions(c){
  c.innerHTML='<div class="section-head"><div><h2>WINPULSE · Risultati verificati</h2><p>Archivio condiviso delle proposte registrate al momento della generazione.</p></div><button class="secondary" id="reloadPublicPredictions">Aggiorna</button></div><div class="empty">Caricamento archivio condiviso…</div>';
@@ -3322,3 +3322,23 @@ fetch("./data/pitchapi/upcoming.json",{cache:"no-store"}).then(r=>r.ok?r.json():
 const openHashPage=()=>{const id=(location.hash||"").slice(1);if(/^[a-z0-9]+$/.test(id)&&(PAGE_ALIAS[id]||document.querySelector('#navigation [data-page="'+id+'"]')))setTimeout(()=>setPage(id),0)};openHashPage();window.addEventListener("hashchange",openHashPage);
 // Accesso per Mister (assistente vocale): stato e costanti del sito.
 window.__wp={get state(){return state},get C(){return {COMPS,SMART_TOP_COMPS,TODAY_GROUPS,PITCH_COMP_ALIAS}}};
+
+// Installa l'app (PWA): bottone che compare solo quando il telefono permette l'installazione
+(()=>{
+ const standalone=()=>matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;
+ if(standalone())return;
+ let deferred=null;
+ const dismissedAt=+(localStorage.getItem("winpulse-install-dismissed")||0);
+ if(Date.now()-dismissedAt<3*864e5)return;
+ const bar=document.createElement("div");bar.className="install-bar";bar.hidden=true;
+ const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)&&!window.MSStream;
+ bar.innerHTML='<img src="./icons/icon-192.png" alt="" width="40" height="40"><div class="install-text"><strong>Installa WINPULSE</strong><span>'+(isIOS?'Tocca Condividi e poi “Aggiungi alla schermata Home”':'Aprila come un\'app dalla schermata Home')+'</span></div>'+(isIOS?'':'<button type="button" class="install-go">Installa</button>')+'<button type="button" class="install-close" aria-label="Chiudi">✕</button>';
+ const show=()=>{if(!bar.isConnected)document.body.appendChild(bar);bar.hidden=false};
+ bar.addEventListener("click",async e=>{
+  if(e.target.closest(".install-close")){bar.hidden=true;try{localStorage.setItem("winpulse-install-dismissed",String(Date.now()))}catch{}return}
+  if(e.target.closest(".install-go")&&deferred){deferred.prompt();try{await deferred.userChoice}catch{}deferred=null;bar.hidden=true}
+ });
+ window.addEventListener("beforeinstallprompt",e=>{e.preventDefault();deferred=e;show()});
+ window.addEventListener("appinstalled",()=>{bar.hidden=true;deferred=null});
+ if(isIOS)setTimeout(show,4000);
+})();
