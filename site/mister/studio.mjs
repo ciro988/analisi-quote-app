@@ -120,10 +120,10 @@ async function record(j, btn, out) {
     // 1. Personaggio
     const { TalkingHead } = await import("./talkinghead.mjs");
     const box = overlay.querySelector(".st-avatar"), dpr = W.devicePixelRatio || 1;
-    head = new TalkingHead(box, { ttsEndpoint: "", lipsyncModules: ["it"], lipsyncLang: "it", cameraView: "upper", cameraRotateEnable: false, cameraPanEnable: false, cameraZoomEnable: false, modelPixelRatio: 2 / dpr, modelFPS: 30, avatarMood: "happy", lightAmbientIntensity: 1.7, lightDirectColor: 0xffe8d2, lightDirectIntensity: 22, lightSpotIntensity: 8, lightSpotColor: 0xc8ff3d, lightSpotPhi: 0.2, lightSpotTheta: 3.6 });
+    head = new TalkingHead(box, { ttsEndpoint: "", lipsyncModules: ["it"], lipsyncLang: "it", cameraView: "upper", cameraRotateEnable: false, cameraPanEnable: false, cameraZoomEnable: false, modelPixelRatio: 2 / dpr, modelFPS: 30, avatarMood: "happy", lightAmbientIntensity: 1.15, lightDirectColor: 0xffe8d2, lightDirectIntensity: 12, lightSpotIntensity: 4, lightSpotColor: 0xfff3e0, lightSpotPhi: 0.2, lightSpotTheta: 3.6 });
     try { await head.audioCtx.resume(); } catch { /* */ }
     status("Mister si prepara…");
-    await head.showAvatar({ url: "./mister/mister.glb", body: "M", avatarMood: "happy", lipsyncLang: "it", retarget: { Neck: { z: -0.01, rx: -0.15 }, Neck1: { z: -0.01, rx: -0.15 }, Neck2: { z: -0.01, rx: -0.15 }, LeftShoulder: { rz: -0.3 }, RightShoulder: { rz: 0.3 }, scaleToEyesLevel: 1.0, origin: { y: -0.1 } }, baseline: { headRotateX: -0.04, eyeBlinkLeft: 0.05, eyeBlinkRight: 0.05 } });
+    await head.showAvatar({ url: "./mister/mister.glb?v=suit1", body: "M", avatarMood: "happy", lipsyncLang: "it", retarget: { Neck: { z: -0.01, rx: -0.15 }, Neck1: { z: -0.01, rx: -0.15 }, Neck2: { z: -0.01, rx: -0.15 }, LeftShoulder: { rz: -0.3 }, RightShoulder: { rz: 0.3 }, scaleToEyesLevel: 1.0, origin: { y: -0.1 } }, baseline: { headRotateX: -0.04, eyeBlinkLeft: 0.05, eyeBlinkRight: 0.05 } });
     try { head.armature.traverse(o => { if (o.isMesh && /Head|Body/i.test(o.name) && o.material) { o.material.roughness = Math.max(0.72, o.material.roughness ?? 0); if ("specularIntensity" in o.material) o.material.specularIntensity = 0.25; o.material.needsUpdate = true; } }); } catch { /* */ }
     // 2. Voce di tutte le frasi prima di registrare
     const bufs = [];

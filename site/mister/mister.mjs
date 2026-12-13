@@ -53,10 +53,10 @@ async function startAvatar() {
     const { TalkingHead } = await import("./talkinghead.mjs");
     M.head = new TalkingHead(box, {
       ttsEndpoint: "", lipsyncModules: ["it"], lipsyncLang: "it", cameraView: "full", cameraRotateEnable: false, cameraPanEnable: false, cameraZoomEnable: false,
-      modelPixelRatio: Math.min(W.devicePixelRatio || 1, 2), modelFPS: 30, avatarMood: "happy", lightAmbientIntensity: 1.7, lightDirectColor: 0xffe8d2, lightDirectIntensity: 22, lightSpotIntensity: 8, lightSpotColor: 0xc8ff3d, lightSpotPhi: 0.2, lightSpotTheta: 3.6
+      modelPixelRatio: Math.min(W.devicePixelRatio || 1, 2), modelFPS: 30, avatarMood: "happy", lightAmbientIntensity: 1.15, lightDirectColor: 0xffe8d2, lightDirectIntensity: 12, lightSpotIntensity: 4, lightSpotColor: 0xfff3e0, lightSpotPhi: 0.2, lightSpotTheta: 3.6
     });
     await M.head.showAvatar({
-      url: "./mister/mister.glb", body: "M", avatarMood: "happy", lipsyncLang: "it",
+      url: "./mister/mister.glb?v=suit1", body: "M", avatarMood: "happy", lipsyncLang: "it",
       retarget: { Neck: { z: -0.01, rx: -0.15 }, Neck1: { z: -0.01, rx: -0.15 }, Neck2: { z: -0.01, rx: -0.15 }, LeftShoulder: { rz: -0.3 }, RightShoulder: { rz: 0.3 }, scaleToEyesLevel: 1.0, origin: { y: -0.1 } },
       baseline: { headRotateX: -0.04, eyeBlinkLeft: 0.05, eyeBlinkRight: 0.05 }
     }, ev => { if (ev.lengthComputable) $("#misterLoading").textContent = "Mister sta arrivando… " + Math.round(100 * ev.loaded / ev.total) + "%"; });
