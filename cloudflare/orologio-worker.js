@@ -1,5 +1,7 @@
 // WINPULSE · Orologio
-// Worker Cloudflare con "Cron Trigger" ogni 30 minuti: fa partire le automazioni su GitHub.
+// Worker Cloudflare con "Cron Trigger" ogni 2 minuti:
+//  - ogni 2 minuti chiede al sito di controllare le partite in corso (notifiche in diretta delle schedine);
+//  - ogni 30 minuti fa partire le automazioni su GitHub.
 // Serve perché gli orari automatici di GitHub su questo progetto partono in ritardo o saltano.
 // Segreto richiesto nel Worker: GITHUB_TOKEN (token GitHub con permesso "Actions: Read and write" sul repository).
 const REPO = "ciro988/analisi-quote-app";
@@ -29,8 +31,19 @@ async function tick(env) {
   return out;
 }
 
+async function livePush() {
+  try { const r = await fetch("https://winpulse.pages.dev/api/live-push", { method: "POST", headers: { "user-agent": "winpulse-orologio" } }); return "live: " + r.status; }
+  catch (e) { return "live: errore " + e.message; }
+}
+
 export default {
-  async scheduled(_event, env, ctx) { ctx.waitUntil(tick(env).then(r => console.log(r.join(" | ")))); },
+  async scheduled(_event, env, ctx) {
+    const { m } = rome();
+    const jobs = [livePush()];
+    // Le automazioni GitHub solo due volte l'ora (come prima), anche se l'orologio ora gira ogni 2 minuti.
+    if (m % 30 < 2) jobs.push(tick(env).then(r => r.join(" | ")));
+    ctx.waitUntil(Promise.all(jobs).then(r => console.log(r.join(" | "))));
+  },
   // Apri l'indirizzo del Worker con /prova per vedere se funziona (risponde con i codici: 204 = partito).
   async fetch(request, env) {
     if (new URL(request.url).pathname !== "/prova") return new Response("WINPULSE orologio attivo", { headers: { "content-type": "text/plain; charset=utf-8" } });

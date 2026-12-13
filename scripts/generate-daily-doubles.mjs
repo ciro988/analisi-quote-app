@@ -103,7 +103,7 @@ const siteModel = (() => {
     const ex = (x, y) => { const i = appSource.indexOf(x), j = appSource.indexOf(y, i); if (i < 0 || j < 0) throw Error("missing " + x); return appSource.slice(i, j); };
     const sb = { state: {}, dateKey, quoteRowsForMatch: () => [], num: v => v === null || v === undefined || v === "" ? null : Number(v), played: r => r.ft_home !== "" && r.ft_home != null && Number.isFinite(Number(r.ft_home)) && Number.isFinite(Number(r.ft_away)) };
     vm.createContext(sb);
-    vm.runInContext(ex("function poisson(", "function modelBacktest(") + "\n" + ex("const PITCH_COMP_ALIAS", "function loadPitchPlayers(") + "\n" + ex("function calculateOddsOutliers(", "function renderOddsOutliers(") + "\n" + ex("function upcomingFor(", "function lineupStatus(") + "\n" + ex("function absenceImpact(", "function renderLivePanel(") + ";globalThis.E=estimate;globalThis.P=MODEL_PARAMS;globalThis.A=attachTeamXg;globalThis.ADJ=absenceAdjust;globalThis.PCA=PITCH_COMP_ALIAS;", sb);
+    vm.runInContext(ex("function poisson(", "function modelBacktest(") + "\n" + ex("const PITCH_COMP_ALIAS", "function loadPitchPlayers(") + "\n" + ex("function calculateOddsOutliers(", "function renderOddsOutliers(") + "\n" + ex("function upcomingFor(", "function lineupStatus(") + "\n" + ex("function absenceImpact(", "function renderLivePanel(") + ";globalThis.E=estimate;globalThis.REL=marketReliability;globalThis.P=MODEL_PARAMS;globalThis.A=attachTeamXg;globalThis.ADJ=absenceAdjust;globalThis.PCA=PITCH_COMP_ALIAS;", sb);
     // Formazioni e titolari assenti (stessa correzione della scheda partita del sito).
     try { sb.state.upcoming = JSON.parse(readFileSync("site/data/pitchapi/upcoming.json", "utf8")).matches || []; } catch { sb.state.upcoming = []; }
     sb.state.pitchPlayers = {};
@@ -119,7 +119,7 @@ const siteModel = (() => {
       return sb.state.pitchPlayers[key];
     };
     try { const tuned = JSON.parse(readFileSync("site/data/pitchapi/model-params.json", "utf8")); if (tuned?.params) Object.assign(sb.P, tuned.params); } catch {}
-    try { const xg = JSON.parse(readFileSync("site/data/pitchapi/team-xg.json", "utf8")).matches; for (const feed of usableFeeds) sb.A(feed.rows, xg, competitionNames.get(feed.slug)); } catch {}
+    try { const xg = JSON.parse(readFileSync("site/data/pitchapi/team-xg.json", "utf8")).matches; sb.state.teamXg = xg; for (const feed of usableFeeds) sb.A(feed.rows, xg, competitionNames.get(feed.slug)); } catch {}
     return sb;
   } catch (error) { console.log("Modello del sito non disponibile, uso il modello di riserva:", error.message); return null; }
 })();
@@ -133,6 +133,17 @@ function absenceMarkets(lh, la, db = 0) {
   const s = 100 / mass;
   return [["1", p1 * s], ["X", px * s], ["2", p2 * s], ["1X", (p1 + px) * s], ["X2", (px + p2) * s], ["12", (p1 + p2) * s], ["Over 1.5", o15 * s], ["Over 2.5", o25 * s], ["Under 3.5", u35 * s], ["Goal", gg * s], ["No Goal", (mass - gg) * s]];
 }
+// Mercati in cui il modello, rifatto sulle partite passate di quel campionato, ha sbagliato troppo: si scartano.
+const weakCache = new Map();
+function weakMarkets(feed) {
+  if (!weakCache.has(feed.slug)) {
+    let weak = new Set();
+    try { const r = siteModel.REL(feed.rows); weak = new Set(Object.entries(r.markets).filter(([, s]) => s.verdict === "debole").map(([k]) => k)); if (weak.size) console.log("Mercati da evitare in", feed.slug + ":", [...weak].join(", ")); }
+    catch (error) { console.log("Verifica mercati non riuscita per", feed.slug, error.message); }
+    weakCache.set(feed.slug, weak);
+  }
+  return weakCache.get(feed.slug);
+}
 function estimate(homeName, awayName, fixture = null) {
   const feed = usableFeeds.find(f => f.teams.has(homeName) && f.teams.has(awayName));
   if (siteModel && feed) {
@@ -141,8 +152,7 @@ function estimate(homeName, awayName, fixture = null) {
       try {
         const adj = siteModel.ADJ({ home: homeName, away: awayName, date: dateKey(fixture.date), _competition: competitionNames.get(feed.slug) || feed.slug }, e);
         if (adj && (adj.lh !== e.lh || adj.la !== e.la)) {
-          const cut = [adj.absences?.home?.cut || 0, adj.absences?.away?.cut || 0];
-          console.log("Assenze:", homeName, "-", awayName, "gol attesi -" + Math.round(100 * cut[0]) + "% / -" + Math.round(100 * cut[1]) + "%");
+          console.log("Assenze/stanchezza:", homeName, "-", awayName, "gol attesi " + Math.round(100 * (adj.lh / e.lh - 1)) + "% / " + Math.round(100 * (adj.la / e.la - 1)) + "%");
           e = { ...e, markets: absenceMarkets(adj.lh, adj.la, siteModel.P.drawBoost || 0) };
         }
       } catch (error) { console.log("Correzione assenze non applicata:", error.message); }
@@ -150,7 +160,7 @@ function estimate(homeName, awayName, fixture = null) {
     if (e.ok && Math.min(...e.sample) >= 3) {
       const get = k => e.markets.find(x => x[0] === k)?.[1];
       const keys = ["1", "X", "2", "1X", "X2", "12", "Over 1.5", "Over 2.5", "Under 3.5", "Goal", "No Goal"];
-      if (keys.every(k => Number.isFinite(get(k)))) return { sample: Math.min(...e.sample), homeSample: e.sample[0], awaySample: e.sample[1], sourceHome: feed.slug, sourceAway: feed.slug, p: Object.fromEntries(keys.map(k => [k, get(k)])) };
+      if (keys.every(k => Number.isFinite(get(k)))) return { weak: weakMarkets(feed), sample: Math.min(...e.sample), homeSample: e.sample[0], awaySample: e.sample[1], sourceHome: feed.slug, sourceAway: feed.slug, p: Object.fromEntries(keys.map(k => [k, get(k)])) };
     }
   }
   const h = profiles.get(norm(homeName)), a = profiles.get(norm(awayName));
@@ -304,6 +314,7 @@ for (const fixture of upcomingFixtures) {
   for (const market of Object.keys(model.p)) {
     const probability = model.p[market];
     if (probability < 55) continue;
+    if (model.weak?.has(market)) continue;
     const price = bestPrice(fixture, market);
     if (!price || price.odd < 1.12 || price.odd > 1.75) continue;
     candidates.push({
