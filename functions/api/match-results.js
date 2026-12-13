@@ -1,3 +1,4 @@
+import { pitchResults } from "../_lib/pitch-results.js";
 const SPORT_SCORE_COMPETITIONS={
  "Serie A":"italian-serie-a","Premier League":"english-premier-league","Bundesliga":"bundesliga",
  "La Liga":"spanish-la-liga","Ligue 1":"french-ligue-1","Eredivisie":"dutch-eredivisie",
@@ -98,7 +99,7 @@ async function manualOverrides(request){
   const data=await response.json();return Array.isArray(data.overrides)?data.overrides:[];
  }catch{return []}
 }
-export async function onRequestPost({request}){
+export async function onRequestPost({request,env}){
  try{
   const origin=request.headers.get("origin");
   if(origin&&origin!==new URL(request.url).origin)return new Response(JSON.stringify({ok:false,error:"Origin not allowed"}),{status:403,headers:{"content-type":"application/json","cache-control":"no-store"}});
@@ -106,11 +107,12 @@ export async function onRequestPost({request}){
   if(!input.length||input.length>50)return new Response(JSON.stringify({ok:false,error:"Provide between 1 and 50 matches"}),{status:400,headers:{"content-type":"application/json","cache-control":"no-store"}});
   const matches=input.filter(p=>p&&/^\d{4}-\d{2}-\d{2}$/.test(dateValue(p.date))&&typeof p.home==="string"&&p.home.trim()&&typeof p.away==="string"&&p.away.trim()&&typeof p.competition==="string");
   if(matches.length!==input.length)return new Response(JSON.stringify({ok:false,error:"Invalid match entry"}),{status:400,headers:{"content-type":"application/json","cache-control":"no-store"}});
-  const [sportScore,espnResults,overrides]=await Promise.all([sportScoreResults(matches),espnConferenceResults(matches),manualOverrides(request)]);
+  const keyOf=p=>[dateValue(p.date),teamValue(p.home),teamValue(p.away)].join("|");
+  const [pitch,sportScore,espnResults,overrides]=await Promise.all([pitchResults(env,matches,keyOf).catch(()=>new Map()),sportScoreResults(matches),espnConferenceResults(matches),manualOverrides(request)]);
   const results=[];
   for(const p of matches){
    const key=[dateValue(p.date),teamValue(p.home),teamValue(p.away)].join("|");
-   let result=sportScore.get(key)||espnResults.get(key);
+   let result=pitch.get(key)||sportScore.get(key)||espnResults.get(key);
    if(!result){
     const override=overrides.find(x=>dateValue(x.date)===dateValue(p.date)&&teamValue(x.home)===teamValue(p.home)&&teamValue(x.away)===teamValue(p.away)&&scoreValue(x.ft_home)!==null&&scoreValue(x.ft_away)!==null&&typeof x.source==="string"&&typeof x.sourceUrl==="string"&&/^https?:\/\//i.test(x.sourceUrl));
     if(override)result={ft_home:scoreValue(override.ft_home),ft_away:scoreValue(override.ft_away),source:override.source,sourceUrl:override.sourceUrl};
