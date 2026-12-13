@@ -32,7 +32,7 @@ jobs:
           node --input-type=module <<'NODE'
           import fs from 'node:fs';
           const d=JSON.parse(fs.readFileSync('/tmp/live.json','utf8'));
-          if(d.provider!=="SportScore"||!Array.isArray(d.matches)) throw new Error("Live endpoint schema is not valid");
+          if(!["SportScore","PitchAPI"].includes(d.provider)||!Array.isArray(d.matches)) throw new Error("Live endpoint schema is not valid");
           console.log(JSON.stringify({provider:d.provider,count:d.count,matches:d.matches.length,fetchedAt:d.fetchedAt,sample:d.matches[0]??null},null,2));
           NODE
       - name: Inspect official UEFA Conference League results feed
