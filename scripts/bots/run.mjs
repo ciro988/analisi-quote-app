@@ -178,7 +178,7 @@ async function botOccasioni() {
   const fresh = [...best.values()].filter(x => { const k = dateKey(x.f.date) + "|" + x.f.home + "|" + x.f.away + "|" + x.c.market; const old = state.value[k]; return !old || x.c.odd >= old + 0.05; }).sort((a, b) => b.edge - a.edge).slice(0, 3);
   console.log(`Occasioni: ${fixtures.length} partite, ${odds} righe quote, ${best.size} occasioni, ${fresh.length} nuove.`);
   for (const x of fresh) state.value[dateKey(x.f.date) + "|" + x.f.home + "|" + x.f.away + "|" + x.c.market] = x.c.odd;
-  if (fresh.length) await notify(`💎 ${fresh.length === 1 ? "Un'occasione" : fresh.length + " occasioni"} di valore`, fresh.map(x => `${x.f.home}–${x.f.away}: ${x.c.market} @${x.c.odd.toFixed(2)} ${x.c.bookmaker} (stima ${x.c.prob.toFixed(0)}%)`).join(" · "), "/#valuescanner");
+  if (fresh.length) await notify(`📊 ${fresh.length === 1 ? "Una quota sopra la stima" : fresh.length + " quote sopra la stima"} del modello`, fresh.map(x => `${x.f.home}–${x.f.away}: ${x.c.market} @${x.c.odd.toFixed(2)} ${x.c.bookmaker} (stima ${x.c.prob.toFixed(0)}%)`).join(" · "), "/#valuescanner");
   for (const k of Object.keys(state.value)) if (k.slice(0, 10) < today) delete state.value[k];
 }
 

@@ -6,9 +6,9 @@ const API = "https://generativelanguage.googleapis.com/v1beta/models/";
 const MODELS = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3-flash"];
 
 const PAGES = {
-  home: "Oggi (giocate più probabili di oggi)", dailydoubles: "Quota del giorno", radar: "Migliori occasioni", events: "Calendario partite", live: "Risultati live",
+  home: "Oggi (giocate più probabili di oggi)", dailydoubles: "Quota del giorno", radar: "Radar partite", events: "Calendario partite", live: "Risultati live",
   dailyreport: "Report del giorno", alerts: "Avvisi", analysis: "Scheda partita", counter: "Controanalisi", comparator: "Confronto squadre", intelligence: "Scanner mercati",
-  smartslip: "Schedina intelligente", builder: "La mia schedina", odds: "Quote", valuescanner: "Quote di valore", oddsoutliers: "Quote anomale", oddshistory: "Storico quote",
+  smartslip: "Schedina intelligente", builder: "La mia schedina", odds: "Quote", valuescanner: "Modello vs mercato", oddsoutliers: "Quote anomale", oddshistory: "Storico quote",
   playerprops: "Quote giocatori", leagues: "Campionati", standings: "Classifiche", teams: "Statistiche squadre", performance: "Rendimento squadre", teamdna: "Identità squadra",
   players: "Statistiche giocatori", playerintel: "Classifiche giocatori", playerarchive: "Partite giocatori", trends: "Trend", streaks: "Serie", matcharchive: "Archivio partite",
   mystats: "Le mie statistiche", ticketarchive: "Archivio schedine", saved: "Analisi salvate", modelaccuracy: "Affidabilità modello", predictions: "Registro previsioni",
