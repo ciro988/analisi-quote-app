@@ -1,3 +1,4 @@
+import { isOwner, ownerOnly } from "../../lib/owner.js";
 // Personal sync of saved slips between devices, keyed by a private code (no account needed).
 const json = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 const validCode = c => typeof c === "string" && /^WP-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(c);
@@ -18,6 +19,7 @@ export async function onRequestGet({ request, env }) {
   return json({ slips: row ? JSON.parse(row.slips_json) : [], updatedAt: row?.updated_at || null });
 }
 export async function onRequestPut({ request, env }) {
+  if (!(await isOwner(request))) return ownerOnly();
   if (!env.WINPULSE_DB) return json({ error: "Database WINPULSE_DB non collegato." }, 503);
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) return json({ error: "Origine non valida." }, 403);

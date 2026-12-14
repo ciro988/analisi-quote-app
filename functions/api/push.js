@@ -1,3 +1,4 @@
+import { isOwner, ownerOnly } from "../../lib/owner.js";
 import { broadcast, ensurePushSchema, vapidKeys } from "../../lib/push.js";
 const json = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
 
@@ -20,6 +21,7 @@ export async function onRequestPost({ request, env }) {
   const db = env.WINPULSE_DB;
   try {
     if (x.subscription) {
+      if (!x.unsubscribe && !(await isOwner(request))) return ownerOnly();
       const origin = request.headers.get("origin");
       if (!origin || origin !== new URL(request.url).origin) return json({ error: "Origine non valida." }, 403);
       const endpoint = String(x.subscription.endpoint || "");

@@ -150,16 +150,6 @@ async function voice(text) {
 function wrap(g, text, max) { const out = []; let line = ""; for (const w of String(text).split(/\s+/)) { const t = line ? line + " " + w : w; if (g.measureText(t).width > max && line) { out.push(line); line = w; } else line = t; } if (line) out.push(line); return out; }
 function round(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
 
-// Logo di una squadra: prima quelli già trovati dal sito, poi una ricerca su TheSportsDB. Passano dal sito (/api/logo).
-async function teamLogo(name) {
-  if (!name) return null;
-  const S = st(), key = W.teamLogoKey ? W.teamLogoKey(name) : name.toLowerCase();
-  let url = S.teamLogos?.[key];
-  if (!url) { try { const d = await fetch("https://www.thesportsdb.com/api/v1/json/123/searchteams.php?t=" + encodeURIComponent(name)).then(r => r.json()); const t = (d.teams || []).find(x => x.strBadge || x.strTeamBadge); url = t ? (t.strBadge || t.strTeamBadge) : null; } catch { url = null; } }
-  if (!url || !/^https:\/\//.test(url)) return null;
-  try { const img = new Image(); img.crossOrigin = "anonymous"; img.src = "./api/logo?u=" + encodeURIComponent(url); await img.decode(); return img; } catch { return null; }
-}
-
 async function record(j, btn, out) {
   const say = (t, warn) => { out.innerHTML = t ? '<div class="notice' + (warn ? " warn" : "") + '" style="margin-top:10px">' + t + '</div>' : ""; };
   if (typeof MediaRecorder === "undefined" || !HTMLCanvasElement.prototype.captureStream) { say("Questo browser non può registrare video. Usa Chrome aggiornato.", true); return; }
@@ -188,8 +178,8 @@ async function record(j, btn, out) {
     const cv = overlay.querySelector("canvas"), g = cv.getContext("2d"), glc = box.querySelector("canvas");
     let logo = null; try { logo = new Image(); logo.src = "./icons/icon-512.png"; await logo.decode(); } catch { logo = null; }
     const meta = j.meta || {};
-    status("Carico i loghi…");
-    const [lh, la] = await Promise.all([teamLogo(meta.home), teamLogo(meta.away)]);
+    // Niente loghi ufficiali dei club nei video pubblici (sono marchi registrati): solo iniziali e nome.
+    const lh = null, la = null;
     const initials = n => String(n || "").split(/\s+/).filter(w => w.length > 2 || /^[A-Z]/.test(w)).slice(0, 2).map(w => w[0]).join("").toUpperCase() || "?";
     let cur = -1, segStart = 0, t0 = performance.now();
     const acc = g.createLinearGradient(0, 0, 1080, 0); acc.addColorStop(0, "#C8FF3D"); acc.addColorStop(.55, "#3DFFB0"); acc.addColorStop(1, "#22D3EE");

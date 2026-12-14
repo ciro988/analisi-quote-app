@@ -1,3 +1,4 @@
+import { isOwner, ownerOnly } from "../../lib/owner.js";
 // "Mister": l'assistente vocale di WINPULSE. Fa da ponte verso Google Gemini (chiave segreta GEMINI_API_KEY
 // su Cloudflare). Gli strumenti che comandano il sito girano nel browser; la ricerca sul web gira qui.
 const json = (b, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" } });
@@ -108,6 +109,7 @@ async function tts(key, text, voice) {
 }
 
 export async function onRequestPost({ request, env }) {
+  if (!(await isOwner(request))) return ownerOnly();
   const key = env.GEMINI_API_KEY;
   if (!key) return json({ error: "Mister non è ancora attivo: manca la chiave GEMINI_API_KEY nelle impostazioni Cloudflare." }, 503);
   const origin = request.headers.get("origin");

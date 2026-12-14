@@ -60,7 +60,7 @@ const KEY_MARKETS = ["1", "X", "2", "1X", "X2", "12", "Over 1.5", "Over 2.5", "U
 function marketRow(f, r) {
   let q = null; try { q = W.bestPriceForMarket(f, r.name); } catch { /* nessuna quota */ }
   const t = W.marketTrack ? W.marketTrack(r.name, r.prob) : null;
-  return { mercato: r.name, probabilita: r1(r.prob) + "%", quota_equa: r.prob > 0 ? +(100 / r.prob).toFixed(2) : null, miglior_quota: q?.odd ? +q.odd.toFixed(2) : null, bookmaker: q?.bookmaker || null, storico_modello: t ? Math.round(t.pct) + "% su " + t.n + " partite (stime " + t.label + ")" : null };
+  return { mercato: r.name, probabilita: r1(r.prob) + "%", quota_equa: r.prob > 0 ? +(100 / r.prob).toFixed(2) : null, miglior_quota: q?.odd ? +q.odd.toFixed(2) : null, bookmaker: q?.bookmaker ? W.bk(q.bookmaker) : null, storico_modello: t ? Math.round(t.pct) + "% su " + t.n + " partite (stime " + t.label + ")" : null };
 }
 
 export async function datiFor(f) {
@@ -96,7 +96,7 @@ export const tools = {
     try {
       if (!st().marketOdds && W.loadOdds) await W.loadOdds();
       const plan = W.bookPlan(st().ticket || []), best = plan.full[0], sisal = plan.full.find(z => z.b === "sisal");
-      if (best) dove = { bookmaker: W.bookLabel(best.b), quota_totale: +best.odd.toFixed(2), quota_sisal: sisal ? +sisal.odd.toFixed(2) : null, in_piu_su_sisal: sisal ? r1(100 * (best.odd / sisal.odd - 1)) + "%" : null };
+      if (best) dove = { operatore: W.bk(best.b), quota_totale: +best.odd.toFixed(2), quota_operatore_riferimento: sisal ? +sisal.odd.toFixed(2) : null, in_piu_del_riferimento: sisal ? r1(100 * (best.odd / sisal.odd - 1)) + "%" : null };
     } catch { /* quote non disponibili */ }
     return { eventi: t.length, quota_totale: +tot.toFixed(2), probabilita_vera: (100 * P < 1 ? (100 * P).toFixed(2) : r1(100 * P)) + "%", una_volta_su: P > 0 ? Math.round(1 / P) : null, eventi_piu_a_rischio: weak, quota_piu_alta: dove, nota: "Stima tolto il margine del bookmaker; dove l'utente ha una stima WINPULSE si usa quella." };
   },
@@ -144,7 +144,7 @@ export const tools = {
     for (let i = 0; i < 300 && s.todayPicksLoading; i++) await new Promise(r => setTimeout(r, 200));
     const t = s.todayPicks;
     if (!t || t.error) return { errore: t?.error || "Non riesco a calcolare le giocate di oggi." };
-    return { partite_oggi: t.total, giocate: t.picks.map(p => ({ partita: p.fixture.home + " – " + p.fixture.away, campionato: p.fixture._competition, ora: p.fixture.time || null, mercato: p.market, probabilita: Math.round(p.prob) + "%", quota: +p.odd.toFixed(2), quota_reale: !!p.real, bookmaker: p.bookmaker || null, perche: (p.why || [])[0] || null })) };
+    return { partite_oggi: t.total, giocate: t.picks.map(p => ({ partita: p.fixture.home + " – " + p.fixture.away, campionato: p.fixture._competition, ora: p.fixture.time || null, mercato: p.market, probabilita: Math.round(p.prob) + "%", quota: +p.odd.toFixed(2), quota_reale: !!p.real, bookmaker: p.bookmaker ? W.bk(p.bookmaker) : null, perche: (p.why || [])[0] || null })) };
   },
 
   // Le partite (oggi / domani / prossimi giorni) con la probabilità più alta per un certo mercato, es. "1T Over 1.5".
@@ -229,7 +229,7 @@ export const tools = {
     s.ticket.push({ home: f.home, away: f.away, date: f.date, competition: f._competition || s.competition, market: r.name, prob: +r.prob.toFixed(1), odd: q?.odd || "", bookmaker: q?.bookmaker || "" });
     W.persistTicket();
     if (s.page === "builder" || s.page === "analysis") W.render();
-    return { ok: true, partita: label(f), mercato: r.name, probabilita: r1(r.prob) + "%", quota: q?.odd ? +q.odd.toFixed(2) : null, bookmaker: q?.bookmaker || null, eventi_in_schedina: s.ticket.length };
+    return { ok: true, partita: label(f), mercato: r.name, probabilita: r1(r.prob) + "%", quota: q?.odd ? +q.odd.toFixed(2) : null, bookmaker: q?.bookmaker ? W.bk(q.bookmaker) : null, eventi_in_schedina: s.ticket.length };
   },
 
   async togli_dalla_schedina({ squadra, tutto }) {
