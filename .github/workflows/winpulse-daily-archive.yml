@@ -58,7 +58,8 @@ jobs:
           git commit -m "data: refresh daily WINPULSE archives"
           for attempt in 1 2 3 4 5; do
             git fetch origin winpulse-web
-            git rebase origin/winpulse-web
+            # In caso di conflitto sui file dati vince la copia appena generata (più recente).
+            git rebase -X theirs origin/winpulse-web || { git rebase --abort; continue; }
             if git push origin HEAD:winpulse-web; then
               echo "Archivio pubblicato correttamente."
               exit 0

@@ -66,7 +66,7 @@ jobs:
           git commit -m "data: save incremental PitchAPI archive batch"
           for attempt in 1 2 3 4 5; do
             git fetch origin winpulse-web
-            git rebase origin/winpulse-web
+            git rebase -X theirs origin/winpulse-web || { git rebase --abort; continue; }
             if git push origin HEAD:winpulse-web; then
               echo "Batch PitchAPI salvato su winpulse-web."
               exit 0
