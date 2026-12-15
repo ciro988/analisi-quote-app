@@ -1588,7 +1588,7 @@ footer{color:var(--wp-faint)!important;border-top:1px solid var(--wp-line)}
 .dq-pick small{display:block;opacity:.6;font-size:12px}
 .dq-pick b{white-space:nowrap;color:#c8ff3d}
 .gen-cta{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;margin:12px 0;padding:14px 16px;font-size:17px;text-align:left}
-.gen-cta small{font-size:12px;font-weight:600;opacity:.8}
+.gen-cta small{font-size:12px;font-weight:700;opacity:1;color:#06281c}
 .linkish{background:none;border:0;padding:0;color:var(--accent,#c6ff3d);font:inherit;text-decoration:underline;cursor:pointer}
 
 /* Correzioni versione computer/tablet (12/12/2026) */
@@ -1665,3 +1665,15 @@ body[data-view="chat"] .toolbar{display:none!important}
 .chat-chips button{flex:none;border:1px solid rgba(200,255,61,.45);background:transparent;color:inherit;border-radius:999px;padding:8px 12px;font-size:13px;white-space:nowrap}
 .chat-input{display:flex;gap:8px;position:sticky;bottom:70px}
 .chat-input input{flex:1;padding:12px 14px;border-radius:14px;border:1px solid var(--line,#26314d);background:rgba(10,15,28,.95);color:inherit;font-size:15px}
+
+/* Le mie squadre */
+.fav-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px;margin-bottom:18px}
+.fav-card h3{margin:0;font-size:1.05rem}.fav-card-head{display:flex;gap:10px;align-items:center;margin-bottom:10px}.fav-card-head small{opacity:.75}
+.fav-next{display:flex;flex-direction:column;gap:2px;margin:8px 0}.fav-row{display:flex;align-items:center;gap:10px;margin:6px 0}
+.fav-form{display:inline-flex;gap:4px}.fav-dot{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:6px;font-size:.72rem;font-weight:700;color:#fff}
+.fav-V{background:#16a34a}.fav-N{background:#a1a1aa}.fav-P{background:#dc2626}
+.fav-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}.fav-stats div{display:flex;flex-direction:column;padding:6px 8px;border-radius:8px;background:rgba(127,127,127,.08)}.fav-stats small{opacity:.7;font-size:.72rem}
+.fav-picker-bar{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:10px}.fav-picker-bar label{display:flex;flex-direction:column;gap:4px;font-size:.72rem;min-width:200px;flex:1}
+.fav-pick button[hidden]{display:none}
+.fav-home{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}.fav-mini{display:flex;align-items:center;gap:10px}.fav-mini>div{flex:1;min-width:0}.fav-mini small{display:block;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:720px){.fav-grid{grid-template-columns:1fr}.fav-mini .fav-form{display:none}.fav-stats{grid-template-columns:repeat(3,1fr)}}

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build per-match historical archives from 11footy. CC BY-NC 4.0, non-commercial."""
-import io, json, lzma, os, sqlite3, tempfile
+import io, json, lzma, os, sqlite3, tempfile, time
 from datetime import datetime, timezone
 from pathlib import Path
 import requests
@@ -106,7 +106,15 @@ def main():
     headers={"Accept":"application/vnd.github+json","User-Agent":"WINPULSE"}
     token=os.environ.get("GITHUB_TOKEN")
     if token: headers["Authorization"]=f"Bearer {token}"
-    release = requests.get(API, headers=headers, timeout=30)
+    release = None
+    for attempt in range(3):
+        release = requests.get(API, headers=headers, timeout=30)
+        if release.status_code not in (403, 429, 502, 503): break
+        time.sleep(15 * (attempt + 1))
+    if release.status_code in (403, 429):
+        # Limite di richieste GitHub: si tiene l'archivio già pubblicato invece di far fallire tutta l'automazione.
+        print("Limite richieste GitHub raggiunto: mantenuto l'archivio partite esistente.")
+        return
     release.raise_for_status(); payload=release.json()
     assets={a["name"]:a["browser_download_url"] for a in payload.get("assets",[]) if a.get("name") and a.get("browser_download_url")}
     tag=payload.get("tag_name") or payload.get("published_at") or "N/D"

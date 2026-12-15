@@ -20,6 +20,10 @@ export async function onRequestGet({ request, env }) {
 }
 export async function onRequestPut({ request, env }) {
   if (!(await isOwner(request))) return ownerOnly();
+  return saveSlips({ request, env });
+}
+// Logica di salvataggio/unione, separata dal controllo proprietario così i test possono verificarla.
+export async function saveSlips({ request, env }) {
   if (!env.WINPULSE_DB) return json({ error: "Database WINPULSE_DB non collegato." }, 503);
   const origin = request.headers.get("origin");
   if (origin && origin !== new URL(request.url).origin) return json({ error: "Origine non valida." }, 403);
