@@ -1,35 +1,35 @@
 {
-  "generatedAt": "2026-12-15T15:30:08.198736+00:00",
+  "generatedAt": "2026-12-16T08:41:29.871801+00:00",
   "policy": "Audit in sola lettura; nessuna correzione automatica. Campionati brasiliani esclusi su richiesta.",
   "summary": {
     "checks": 4,
-    "issues": 14,
+    "issues": 13,
     "errors": 0,
-    "warnings": 14
+    "warnings": 13
   },
   "sources": [
     {
       "source": "Open Matchday",
       "competitionsAudited": 82,
-      "sourceAgeDays": 1.9
+      "sourceAgeDays": 0.6
     },
     {
       "source": "11footy",
       "release": "11footy-2026-11-10",
-      "ageDays": 34.2,
+      "ageDays": 35.2,
       "players": 8787
     },
     {
       "source": "PitchAPI",
-      "release": "pitchapi-20261215",
-      "players": 14275,
+      "release": "pitchapi-20261216",
+      "players": 14276,
       "readyCompetitions": 25,
       "totalCompetitions": 26
     },
     {
       "source": "11footy matches",
       "release": "11footy-2026-11-10",
-      "ageDays": 34.6,
+      "ageDays": 35.4,
       "competitions": 8
     }
   ],
@@ -44,12 +44,6 @@
       "level": "warning",
       "source": "Open Matchday",
       "competition": "China · Super League",
-      "message": "Calendario assente o vuoto."
-    },
-    {
-      "level": "warning",
-      "source": "Open Matchday",
-      "competition": "Finland · Veikkausliiga",
       "message": "Calendario assente o vuoto."
     },
     {
@@ -116,7 +110,7 @@
       "level": "warning",
       "source": "11footy matches",
       "competition": "Archivio partite",
-      "message": "Release 11footy-2026-11-10 pubblicata 34.6 giorni fa."
+      "message": "Release 11footy-2026-11-10 pubblicata 35.4 giorni fa."
     }
   ]
 }
