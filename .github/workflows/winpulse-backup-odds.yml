@@ -1,0 +1,42 @@
+name: WINPULSE quote di riserva (The Odds API)
+# Una volta al giorno, prima della Quota del giorno del mattino: 7 campionati × 2 mercati ≈ 14 crediti
+# (piano gratuito: 500 crediti al mese).
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: winpulse-backup-odds
+  cancel-in-progress: false
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: winpulse-web
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Leggi le quote di riserva
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: node scripts/capture-backup-odds.mjs
+      - name: Pubblica
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          [ -f site/data/odds-backup.json ] || exit 0
+          git add site/data/odds-backup.json
+          if git diff --cached --quiet; then echo "Nessuna novità."; exit 0; fi
+          git commit -m "data: quote di riserva The Odds API"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin winpulse-web
+            git rebase -X theirs origin/winpulse-web || { git rebase --abort; continue; }
+            if git push origin HEAD:winpulse-web; then exit 0; fi
+            sleep $((attempt * 3))
+          done
+          exit 1
