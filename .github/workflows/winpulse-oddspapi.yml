@@ -1,0 +1,41 @@
+name: WINPULSE quote di riserva (OddsPapi)
+# Una volta al giorno, dopo la raccolta ODSS del mattino: fino a 6 partite importanti senza quote
+# (piano gratuito OddsPapi: 250 richieste al mese, qui circa 210).
+on:
+  schedule:
+    - cron: "55 6 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: winpulse-oddspapi
+  cancel-in-progress: false
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: winpulse-web
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Leggi le quote OddsPapi
+        env:
+          ODDSPAPI_API_KEY: ${{ secrets.ODDSPAPI_API_KEY }}
+        run: node scripts/capture-oddspapi.mjs
+      - name: Pubblica
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/odds-backup-oddspapi.json site/data/oddspapi-meta.json 2>/dev/null || true
+          if git diff --cached --quiet; then echo "Nessuna novità."; exit 0; fi
+          git commit -m "data: quote di riserva OddsPapi"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin winpulse-web
+            git rebase -X theirs origin/winpulse-web || { git rebase --abort; continue; }
+            if git push origin HEAD:winpulse-web; then exit 0; fi
+            sleep $((attempt * 3))
+          done
+          exit 1
