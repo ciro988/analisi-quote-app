@@ -1,0 +1,41 @@
+name: WINPULSE quote medie (Bzzoiro)
+# Due volte al giorno: quote di consenso delle partite dei prossimi 3 giorni (piano calcio gratuito).
+on:
+  schedule:
+    - cron: "20 6,12 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: winpulse-bzzoiro
+  cancel-in-progress: false
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: winpulse-web
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Leggi le quote medie
+        env:
+          BZZOIRO_API_KEY: ${{ secrets.BZZOIRO_API_KEY }}
+        run: node scripts/capture-bzzoiro.mjs
+      - name: Pubblica
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          [ -f site/data/odds-backup-bzzoiro.json ] || exit 0
+          git add site/data/odds-backup-bzzoiro.json
+          if git diff --cached --quiet; then echo "Nessuna novità."; exit 0; fi
+          git commit -m "data: quote medie Bzzoiro"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin winpulse-web
+            git rebase -X theirs origin/winpulse-web || { git rebase --abort; continue; }
+            if git push origin HEAD:winpulse-web; then exit 0; fi
+            sleep $((attempt * 3))
+          done
+          exit 1
