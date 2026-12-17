@@ -2717,9 +2717,10 @@ function settleMarket(name,h,a,h1=null,a1=null){
 }
 // Generatore: la probabilità viene al 100% dalle statistiche delle squadre (gol e xG casa/trasferta, forma recente pesata,
 // medie del campionato, corner/tiri/cartellini). Le quote non entrano nel calcolo: servono solo a mostrare il prezzo.
+// Per le partite in arrivo (opts.adjust) i gol attesi si correggono con formazioni probabili/ufficiali (titolari assenti) e stanchezza.
 function smartCandidates(fixture,history,opts){
  const base=estimate(fixture.home,fixture.away,history);if(!base.ok)return [];
- const model=base;
+ let model=base;if(opts.adjust){try{model=absenceAdjust(fixture,base)||base}catch{model=base}}
  const rows=marketSheet(model)||[];
  const out=[];
  for(const r of rows){
@@ -2834,7 +2835,7 @@ function renderSmartSlip(c){
   '<div class="grid"><div class="card"><div class="metric-label">PROBABILITÀ DI VINCITA</div><div class="metric-value">'+(res.prob>=10?res.prob.toFixed(1):res.prob>=.1?res.prob.toFixed(2):"<0,1")+'%</div><div class="metric-foot">prodotto delle stime calibrate</div></div><div class="card"><div class="metric-label">GIOCATA</div><div class="metric-value">€'+o.stake.toFixed(2)+'</div></div><div class="card"><div class="metric-label">VINCITA POTENZIALE</div><div class="metric-value">€'+Math.min(50000,o.stake*res.odd).toFixed(2)+'</div><div class="metric-foot">obiettivo €'+o.win.toFixed(2)+'</div></div></div>'+
   '<div class="sheet-list">'+res.picks.map(p=>'<div class="sheet-row"><div class="sheet-name"><b>'+esc(p.fixture.home)+' – '+esc(p.fixture.away)+'</b><small>'+esc(p.fixture._competition||"")+' · '+fmtDate(p.fixture.date)+(p.fixture.time?' · '+esc(p.fixture.time):'')+'</small></div><div class="sheet-bar"><span style="width:'+p.prob.toFixed(1)+'%"></span><em>'+esc(p.market)+' · '+p.prob.toFixed(0)+'%</em></div><div class="sheet-odds"><span>'+p.odd.toFixed(2)+'</span><span class="'+(p.real?"":"muted")+'">'+(p.real?'migliore: '+esc(bk(p.bookmaker||"book"))+(p.nBook>1?' (su '+p.nBook+')':''):"stimata")+'</span></div><span></span>'+(p.why?.length?'<details class="why" open><summary>Statistiche</summary><ul>'+p.why.map(x=>'<li>'+esc(x)+'</li>').join("")+'</ul></details>':'')+'</div>').join("")+'</div>'+
   '<div class="actions" style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap"><button class="primary" id="smartSave">💾 Salva schedina</button><button class="secondary" id="smartCopy">📋 Copia bolletta</button><button class="secondary" id="smartToTicket">🎟 Copia in La mia schedina</button><button class="secondary" id="smartRun2">↻ Rigenera</button></div>'+
-  '<p class="small-note">Ogni partita compare una sola volta, così non ci sono eventi collegati tra loro. Le probabilità vengono al 100% dalle statistiche delle squadre: le quote non le influenzano. Le quote "stimate" sono la quota equa meno un margine tipico del 7%: verificale sul tuo bookmaker. Nessuna stima è una garanzia.</p></section>';
+  '<p class="small-note">Ogni partita compare una sola volta, così non ci sono eventi collegati tra loro. Le probabilità vengono al 100% dalle statistiche delle squadre: le quote non le influenzano. Quando ci sono le formazioni (di solito 1–2 giorni prima) il calcolo tiene conto dei titolari assenti e della stanchezza. Le quote "stimate" sono la quota equa meno un margine tipico del 7%: verificale sul tuo bookmaker. Nessuna stima è una garanzia.</p></section>';
  const allComps=Object.keys(COMPS),topC=SMART_TOP_COMPS.filter(x=>COMPS[x]),otherC=allComps.filter(x=>!topC.includes(x)).sort((a,b)=>a.localeCompare(b,"it"));
  const compChip=x=>'<button class="'+(o.comps.includes(x)?"on":"")+'" data-sm-comp="'+esc(x)+'">'+esc(x)+'</button>';
  const compsBlock=o.scope!=="pick"?'':'<div class="event-filter-head" style="margin-top:12px"><b>Campionati scelti ('+o.comps.length+')</b><small><button class="linkish" data-sm-comps="top">tutti i principali</button> · <button class="linkish" data-sm-comps="none">nessuno</button></small></div><div class="sheet-chips">'+topC.map(compChip).join("")+'</div><details style="margin-top:8px"'+(o.comps.some(x=>otherC.includes(x))?" open":"")+'><summary>Altri campionati ('+otherC.length+')</summary><div class="sheet-chips" style="margin-top:8px">'+otherC.map(compChip).join("")+'</div></details>';
@@ -2887,7 +2888,10 @@ async function runSmartSlip(){
    return "Partite che rispettano i filtri: "+byMatch.length+" su "+fixtures.length+" non ancora iniziate."+(lv.length?" Con sicurezza minima "+lv.slice(0,3).map(([v,n])=>v+"% sarebbero "+n).join(", ")+".":"")+(o.markets?.length?" Oppure aggiungi altre giocate.":"")+dayTxt};
   for(const [comp,list] of Object.entries(byComp)){
    const hist=(await loadResultsFor(comp)).filter(played);
-   const mf=loadMarketFixtures(comp);for(let i=0;i<40&&mf?.loading;i++)await new Promise(r=>setTimeout(r,100));o.market=true;
+   const mf=loadMarketFixtures(comp);for(let i=0;i<40&&mf?.loading;i++)await new Promise(r=>setTimeout(r,100));o.market=true;o.adjust=true;
+   // Formazioni e statistiche giocatori: servono per capire se mancano titolari importanti.
+   try{loadPitchPlayers(comp);const k=PITCH_COMP_ALIAS[comp]||comp;for(let i=0;i<50&&state.pitchPlayers?.[k]?.loading;i++)await new Promise(r=>setTimeout(r,100))}catch{}
+   for(let i=0;i<30&&!state.upcoming;i++)await new Promise(r=>setTimeout(r,100));
    for(const f of list){const allC=smartCandidates(f,hist,{...o,minProb:0,all:true}).filter(x=>smartMarketOk(x,o.markets));if(allC.length)maxProbs.push(Math.max(...allC.map(x=>x.prob)));const cands=allC.filter(x=>x.prob>=o.minProb);if(cands.length)byMatch.push(cands)}
    await new Promise(r=>setTimeout(r,0));
   }
@@ -2913,6 +2917,13 @@ async function runSmartSlip(){
     if(covers&&fav&&!covers.includes(fav[0])&&fav[1].prob>=34)extra.push("⚠️ Va contro il favorito: per il modello il segno più probabile è "+(fav[0]==="1"?p.fixture.home:fav[0]==="2"?p.fixture.away:"il pareggio")+" ("+fav[1].prob.toFixed(0)+"%). È una giocata di valore, non la più sicura.");
     if(safer)extra.push("Perché "+p.market+": "+p.prob.toFixed(0)+"% a quota "+p.odd.toFixed(2)+". L'alternativa più sicura è "+safer.market+" ("+safer.prob.toFixed(0)+"%) ma a quota "+safer.odd.toFixed(2)+": per arrivare alla quota "+target.toFixed(2)+" serviva una quota più alta. Se preferisci la sicurezza, alza la sicurezza minima o abbassa la vincita.");
     p.why=[...extra,...(p.why||[])];
+   }catch{}
+   try{
+    const ab=p.model?.absences,fa=p.model?.fatigue,notes=[];
+    for(const x of [ab?.home,ab?.away])if(x&&x.out?.length&&x.cut>0)notes.push("🩹 "+x.team+": mancano titolari importanti ("+x.out.slice(0,3).join(", ")+") → gol attesi −"+Math.round(100*x.cut)+"% ("+(x.confirmed?"formazione ufficiale":"formazione probabile")+")");
+    for(const x of [fa?.home,fa?.away])if(x&&x.f<1)notes.push("😮‍💨 "+x.team+": "+x.rest+" giorni di riposo, "+x.n14+" partite in 14 giorni → gol attesi −"+Math.round(100*(1-x.f))+"%");
+    if(!ab)notes.push("Formazioni non ancora disponibili: controlla gli assenti prima di giocare.");
+    p.why=[...notes,...(p.why||[])];
    }catch{}
    delete p.model;delete p.history}
   state.smartResult={picks:best.picks,odd:best.odd,prob:100*Math.exp(best.lp),allReal:best.picks.every(p=>p.real),notes};
