@@ -47,6 +47,8 @@ async function main() {
     cache: "no-store"
   });
   const payload = await response.json().catch(() => ({}));
+  try { const evs = new Set((payload.odds || []).map(r => r.event_id || r.event)); const mk = {}; for (const r of payload.odds || []) mk[r.market] = (mk[r.market] || 0) + 1;
+    console.log(JSON.stringify({ quotaRemaining: payload.quotaRemaining, quotaLimit: payload.quotaLimit, pageRows: (payload.odds || []).length, pageEvents: evs.size, topMarkets: Object.entries(mk).sort((a, b) => b[1] - a[1]).slice(0, 12) })); } catch {}
   if (!response.ok) throw new Error(payload.error || `Feed quote non disponibile (HTTP ${response.status}).`);
   const snapshot = buildSnapshot(payload);
   let existing = [];
