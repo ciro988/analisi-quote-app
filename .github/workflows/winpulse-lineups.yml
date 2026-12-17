@@ -1,0 +1,44 @@
+name: WINPULSE formazioni (gare vicine)
+# Ogni 30 minuti, subito dopo il bot (che parte dall'orologio Cloudflare), ricontrolla le formazioni
+# delle partite che iniziano entro 5 ore: le ufficiali escono circa un'ora prima del fischio d'inizio.
+on:
+  workflow_run:
+    workflows: ["WINPULSE bot (schedine, formazioni, occasioni)"]
+    types: [completed]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: winpulse-lineups
+  cancel-in-progress: true
+jobs:
+  lineups:
+    runs-on: ubuntu-latest
+    env:
+      PITCHAPI_API_KEY: ${{ secrets.PITCHAPI_API_KEY }}
+      PITCHAPI_UPCOMING_MODE: lineups
+      PITCHAPI_LINEUP_HOURS: "5"
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: winpulse-web
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python -m pip install requests
+      - name: Ricontrolla le formazioni
+        run: python scripts/build_pitchapi_upcoming.py
+      - name: Pubblica
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/pitchapi/upcoming.json
+          if git diff --cached --quiet; then echo "Formazioni invariate."; exit 0; fi
+          git commit -m "data: refresh upcoming line-ups"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin winpulse-web
+            git rebase -X theirs origin/winpulse-web || { git rebase --abort; continue; }
+            if git push origin HEAD:winpulse-web; then exit 0; fi
+            sleep $((attempt * 3))
+          done
+          exit 1
