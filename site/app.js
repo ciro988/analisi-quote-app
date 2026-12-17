@@ -1453,7 +1453,7 @@ function quoteLeagueMatches(row,match){const expected=normLeagueName(match._comp
 // Quote di riserva (The Odds API, una volta al giorno): usate solo se il feed principale non quota la partita.
 function loadOddsBackup(){
  if(state.oddsBackup||state.oddsBackupLoading)return;state.oddsBackupLoading=true;
- Promise.all(["./data/odds-backup.json","./data/odds-backup-oddspapi.json"].map(u=>fetch(u,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null))).then(list=>{state.oddsBackup={odds:list.flatMap(d=>d&&Array.isArray(d.odds)?d.odds:[])}}).finally(()=>{state.oddsBackupLoading=false});
+ Promise.all(["./data/odds-backup.json","./data/odds-backup-oddspapi.json","./data/odds-backup-bzzoiro.json"].map(u=>fetch(u,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null))).then(list=>{state.oddsBackup={odds:list.flatMap(d=>d&&Array.isArray(d.odds)?d.odds:[])}}).finally(()=>{state.oddsBackupLoading=false});
 }
 function quoteRowsForMatch(match){
  const main=quoteRowsFrom(state.marketOdds?.odds||[],match);

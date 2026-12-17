@@ -236,7 +236,7 @@ for (let pageNo = 0; pageNo < 4; pageNo++) {
 }
 // Quote di riserva (The Odds API): solo per le partite che il feed principale non quota.
 try {
-  const backupRows = ["site/data/odds-backup.json", "site/data/odds-backup-oddspapi.json"].flatMap(f => { try { return JSON.parse(readFileSync(f, "utf8")).odds || []; } catch { return []; } });
+  const backupRows = ["site/data/odds-backup.json", "site/data/odds-backup-oddspapi.json", "site/data/odds-backup-bzzoiro.json"].flatMap(f => { try { return JSON.parse(readFileSync(f, "utf8")).odds || []; } catch { return []; } });
   const have = new Set(odds.map(r => norm(r.home_team) + "|" + norm(r.away_team)));
   const extra = backupRows.filter(r => !have.has(norm(r.home_team) + "|" + norm(r.away_team)));
   odds.push(...extra);
