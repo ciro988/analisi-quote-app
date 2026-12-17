@@ -20,12 +20,16 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import build_pitchapi_player_archive as arch  # noqa: E402
-from build_pitchapi_season_players import resolve_comp  # noqa: E402
+from build_pitchapi_season_players import resolve_comp, metric_values  # noqa: E402
 
 PITCH = Path("site/data/pitchapi")
 MATCH_DIR = PITCH / "matches"
 OUT = PITCH / "discipline.json"
 PLAYERS = Path("site/data/players")
+RESULTS = PITCH / "player-results.json"
+RESULT_DAYS = 10
+# Ordine dei valori salvati per ogni giocatore in player-results.json
+RESULT_FIELDS = ["Minuti", "Gol", "Tiri", "Tiri in porta", "Assist", "Falli commessi"]
 MAX_MATCHES = int(os.environ.get("PITCHAPI_DISCIPLINE_MAX", "400"))
 RESERVE = int(os.environ.get("PITCHAPI_DISCIPLINE_RESERVE", "2500"))
 
@@ -187,6 +191,55 @@ def main():
     print("Cartellini/ruoli: partite lette ora", fetched, "| in archivio", len(done), "| da leggere", archive["pending"],
           "| cartellini", cards_total, "| richieste", arch.requests_used, "| tipi evento", dict(types.most_common(12)))
     apply_to_players(done)
+    build_player_results(done)
+
+
+def build_player_results(done):
+    """Statistiche dei giocatori nelle partite degli ultimi giorni: servono a chiudere da sole
+    le giocate sui giocatori (gol, tiri, tiri in porta, assist, falli, ammonizioni)."""
+    today = datetime.now(timezone.utc).date()
+    dates = {}
+    for f in MATCH_DIR.glob("*.json"):
+        try:
+            d = json.loads(f.read_text(encoding="utf-8"))
+        except Exception:
+            continue
+        day = d.get("matchDate") or ""
+        try:
+            if (today - date.fromisoformat(day)).days > RESULT_DAYS:
+                continue
+        except ValueError:
+            continue
+        if not d.get("available"):
+            continue
+        cards = defaultdict(int)
+        for pid, kind, *_ in (done.get(d.get("matchId")) or {}).get("k", []):
+            cards[pid] += 1
+        bucket = dates.setdefault(day, {})
+        for row in d.get("playerStats") or []:
+            player = row.get("player") or {}
+            pid = player.get("id")
+            if not pid:
+                continue
+            minutes = 0.0
+            for group in row.get("stats") or []:
+                for entry in (group.get("stats") or {}).values():
+                    if (entry or {}).get("key") == "minutes_played":
+                        try:
+                            minutes = float((entry.get("stat") or {}).get("value") or 0)
+                        except (TypeError, ValueError):
+                            pass
+            vals = metric_values(row)
+            vals["Minuti"] = minutes
+            if minutes <= 0:
+                continue
+            item = [vals.get(k, 0) or 0 for k in RESULT_FIELDS]
+            # Ammonizioni solo se la partita è stata letta negli eventi (altrimenti null = non verificabile).
+            item.append(cards.get(pid, 0) if d.get("matchId") in done else None)
+            bucket[pid] = item
+    RESULTS.write_text(json.dumps({"generatedAt": datetime.now(timezone.utc).isoformat(), "fields": RESULT_FIELDS + ["Cartellini"],
+                                   "dates": dates}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print("Risultati giocatori:", sum(len(v) for v in dates.values()), "righe su", len(dates), "giorni")
 
 
 def apply_to_players(done):

@@ -234,6 +234,14 @@ for (let pageNo = 0; pageNo < 4; pageNo++) {
   if (seen.has(cursor)) throw new Error("Cursore quote ripetuto.");
   seen.add(cursor);
 }
+// Quote di riserva (The Odds API): solo per le partite che il feed principale non quota.
+try {
+  const backup = JSON.parse(readFileSync("site/data/odds-backup.json", "utf8"));
+  const have = new Set(odds.map(r => norm(r.home_team) + "|" + norm(r.away_team)));
+  const extra = (backup.odds || []).filter(r => !have.has(norm(r.home_team) + "|" + norm(r.away_team)));
+  odds.push(...extra);
+  console.log("Quote di riserva aggiunte:", extra.length, "righe");
+} catch { console.log("Quote di riserva non disponibili."); }
 if (!odds.length) throw new Error("Nessuna quota reale disponibile: nessuna pubblicazione.");
 
 const aliases = {
@@ -341,6 +349,71 @@ for (const fixture of upcomingFixtures) {
     });
   }
 }
+// ===== Giocate sui giocatori (tiri, tiri in porta, gol, assist, ammonizioni) =====
+// Probabilità dalle statistiche stagionali del giocatore (stessa funzione del sito), quota reale dal feed giocatori.
+let playerCandidates = 0, playerRows = 0;
+try {
+  const ex = (x, y) => { const i = appSource.indexOf(x), j = appSource.indexOf(y, i); if (i < 0 || j < 0) throw Error("missing " + x); return appSource.slice(i, j); };
+  const psb = {};
+  vm.runInNewContext(ex("function playerMetricForProp(", "async function runPlayerMarketAnalysis(") + ";globalThis.M=playerMetricForProp;globalThis.P=playerPropProb;", psb);
+  const pOdds = []; let pc = ""; const pSeen = new Set();
+  for (let pageNo = 0; pageNo < 4; pageNo++) {
+    const r = await fetch(BASE + "/api/odds?content=player" + (pc ? "&after=" + encodeURIComponent(pc) : ""), { cache: "no-store" });
+    if (!r.ok) break;
+    const payload = await r.json();
+    pOdds.push(...(payload.odds || []).map(expandBooks).filter(row => row.player || String(row.scope || "").toLowerCase() === "player"));
+    pc = payload.next_after || ""; if (!pc || pSeen.has(pc)) break; pSeen.add(pc);
+  }
+  playerRows = pOdds.length;
+  const pIndex = JSON.parse(readFileSync("site/data/players/pitchapi-index.json", "utf8")).competitions || {};
+  const feedCache = new Map();
+  const playersFor = comp => {
+    if (!feedCache.has(comp)) { let list = []; try { const f = pIndex[comp]?.file; if (f) list = JSON.parse(readFileSync("site/data/players/" + f, "utf8")).players || []; } catch {} feedCache.set(comp, list); }
+    return feedCache.get(comp);
+  };
+  const settleMetric = { "Gol": "Gol", "Tiri": "Tiri", "Tiri in porta": "Tiri in porta", "Assist": "Assist", "Falli commessi": "Falli commessi", "Ammonizioni": "Cartellini" };
+  const best = new Map();
+  for (const row of pOdds) {
+    const metric = psb.M(row); if (!metric || !settleMetric[metric]) continue;
+    const rh = norm(row.home_team), ra = norm(row.away_team);
+    const fixture = upcomingFixtures.find(f => sameTeam(rh, norm(f.home)) && sameTeam(ra, norm(f.away)) && Math.abs(Date.parse(quoteRomeDate(row) + "T00:00:00Z") - Date.parse(dateKey(f.date) + "T00:00:00Z")) <= 864e5);
+    if (!fixture || usedTeams.has(norm(fixture.home)) || usedTeams.has(norm(fixture.away))) continue;
+    const comp = competitionNames.get(fixture.competition) || fixture.competition;
+    const named = playersFor(comp).filter(p => norm(p.nome) === norm(row.player));
+    const player = named.find(p => sameTeam(norm(p.squadra), norm(fixture.home)) || sameTeam(norm(p.squadra), norm(fixture.away))) || (named.length === 1 ? named[0] : null);
+    if (!player) continue;
+    for (const book of row.bookmakers || []) {
+      if (book.is_exchange === true) continue;
+      for (const [outcome, raw] of Object.entries(book.outcomes || {})) {
+        const odd = Number(raw), key = String(outcome).toUpperCase(), line = Number(row.line);
+        if (!(odd > 1.01)) continue;
+        let side = null, ln = line;
+        if ((key === "OVER" || key.startsWith("OVER ")) && Number.isFinite(line)) side = "over";
+        else if ((key === "UNDER" || key.startsWith("UNDER ")) && Number.isFinite(line)) side = "under";
+        else if ((key === "YES" || key === "NO") && (metric === "Gol" || metric === "Assist")) { side = key === "YES" ? "yes" : "no"; ln = 0.5; }
+        if (!side) continue;
+        const k = [fixture.home, fixture.away, player.id, metric, side, ln].join("|");
+        const prev = best.get(k);
+        if (!prev || odd > prev.odd) best.set(k, { fixture, player, metric, side, line: ln, odd, bookmaker: book.name || book.key || "Bookmaker", updated: book.last_update || row.last_update || null });
+      }
+    }
+  }
+  for (const x of best.values()) {
+    if (x.odd < 1.12 || x.odd > 1.75) continue;
+    const est = psb.P(x.player, x.metric, x.side, x.line); if (!est || est.prob < 55) continue;
+    const label = x.metric === "Gol" ? (x.side === "yes" ? "segna" : "non segna") : x.metric === "Assist" ? (x.side === "yes" ? "fa assist" : "nessun assist") : (x.side === "over" ? "Over " : "Under ") + x.line + " " + x.metric.toLowerCase();
+    candidates.push({
+      home: x.fixture.home, away: x.fixture.away, competition: competitionNames.get(x.fixture.competition) || x.fixture.competition,
+      competitionSlug: x.fixture.competition, date: dateKey(x.fixture.date), time: String(x.fixture.time || x.fixture.kickoff || x.fixture.start_time || "").slice(0, 5),
+      market: (x.player.nome + " · " + label).slice(0, 80), odd: x.odd, bookmaker: x.bookmaker, prob: Number(est.prob.toFixed(2)), sample: est.sample,
+      homeSample: null, awaySample: null, statsHomeSource: "PitchAPI", statsAwaySource: "PitchAPI", quoteUpdated: x.updated,
+      playerId: x.player.id, player: x.player.nome, metric: settleMetric[x.metric], side: x.side, line: x.line,
+      edge: est.prob / 100 * x.odd - 1
+    });
+    playerCandidates++;
+  }
+} catch (error) { console.log("Giocate giocatori non disponibili:", error.message); }
+console.log("Quote giocatori lette:", playerRows, "| giocate giocatori candidate:", playerCandidates);
 candidates.sort((a, b) => b.prob - a.prob || b.edge - a.edge);
 const pool = candidates.slice(0, 70);
 let best = null;
@@ -393,7 +466,7 @@ const post = await fetch(BASE + "/api/daily-doubles", {
 const result = await post.json();
 if (!post.ok) throw new Error(result.error || "Pubblicazione HTTP " + post.status);
 console.log(JSON.stringify({
-  day: today, slot, totalOdds: best.total.toFixed(3), selections: selections.length, winProbability: (100 * best.score).toFixed(1) + "%", teamPricesFound,
+  day: today, slot, totalOdds: best.total.toFixed(3), selections: selections.length, winProbability: (100 * best.score).toFixed(1) + "%", teamPricesFound, playerCandidates,
   domesticLeaguesRead: usableFeeds.length, teamsWithSeasonProfile: profiles.size,
   record: result.record, created: result.ok
 }, null, 2));

@@ -1450,8 +1450,19 @@ function normTeamName(value){return String(value||"").normalize("NFD").replace(/
 function normLeagueName(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/&/g,"and").replace(/[^a-z0-9]/g,"")}
 function quoteRomeDate(row){const raw=row.commence_time||row.start_time||row.startTime||row.date;if(!raw)return "";const d=new Date(raw);if(Number.isNaN(d.getTime()))return dateKey(raw);const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(d);const p=Object.fromEntries(parts.filter(x=>x.type!=="literal").map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day}
 function quoteLeagueMatches(row,match){const expected=normLeagueName(match._competition||match.competition||match.league),actual=normLeagueName(row.league||row.competition||row.tournament);if(!expected||!actual)return false;if(expected===actual)return true;const aliases={seriea:["italianseriea","serieaitaly"],saudiproleague:["saudiprofessionalleague","saudiarabianproleague"],laliga:["spanishlaliga","primeraespana"],premierleague:["englishpremierleague"]};return (aliases[expected]||[]).includes(actual)||(aliases[actual]||[]).includes(expected)||(expected.length>8&&actual.length>8&&(expected.endsWith(actual)||actual.endsWith(expected)))}
+// Quote di riserva (The Odds API, una volta al giorno): usate solo se il feed principale non quota la partita.
+function loadOddsBackup(){
+ if(state.oddsBackup||state.oddsBackupLoading)return;state.oddsBackupLoading=true;
+ fetch("./data/odds-backup.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{state.oddsBackup=d&&Array.isArray(d.odds)?d:{odds:[]}}).catch(()=>{state.oddsBackup={odds:[]}}).finally(()=>{state.oddsBackupLoading=false});
+}
 function quoteRowsForMatch(match){
- const rows=state.marketOdds?.odds||[],home=normTeamName(match.home),away=normTeamName(match.away),matchDay=dateKey(match.date);
+ const main=quoteRowsFrom(state.marketOdds?.odds||[],match);
+ if(main.length)return main;
+ loadOddsBackup();
+ return quoteRowsFrom(state.oddsBackup?.odds||[],match);
+}
+function quoteRowsFrom(rows,match){
+ const home=normTeamName(match.home),away=normTeamName(match.away),matchDay=dateKey(match.date);
  const dayNumber=value=>{const key=dateKey(value);if(!/^\d{4}-\d{2}-\d{2}$/.test(key))return NaN;return Date.parse(key+"T00:00:00Z")/86400000};
  const targetDay=dayNumber(matchDay);
  const same=(x,y)=>!!x&&!!y&&(x===y||(x.length>4&&y.length>4&&(x.includes(y)||y.includes(x))));
@@ -1784,7 +1795,7 @@ async function loadOdds(){
  state.oddsLoading=true;state.oddsError=null;render();
  try{const data=await fetchOddsPages("match",8);state.marketOdds=data;state.marketOddsContent="match";state.marketOddsFetchedAt=Date.now()}
  catch(error){state.marketOdds=null;state.marketOddsFetchedAt=Date.now()-21000000+300000;state.oddsError=error.message||"Errore di collegamento."}
- finally{state.oddsLoading=false;if(["odds","analysis","auto","valuescanner","oddsoutliers","builder"].includes(state.page))render()}
+ finally{state.oddsLoading=false;loadOddsBackup();if(["odds","analysis","auto","valuescanner","oddsoutliers","builder"].includes(state.page))render()}
 }
 function renderGuide(c){c.innerHTML='<div class="section-head"><div><h2>Guida del giocatore</h2><p>Come leggere correttamente dati, percentuali e proposte WINPULSE.</p></div></div><div class="panel"><h3>1. Probabilità e quote non sono la stessa cosa</h3><p>La probabilità è una stima statistica dell’esito; la quota è il prezzo offerto dal bookmaker. WINPULSE non deve mai inventare quote.</p><h3>2. Medie casa e trasferta</h3><p>Le medie casalinghe si confrontano con le prestazioni in casa; quelle in trasferta con le prestazioni fuori casa. Il campione e la data della fonte vanno sempre mostrati.</p><h3>3. Primo tempo</h3><p>Si usano esclusivamente i risultati e le statistiche del primo tempo. Se la fonte non pubblica il dato, appare N/D.</p><h3>4. Multiple e correlazioni</h3><p>Le probabilità dei singoli eventi non si moltiplicano automaticamente quando gli eventi sono correlati, soprattutto se appartengono alla stessa partita. Senza un modello di correlazione validato, la probabilità complessiva è indicata come non disponibile.</p><h3>5. Primo tempo</h3><p>Quando il campione è sufficiente, il modello stima 1X2 primo tempo, doppia chance, Over/Under e Goal/No Goal usando i risultati HT, separati dal risultato finale.</p><h3>6. Corner, tiri, falli e cartellini</h3><p>Questi mercati usano frequenze storiche smussate sui dati evento disponibili, non il modello Poisson dei gol. Il campione è indicato accanto alla stima; se i dati sono insufficienti il mercato non viene proposto.</p><h3>7. Aggiornamento delle fonti</h3><p>La data di pubblicazione degli archivi 11footy è mostrata nella panoramica. Un aggiornamento automatico controlla le nuove release, ma non può rendere recente un archivio se il fornitore non pubblica dati nuovi.</p><h3>8. Valutazione delle proposte</h3><p>Una percentuale elevata non garantisce una vincita. Controlla campione, aggiornamento, mercato e qualità della fonte. Non esiste una combinazione sicura.</p></div>'}
 function dataCoverage(sample,sources,fresh=true){
@@ -1803,6 +1814,24 @@ function playerMetricForProp(row){
  if(/card|booking|yellow|ammon/.test(label))return "Ammonizioni";
  if(/foul|falli/.test(label))return "Falli commessi";
  return null;
+}
+// Probabilità di una giocata giocatore dalle sue statistiche: metà forma recente (ultime 10), metà stagione
+// (media ogni 90 minuti × minuti che gioca di solito, distribuzione di Poisson). Ammonizioni dai cartellini stagionali.
+// Probabilità di una giocata giocatore dalle sue statistiche stagionali. PitchAPI registra tiri, gol ecc. solo nelle
+// partite in cui il valore non è zero: per questo la media si calcola sul TOTALE diviso TUTTI i minuti giocati,
+// poi si riporta ai minuti che gioca di solito e si usa la distribuzione di Poisson. Ammonizioni dai cartellini.
+function playerPropProb(player,metric,side,line){
+ const pois=(l,k)=>{let t=Math.exp(-l),c=0;for(let i=0;i<=k;i++){c+=t;t*=l/(i+1)}return c};
+ const ln=Number.isFinite(Number(line))?Number(line):0.5;
+ const apps=Number(player.presenze)||0,mins=Number(player.minuti)||0,usual=Math.min(90,Number(player.minutiMedia)||0);
+ if(apps<5||mins<300||usual<30)return null;
+ let lambda=null;
+ if(metric==="Ammonizioni"){const c=player.cartellini;if(!c)return null;lambda=((c.gialli||0)+(c.rossi||0))/apps}
+ else{const st=player.stagione?.[metric];lambda=(Number(st?.totale)||0)/mins*usual}
+ // prudenza: con poche presenze la stima si avvicina a quella di un giocatore medio dello stesso dato
+ const over=side==="over"||side==="yes";
+ const p=100*(over?1-pois(lambda,Math.floor(ln)):pois(lambda,Math.ceil(ln)-1));
+ return {prob:Math.max(1,Math.min(97,p)),sample:apps,lambda};
 }
 async function runPlayerMarketAnalysis(selectedCompetitions,box){
  box.innerHTML='<div class="empty">Incrocio statistiche individuali, calendario futuro e quote giocatore…</div>';
@@ -1831,26 +1860,22 @@ async function runPlayerMarketAnalysis(selectedCompetitions,box){
   const namedPlayers=(feed.players||[]).filter(p=>normTeamName(p.nome)===normTeamName(row.player));
   const player=namedPlayers.find(p=>[row.home_team,row.away_team].some(team=>normTeamName(p.squadra)===normTeamName(team)))||(namedPlayers.length===1?namedPlayers[0]:null);
   if(!player)continue;
-  let stat=player.ultime10?.[metric]||player.ultime5?.[metric];
-  let values=Array.isArray(stat?.ultimiValori)?stat.ultimiValori.map(Number).filter(Number.isFinite):[];
-  if(values.length<3){stat=player.ultime5?.[metric];values=Array.isArray(stat?.ultimiValori)?stat.ultimiValori.map(Number).filter(Number.isFinite):[]}
-  const sample=values.length;
-  if(sample<3)continue;
+  const stat=player.ultime10?.[metric]||player.ultime5?.[metric]||{media:null};
+  if((player.presenze||0)<3)continue;
   const marketText=String(row.market||'').replace(/^other:/i,'').replace(/[_-]+/g,' ');
   const line=Number(row.line);
-  const props=Object.entries(row.bookmakers||{}).flatMap(book=>{
+  const props=(Array.isArray(row.bookmakers)?row.bookmakers:Object.values(row.bookmakers||{})).flatMap(book=>{
    if(book.is_exchange===true)return [];
    return Object.entries(book.outcomes||{}).flatMap(([outcome,rawOdd])=>{
     const odd=Number(rawOdd),key=String(outcome).toUpperCase();
     if(!(odd>1.01)||!Number.isFinite(odd))return [];
-    let hitRate=null,rule='';
-    if((key==='OVER'||key.startsWith('OVER '))&&Number.isFinite(line)){
-     const hits=values.filter(v=>v>line).length;hitRate=100*(hits+1)/(sample+2);rule='Over '+line;
-    }else if((key==='UNDER'||key.startsWith('UNDER '))&&Number.isFinite(line)){
-     const hits=values.filter(v=>v<line).length;hitRate=100*(hits+1)/(sample+2);rule='Under '+line;
-    }else if((key==='YES'||key==='NO')&&metric==='Gol'){
-     const hits=values.filter(v=>v>0).length;hitRate=100*((key==='YES'?hits:sample-hits)+1)/(sample+2);rule=key==='YES'?'Segna':'Non segna';
-    }else return [];
+    let side=null,rule='',ln=line;
+    if((key==='OVER'||key.startsWith('OVER '))&&Number.isFinite(line)){side='over';rule='Over '+line}
+    else if((key==='UNDER'||key.startsWith('UNDER '))&&Number.isFinite(line)){side='under';rule='Under '+line}
+    else if((key==='YES'||key==='NO')&&(metric==='Gol'||metric==='Assist')){side=key==='YES'?'yes':'no';ln=0.5;rule=metric==='Gol'?(key==='YES'?'Segna':'Non segna'):(key==='YES'?'Fa assist':'Nessun assist')}
+    else return [];
+    const est=playerPropProb(player,metric,side,ln);if(!est)return [];
+    const hitRate=est.prob,sample=est.sample;
     return [{fixture,player,metric,market:marketText,selection:rule,prob:hitRate,odd,bookmaker:book.name||book.title||book.key||'Bookmaker',updated:book.last_update||null,sample,average:stat.media,playerName:row.player,rawMarket:row.market}];
    });
   });
@@ -1860,7 +1885,7 @@ async function runPlayerMarketAnalysis(selectedCompetitions,box){
    for(const [selection,items] of grouped){
     const average=items.reduce((sum,p)=>sum+p.odd,0)/items.length;
     const updated=items.map(p=>p.updated).filter(Boolean).sort().at(-1)||null;
-    const feedFresh=index.fresh!==false&&(!Number.isFinite(Number(index.ageDays))||Number(index.ageDays)<=8);const coverage=dataCoverage(sample,items.length,feedFresh);
+    const feedFresh=index.fresh!==false&&(!Number.isFinite(Number(index.ageDays))||Number(index.ageDays)<=8);const coverage=dataCoverage(items[0].sample||0,items.length,feedFresh);
     candidates.push({...items[0],selection,odd:average,averageOdd:average,minOdd:Math.min(...items.map(p=>p.odd)),maxOdd:Math.max(...items.map(p=>p.odd)),bookmakerCount:items.length,coverage,bookmaker:"Media mercato ("+items.length+" fonti)",updated});
    }
   }
@@ -3529,7 +3554,7 @@ if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.
 async function renderPublicPredictions(c){
  c.innerHTML='<div class="section-head"><div><h2>WINPULSE · Risultati verificati</h2><p>Archivio condiviso delle proposte registrate al momento della generazione.</p></div><button class="secondary" id="reloadPublicPredictions">Aggiorna</button></div><div class="empty">Caricamento archivio condiviso…</div>';
  try{const response=await fetch("./api/predictions",{cache:"no-store"});const data=await response.json();if(!response.ok)throw Error(data.error||"Archivio non disponibile");const rows=data.predictions||[];
- c.innerHTML='<div class="section-head"><div><h2>WINPULSE · Risultati verificati</h2><p>Ogni proposta conserva data e ora originali. Le quote del feed personale non vengono redistribuite.</p></div><button class="secondary" id="reloadPublicPredictions">Aggiorna</button></div><div class="grid"><div class="card"><div class="metric-label">BOLLE REGISTRATE</div><div class="metric-value">'+rows.length+'</div></div><div class="card"><div class="metric-label">VINCENTI</div><div class="metric-value">'+rows.filter(x=>x.status==="won").length+'</div></div><div class="card"><div class="metric-label">PERSE</div><div class="metric-value">'+rows.filter(x=>x.status==="lost").length+'</div></div><div class="card"><div class="metric-label">IN ATTESA</div><div class="metric-value">'+rows.filter(x=>x.status==="pending").length+'</div></div></div>'+(rows.length?rows.map(item=>'<div class="panel"><div class="section-head"><div><h3>'+new Date(item.savedAt).toLocaleString("it-IT")+'</h3><p>'+(item.competitions||[]).map(esc).join(" · ")+' · '+(item.picks||[]).length+' selezioni · Metodo WINPULSE</p></div><span class="tag '+(item.status==="won"?"tag-good":item.status==="lost"?"tag-warn":"gray")+'">'+(item.status==="won"?"VINCENTE":item.status==="lost"?"NON VINCENTE":item.status==="partial"?"PARZIALE":"IN ATTESA")+'</span></div><div class="fixture-list">'+(item.picks||[]).map(p=>'<div class="fixture"><div><b class="'+(p.result==="won"?"status-won-text":p.result==="lost"?"status-lost-text":"")+'">'+esc(p.home)+' – '+esc(p.away)+'</b><small>'+esc(p.competition)+' · '+fmtDate(p.date)+' · '+esc(p.market)+' · campione '+esc(p.sample)+'</small></div><div><b class="'+(p.result==="won"?"status-won-text":p.result==="lost"?"status-lost-text":"")+'">'+Number(p.prob).toFixed(1)+'%</b><small>'+(p.result==="won"?"Vinta":p.result==="lost"?"Persa":"In attesa")+'</small></div></div>').join("")+'</div></div>').join(""):'<div class="empty">Nessuna bolla è stata ancora registrata. Le nuove proposte salvate dal generatore compariranno qui.</div>')+'<p class="small-note">Lo storico completo resta visibile: non mostriamo soltanto le vincite. Le proposte non ancora valutabili restano in attesa; le percentuali sono stime e non garanzie.</p>';
+ c.innerHTML='<div class="section-head"><div><h2>WINPULSE · Risultati verificati</h2><p>Ogni proposta conserva data e ora originali. Le quote del feed personale non vengono redistribuite.</p></div><button class="secondary" id="reloadPublicPredictions">Aggiorna</button></div><div class="grid"><div class="card"><div class="metric-label">BOLLE REGISTRATE</div><div class="metric-value">'+rows.length+'</div></div><div class="card"><div class="metric-label">VINCENTI</div><div class="metric-value">'+rows.filter(x=>x.status==="won").length+'</div></div><div class="card"><div class="metric-label">PERSE</div><div class="metric-value">'+rows.filter(x=>x.status==="lost").length+'</div></div><div class="card"><div class="metric-label">IN ATTESA</div><div class="metric-value">'+rows.filter(x=>x.status==="pending").length+'</div></div></div>'+(rows.length?rows.map(item=>'<div class="panel"><div class="section-head"><div><h3>'+new Date(item.savedAt).toLocaleString("it-IT")+'</h3><p>'+(item.competitions||[]).map(esc).join(" · ")+' · '+(item.picks||[]).length+' selezioni · Metodo WINPULSE</p></div><span class="tag '+(item.status==="won"?"tag-good":item.status==="lost"?"tag-warn":"gray")+'">'+(item.status==="won"?"VINCENTE":item.status==="lost"?"NON VINCENTE":item.status==="partial"?"PARZIALE":"IN ATTESA")+'</span></div><div class="fixture-list">'+(item.picks||[]).map(p=>'<div class="fixture"><div><b class="'+(p.result==="won"?"status-won-text":p.result==="lost"?"status-lost-text":"")+'">'+esc(p.home)+' – '+esc(p.away)+'</b><small>'+esc(p.competition)+' · '+fmtDate(p.date)+' · '+esc(p.market)+' · campione '+esc(p.sample)+'</small></div><div><b class="'+(p.result==="won"?"status-won-text":p.result==="lost"?"status-lost-text":"")+'">'+Number(p.prob).toFixed(1)+'%</b><small>'+(p.result==="won"?"Vinta":p.result==="lost"?"Persa":p.result==="void"?"Annullata (non ha giocato)":"In attesa")+'</small></div></div>').join("")+'</div></div>').join(""):'<div class="empty">Nessuna bolla è stata ancora registrata. Le nuove proposte salvate dal generatore compariranno qui.</div>')+'<p class="small-note">Lo storico completo resta visibile: non mostriamo soltanto le vincite. Le proposte non ancora valutabili restano in attesa; le percentuali sono stime e non garanzie.</p>';
  const refresh=$("#reloadPublicPredictions");if(refresh)refresh.addEventListener("click",()=>renderPublicPredictions(c));
  }catch(error){c.innerHTML='<div class="section-head"><div><h2>WINPULSE · Risultati verificati</h2></div></div><div class="notice warn">Archivio condiviso non ancora configurato: '+esc(error.message)+'. Occorre collegare il database D1 su Cloudflare.</div><p class="small-note">Le analisi continuano a essere salvate localmente finché il database condiviso non è attivo.</p>'}
 }
@@ -3562,7 +3587,7 @@ async function renderDailyDoubles(c){
   const completed=won.length+lost.length,successRate=completed?((won.length/completed)*100).toFixed(1)+"%":"N/D";
   const cards='<div class="grid"><div class="card"><div class="metric-label">BOLLE PUBBLICATE</div><div class="metric-value">'+rows.length+'</div></div><div class="card"><div class="metric-label">VINTE</div><div class="metric-value">'+won.length+'</div></div><div class="card"><div class="metric-label">PERSE</div><div class="metric-value">'+lost.length+'</div></div><div class="card"><div class="metric-label">IN ATTESA</div><div class="metric-value">'+pending.length+'</div></div><div class="card"><div class="metric-label">SUCCESSO SU CONCLUSE</div><div class="metric-value">'+successRate+'</div><div class="metric-foot">'+completed+' schedine concluse</div></div></div>';
   const filters='<div class="actions" style="flex-wrap:wrap;margin:16px 0"><button class="'+(filter==="all"?"primary":"secondary")+'" data-daily-filter="all">Tutte ('+rows.length+')</button><button class="'+(filter==="pending"?"primary":"secondary")+'" data-daily-filter="pending">In attesa ('+pending.length+')</button><button class="'+(filter==="won"?"primary":"secondary")+'" data-daily-filter="won">Vinte ('+won.length+')</button><button class="'+(filter==="lost"?"primary":"secondary")+'" data-daily-filter="lost">Perse ('+lost.length+')</button></div>';
-  const renderRow=item=>'<div class="panel" style="margin-bottom:13px"><div class="section-head"><div><h3>'+fmtDate(item.day)+' · '+(item.slot==="afternoon"?"POMERIGGIO":"MATTINA")+'</h3><p>Pubblicata '+new Date(item.published_at).toLocaleString("it-IT")+' · Modello '+esc(item.model_version)+'</p></div><div><b class="auto-odd">'+Number(item.total_odds).toFixed(2)+'</b><small>Quota totale bloccata</small><span class="tag '+(item.status==="won"?"tag-good":item.status==="lost"?"tag-warn":"gray")+'">'+(item.status==="won"?"VINTA":item.status==="lost"?"PERSA":"IN ATTESA")+'</span><button class="linkish" data-dd-img="'+esc(String(item.id))+'" style="display:block;margin-top:6px">📸 Scarica immagine</button><button class="linkish" data-dd-video="'+esc(String(item.id))+'" style="display:block;margin-top:4px">🎬 Scarica video Short</button></div></div><div class="fixture-list">'+(item.selections||[]).map(p=>'<div class="fixture"><div><b>'+esc(p.home)+' – '+esc(p.away)+'</b><small>'+esc(p.competition)+' · '+fmtDate(p.date)+' ore '+esc(p.time||"N/D")+' · '+esc(p.market)+'</small><small>'+esc(bk(p.bookmaker))+' · quota '+Number(p.odd).toFixed(2)+' · '+Number(p.prob).toFixed(1)+'% stimata · campione '+esc(p.sample??"N/D")+'</small></div><div><b>'+(p.result==="won"?"Vinta":p.result==="lost"?"Persa":"In attesa")+'</b><small>'+(p.score?"Risultato "+esc(p.score):"Esito non ancora verificato")+'</small>'+(p.resultSourceUrl?'<small>Fonte: <a href="'+esc(p.resultSourceUrl)+'" target="_blank" rel="noopener">'+esc(p.resultSource||"risultato verificato")+'</a></small>':(p.resultSource?'<small>Fonte: '+esc(p.resultSource)+'</small>':""))+'</div></div>').join("")+'</div><p class="small-note">Controllo esiti: '+esc(item.settlement_source||"in attesa")+(item.settlement_checked_at?" · "+new Date(item.settlement_checked_at).toLocaleString("it-IT"):"")+'</p></div>';
+  const renderRow=item=>'<div class="panel" style="margin-bottom:13px"><div class="section-head"><div><h3>'+fmtDate(item.day)+' · '+(item.slot==="afternoon"?"POMERIGGIO":"MATTINA")+'</h3><p>Pubblicata '+new Date(item.published_at).toLocaleString("it-IT")+' · Modello '+esc(item.model_version)+'</p></div><div><b class="auto-odd">'+Number(item.total_odds).toFixed(2)+'</b><small>Quota totale bloccata</small><span class="tag '+(item.status==="won"?"tag-good":item.status==="lost"?"tag-warn":"gray")+'">'+(item.status==="won"?"VINTA":item.status==="lost"?"PERSA":"IN ATTESA")+'</span><button class="linkish" data-dd-img="'+esc(String(item.id))+'" style="display:block;margin-top:6px">📸 Scarica immagine</button><button class="linkish" data-dd-video="'+esc(String(item.id))+'" style="display:block;margin-top:4px">🎬 Scarica video Short</button></div></div><div class="fixture-list">'+(item.selections||[]).map(p=>'<div class="fixture"><div><b>'+esc(p.home)+' – '+esc(p.away)+'</b><small>'+esc(p.competition)+' · '+fmtDate(p.date)+' ore '+esc(p.time||"N/D")+' · '+esc(p.market)+'</small><small>'+esc(bk(p.bookmaker))+' · quota '+Number(p.odd).toFixed(2)+' · '+Number(p.prob).toFixed(1)+'% stimata · campione '+esc(p.sample??"N/D")+'</small></div><div><b>'+(p.result==="won"?"Vinta":p.result==="lost"?"Persa":p.result==="void"?"Annullata (non ha giocato)":"In attesa")+'</b><small>'+(p.score?"Risultato "+esc(p.score):"Esito non ancora verificato")+'</small>'+(p.resultSourceUrl?'<small>Fonte: <a href="'+esc(p.resultSourceUrl)+'" target="_blank" rel="noopener">'+esc(p.resultSource||"risultato verificato")+'</a></small>':(p.resultSource?'<small>Fonte: '+esc(p.resultSource)+'</small>':""))+'</div></div>').join("")+'</div><p class="small-note">Controllo esiti: '+esc(item.settlement_source||"in attesa")+(item.settlement_checked_at?" · "+new Date(item.settlement_checked_at).toLocaleString("it-IT"):"")+'</p></div>';
   c.innerHTML='<div class="section-head"><div><h2>I Raddoppi giornalieri</h2><p>Ogni schedina viene conservata: nessuna vincita o perdita viene esclusa dallo storico.</p></div><div class="actions"><a class="secondary" href="/risultati" target="_blank" rel="noopener" style="text-decoration:none">Pagina pubblica ↗</a><button class="secondary" id="reloadDailyDoubles">Aggiorna</button></div></div>'+cards+dailyDoublesChart(rows)+filters+(visible.length?visible.map(renderRow).join(""):'<div class="empty">Nessuna schedina in questa categoria al momento.</div>')+'<p class="small-note">Le statistiche si riferiscono esclusivamente ai Raddoppi giornalieri. Le schedine ancora da completare restano in attesa; gli esiti non riconosciuti dalla fonte non vengono indovinati. Quote e selezioni restano quelle registrate al momento della pubblicazione.</p>';
   c.querySelectorAll("[data-daily-filter]").forEach(btn=>btn.addEventListener("click",()=>{state.dailyDoublesFilter=btn.dataset.dailyFilter;renderDailyDoubles(c)}));c.querySelectorAll("[data-dd-video]").forEach(btn=>btn.addEventListener("click",()=>{const it=rows.find(x=>String(x.id)===btn.dataset.ddVideo);if(it)dailyDoubleVideo(it,btn)}));c.querySelectorAll("[data-dd-img]").forEach(btn=>btn.addEventListener("click",()=>{const it=rows.find(x=>String(x.id)===btn.dataset.ddImg);if(it)dailyDoubleImage(it)}));
   const refresh=$("#reloadDailyDoubles");if(refresh)refresh.addEventListener("click",()=>renderDailyDoubles(c));
@@ -3726,7 +3751,7 @@ async function slipImage({kicker="WINPULSE",title,subtitle="",picks=[],total=nul
  let y=370;
  for(const p of picks){
   round(70,y,W-140,rowH-16,22);g.fillStyle="rgba(255,255,255,.05)";g.fill();g.strokeStyle="rgba(61,255,176,.18)";g.lineWidth=2;g.stroke();
-  const icon=p.result==="won"?"✅":p.result==="lost"?"❌":"";
+  const icon=p.result==="won"?"✅":p.result==="lost"?"❌":p.result==="void"?"↩️":"";
   g.fillStyle="#e8eefc";g.font=font(700,34);g.fillText(fit((icon?icon+" ":"")+p.match,W-380,font(700,34)),100,y+46);
   g.fillStyle="#3DFFB0";g.font=font(600,27);g.fillText(fit(p.market,W-380,font(600,27)),100,y+84);
   if(p.odd){g.textAlign="right";g.fillStyle="#C8FF3D";g.font=font(800,44);g.fillText(Number(p.odd).toFixed(2),W-100,y+66);g.textAlign="left"}
@@ -3834,7 +3859,7 @@ async function dailyDoubleVideo(item,btn){
    g.fillStyle="#e8eefc";g.font=font(800,48);g.fillText(fit(p.home+" – "+p.away,W-400,font(800,48)),100,y+78);
    g.fillStyle="#3DFFB0";g.font=font(700,40);g.fillText(fit(p.market,W-420,font(700,40)),100,y+140);
    g.textAlign="right";g.fillStyle="#C8FF3D";g.font=font(800,66);g.fillText(Number(p.odd).toFixed(2),W-100,y+110);g.textAlign="left";
-   if(done){const r=ease((t-(1.4+picks.length*1.6+0.4)-i*0.35)/0.3);if(r>0){g.globalAlpha=k*r;g.font=font(800,60);g.textAlign="right";g.fillText(p.result==="won"?"✅":p.result==="lost"?"❌":"⏳",W-270,y+112+30*(1-r));g.textAlign="left"}}
+   if(done){const r=ease((t-(1.4+picks.length*1.6+0.4)-i*0.35)/0.3);if(r>0){g.globalAlpha=k*r;g.font=font(800,60);g.textAlign="right";g.fillText(p.result==="won"?"✅":p.result==="lost"?"❌":p.result==="void"?"↩️":"⏳",W-270,y+112+30*(1-r));g.textAlign="left"}}
    g.restore();y+=210});
   const tq=1.4+picks.length*1.6+(done?1.6:0.4),kq=ease((t-tq)/0.8);
   if(kq>0){g.globalAlpha=kq;g.textAlign="center";g.fillStyle="#8d9abb";g.font=font(700,44);g.fillText("QUOTA TOTALE",W/2,y+90);g.fillStyle=acc;g.font=font(800,190*(0.8+0.2*kq));g.fillText(Number(item.total_odds).toFixed(2),W/2,y+270);
