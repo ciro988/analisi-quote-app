@@ -1,0 +1,42 @@
+name: WINPULSE raccolta quote (unica chiamata a ODSS)
+# Unico punto che consuma richieste ODSS (piano gratuito: 500 ogni 30 giorni).
+# 3 giri al giorno (07:40, 13:40, 18:40 ora italiana d'inverno), prima delle Quote del giorno:
+# al massimo 3 pagine partite + 1 pagina giocatori per giro.
+on:
+  schedule:
+    - cron: "40 6,12,17 * * *"
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: winpulse-odds-feed
+  cancel-in-progress: false
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: winpulse-web
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Scarica le quote
+        env:
+          WINPULSE_AUTOMATION_TOKEN: ${{ secrets.WINPULSE_AUTOMATION_TOKEN }}
+        run: node scripts/capture-odds-feed.mjs
+      - name: Pubblica
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add site/data/odds-feed.json site/data/odds-feed-player.json 2>/dev/null || true
+          if git diff --cached --quiet; then echo "Nessuna novità."; exit 0; fi
+          git commit -m "data: quote ODSS salvate"
+          for attempt in 1 2 3 4 5; do
+            git fetch origin winpulse-web
+            git rebase -X theirs origin/winpulse-web || { git rebase --abort; continue; }
+            if git push origin HEAD:winpulse-web; then exit 0; fi
+            sleep $((attempt * 3))
+          done
+          exit 1
