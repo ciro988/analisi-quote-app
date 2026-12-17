@@ -10,6 +10,27 @@ const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(bod
   headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...extra }
 });
 
+// Quote salvate dall'automazione: nessuna richiesta al fornitore.
+async function serveSnapshot(request, url, content) {
+  if (url.searchParams.get("after")) return json({ odds: [], next_after: null, returned: 0, provider: "odss-api", snapshot: true, content });
+  try {
+    const r = await fetch(new URL("/data/odds-feed" + (content === "player" ? "-player" : "") + ".json", request.url), { cache: "no-store" });
+    if (!r.ok) return json({ error: "Quote non ancora disponibili: la prossima raccolta automatica le aggiornerà.", snapshot: true }, 503);
+    const data = await r.json();
+    let odds = Array.isArray(data.odds) ? data.odds : [];
+    const league = (url.searchParams.get("league") || "").trim().toLowerCase();
+    if (league) odds = odds.filter(row => String(row.league || "").toLowerCase().includes(league));
+    return json({
+      count: odds.length, returned: odds.length, state: "prematch", odds, next_after: null, provider: "odss-api",
+      bookmakerCount: data.bookmakerCount || 0, bookmakers: data.bookmakers || [], playerOddsCount: content === "player" ? odds.length : 0,
+      content, quotaRemaining: data.quotaRemaining ?? null, quotaLimit: data.quotaLimit ?? null, pagesFetched: 0,
+      recordsFetched: odds.length, fetchedAt: data.generatedAt, snapshot: true, truncated: false, mock: false
+    }, 200, { "cache-control": "public, max-age=300" });
+  } catch (error) {
+    return json({ error: "Quote salvate non leggibili: " + (error?.message || "errore") }, 502);
+  }
+}
+
 export async function onRequestGet(context) {
   const { request, env } = context;
   const url = new URL(request.url);
@@ -26,6 +47,12 @@ export async function onRequestGet(context) {
   if (origin && origin !== url.origin) {
     return json({ error: "Richiesta non consentita." }, 403);
   }
+  // Risparmio richieste: il piano ODSS ha 500 richieste al mese. Il fornitore viene chiamato SOLO
+  // dall'automazione delle quote (refresh=1 con il token WINPULSE_AUTOMATION_TOKEN), che salva le quote
+  // in /data/odds-feed*.json. Tutti gli altri (sito, bot, Quota del giorno, controlli) leggono quel file.
+  const isRefresh = url.searchParams.get("refresh") === "1" && env.WINPULSE_AUTOMATION_TOKEN &&
+    request.headers.get("authorization") === "Bearer " + env.WINPULSE_AUTOMATION_TOKEN;
+  if (!isRefresh) return serveSnapshot(request, url, requestedContent);
   if (!env.ODSS_API_KEY) {
     return json({ error: "Chiave quote non configurata. Aggiungi ODSS_API_KEY tra i segreti Cloudflare Pages." }, 503);
   }
@@ -38,7 +65,7 @@ export async function onRequestGet(context) {
   const cacheKey = new Request(cacheUrl.toString(), { method: "GET" });
   const edgeCache = typeof caches !== "undefined" ? caches.default : null;
   if (edgeCache) {
-    const cached = await edgeCache.match(cacheKey);
+    const cached = isRefresh ? null : await edgeCache.match(cacheKey);
     if (cached) return cached;
   }
 
@@ -49,8 +76,10 @@ export async function onRequestGet(context) {
       limit: String(PAGE_SIZE),
       content: requestedContent,
       commence_from: new Date(windowStart - 5 * 60 * 1000).toISOString(),
-      commence_to: new Date(windowStart + 7 * 24 * 60 * 60 * 1000).toISOString()
+      commence_to: new Date(windowStart + Math.max(1, Math.min(7, Number(url.searchParams.get("days")) || 7)) * 24 * 60 * 60 * 1000).toISOString()
     });
+    const markets = (url.searchParams.get("market") || "").replace(/[^a-z0-9_,:]/gi, "");
+    if (markets) query.set("market", markets);
     // Do not restrict playable_it: WINPULSE can compare every bookmaker
     // returned by the provider, including international books.
     const league = url.searchParams.get("league");
