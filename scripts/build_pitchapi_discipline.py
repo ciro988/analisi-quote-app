@@ -26,7 +26,7 @@ PITCH = Path("site/data/pitchapi")
 MATCH_DIR = PITCH / "matches"
 OUT = PITCH / "discipline.json"
 PLAYERS = Path("site/data/players")
-MAX_MATCHES = int(os.environ.get("PITCHAPI_DISCIPLINE_MAX", "250"))
+MAX_MATCHES = int(os.environ.get("PITCHAPI_DISCIPLINE_MAX", "400"))
 RESERVE = int(os.environ.get("PITCHAPI_DISCIPLINE_RESERVE", "2500"))
 
 # Soglie di ammonizioni che fanno scattare una giornata di squalifica (stima, solo campionato/coppa stessa).
