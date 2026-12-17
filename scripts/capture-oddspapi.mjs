@@ -9,7 +9,10 @@ const key = process.env.ODDSPAPI_API_KEY;
 const OUT = "site/data/odds-backup-oddspapi.json";
 const META = "site/data/oddspapi-meta.json";
 const API = "https://api.oddspapi.io/v4";
-const MAX_FIXTURES = Number(process.env.ODDSPAPI_MAX_FIXTURES || 6);
+// Numero di partite al giorno: di più quando le quote ODSS sono ferme (file più vecchio di 12 ore), di meno
+// quando ODSS funziona. Un contatore tiene il conto delle 250 richieste nei 30 giorni.
+const BUDGET = Number(process.env.ODDSPAPI_BUDGET || 240);
+let MAX_FIXTURES = 3;
 if (!key) { console.log("ODDSPAPI_API_KEY assente: quote OddsPapi non aggiornate."); process.exit(0); }
 
 // Campionati da coprire: [nome WINPULSE, nome torneo OddsPapi, categoria/paese]
@@ -66,6 +69,20 @@ for (const m of meta.markets) {
   else if (/both teams to score/.test(n) && !/half|and|&/.test(n)) marketDef[m.marketId] = { type: "btts", names };
 }
 
+// Contatore delle richieste nel periodo di 30 giorni
+const now = Date.now();
+if (!meta.usage || now - Date.parse(meta.usage.start) > 30 * 864e5) meta.usage = { start: new Date().toISOString(), used: 0 };
+meta.usage.used += used; // richieste per campionati/mercati appena fatte
+const daysLeft = Math.max(1, 30 - Math.floor((now - Date.parse(meta.usage.start)) / 864e5));
+const remaining = BUDGET - meta.usage.used;
+let odssStale = true;
+try { odssStale = now - Date.parse(JSON.parse(readFileSync("site/data/odds-feed.json", "utf8")).generatedAt) > 12 * 3600e3; } catch {}
+const reserveLater = 4 * (daysLeft - 1); // tiene 3 partite + calendario al giorno per i giorni che restano
+MAX_FIXTURES = odssStale ? Math.max(0, Math.min(14, remaining - reserveLater - 1)) : Math.max(0, Math.min(3, Math.floor(remaining / daysLeft) - 1));
+if (process.env.ODDSPAPI_MAX_FIXTURES) MAX_FIXTURES = Number(process.env.ODDSPAPI_MAX_FIXTURES);
+console.log("ODSS fermo:", odssStale, "| richieste usate nel periodo:", meta.usage.used, "/", BUDGET, "| giorni rimasti:", daysLeft, "| partite oggi:", MAX_FIXTURES);
+const usedBefore = used;
+
 // 2. Calendario dei prossimi giorni (1 richiesta)
 const from = new Date().toISOString().slice(0, 10), to = new Date(Date.now() + 2 * 864e5).toISOString().slice(0, 10);
 const fx = await get("/fixtures", { sportId: 10, from, to }) || [];
@@ -116,5 +133,7 @@ for (const f of pick) {
       commence_time: f.startTime, source: "OddsPapi", market: def.type, ...(def.line != null ? { line: def.line } : {}), bookmakers: list });
   report[f.participant1Name + " - " + f.participant2Name] = byMarket.size + " mercati, " + Object.keys(books).length + " bookmaker";
 }
+meta.usage.used += used - usedBefore;
+writeFileSync(META, JSON.stringify(meta));
 writeFileSync(OUT, JSON.stringify({ source: "OddsPapi", generatedAt: new Date().toISOString(), requests: used, odds: rows }));
 console.log(JSON.stringify({ requests: used, fixturesInTargets: fixtures.length, picked: pick.length, rows: rows.length, report }, null, 2));
