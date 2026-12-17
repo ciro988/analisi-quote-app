@@ -107,6 +107,7 @@ export async function onRequestGet(context) {
         return json({
           error: payload.error || "Il fornitore non ha restituito le quote.",
           code: payload.code || "upstream_error",
+          retryAt: payload.retry_at || null,
           pagesFetched,
           recordsFetched: allOdds.length
         }, oddsResponse.status);
@@ -162,6 +163,7 @@ export async function onRequestGet(context) {
       || lastResponse.headers.get("X-RateLimit-Remaining");
     const quotaLimit = lastResponse.headers.get("X-Quota-Limit")
       || lastResponse.headers.get("X-RateLimit-Limit");
+    const quotaReset = lastResponse.headers.get("X-RateLimit-Reset") || lastResponse.headers.get("X-Quota-Reset") || null;
 
     const response = json({
       count: firstPayload.count ?? allOdds.length,
@@ -176,6 +178,7 @@ export async function onRequestGet(context) {
       content: requestedContent,
       quotaRemaining,
       quotaLimit,
+      quotaReset,
       pagesFetched,
       recordsFetched: allOdds.length,
       fetchedAt: new Date().toISOString(),
