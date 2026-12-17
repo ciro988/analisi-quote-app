@@ -123,15 +123,24 @@ const siteModel = (() => {
     return sb;
   } catch (error) { console.log("Modello del sito non disponibile, uso il modello di riserva:", error.message); return null; }
 })();
+// Mercati usati dalla Quota del giorno: esito, doppia chance, gol totali e GOL DI CIASCUNA SQUADRA.
+const DD_MARKETS = ["1", "X", "2", "1X", "X2", "12", "Over 0.5", "Over 1.5", "Over 2.5", "Under 2.5", "Under 3.5", "Goal", "No Goal",
+  "Over 0.5 gol casa", "Over 1.5 gol casa", "Under 1.5 gol casa", "Under 2.5 gol casa",
+  "Over 0.5 gol ospite", "Over 1.5 gol ospite", "Under 1.5 gol ospite", "Under 2.5 gol ospite"];
 function absenceMarkets(lh, la, db = 0) {
-  let p1 = 0, px = 0, p2 = 0, o15 = 0, o25 = 0, u35 = 0, gg = 0, mass = 0;
+  let p1 = 0, px = 0, p2 = 0, o05 = 0, o15 = 0, o25 = 0, u35 = 0, gg = 0, mass = 0;
+  const hg = new Array(12).fill(0), ag = new Array(12).fill(0);
   for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) {
     const p = poisson(lh, i) * poisson(la, j) * (i === j ? 1 + db : 1); mass += p;
     if (i > j) p1 += p; else if (i === j) px += p; else p2 += p;
-    if (i + j >= 2) o15 += p; if (i + j >= 3) o25 += p; if (i + j <= 3) u35 += p; if (i > 0 && j > 0) gg += p;
+    if (i + j >= 1) o05 += p; if (i + j >= 2) o15 += p; if (i + j >= 3) o25 += p; if (i + j <= 3) u35 += p; if (i > 0 && j > 0) gg += p;
+    hg[i] += p; ag[j] += p;
   }
-  const s = 100 / mass;
-  return [["1", p1 * s], ["X", px * s], ["2", p2 * s], ["1X", (p1 + px) * s], ["X2", (px + p2) * s], ["12", (p1 + p2) * s], ["Over 1.5", o15 * s], ["Over 2.5", o25 * s], ["Under 3.5", u35 * s], ["Goal", gg * s], ["No Goal", (mass - gg) * s]];
+  const s = 100 / mass, le = (arr, k) => arr.slice(0, k + 1).reduce((x, y) => x + y, 0) * s;
+  return [["1", p1 * s], ["X", px * s], ["2", p2 * s], ["1X", (p1 + px) * s], ["X2", (px + p2) * s], ["12", (p1 + p2) * s],
+    ["Over 0.5", o05 * s], ["Over 1.5", o15 * s], ["Over 2.5", o25 * s], ["Under 2.5", 100 - o25 * s], ["Under 3.5", u35 * s], ["Goal", gg * s], ["No Goal", (mass - gg) * s],
+    ["Over 0.5 gol casa", 100 - le(hg, 0)], ["Over 1.5 gol casa", 100 - le(hg, 1)], ["Under 1.5 gol casa", le(hg, 1)], ["Under 2.5 gol casa", le(hg, 2)],
+    ["Over 0.5 gol ospite", 100 - le(ag, 0)], ["Over 1.5 gol ospite", 100 - le(ag, 1)], ["Under 1.5 gol ospite", le(ag, 1)], ["Under 2.5 gol ospite", le(ag, 2)]];
 }
 // Mercati in cui il modello, rifatto sulle partite passate di quel campionato, ha sbagliato troppo: si scartano.
 const weakCache = new Map();
@@ -154,13 +163,14 @@ function estimate(homeName, awayName, fixture = null) {
         if (adj && (adj.lh !== e.lh || adj.la !== e.la)) {
           console.log("Assenze/stanchezza:", homeName, "-", awayName, "gol attesi " + Math.round(100 * (adj.lh / e.lh - 1)) + "% / " + Math.round(100 * (adj.la / e.la - 1)) + "%");
           e = { ...e, markets: absenceMarkets(adj.lh, adj.la, siteModel.P.drawBoost || 0) };
+          e.fromAdj = true;
         }
       } catch (error) { console.log("Correzione assenze non applicata:", error.message); }
     }
     if (e.ok && Math.min(...e.sample) >= 3) {
       const get = k => e.markets.find(x => x[0] === k)?.[1];
-      const keys = ["1", "X", "2", "1X", "X2", "12", "Over 1.5", "Over 2.5", "Under 3.5", "Goal", "No Goal"];
-      if (keys.every(k => Number.isFinite(get(k)))) return { weak: weakMarkets(feed), sample: Math.min(...e.sample), homeSample: e.sample[0], awaySample: e.sample[1], sourceHome: feed.slug, sourceAway: feed.slug, p: Object.fromEntries(keys.map(k => [k, get(k)])) };
+      const keys = DD_MARKETS.filter(k => Number.isFinite(get(k)));
+      if (["1", "X", "2", "Over 1.5", "Goal"].every(k => keys.includes(k))) return { weak: weakMarkets(feed), sample: Math.min(...e.sample), homeSample: e.sample[0], awaySample: e.sample[1], sourceHome: feed.slug, sourceAway: feed.slug, p: Object.fromEntries(keys.map(k => [k, get(k)])) };
     }
   }
   const h = profiles.get(norm(homeName)), a = profiles.get(norm(awayName));
@@ -173,26 +183,11 @@ function estimate(homeName, awayName, fixture = null) {
     h.leagueHome * (h.homeFor / h.leagueHome) * (a.awayAgainst / a.leagueHome)));
   const awayLambda = Math.max(.15, Math.min(4.5,
     a.leagueAway * (a.awayFor / a.leagueAway) * (h.homeAgainst / h.leagueAway)));
-  let p1 = 0, px = 0, p2 = 0, over15 = 0, over25 = 0, under35 = 0, gg = 0, mass = 0;
-  for (let i = 0; i < 12; i++) for (let j = 0; j < 12; j++) {
-    const p = poisson(homeLambda, i) * poisson(awayLambda, j); mass += p;
-    if (i > j) p1 += p; else if (i === j) px += p; else p2 += p;
-    if (i + j >= 2) over15 += p;
-    if (i + j >= 3) over25 += p;
-    if (i + j <= 3) under35 += p;
-    if (i > 0 && j > 0) gg += p;
-  }
-  const scale = 100 / mass;
   return {
     sample: Math.min(h.homeN, a.awayN),
     homeSample: h.homeN, awaySample: a.awayN,
     sourceHome: h.slug, sourceAway: a.slug,
-    p: {
-      "1": p1 * scale, "X": px * scale, "2": p2 * scale,
-      "1X": (p1 + px) * scale, "X2": (px + p2) * scale, "12": (p1 + p2) * scale,
-      "Over 1.5": over15 * scale, "Over 2.5": over25 * scale,
-      "Under 3.5": under35 * scale, "Goal": gg * scale, "No Goal": (mass - gg) * scale
-    }
+    p: Object.fromEntries(absenceMarkets(homeLambda, awayLambda))
   };
 }
 
@@ -256,8 +251,24 @@ function quoteRomeDate(row) {
   return p.year + "-" + p.month + "-" + p.day;
 }
 const sameTeam = (x, y) => !!x && !!y && (x === y || (x.length > 4 && y.length > 4 && (x.includes(y) || y.includes(x))));
+// Gol di una squadra: righe "team totals" del feed, riconosciute dal nome mercato o dal campo squadra/lato.
+const TEAM_TOTAL_KEYS = ["teamtotal", "teamtotals", "totalsteam", "teamgoals", "teamtotalgoals", "teamou", "hometotal", "awaytotal", "totalhome", "totalaway", "hometeamtotal", "awayteamtotal", "hometotals", "awaytotals", "homegoalsou", "awaygoalsou", "hometeamgoals", "awayteamgoals"];
+function teamTotalSide(row, fixture) {
+  const m = norm(row.market || row.market_key || row.market_name || row.key);
+  if (!TEAM_TOTAL_KEYS.includes(m)) return null;
+  if (/^home|totalhome/.test(m)) return "casa";
+  if (/^away|totalaway/.test(m)) return "ospite";
+  const side = norm(row.side || row.team_side || row.home_away || "");
+  if (side === "home" || side === "1") return "casa";
+  if (side === "away" || side === "2") return "ospite";
+  const team = norm(row.team || row.team_name || row.participant || "");
+  if (team && sameTeam(team, norm(fixture.home))) return "casa";
+  if (team && sameTeam(team, norm(fixture.away))) return "ospite";
+  return null;
+}
 function bestPrice(fixture, market) {
-  const type = ["1", "X", "2"].includes(market) ? "1x2"
+  const teamMarket = String(market).match(/^(Over|Under) ([\d.]+) gol (casa|ospite)$/);
+  const type = teamMarket ? "team" : ["1", "X", "2"].includes(market) ? "1x2"
     : ["1X", "X2", "12"].includes(market) ? "dc"
     : ["Goal", "No Goal"].includes(market) ? "btts" : "ou";
   const allowed = type === "1x2" ? ["1x2", "h2h", "moneyline", "matchresult", "matchwinner", "fulltimeresult"]
@@ -275,7 +286,8 @@ function bestPrice(fixture, market) {
     const day = Date.parse(quoteRomeDate(row) + "T00:00:00Z") / 86400000;
     if (!Number.isFinite(targetDay) || !Number.isFinite(day) || Math.abs(day - targetDay) > 1) return false;
     const rowMarket = norm(row.market || row.market_key || row.market_name || row.key);
-    if (!allowed.includes(rowMarket)) return false;
+    if (teamMarket) { if (teamTotalSide(row, fixture) !== teamMarket[3]) return false; }
+    else if (!allowed.includes(rowMarket)) return false;
     const period = norm(row.period || row.time_period || "full_time");
     if (!["fulltime", "match", "90minutes", "ft", ""].includes(period)) return false;
     if (row.scope && !["match", "game", "event"].includes(norm(row.scope))) return false;
@@ -286,10 +298,11 @@ function bestPrice(fixture, market) {
     "1X": ["1X", "HOME_DRAW", "HOME_OR_DRAW"], "X2": ["X2", "DRAW_AWAY", "DRAW_OR_AWAY"], "12": ["12", "HOME_AWAY", "NO_DRAW"],
     Over: ["OVER", "over", "O"], Under: ["UNDER", "under", "U"], Goal: ["YES", "yes", "OVER_YES"], "No Goal": ["NO", "no", "UNDER_NO"]
   };
-  const keys = market.startsWith("Over ") ? aliases.Over : market.startsWith("Under ") ? aliases.Under : aliases[market] || [];
+  const keys = teamMarket ? [teamMarket[1].toUpperCase(), teamMarket[1].toLowerCase(), teamMarket[1][0]] : market.startsWith("Over ") ? aliases.Over : market.startsWith("Under ") ? aliases.Under : aliases[market] || [];
   const prices = [];
   for (const row of rows) {
     if ((market.startsWith("Over ") || market.startsWith("Under ")) && Math.abs(Number(row.line) - Number(market.split(" ")[1])) > .011) continue;
+    if (teamMarket) teamPricesFound++;
     for (const book of row.bookmakers || []) {
       if (book.is_exchange === true) continue;
       const outcomes = book.outcomes || book.prices || {};
@@ -306,6 +319,7 @@ function bestPrice(fixture, market) {
   return prices.sort((x, y) => y.odd - x.odd)[0] || null;
 }
 
+let teamPricesFound = 0;
 const candidates = [];
 for (const fixture of upcomingFixtures) {
   if (usedTeams.has(norm(fixture.home)) || usedTeams.has(norm(fixture.away))) continue;
@@ -338,27 +352,39 @@ function consider(picks) {
   const score = picks.reduce((v, p) => v * p.prob / 100, 1);
   if (!best || score > best.score) best = { picks, total, score };
 }
-for (let i = 0; i < pool.length; i++) {
-  for (let j = i + 1; j < pool.length; j++) {
-    if (pool[i].home === pool[j].home && pool[i].away === pool[j].away) continue;
-    consider([pool[i], pool[j]]);
-    for (let k = j + 1; k < pool.length; k++) {
-      if ([pool[i], pool[j]].some(x => x.home === pool[k].home && x.away === pool[k].away)) continue;
-      consider([pool[i], pool[j], pool[k]]);
-    }
+// Da 2 a 4 eventi (una sola giocata per partita): vince la combinazione con la probabilità complessiva più alta
+// che arriva a quota 2.00–3.00. Con 3–4 eventi molto probabili spesso si vince più spesso che con 2 eventi rischiosi.
+const MAX_EVENTS = 4;
+const pickTeams = p => [norm(p.home), norm(p.away)];
+function search(start, picks, odd, used) {
+  if (picks.length >= 2) consider(picks);
+  if (picks.length === MAX_EVENTS || odd >= 3) return;
+  for (let i = start; i < pool.length; i++) {
+    const c = pool[i];
+    if (pickTeams(c).some(t => used.has(t))) continue;
+    const next = odd * c.odd;
+    if (next > 3.0001) continue;
+    // Taglio: anche con le quote più alte rimaste non si arriverebbe a 2.00.
+    const left = MAX_EVENTS - picks.length - 1;
+    if (next * Math.pow(1.75, left) < 2) continue;
+    if (best && picks.reduce((v, p) => v * p.prob / 100, c.prob / 100) <= best.score) continue;
+    const u = new Set(used); pickTeams(c).forEach(t => u.add(t));
+    search(i + 1, [...picks, c], next, u);
   }
 }
+search(0, [], 1, new Set());
 if (!best) {
   console.log(JSON.stringify({
     day: today, slot, published: false, candidates: candidates.length,
     fixturesInSlot: upcomingFixtures.length, domesticLeaguesRead: usableFeeds.length,
     teamsWithSeasonProfile: profiles.size,
-    reason: "Nessuna combinazione 2-3 selezioni con quote reali tra 2.00 e 3.00 e campioni stagionali sufficienti."
+    teamPricesFound,
+    reason: "Nessuna combinazione 2-4 selezioni con quote reali tra 2.00 e 3.00 e campioni stagionali sufficienti."
   }, null, 2));
   process.exit(0);
 }
 const selections = best.picks.map(({ edge, ...pick }) => pick);
-const payload = { day: today, slot, modelVersion: "WINPULSE-Poisson-domestic-season-home-away-v3", selections };
+const payload = { day: today, slot, modelVersion: "WINPULSE-Poisson-domestic-season-home-away-v4-team-goals", selections };
 const post = await fetch(BASE + "/api/daily-doubles", {
   method: "POST",
   headers: { "content-type": "application/json", "authorization": "Bearer " + token },
@@ -367,7 +393,7 @@ const post = await fetch(BASE + "/api/daily-doubles", {
 const result = await post.json();
 if (!post.ok) throw new Error(result.error || "Pubblicazione HTTP " + post.status);
 console.log(JSON.stringify({
-  day: today, slot, totalOdds: best.total.toFixed(3), selections: selections.length,
+  day: today, slot, totalOdds: best.total.toFixed(3), selections: selections.length, winProbability: (100 * best.score).toFixed(1) + "%", teamPricesFound,
   domesticLeaguesRead: usableFeeds.length, teamsWithSeasonProfile: profiles.size,
   record: result.record, created: result.ok
 }, null, 2));

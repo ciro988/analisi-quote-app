@@ -1133,7 +1133,7 @@ function dailyQuotaPanel(){
  const slot=r=>r.slot==="afternoon"?"Pomeriggio":"Mattina";
  const st=r=>r.status==="won"?'<span class="tag tag-good">VINTA</span>':r.status==="lost"?'<span class="tag tag-warn">PERSA</span>':'<span class="tag">IN CORSO</span>';
  const body=!q?'<div class="empty">Carico la quota del giorno…</div>':rows.length?rows.map(r=>'<div class="dq-row"><div class="dq-head"><b>'+slot(r)+' · quota '+Number(r.total_odds).toFixed(2)+'</b>'+st(r)+'</div>'+(r.selections||[]).map(p=>'<div class="dq-pick"><span>'+esc(p.home)+' – '+esc(p.away)+'<small>'+esc(p.competition||"")+(p.time?' · '+esc(p.time):'')+'</small></span><b>'+esc(p.market)+' @'+Number(p.odd).toFixed(2)+'</b></div>').join("")+'</div>').join(""):'<div class="empty">La quota del giorno esce alle 8 (partite fino alle 18) e alle 14 (partite serali). Se non è ancora uscita, arriva a breve.</div>';
- return '<section class="panel dq-panel"><div class="section-head"><div><div class="auto-kicker">🎯 QUOTA DEL GIORNO</div><h2>Il raddoppio di oggi</h2><p>2–3 eventi a quota tra 2 e 3, scelti in automatico e controllati da soli.</p></div><button class="secondary" data-page="dailydoubles">Archivio ›</button></div>'+body+'</section>'+
+ return '<section class="panel dq-panel"><div class="section-head"><div><div class="auto-kicker">🎯 QUOTA DEL GIORNO</div><h2>Il raddoppio di oggi</h2><p>2–4 eventi (anche gol casa/ospite) a quota tra 2 e 3, scelti in automatico e controllati da soli.</p></div><button class="secondary" data-page="dailydoubles">Archivio ›</button></div>'+body+'</section>'+
  '<button class="primary gen-cta" data-page="smartslip">⚡ Generatore schedina<small>Scegli quanto giochi, quanto vuoi vincere e quanti eventi (1–30)</small></button>';
 }
 function todayPicksPanel(){
