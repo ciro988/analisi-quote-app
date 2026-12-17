@@ -28,7 +28,7 @@ async function getAll(path, params, label) {
     const rows = Array.isArray(data) ? data : data.results || [];
     out.push(...rows);
     url = Array.isArray(data) ? null : data.next || null;
-    await sleep(700);
+    await sleep(400);
   }
   return out;
 }
@@ -54,6 +54,15 @@ if (events[0]) console.log("Esempio evento:", JSON.stringify(events[0]).slice(0,
 // 2. Quote di consenso pre-partita aggiornate negli ultimi 2 giorni
 const odds = await getAll("/odds/", { bookmaker_slug: "consensus", is_live: "false", updated_after: new Date(Date.now() - 2 * 864e5).toISOString() }, "odds");
 if (odds[0]) console.log("Esempio quota:", JSON.stringify(odds[0]).slice(0, 400));
+// 2b. Partite rimaste senza quote: richiesta per singola partita (al massimo BZZOIRO_MAX_EVENTS per giro)
+const MAX_EVENTS = Number(process.env.BZZOIRO_MAX_EVENTS || 250);
+const haveOdds = new Set(odds.map(o => o.event_id));
+const missing = [...byId.keys()].filter(id => !haveOdds.has(id)).sort((a, b) => Date.parse(byId.get(a).time) - Date.parse(byId.get(b).time)).slice(0, MAX_EVENTS);
+for (const id of missing) {
+  const rows = await getAll("/odds/", { event_id: String(id), bookmaker_slug: "consensus", is_live: "false" }, "odds " + id);
+  odds.push(...rows);
+}
+console.log("Partite completate una per una:", missing.length);
 const OU = { over_under_05: 0.5, over_under_15: 1.5, over_under_25: 2.5, over_under_35: 3.5 };
 const OUTCOME = { HOME: "HOME", DRAW: "DRAW", AWAY: "AWAY", over: "OVER", under: "UNDER", yes: "YES", no: "NO", "1X": "1X", "12": "12", X2: "X2" };
 const grouped = new Map();
