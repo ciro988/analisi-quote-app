@@ -55,7 +55,7 @@ if (events[0]) console.log("Esempio evento:", JSON.stringify(events[0]).slice(0,
 const odds = await getAll("/odds/", { bookmaker_slug: "consensus", is_live: "false", updated_after: new Date(Date.now() - 2 * 864e5).toISOString() }, "odds");
 if (odds[0]) console.log("Esempio quota:", JSON.stringify(odds[0]).slice(0, 400));
 // 2b. Partite rimaste senza quote: richiesta per singola partita (al massimo BZZOIRO_MAX_EVENTS per giro)
-const MAX_EVENTS = Number(process.env.BZZOIRO_MAX_EVENTS || 250);
+const MAX_EVENTS = Number(process.env.BZZOIRO_MAX_EVENTS || 400);
 const haveOdds = new Set(odds.map(o => o.event_id));
 const missing = [...byId.keys()].filter(id => !haveOdds.has(id)).sort((a, b) => Date.parse(byId.get(a).time) - Date.parse(byId.get(b).time)).slice(0, MAX_EVENTS);
 for (const id of missing) {
