@@ -327,6 +327,11 @@ def post_process():
     """Team xG and weekly-style self-calibration of the model, run after every archive refresh."""
     import subprocess
     try:
+        import build_pitchapi_discipline
+        build_pitchapi_discipline.main()
+    except Exception as error:  # never block the player feed
+        print("Cartellini e ruoli non aggiornati:", error)
+    try:
         import build_team_xg
         build_team_xg.main()
     except Exception as error:  # never block the player feed

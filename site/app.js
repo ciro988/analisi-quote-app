@@ -1237,6 +1237,13 @@ function observePlayerPhotos(){
  },{rootMargin:"180px"});
  imgs.forEach(img=>{img.dataset.observed="1";observer.observe(img)});
 }
+function cardsBadge(p){
+ const c=p?.cartellini,d=p?.disciplina;if(!c&&!d)return "";
+ const parts=[];if(c)parts.push('🟨 '+(c.gialli||0)+(c.rossi?' · 🟥 '+c.rossi:''));
+ if(d?.stato==="diffidato")parts.push('<b class="disc-warn" title="'+esc(d.nota||"")+'">DIFFIDATO</b>');
+ if(d?.stato==="squalificato")parts.push('<b class="disc-out" title="'+esc(d.nota||"")+'">SQUALIFICATO (stima)</b>');
+ return '<span class="cards-badge">'+parts.join(" · ")+'</span>';
+}
 function ruoloItaliano(value){
  const raw=String(value||"").trim();if(!raw||raw==="N/D")return "Non disponibile";
  const k=raw.toLowerCase().normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").replace(/[_-]+/g," ").replace(/\\s+/g," ").trim();
@@ -1358,7 +1365,7 @@ function renderPlayers(c){
    return '<div class="player-detail-row"><span>'+esc(k)+'</span><b>'+Number(season.media).toFixed(2)+' media stagionale</b><small>Casa: '+avg(home)+' · Trasferta: '+avg(away)+'<br>Ultime 5: '+avg(last5)+' · Ultime 10: '+avg(last10)+'<br>Per 90 min: '+(season.per90==null?'N/D':Number(season.per90).toFixed(2))+'<br>Totale: '+esc(season.totale)+' · Campione: '+esc(season.campione)+'</small></div>'
   }).join("");
   const teamHeading=p.squadra!==lastPlayerTeam?'<div class="player-team-heading">'+esc(p.squadra)+'</div>':'';lastPlayerTeam=p.squadra;
-  return teamHeading+'<article class="player-card"><div class="player-head"><div class="player-avatar"><span>'+esc(initials)+'</span><img hidden alt="Foto di '+esc(p.nome)+'" data-player-photo="'+esc(p.nome)+'"></div><div class="player-identity"><b>'+esc(p.nome)+'</b><span>'+esc(p.squadra)+' · '+esc(ruoloItaliano(p.ruolo))+'</span><small>'+esc(p.presenze)+' presenze · '+(p.minutiMedia==null?"N/D":esc(p.minutiMedia)+" min medi")+' · ultima: '+esc(p.ultimaPresenza||"N/D")+'</small></div></div><div class="player-metrics">'+metrics+'</div><details class="player-details"><summary>Tutte le statistiche · medie stagione / ultime 5 / ultime 10</summary><div class="player-detail-grid">'+allMetrics+'</div></details></article>'
+  return teamHeading+'<article class="player-card"><div class="player-head"><div class="player-avatar"><span>'+esc(initials)+'</span><img hidden alt="Foto di '+esc(p.nome)+'" data-player-photo="'+esc(p.nome)+'"></div><div class="player-identity"><b>'+esc(p.nome)+'</b><span>'+esc(p.squadra)+' · '+esc(ruoloItaliano(p.ruolo))+'</span><small>'+esc(p.presenze)+' presenze · '+(p.minutiMedia==null?"N/D":esc(p.minutiMedia)+" min medi")+' · ultima: '+esc(p.ultimaPresenza||"N/D")+'</small>'+cardsBadge(p)+(p.disciplina?.nota?'<small>'+esc(p.disciplina.nota)+' (stima)</small>':'')+'</div></div><div class="player-metrics">'+metrics+'</div><details class="player-details"><summary>Tutte le statistiche · medie stagione / ultime 5 / ultime 10</summary><div class="player-detail-grid">'+allMetrics+'</div></details></article>'
  }).join("");
  const stale=entry.source==="PitchAPI"?'<div class="notice">Fonte: PitchAPI, aggiornata ogni giorno · ultima partita con statistiche '+esc(entry.latestMatchDate?fmtDate(entry.latestMatchDate):"N/D")+(entry.partial?' · copertura '+Math.round(100*(entry.coverage||0))+'% delle partite':'')+'.</div>':(state.playerFeed.fresh===false||entry.stale||comp.stale)?'<div class="notice warn">Attenzione: archivio non aggiornato o copia precedente mantenuta dopo un refresh non riuscito. Release: '+esc(state.playerFeed.release||"N/D")+' · pubblicazione '+esc(state.playerFeed.publishedAt||"data non indicata")+' · età '+(Number.isFinite(Number(state.playerFeed.ageDays))?Number(state.playerFeed.ageDays).toFixed(1)+" giorni":"N/D")+'. Le medie sono storiche e non vanno considerate aggiornate al giorno di oggi.</div>':'';
  const metricCount=metricNames.length;
@@ -3073,14 +3080,14 @@ function lineupsSide(m,key){
  const squad=feed?.players?pitchFindTeam(team,[...new Set(feed.players.map(p=>p.squadra))]):null;
  const roster=squad?feed.players.filter(p=>p.squadra===squad):[],byId=new Map(roster.map(p=>[p.id,p]));
  const tot=(p,k)=>Number(p?.stagione?.[k]?.totale)||0;
- const stats=p=>{const x=byId.get(p.id);if(!x)return "";const g=tot(x,"Gol"),a=tot(x,"Assist");return [g?g+" gol":"",a?a+" ass":""].filter(Boolean).join(" · ")||x.presenze+" pres."};
+ const stats=p=>{const x=byId.get(p.id);if(!x)return "";const g=tot(x,"Gol"),a=tot(x,"Assist"),d=x.disciplina?.stato;return (d==="diffidato"?"🟨 diffidato · ":d==="squalificato"?"🟥 squalif.? · ":"")+([g?g+" gol":"",a?a+" ass":""].filter(Boolean).join(" · ")||x.presenze+" pres.")};
  const ids=new Set([...(lu.starters||[]),...(lu.subs||[])].map(p=>p.id)),bench=new Set((lu.subs||[]).map(p=>p.id));
  const regulars=roster.filter(p=>p.presenze>=5&&(p.minutiMedia||0)>=55);
  const out=regulars.filter(p=>!ids.has(p.id)).sort((a,b)=>b.minuti-a.minuti).slice(0,6);
  const onBench=regulars.filter(p=>bench.has(p.id)).sort((a,b)=>b.minuti-a.minuti).slice(0,6);
  return '<div class="lineup-col"><div class="lineup-head"><h4>'+teamBadge(team)+' '+esc(team)+'</h4><span class="tag '+(lu.confirmed?'tag-good':'tag-warn')+'">'+(lu.confirmed?'UFFICIALE':'PROBABILE')+'</span></div>'+
  '<div class="lineup-formation">'+esc(lu.formation||"")+(lu.coach?' · All. '+esc(lu.coach):'')+'</div>'+lineupPitch(lu,stats)+
- (out.length?'<div class="lineup-missing"><b>Probabili assenti</b><small>Titolari abituali non in distinta: '+out.map(p=>esc(p.nome)+' ('+Math.round(p.minutiMedia)+'′ medi'+(tot(p,"Gol")?', '+tot(p,"Gol")+' gol':'')+')').join(", ")+'</small></div>':'')+
+ (out.length?'<div class="lineup-missing"><b>Probabili assenti</b><small>Titolari abituali non in distinta: '+out.map(p=>esc(p.nome)+' ('+(p.disciplina?.stato==="squalificato"?'probabile squalifica · ':'')+Math.round(p.minutiMedia)+'′ medi'+(tot(p,"Gol")?', '+tot(p,"Gol")+' gol':'')+')').join(", ")+'</small></div>':'')+
  (onBench.length?'<div class="lineup-bench-regulars"><b>Titolari abituali in panchina</b><small>'+onBench.map(p=>esc(p.nome)).join(", ")+'</small></div>':'')+
  (lu.subs?.length?'<details class="lu-subs"><summary>Panchina ('+lu.subs.length+')</summary><ol class="lineup-list">'+lu.subs.map(p=>'<li><span>'+esc(p.number||"")+'</span>'+esc(p.name)+(stats(p)?' <small>'+stats(p)+'</small>':'')+'</li>').join("")+'</ol></details>':'')+'</div>';
 }
@@ -3103,7 +3110,7 @@ function renderLineupsPage(c){
   return sep+'<article class="panel lu-match"><div class="section-head"><div><h3>'+teamBadge(m.home)+' '+esc(m.home)+' – '+esc(m.away)+' '+teamBadge(m.away)+'</h3><p>'+esc(lineupsRomeTime(m.time_utc))+(m.stadium?' · '+esc(m.stadium):'')+' · Arbitro: '+esc(m.referee||"da designare")+'</p></div><span class="tag '+(both?'tag-good':'tag-warn')+'">'+(both?'UFFICIALI':'PROBABILI')+'</span></div>'+
   '<div class="lineup-grid">'+lineupsSide(m,"home")+lineupsSide(m,"away")+'</div><div class="actions" style="margin-top:10px"><button class="secondary" data-lu-open="'+esc(m.id)+'">Apri analisi partita →</button><small class="muted"> Formazione controllata '+lineupsAgo(m.lineupsCheckedAt||meta.generatedAt)+'</small></div></article>'}).join("");
  c.innerHTML=head+chips+info+(state.lineupsOpenError?'<div class="notice warn">'+esc(state.lineupsOpenError)+'</div>':'')+(cards||'<div class="empty">'+(state.upcoming?'Nessuna partita con formazioni nei prossimi giorni per questa competizione.':'Caricamento formazioni…')+'</div>')+
- '<p class="small-note">Fonte: PitchAPI. Le probabili possono cambiare fino al fischio d’inizio; le ufficiali escono circa un’ora prima. Infortuni e squalifiche non sono pubblicati dalla fonte: gli "assenti" sono titolari abituali (almeno 5 presenze e 55 minuti di media) che non compaiono in distinta. Gol e assist sono della stagione in corso.</p>';
+ '<p class="small-note">Fonte: PitchAPI. Le probabili possono cambiare fino al fischio d’inizio; le ufficiali escono circa un’ora prima. Gli infortuni non sono pubblicati dalla fonte: gli "assenti" sono titolari abituali (almeno 5 presenze e 55 minuti di media) che non compaiono in distinta. Diffidati e squalificati sono stimati dai cartellini e dalle soglie di ogni competizione. Gol e assist sono della stagione in corso.</p>';
  c.querySelectorAll("[data-lu-comp]").forEach(b=>b.addEventListener("click",()=>{state.lineupsComp=b.dataset.luComp;state.lineupsOpenError=null;render()}));
  $("#lineupsReload")?.addEventListener("click",()=>{state.lineupsLoadedAt=0;loadUpcomingFresh();render()});
  c.querySelectorAll("[data-lu-open]").forEach(b=>b.addEventListener("click",async()=>{
