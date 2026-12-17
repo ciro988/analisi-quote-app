@@ -1677,3 +1677,16 @@ body[data-view="chat"] .toolbar{display:none!important}
 .fav-pick button[hidden]{display:none}
 .fav-home{display:flex;flex-direction:column;gap:8px;margin-bottom:18px}.fav-mini{display:flex;align-items:center;gap:10px}.fav-mini>div{flex:1;min-width:0}.fav-mini small{display:block;opacity:.75;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(max-width:720px){.fav-grid{grid-template-columns:1fr}.fav-mini .fav-form{display:none}.fav-stats{grid-template-columns:repeat(3,1fr)}}
+/* Probabili formazioni */
+.lu-day{margin:18px 0 8px;text-transform:capitalize;font-size:15px;color:var(--wp-muted)}
+.lu-match h3{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.lu-pitch{margin-top:10px;padding:10px 6px;border-radius:14px;background:linear-gradient(180deg,rgba(40,140,80,.22),rgba(40,140,80,.10));border:1px solid rgba(80,200,120,.25);display:grid;gap:10px}
+.lu-row{display:flex;justify-content:space-around;gap:4px}
+.lu-player{display:flex;flex-direction:column;align-items:center;min-width:0;flex:1;text-align:center}
+.lu-player b{font-size:12px;line-height:1.2;color:var(--wp-ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.lu-player small{font-size:10px;color:var(--wp-muted)}
+.lu-shirt{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--accent,#3b82f6);color:#fff;margin-bottom:2px}
+.lineup-bench-regulars{margin-top:8px;padding:10px;border-radius:12px;background:rgba(255,190,60,.07);border:1px solid rgba(255,190,60,.2)}
+.lineup-bench-regulars b{display:block;font-size:13px;color:#FFD27A}
+.lu-subs{margin-top:8px}.lu-subs summary{cursor:pointer;font-size:13px}
+.lu-subs small{color:var(--wp-muted)}

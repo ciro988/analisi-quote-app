@@ -17,6 +17,9 @@ from build_pitchapi_season_players import resolve_comp  # noqa: E402
 
 OUT = Path("site/data/pitchapi/upcoming.json")
 DAYS_AHEAD = int(os.environ.get("PITCHAPI_UPCOMING_DAYS", "4"))
+# "lineups": refresh only the line-ups of matches starting soon (official XIs come out about an hour before kick-off).
+MODE = os.environ.get("PITCHAPI_UPCOMING_MODE", "full")
+SOON_HOURS = float(os.environ.get("PITCHAPI_LINEUP_HOURS", "5"))
 MAX_MATCHES = int(os.environ.get("PITCHAPI_UPCOMING_MAX", "160"))
 
 
@@ -32,6 +35,47 @@ def lineup_side(side):
         "starters": [pick(p) for p in side.get("starters") or [] if isinstance(p, dict)],
         "subs": [pick(p) for p in side.get("subs") or [] if isinstance(p, dict)],
     }
+
+
+def refresh_lineups(item, now_iso):
+    try:
+        lu = arch.api("/matches/" + str(item["id"]) + "/lineups")
+        home, away = lineup_side((lu or {}).get("home")), lineup_side((lu or {}).get("away"))
+        if home or away:
+            item["lineups"] = {"home": home, "away": away}
+            item.pop("lineupError", None)
+        item["lineupsCheckedAt"] = now_iso
+    except Exception as error:
+        item["lineupError"] = str(error)[:120]
+
+
+def main_lineups():
+    if not OUT.exists():
+        return main()
+    data = json.loads(OUT.read_text(encoding="utf-8"))
+    now = datetime.now(timezone.utc)
+    now_iso = now.isoformat()
+    checked = 0
+    for item in data.get("matches") or []:
+        try:
+            kickoff = datetime.fromisoformat(str(item.get("time_utc")).replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if not (now - timedelta(minutes=30) <= kickoff <= now + timedelta(hours=SOON_HOURS)):
+            continue
+        lu = item.get("lineups") or {}
+        if (lu.get("home") or {}).get("confirmed") and (lu.get("away") or {}).get("confirmed"):
+            continue
+        refresh_lineups(item, now_iso)
+        checked += 1
+        if not item.get("referee"):
+            try:
+                item["referee"] = (arch.api("/matches/" + str(item["id"])) or {}).get("referee") or None
+            except Exception:
+                pass
+    data["lineupsCheckedAt"] = now_iso
+    OUT.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print("Formazioni ricontrollate:", checked, "| richieste:", arch.requests_used)
 
 
 def main():
@@ -70,17 +114,17 @@ def main():
             item["stadium"] = (detail or {}).get("stadium") or None
         except Exception as error:
             item["detailError"] = str(error)[:120]
-        try:
-            lu = arch.api("/matches/" + str(m["id"]) + "/lineups")
-            home, away = lineup_side((lu or {}).get("home")), lineup_side((lu or {}).get("away"))
-            if home or away:
-                item["lineups"] = {"home": home, "away": away}
-        except Exception as error:
-            item["lineupError"] = str(error)[:120]
+        refresh_lineups(item, now.isoformat())
         out.append(item)
     OUT.write_text(json.dumps({"source": "PitchAPI", "generatedAt": now.isoformat(), "matches": out}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print("Partite in arrivo:", len(out), "| con arbitro:", sum(1 for x in out if x["referee"]), "| con formazioni:", sum(1 for x in out if x["lineups"]), "| richieste:", arch.requests_used)
 
 
 if __name__ == "__main__":
-    main()
+    if MODE == "lineups":
+        if not arch.KEY:
+            print("PITCHAPI_API_KEY assente: formazioni non aggiornate.")
+        else:
+            main_lineups()
+    else:
+        main()
