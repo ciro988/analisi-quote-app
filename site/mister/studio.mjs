@@ -116,10 +116,10 @@ export function mountStudio(c) {
     '<p class="small-note">Il video parla solo di statistiche: niente nomi di bookmaker, quote da giocare o inviti a scommettere. Quando lo carichi, segnala su YouTube e TikTok che è un contenuto creato con l\'IA.</p>';
   const $ = q => c.querySelector(q);
   $("#stTopic").value = s.topic; $("#stSecs").value = String(s.seconds); $("#stHome").value = s.home; $("#stAway").value = s.away; $("#stFocus").value = s.focus || "completo"; $("#stNote").value = s.note || ""; $("#stOwnText").value = s.own || "";
-  const showMatch = () => { const v = $("#stTopic").value; $("#stMatch").style.display = v === "partita" || v === "testo" ? "" : "none"; $("#stFocus").closest("label").style.display = v === "partita" ? "" : "none"; $("#stOwn").style.display = v === "testo" ? "" : "none"; $("#stNoteBox").style.display = v === "testo" ? "none" : ""; $("#stSecs").closest("label").style.display = v === "testo" ? "none" : ""; };
+  const showMatch = () => { const v = $("#stTopic").value; $("#stMatch").style.display = v === "partita" ? "" : "none"; $("#stFocus").closest("label").style.display = v === "partita" ? "" : "none"; $("#stOwn").style.display = v === "testo" ? "" : "none"; $("#stNoteBox").style.display = v === "testo" ? "none" : ""; $("#stSecs").closest("label").style.display = v === "testo" ? "none" : ""; };
   showMatch();
   const read = () => { s.topic = $("#stTopic").value; s.seconds = +$("#stSecs").value; s.home = $("#stHome").value.trim(); s.away = $("#stAway").value.trim(); s.focus = $("#stFocus").value; s.note = $("#stNote").value.trim(); s.own = $("#stOwnText").value; save(s); };
-  c.addEventListener("change", e => { if (e.target.id === "stTopic") showMatch(); read(); });
+  c.addEventListener("change", e => { if (e.target.id === "stTopic") { showMatch(); read(); msg(""); drawScript(); return; } read(); });
   c.addEventListener("input", e => { if (e.target.id === "stOwnText" || e.target.id === "stNote") read(); });
   const msg = (t, warn) => { $("#stMsg").innerHTML = t ? '<div class="notice' + (warn ? " warn" : "") + '" style="margin-top:10px">' + t + '</div>' : ""; };
   $("#stWrite").addEventListener("click", async () => {
@@ -129,7 +129,7 @@ export function mountStudio(c) {
       if (txt.length < 10) { msg("Scrivi prima il testo che deve leggere Mister.", true); b.disabled = false; return; }
       const sent = txt.match(/[^.!?]+[.!?]*/g) || [txt], segs = [];
       for (const x of sent.map(z => z.trim()).filter(Boolean)) { if (segs.length && (segs[segs.length - 1] + " " + x).length < 170) segs[segs.length - 1] += " " + x; else segs.push(x); }
-      s.script = { titolo: txt.split(" ").slice(0, 8).join(" "), segmenti: segs.map(x => ({ testo: x, schermo: "" })), descrizione: "", hashtag: ["#calcio", "#statistiche", "#WINPULSE"], meta: { home: s.home || "", away: s.away || "" } };
+      s.script = { titolo: txt.split(" ").slice(0, 8).join(" "), segmenti: segs.map(x => ({ testo: x, schermo: "" })), descrizione: "", hashtag: ["#calcio", "#statistiche", "#WINPULSE"], meta: {}, topic: "testo" };
       save(s); msg(""); drawScript(); b.disabled = false; return;
     }
     try {
@@ -138,12 +138,12 @@ export function mountStudio(c) {
       msg("Mister scrive il testo…");
       const r = await fetch("./api/mister", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ script: { topic: d.topic, data: d.data, seconds: s.seconds, focus: d.focus || null, note: s.note || "" } }) });
       const j = await r.json(); if (!r.ok) throw Error(j.error || "Testo non disponibile");
-      j.meta = d.meta || {}; s.script = j; save(s); msg(""); drawScript();
+      j.meta = d.meta || {}; j.topic = s.topic; s.script = j; save(s); msg(""); drawScript();
     } catch (e) { msg(esc(e.message), true); }
     finally { b.disabled = false; }
   });
   function drawScript() {
-    const j = s.script; if (!j) { $("#stScript").innerHTML = ""; return; }
+    const j = s.script; if (!j || (j.topic ? j.topic !== s.topic : s.topic === "testo")) { $("#stScript").innerHTML = ""; return; } // Mostra solo il testo dell'argomento scelto.
     const words = j.segmenti.reduce((a, x) => a + x.testo.split(/\s+/).length, 0);
     $("#stScript").innerHTML = '<div class="panel"><h3>2. Il testo</h3><label class="calc-grid"><span>Titolo<input id="stTitle" type="text" value="' + esc(j.titolo || "") + '"></span></label>' +
       '<p class="small-note">' + words + ' parole · circa ' + Math.round(words / 2.6) + ' secondi. Puoi correggere ogni frase e la scritta a schermo.</p>' +
