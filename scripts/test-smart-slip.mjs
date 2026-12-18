@@ -33,7 +33,7 @@ const target = 2.5, best = sandbox.opt(byMatch, target, "auto");
 assert.ok(best, "a slip must be found");
 const ids = best.picks.map(p => p.fixture.home);
 assert.equal(new Set(ids).size, ids.length, "one market per match");
-const inWin = lo => lo >= Math.log(0.97) - 1e-9 && lo <= Math.log(1.12) + 1e-9;
+const inWin = lo => lo >= Math.log(0.90) - 1e-9 && lo <= Math.log(1.10) + 1e-9;
 assert.ok(!best.approx && inWin(Math.log(best.odd / target)), `odd ${best.odd} near ${target}`);
 let bruteBest = -Infinity;
 const rec = (i, lp, lo) => { if (i === byMatch.length) { if (lo > 0 && inWin(lo - Math.log(target))) bruteBest = Math.max(bruteBest, lp); return; } rec(i + 1, lp, lo); for (const c of byMatch[i]) rec(i + 1, lp + Math.log(c.prob / 100), lo + Math.log(c.odd)); };
