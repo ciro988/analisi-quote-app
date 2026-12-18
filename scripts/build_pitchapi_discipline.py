@@ -224,6 +224,20 @@ def build_lite_players():
         (out_dir / meta["file"]).write_text(json.dumps({"competition": comp, "fields": LITE_FIELDS, "players": rows},
                                                        ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         total += 1
+    # Ruoli dall'archivio precedente (11footy): file minuscoli al posto di archivi da 8–18 MB.
+    legacy_path = PLAYERS / "index.json"
+    if legacy_path.exists():
+        legacy = json.loads(legacy_path.read_text(encoding="utf-8"))
+        for comp, meta in (legacy.get("competitions") or {}).items():
+            for f in (meta.get("files") or [meta.get("file")]):
+                if not f or not (PLAYERS / f).exists() or (out_dir / ("roles-" + f)).exists():
+                    continue
+                try:
+                    data = json.loads((PLAYERS / f).read_text(encoding="utf-8"))
+                except Exception:
+                    continue
+                rows = [[p.get("nome"), p.get("squadra"), p.get("ruolo"), p.get("foto")] for p in data.get("players") or [] if p.get("ruolo") or p.get("foto")]
+                (out_dir / ("roles-" + f)).write_text(json.dumps({"fields": ["nome", "squadra", "ruolo", "foto"], "players": rows}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print("Giocatori in versione leggera:", total, "competizioni")
 
 

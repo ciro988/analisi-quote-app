@@ -13,7 +13,8 @@ export function buildSnapshot(payload, capturedAt = new Date().toISOString()) {
     market: row.market || row.market_name || "",
     line: row.line ?? null,
     commence_time: row.commence_time || row.start_time || "",
-    bookmakers: (expandBooks(row).bookmakers || []).filter(book => book.is_exchange !== true).map(book => ({
+    // al massimo 12 bookmaker per riga: lo storico resta leggero da aprire sul telefono
+    bookmakers: (expandBooks(row).bookmakers || []).filter(book => book.is_exchange !== true).slice(0, 12).map(book => ({
       name: book.name || book.title || book.key || "Bookmaker",
       updated: book.last_update || null,
       outcomes: book.outcomes || {}

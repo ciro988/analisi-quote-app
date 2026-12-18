@@ -71,13 +71,13 @@ const TREND_MARKETS=[
 ];
 async function trendIndex(){
  if(state.trendIndex)return state.trendIndex;
- const response=await fetch("./data/teams/index.json",{cache:"no-store"});
+ const response=await fetch("./data/teams/index.json",{cache:"no-cache"});
  if(!response.ok)throw Error("Indice delle competizioni non disponibile.");
  state.trendIndex=await response.json();return state.trendIndex;
 }
 async function trendFetchCsv(slug,kind){
- let response=await fetch("./data/teams/"+slug+"/"+kind+"_2627.csv",{cache:"no-store"});
- if(!response.ok)response=await fetch(ROOT+"/"+slug+"/"+kind+"_2627.csv",{cache:"no-store"});
+ let response=await fetch("./data/teams/"+slug+"/"+kind+"_2627.csv",{cache:"no-cache"});
+ if(!response.ok)response=await fetch(ROOT+"/"+slug+"/"+kind+"_2627.csv",{cache:"no-cache"});
  if(!response.ok)return [];
  return csvAsync(await response.text());
 }
@@ -298,15 +298,15 @@ function fetchTimeout(url,opts={},ms=15000){const c=new AbortController(),t=setT
 async function load(kind,comp=state.competition){
  const key=comp+":"+kind;if(state.cache[key])return state.cache[key];
  const slug=COMPS[comp],localUrl="./data/teams/"+slug+"/"+kind+"_2627.csv";
- let res=await fetchTimeout(localUrl,{cache:"no-store"}).catch(()=>({ok:false,status:0}));
- if(!res.ok)res=await fetchTimeout(`${ROOT}/${slug}/${kind}_2627.csv`,{cache:"no-store"},20000).catch(()=>fetchTimeout(`${ROOT}/${slug}/${kind}_2627.csv`,{cache:"no-store"},25000));
+ let res=await fetchTimeout(localUrl,{cache:"no-cache"}).catch(()=>({ok:false,status:0}));
+ if(!res.ok)res=await fetchTimeout(`${ROOT}/${slug}/${kind}_2627.csv`,{cache:"no-cache"},20000).catch(()=>fetchTimeout(`${ROOT}/${slug}/${kind}_2627.csv`,{cache:"no-cache"},25000));
  if(res.status===404)return [];
  if(!res.ok)throw Error("Fonte non disponibile (HTTP "+res.status+")");
  const data=csv(await res.text());state.cache[key]=data;return data
 }
 async function sourceLastUpdated(){
  try{
-  const response=await fetch("./data/teams/index.json",{cache:"no-store"});
+  const response=await fetch("./data/teams/index.json",{cache:"no-cache"});
   if(!response.ok)throw Error("indice archivio non disponibile");
   const index=await response.json(),meta=index?.competitions?.[state.competition];
   const date=index?.sourceUpdatedAt?new Date(index.sourceUpdatedAt):null;
@@ -636,7 +636,7 @@ function dataFreshnessPanel(){
 
 async function renderDataControl(c){
  c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / DATA CONTROL</div><h2>Controllo qualità delle fonti</h2><p>Verifica indipendente degli indici pubblicati: aggiornamento, copertura e coerenza dichiarata.</p></div><button class="secondary" id="dataControlReload">↻ Ricontrolla</button></div><div class="empty">Lettura degli archivi e confronto delle fonti…</div>';
- const read=async path=>{const r=await fetch(path,{cache:"no-store"});if(!r.ok)throw Error("HTTP "+r.status+" · "+path);return r.json()};
+ const read=async path=>{const r=await fetch(path,{cache:"no-cache"});if(!r.ok)throw Error("HTTP "+r.status+" · "+path);return r.json()};
  const [teams,players,pitch,matchIndex,quality]=await Promise.all([read("./data/teams/index.json").catch(error=>({error:error.message})),read("./data/players/index.json").catch(error=>({error:error.message})),read("./data/players/pitchapi-index.json").catch(error=>({error:error.message})),read("./data/pitchapi/index.json").catch(error=>({error:error.message})),read("./data/quality/report.json").catch(error=>({error:error.message}))]);
  const age=x=>Number.isFinite(Number(x?.ageDays))?Number(x.ageDays):null;
  const status=(x,max=7)=>x?.error?"NON DISPONIBILE":x?.fresh===true&&age(x)!==null&&age(x)<=max?"AGGIORNATO":"DA VERIFICARE";
@@ -648,8 +648,8 @@ async function renderDataControl(c){
  const teamRows=teamComps.map(([name,v])=>[esc(name),v.available&&!v.stale?"OK":"ATTENZIONE",Number(v.sourceRows?.results||0),Number(v.sourceRows?.fixtures||0),v.latestMatchDate?fmtDate(v.latestMatchDate):"N/D",esc(v.warning||"")]);
  const playerRows=await Promise.all(playerComps.map(async([name,v])=>{
   const files=Array.isArray(v.files)&&v.files.length?v.files:[v.file].filter(Boolean);
-  let latest=null;
-  for(const file of files){try{const data=await read("./data/players/"+file);for(const p of (data.players||[])){const d=p.ultimaPresenza;if(d&&(!latest||d>latest))latest=d}}catch(error){}}
+  // Non si scaricano più gli archivi completi (decine di MB) solo per leggere una data: si usa l'indice.
+  const latest=v.latestMatchDate||v.latest||null;void files;
   const days=latest?Math.max(0,Math.floor((Date.now()-new Date(latest+"T00:00:00Z").getTime())/86400000)):null;
   const freshness=days===null?"DATA NON RILEVATA":days<=8?"RECENTE":"DATI VECCHI";
   return [esc(name),v.stale?"RELEASE VECCHIA":v.available?"OK":"VUOTO",Number(v.playerCount||0),Number(v.matchesWithStats||0),latest?fmtDate(latest):"N/D",days===null?"N/D":days+" gg · "+freshness];
@@ -726,7 +726,7 @@ function snapshotOdds(){const q=state.marketOdds,rows=q?.odds||[];if(!rows.lengt
 async function renderOddsHistory(c){
  const local=readWpStore('winpulse-odds-snapshots');
  let shared=[],sharedError='';
- try{const response=await fetch('./data/odds-history/snapshots.json',{cache:'no-store'});if(response.ok){const data=await response.json();if(Array.isArray(data))shared=data;else throw Error('Formato archivio condiviso non valido')}else if(response.status!==404)throw Error('Archivio condiviso HTTP '+response.status)}catch(error){sharedError=error.message||'Archivio condiviso non raggiungibile'}
+ try{const response=await fetch('./data/odds-history/snapshots.json',{cache:'no-cache'});if(response.ok){const data=await response.json();if(Array.isArray(data))shared=data;else throw Error('Formato archivio condiviso non valido')}else if(response.status!==404)throw Error('Archivio condiviso HTTP '+response.status)}catch(error){sharedError=error.message||'Archivio condiviso non raggiungibile'}
  const seen=new Set(),rows=[];
  for(const item of [...shared,...local]){const key=String(item.capturedAt||item.id||'');if(!key||seen.has(key))continue;seen.add(key);rows.push(item)}
  rows.sort((a,b)=>String(b.capturedAt||'').localeCompare(String(a.capturedAt||'')));
@@ -763,8 +763,8 @@ async function settlePredictionLog(){
    let results=state.cache[key];
    if(!Array.isArray(results)){
     const slug=COMPS[competition],local='./data/teams/'+slug+'/results_2627.csv';
-    let response=await fetch(local,{cache:'no-store'});
-    if(!response.ok)response=await fetch(ROOT+'/'+slug+'/results_2627.csv',{cache:'no-store'});
+    let response=await fetch(local,{cache:'no-cache'});
+    if(!response.ok)response=await fetch(ROOT+'/'+slug+'/results_2627.csv',{cache:'no-cache'});
     if(!response.ok)throw Error('Risultati non disponibili');
     results=csv(await response.text());state.cache[key]=results;
    }
@@ -813,7 +813,7 @@ async function loadDailyCompetitionHistories(competitions){
    let rows=state.cache[key];
    if(!Array.isArray(rows)){
     const slug=COMPS[competition];if(!slug)throw Error("Competizione non mappata");
-    const response=await fetch(`${ROOT}/${slug}/results_2627.csv`,{cache:"no-store"});
+    const response=await fetch(`${ROOT}/${slug}/results_2627.csv`,{cache:"no-cache"});
     if(!response.ok)throw Error("Archivio non pubblicato");
     rows=csv(await response.text());state.cache[key]=rows;
    }
@@ -933,7 +933,7 @@ async function renderOddsMovement(c){
  c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / ODDS INTELLIGENCE</div><h2>Odds Movement Tracker</h2><p>Caricamento dello storico condiviso e confronto delle rilevazioni reali…</p></div></div><div class="empty">Lettura archivio quote automatico.</div>';
  let shared=[],archiveWarning='';
  try{
-  const response=await fetch('./data/odds-history/snapshots.json',{cache:'no-store'});
+  const response=await fetch('./data/odds-history/snapshots.json',{cache:'no-cache'});
   if(!response.ok)throw new Error('HTTP '+response.status);
   const data=await response.json();
   if(!Array.isArray(data))throw new Error('Formato archivio non valido');
@@ -1174,7 +1174,7 @@ function loadTeamLogos(){
  }catch{}
  state.teamLogoLoading[comp]=true;
  const logos={...(state.teamLogos||{})};let sourceResponded=false;
- const readTeams=url=>fetch(url,{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("bad response");sourceResponded=true;return r.json()});
+ const readTeams=url=>fetch(url,{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("bad response");sourceResponded=true;return r.json()});
  const addMatches=data=>(data?.teams||[]).forEach(team=>{
   const key=teamLogoKey(team.strTeam),url=team.strBadge||team.strTeamBadge;
   if(key&&url&&String(url).startsWith("https://"))logos[key]=url;
@@ -1261,7 +1261,7 @@ async function loadPlayerIndex(){
  if(state.playerIndexPromise&&Date.now()-state.playerIndexAt<10*60000)return state.playerIndexPromise;
  state.playerIndexAt=Date.now();
  state.playerIndexPromise=(async()=>{
-  const read=u=>fetch(u,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null);
+  const read=u=>fetch(u,{cache:"no-cache"}).then(r=>r.ok?r.json():null).catch(()=>null);
   const [pitch,footy]=await Promise.all([read("./data/players/pitchapi-index.json"),read("./data/players/index.json")]);
   if(!pitch&&!footy)throw Error("Indice giocatori non disponibile");
   const out={...(footy||{}),competitions:{...(footy?.competitions||{})}};
@@ -1282,10 +1282,11 @@ async function loadPlayerIndex(){
 }
 async function fetchPlayerCompetition(entry){
  const files=Array.isArray(entry.files)&&entry.files.length?entry.files:[entry.file];
- const get=file=>fetch("./data/players/"+encodeURIComponent(file),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Feed giocatori non disponibile: "+file);return r.json()});
- const [parts,old]=await Promise.all([Promise.all(files.map(get)),Promise.all((entry.fallbackFiles||[]).map(f=>get(f).catch(()=>null)))]);
+ const get=file=>fetch("./data/players/"+encodeURIComponent(file),{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("Feed giocatori non disponibile: "+file);return r.json()});
+ // Ruolo e foto dall'archivio precedente: si scarica solo il file leggero dei ruoli (pochi KB), non l'archivio completo.
+ const getRoles=f=>fetch("./data/players/lite/roles-"+encodeURIComponent(f),{cache:"no-cache"}).then(r=>r.ok?r.json():null).then(d=>d?{players:d.players.map(x=>({nome:x[0],squadra:x[1],ruolo:x[2],foto:x[3]}))}:null).catch(()=>null);
+ const [parts,old]=await Promise.all([Promise.all(files.map(get)),Promise.all((entry.fallbackFiles||[]).map(getRoles))]);
  const first=parts[0]||{},players=parts.flatMap(part=>part.players||[]);
- // PitchAPI non dà ruolo e foto: si prendono dall'archivio precedente abbinando nome (e squadra se possibile).
  const oldPlayers=old.filter(Boolean).flatMap(x=>x.players||[]);
  if(oldPlayers.length){
   const norm=x=>String(x||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
@@ -1380,7 +1381,7 @@ function loadFixturePlayerData(competition){
  state.fixturePlayerCache=state.fixturePlayerCache||{};
  if(state.fixturePlayerCache[competition])return state.fixturePlayerCache[competition];
  state.fixturePlayerCache[competition]=(async()=>{
-  const index=await fetch("./data/players/index.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Indice giocatori non disponibile");return r.json()});
+  const index=await fetch("./data/players/index.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("Indice giocatori non disponibile");return r.json()});
   const entry=index.competitions?.[competition];if(!entry||!entry.available)throw Error("Statistiche giocatori non pubblicate per questa competizione");
   const data=await fetchPlayerCompetition(entry);
   return{index,data};
@@ -1453,7 +1454,7 @@ function quoteLeagueMatches(row,match){const expected=normLeagueName(match._comp
 // Quote di riserva (The Odds API, una volta al giorno): usate solo se il feed principale non quota la partita.
 function loadOddsBackup(){
  if(state.oddsBackup||state.oddsBackupLoading)return;state.oddsBackupLoading=true;
- Promise.all(["./data/odds-backup.json","./data/odds-backup-oddspapi.json","./data/odds-backup-bzzoiro.json"].map(u=>fetch(u,{cache:"no-store"}).then(r=>r.ok?r.json():null).catch(()=>null))).then(list=>{state.oddsBackup={odds:list.flatMap(d=>d&&Array.isArray(d.odds)?d.odds:[])}}).finally(()=>{state.oddsBackupLoading=false});
+ Promise.all(["./data/odds-backup.json","./data/odds-backup-oddspapi.json","./data/odds-backup-bzzoiro.json"].map(u=>fetch(u,{cache:"no-cache"}).then(r=>r.ok?r.json():null).catch(()=>null))).then(list=>{state.oddsBackup={odds:list.flatMap(d=>d&&Array.isArray(d.odds)?d.odds:[])}}).finally(()=>{state.oddsBackupLoading=false});
 }
 function quoteRowsForMatch(match){
  const main=quoteRowsFrom(state.marketOdds?.odds||[],match);
@@ -1648,7 +1649,7 @@ async function evaluateSelectedEvents(){
  out.textContent="Analisi in corso…";const saved=state.results,resultsByComp={},failures={};
  try{
   const competitions=[...new Set(picked.map(r=>r._competition))];let cursor=0;
-  await Promise.all(Array.from({length:Math.min(4,competitions.length)},async()=>{while(cursor<competitions.length){const competition=competitions[cursor++],key=competition+":results";try{if(state.cache[key])resultsByComp[competition]=state.cache[key];else{const response=await fetch(`${ROOT}/${COMPS[competition]}/results_2627.csv`,{cache:"no-store"});if(!response.ok)throw Error("HTTP "+response.status);resultsByComp[competition]=csv(await response.text());state.cache[key]=resultsByComp[competition]}}catch(error){failures[competition]=error.message||String(error)}}}));
+  await Promise.all(Array.from({length:Math.min(4,competitions.length)},async()=>{while(cursor<competitions.length){const competition=competitions[cursor++],key=competition+":results";try{if(state.cache[key])resultsByComp[competition]=state.cache[key];else{const response=await fetch(`${ROOT}/${COMPS[competition]}/results_2627.csv`,{cache:"no-cache"});if(!response.ok)throw Error("HTTP "+response.status);resultsByComp[competition]=csv(await response.text());state.cache[key]=resultsByComp[competition]}}catch(error){failures[competition]=error.message||String(error)}}}));
   const groups=[
    ["1X2 e doppia chance",m=>["1","X","2","1X","X2","12"].includes(m)],
    ["Gol",m=>/^(Over|Under) [\d.]+$/.test(m)||m==="Goal"||m==="No Goal"],
@@ -1841,7 +1842,7 @@ function playerPropProb(player,metric,side,line){
 async function runPlayerMarketAnalysis(selectedCompetitions,box){
  box.innerHTML='<div class="empty">Incrocio statistiche individuali, calendario futuro e quote giocatore…</div>';
  const index=await loadPlayerIndex();
- const backupPlayers=await fetch("./data/odds-backup-oddspapi-player.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>d?.odds||[]).catch(()=>[]);
+ const backupPlayers=await fetch("./data/odds-backup-oddspapi-player.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).then(d=>d?.odds||[]).catch(()=>[]);
  const odds=[...(state.marketOdds?.content==="player"?state.marketOdds.odds||[]:[]),...backupPlayers];
  const selectedPlayerMarket=$("#playerPropsMarket")?.value||$("#autoPlayerMarket")?.value||"all";
  const playerOdds=odds.filter(row=>(row.player||String(row.scope||"").toLowerCase()==="player")&&(selectedPlayerMarket==="all"||playerMetricForProp(row)===({"goals":"Gol","shots":"Tiri","shots_on_target":"Tiri in porta","assists":"Assist","cards":"Ammonizioni","fouls":"Falli commessi"})[selectedPlayerMarket]||(selectedPlayerMarket==="shots"&&playerMetricForProp(row)==="Tiri in porta")));
@@ -1854,7 +1855,7 @@ async function runPlayerMarketAnalysis(selectedCompetitions,box){
  const feeds={};
  for(const competition of selectedCompetitions){
   const meta=index.competitions?.[competition];if(!meta?.available||!meta.file)continue;
-  const feed=await fetch('./data/players/'+encodeURIComponent(meta.file),{cache:'no-store'}).then(r=>{if(!r.ok)throw Error('Archivio '+competition+' non disponibile');return r.json()});
+  const feed=await fetch('./data/players/'+encodeURIComponent(meta.file),{cache:'no-cache'}).then(r=>{if(!r.ok)throw Error('Archivio '+competition+' non disponibile');return r.json()});
   feeds[competition]=feed;
  }
  const candidates=[];
@@ -2025,7 +2026,7 @@ async function runAuto(){
    const competition=eligibleCompetitions[competitionIndex];
    box.innerHTML='<div class="empty">3/3 · Calcolo modelli: '+(competitionIndex+1)+'/'+eligibleCompetitions.length+' · '+esc(competition)+'…</div>';
    const slug=COMPS[competition];
-   const results=await (async()=>{const key=competition+":results";if(state.cache[key])return state.cache[key];const controller=new AbortController();let timer;try{const response=await Promise.race([fetch(`${ROOT}/${slug}/results_2627.csv`,{cache:"no-store",signal:controller.signal}),new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error("timeout risultati"))},9000)})]);if(!response.ok)return [];const data=csv(await response.text());state.cache[key]=data;return data}finally{clearTimeout(timer)}})().catch(()=>[]);
+   const results=await (async()=>{const key=competition+":results";if(state.cache[key])return state.cache[key];const controller=new AbortController();let timer;try{const response=await Promise.race([fetch(`${ROOT}/${slug}/results_2627.csv`,{cache:"no-cache",signal:controller.signal}),new Promise((_,reject)=>{timer=setTimeout(()=>{controller.abort();reject(Error("timeout risultati"))},9000)})]);if(!response.ok)return [];const data=csv(await response.text());state.cache[key]=data;return data}finally{clearTimeout(timer)}})().catch(()=>[]);
    state.results=results.filter(played);
    autoBacktests.push({competition,result:modelBacktest(state.results)});
    for(const r of rows.filter(x=>x._competition===competition)){
@@ -2145,7 +2146,7 @@ function renderPitchApiArchive(c){
  const heading='<div class="section-head"><div><h2>Statistiche partita · giocatori</h2><p>Seleziona una partita con statistiche disponibili per aprire direttamente tutti i dati individuali.</p></div><button class="secondary" id="pitchReload">Aggiorna</button></div>';
  if(!state.pitchIndex){
   c.innerHTML=heading+(state.pitchError?'<div class="empty"><strong>Archivio non disponibile.</strong><p>'+esc(state.pitchError)+'</p><button class="secondary" id="pitchReload">Riprova</button></div>':'<div class="empty">Caricamento partite con statistiche…</div>');
-  if(!state.pitchIndexLoading&&!state.pitchError){state.pitchIndexLoading=true;fetch("./data/pitchapi/index.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Indice non trovato (HTTP "+r.status+")");return r.json()}).then(x=>{state.pitchIndex=x;state.pitchError=null}).catch(e=>{state.pitchError=e.message}).finally(()=>{state.pitchIndexLoading=false;if(state.page==="playerarchive")render()})}
+  if(!state.pitchIndexLoading&&!state.pitchError){state.pitchIndexLoading=true;fetch("./data/pitchapi/index.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("Indice non trovato (HTTP "+r.status+")");return r.json()}).then(x=>{state.pitchIndex=x;state.pitchError=null}).catch(e=>{state.pitchError=e.message}).finally(()=>{state.pitchIndexLoading=false;if(state.page==="playerarchive")render()})}
   return;
  }
  const all=Array.isArray(state.pitchIndex.matches)?state.pitchIndex.matches:[];
@@ -2183,7 +2184,7 @@ function renderPitchApiArchive(c){
  if(!state.pitchMatch||String(state.pitchMatch.matchId)!==String(selected.id)){
   c.innerHTML=heading+selector+'<div class="empty">Caricamento di tutte le statistiche di '+esc(teamName(selected.home))+' – '+esc(teamName(selected.away))+'…</div>';
   wirePitchPicker();
-  if(!state.pitchLoadingMatch){state.pitchLoadingMatch=true;fetch("./data/pitchapi/matches/"+encodeURIComponent(selected.file),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("File statistiche non disponibile (HTTP "+r.status+")");return r.json()}).then(x=>{state.pitchMatch=x;state.pitchError=null}).catch(e=>{state.pitchError=e.message}).finally(()=>{state.pitchLoadingMatch=false;if(state.page==="playerarchive")render()})}
+  if(!state.pitchLoadingMatch){state.pitchLoadingMatch=true;fetch("./data/pitchapi/matches/"+encodeURIComponent(selected.file),{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("File statistiche non disponibile (HTTP "+r.status+")");return r.json()}).then(x=>{state.pitchMatch=x;state.pitchError=null}).catch(e=>{state.pitchError=e.message}).finally(()=>{state.pitchLoadingMatch=false;if(state.page==="playerarchive")render()})}
   return;
  }
  const data=state.pitchMatch, rows=Array.isArray(data.playerStats)?data.playerStats:[];
@@ -2215,7 +2216,7 @@ function renderPitchApiArchive(c){
 function renderMatchArchive(c){
  if(!state.matchArchiveIndex){
   c.innerHTML='<div class="section-head"><div><h2>Archivio storico partite</h2><p>Partite concluse della stagione corrente, con statistiche squadra, giocatori, eventi e tiri quando pubblicati.</p></div></div><div class="empty">Caricamento indice archivio…</div>';
-  if(!state.matchArchiveLoading){state.matchArchiveLoading=true;fetch("./data/matches/index.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Indice non disponibile");return r.json()}).then(x=>{state.matchArchiveIndex=x;state.matchArchiveError=null}).catch(e=>{state.matchArchiveError=e.message}).finally(()=>{state.matchArchiveLoading=false;if(state.page==="matcharchive")render()})}
+  if(!state.matchArchiveLoading){state.matchArchiveLoading=true;fetch("./data/matches/index.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("Indice non disponibile");return r.json()}).then(x=>{state.matchArchiveIndex=x;state.matchArchiveError=null}).catch(e=>{state.matchArchiveError=e.message}).finally(()=>{state.matchArchiveLoading=false;if(state.page==="matcharchive")render()})}
   return;
  }
  if(state.matchArchiveError){c.innerHTML='<div class="empty">Archivio storico non disponibile: '+esc(state.matchArchiveError)+'</div>';return}
@@ -2227,7 +2228,7 @@ function renderMatchArchive(c){
   :'';
  if(!state.matchArchive||state.matchArchive.competition!==slug){
   c.innerHTML='<div class="section-head"><div><h2>Archivio · '+esc(state.competition)+'</h2><p>Caricamento '+esc(entry.matchCount||0)+' partite concluse…</p></div></div><div class="empty">Lettura statistiche dettagliate…</div>';
-  if(!state.matchArchiveLoading){state.matchArchiveLoading=true;fetch("./data/matches/"+encodeURIComponent(entry.file),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("Archivio competizione non disponibile");return r.json()}).then(x=>{state.matchArchive={competition:slug,...x};state.matchArchiveError=null}).catch(e=>{state.matchArchiveError=e.message}).finally(()=>{state.matchArchiveLoading=false;if(state.page==="matcharchive")render()})}
+  if(!state.matchArchiveLoading){state.matchArchiveLoading=true;fetch("./data/matches/"+encodeURIComponent(entry.file),{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("Archivio competizione non disponibile");return r.json()}).then(x=>{state.matchArchive={competition:slug,...x};state.matchArchiveError=null}).catch(e=>{state.matchArchiveError=e.message}).finally(()=>{state.matchArchiveLoading=false;if(state.page==="matcharchive")render()})}
   return;
  }
  const matches=state.matchArchive.matches||[];
@@ -2565,10 +2566,10 @@ function loadPitchPlayers(comp){
  state.pitchPlayers[key]={loading:true};
  (async()=>{
   try{
-   const idx=await fetch("./data/players/pitchapi-index.json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("indice giocatori non disponibile");return r.json()});
+   const idx=await fetch("./data/players/pitchapi-index.json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("indice giocatori non disponibile");return r.json()});
    const entry=idx.competitions?.[key];
    if(!entry?.file)throw Error("nessun archivio giocatori per "+key);
-   const data=await fetch("./data/players/"+encodeURIComponent(entry.file),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("archivio giocatori non disponibile");return r.json()});
+   const data=await fetch("./data/players/"+encodeURIComponent(entry.file),{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("archivio giocatori non disponibile");return r.json()});
    state.pitchPlayers[key]={data,latest:entry.latestMatchDate||data.latestMatchDate||null};
   }catch(e){state.pitchPlayers[key]={error:e.message}}
   if(state.page==="analysis"||state.page==="lineups")render();
@@ -2657,7 +2658,7 @@ function loadRefereeArchive(comp){
  const slug=compArchiveSlug(comp);if(!slug)return {error:"competizione non coperta"};
  if(state.refArchive[slug])return state.refArchive[slug];
  state.refArchive[slug]={loading:true};
- fetch("./data/matches/"+encodeURIComponent(slug)+".json",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("archivio arbitri non disponibile");return r.json()}).then(d=>{
+ fetch("./data/matches/"+encodeURIComponent(slug)+".json",{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("archivio arbitri non disponibile");return r.json()}).then(d=>{
   const refs=new Map();let lgY=0,lgF=0,lgN=0,last="";
   for(const m of d.matches||[]){
    if(m.status!=="played"||!Array.isArray(m.teamStats)||m.teamStats.length<2)continue;
@@ -2732,7 +2733,7 @@ const SMART_TOP_COMPS=["Serie A","Premier League","La Liga","Bundesliga","Ligue 
 async function loadResultsFor(comp){
  const key=comp+":results";if(state.cache[key])return state.cache[key];
  const slug=COMPS[comp];if(!slug)return [];
- const res=await fetch(`${ROOT}/${slug}/results_2627.csv`,{cache:"no-store"});if(!res.ok)return [];
+ const res=await fetch(`${ROOT}/${slug}/results_2627.csv`,{cache:"no-cache"});if(!res.ok)return [];
  const rows=csv(await res.text());state.cache[key]=rows;return rows;
 }
 // Market name -> did it win with final score (h,a) and half-time (h1,a1)? null when it cannot be judged.
@@ -3112,9 +3113,9 @@ function loadLitePlayers(comp){
  if(state.litePlayers[key])return state.litePlayers[key];
  state.litePlayers[key]={loading:true};
  (async()=>{try{
-  const idx=state.playerIndexLite||(state.playerIndexLite=await fetch("./data/players/pitchapi-index.json",{cache:"no-store"}).then(r=>r.json()));
+  const idx=state.playerIndexLite||(state.playerIndexLite=await fetch("./data/players/pitchapi-index.json",{cache:"no-cache"}).then(r=>r.json()));
   const file=idx.competitions?.[key]?.file;if(!file)throw Error("nessun archivio");
-  const d=await fetch("./data/players/lite/"+encodeURIComponent(file),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("HTTP "+r.status);return r.json()});
+  const d=await fetch("./data/players/lite/"+encodeURIComponent(file),{cache:"no-cache"}).then(r=>{if(!r.ok)throw Error("HTTP "+r.status);return r.json()});
   const f=d.fields;state.litePlayers[key]={players:d.players.map(row=>Object.fromEntries(f.map((k,i)=>[k,row[i]])))};
  }catch(e){state.litePlayers[key]={error:e.message,players:[]}}
  if(state.page==="lineups")render()})();
@@ -3219,7 +3220,7 @@ function absenceAdjust(match,model){
 // ===== Seconda opinione: le probabilità del modello Bzzoiro accanto a quelle WINPULSE =====
 function loadBzPredictions(){
  if(state.bzPred||state.bzPredLoading)return;state.bzPredLoading=true;
- fetch("./data/predictions-bzzoiro.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{state.bzPred=d?.predictions||[]}).catch(()=>{state.bzPred=[]}).finally(()=>{state.bzPredLoading=false;if(state.page==="analysis")render()});
+ fetch("./data/predictions-bzzoiro.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).then(d=>{state.bzPred=d?.predictions||[]}).catch(()=>{state.bzPred=[]}).finally(()=>{state.bzPredLoading=false;if(state.page==="analysis")render()});
 }
 function bzPredictionFor(match){
  loadBzPredictions();const list=state.bzPred||[];if(!list.length)return null;
@@ -3297,7 +3298,7 @@ function loadMarketFixtures(comp){
  state.marketFx=state.marketFx||{};const slug=COMPS[comp];if(!slug)return null;
  if(state.marketFx[comp])return state.marketFx[comp];
  state.marketFx[comp]={loading:true};
- fetch(`${ROOT}/${slug}/odds_fixtures_2627.csv`,{cache:"no-store"}).then(r=>r.ok?r.text():"").then(t=>{state.marketFx[comp]={rows:t?csv(t):[]}}).catch(()=>{state.marketFx[comp]={rows:[]}}).finally(()=>{if(["analysis","smartslip"].includes(state.page))render()});
+ fetch(`${ROOT}/${slug}/odds_fixtures_2627.csv`,{cache:"no-cache"}).then(r=>r.ok?r.text():"").then(t=>{state.marketFx[comp]={rows:t?csv(t):[]}}).catch(()=>{state.marketFx[comp]={rows:[]}}).finally(()=>{if(["analysis","smartslip"].includes(state.page))render()});
  return state.marketFx[comp];
 }
 function marketRowFor(match,comp){
@@ -3650,11 +3651,11 @@ if(!state.alertTimerStarted){
  },60000);
 }
 // Team xG (PitchAPI) used by the model: loaded once, attached lazily to result rows.
-fetch("./data/pitchapi/team-xg.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.matches?.length){state.teamXg=d.matches;if(["analysis","home","radar","auto"].includes(state.page))render()}}).catch(()=>{});
+fetch("./data/pitchapi/team-xg.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.matches?.length){state.teamXg=d.matches;if(["analysis","home","radar","auto"].includes(state.page))render()}}).catch(()=>{});
 // Self-calibrated model parameters (scripts/tune_model.mjs, refreshed with the PitchAPI archive).
-fetch("./data/pitchapi/model-params.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.params){Object.assign(MODEL_PARAMS,d.params);state.modelTuning=d;if(["analysis","modelaccuracy"].includes(state.page))render()}}).catch(()=>{});
+fetch("./data/pitchapi/model-params.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.params){Object.assign(MODEL_PARAMS,d.params);state.modelTuning=d;if(["analysis","modelaccuracy"].includes(state.page))render()}}).catch(()=>{});
 // Upcoming matches: designated referees and predicted/confirmed line-ups (PitchAPI, refreshed by the archive job).
-fetch("./data/pitchapi/upcoming.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{state.upcoming=d?.matches||[];state.lineupsLoadedAt=Date.now();state.upcomingMeta={generatedAt:d?.generatedAt,lineupsCheckedAt:d?.lineupsCheckedAt};if(["analysis","lineups"].includes(state.page))render()}).catch(()=>{state.upcoming=[]});
+fetch("./data/pitchapi/upcoming.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null).then(d=>{state.upcoming=d?.matches||[];state.lineupsLoadedAt=Date.now();state.upcomingMeta={generatedAt:d?.generatedAt,lineupsCheckedAt:d?.lineupsCheckedAt};if(["analysis","lineups"].includes(state.page))render()}).catch(()=>{state.upcoming=[]});
 // Deep links such as /#dailydoubles (used by notifications) open the right page.
 const openHashPage=()=>{const id=(location.hash||"").slice(1);if(/^[a-z0-9]+$/.test(id)&&(PAGE_ALIAS[id]||document.querySelector('#navigation [data-page="'+id+'"]')))setTimeout(()=>setPage(id),0)};openHashPage();window.addEventListener("hashchange",openHashPage);
 // Accesso per Mister (assistente vocale): stato e costanti del sito.
