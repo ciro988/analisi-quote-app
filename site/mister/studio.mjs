@@ -10,6 +10,34 @@ const load = () => { try { return JSON.parse(localStorage.getItem(KEY) || "null"
 const save = s => { try { localStorage.setItem(KEY, JSON.stringify(s)); } catch { /* */ } };
 const VOICE = "Charon", SPEED = 1.1;
 
+// Sfondo animato dei video: bagliori che si muovono, griglia in prospettiva, battiti che scorrono, numeri che salgono.
+const BG_NUMS = ["62%", "xG 1.84", "2.1", "71%", "1-0", "xG 0.97", "58%", "3.2", "45%", "2-1", "88%", "1.6", "0.74", "66%"];
+const BG_P = Array.from({ length: 26 }, (_, i) => ({ x: (i * 397) % 1080, y: (i * 733) % 1920, v: 18 + (i * 13) % 26, s: 26 + (i * 7) % 22, txt: BG_NUMS[i % BG_NUMS.length], ph: i * 1.7 }));
+function drawBg(g, t) {
+  const bg = g.createLinearGradient(0, 0, 1080, 1920); bg.addColorStop(0, "#14213f"); bg.addColorStop(1, "#060912"); g.fillStyle = bg; g.fillRect(0, 0, 1080, 1920);
+  // Bagliori morbidi che si spostano lentamente.
+  for (const [cx, cy, r, col] of [[540 + Math.sin(t * .35) * 260, 620 + Math.cos(t * .27) * 180, 620, "61,255,176"], [300 + Math.cos(t * .22) * 220, 1500 + Math.sin(t * .31) * 160, 560, "34,211,238"]]) {
+    const rg = g.createRadialGradient(cx, cy, 0, cx, cy, r); rg.addColorStop(0, "rgba(" + col + ",.16)"); rg.addColorStop(1, "rgba(" + col + ",0)"); g.fillStyle = rg; g.fillRect(0, 0, 1080, 1920);
+  }
+  // Griglia in prospettiva che scorre verso chi guarda.
+  g.save(); g.strokeStyle = "rgba(61,255,176,.10)"; g.lineWidth = 2; const hy = 1240;
+  for (let i = -12; i <= 12; i++) { g.beginPath(); g.moveTo(540 + i * 40, hy); g.lineTo(540 + i * 260, 1920); g.stroke(); }
+  for (let k = 0; k < 9; k++) { const p = ((k + (t * .5) % 1) / 9), y = hy + (1920 - hy) * p * p; g.globalAlpha = Math.min(1, p * 2); g.beginPath(); g.moveTo(0, y); g.lineTo(1080, y); g.stroke(); }
+  g.restore();
+  // Battiti che scorrono con la testa luminosa.
+  const beat = x => { const m = ((x % 360) + 360) % 360; return m < 120 ? 0 : m < 140 ? -(m - 120) * 2 : m < 170 ? -40 + (m - 140) * 6 : m < 200 ? 140 - (m - 170) * 9 : m < 215 ? -130 + (m - 200) * 8.7 : 0; };
+  for (const [y0, sp, a, sc] of [[330, 160, .22, 1], [1360, 110, .14, .7]]) {
+    const head = (t * sp) % 1380 - 150; g.save(); g.lineJoin = "round"; g.lineCap = "round";
+    for (const [w, al] of [[16, a * .35], [5, a * 2.4]]) { g.strokeStyle = "rgba(61,255,176," + al + ")"; g.lineWidth = w; g.beginPath(); for (let x = Math.max(0, head - 700); x <= Math.min(1080, head); x += 6) { const y = y0 + beat(x - t * 40) * sc; x === Math.max(0, head - 700) ? g.moveTo(x, y) : g.lineTo(x, y); } g.stroke(); }
+    if (head > 0 && head < 1080) { g.fillStyle = "rgba(255,255,255," + Math.min(1, a * 4) + ")"; g.beginPath(); g.arc(head, y0 + beat(head - t * 40) * sc, 8, 0, 7); g.fill(); }
+    g.restore();
+  }
+  // Numeri e statistiche che salgono piano.
+  g.save(); g.textAlign = "center";
+  for (const p of BG_P) { const y = ((p.y - t * p.v) % 2000 + 2000) % 2000 - 40; g.globalAlpha = .07 + .05 * Math.sin(t + p.ph); g.fillStyle = "#C8FF3D"; g.font = "700 " + p.s + "px Sora, Inter, system-ui, sans-serif"; g.fillText(p.txt, p.x + Math.sin(t * .6 + p.ph) * 14, y); }
+  g.restore(); g.textAlign = "left";
+}
+
 // Niente quote né bookmaker nei dati che arrivano al testo del video.
 function clean(x) {
   if (Array.isArray(x)) return x.map(clean);
@@ -186,8 +214,7 @@ async function record(j, btn, out) {
     const F = (w, s) => w + " " + s + "px Sora, Inter, system-ui, sans-serif";
     const compose = () => {
       const t = (performance.now() - t0) / 1000;
-      const bg = g.createLinearGradient(0, 0, 1080, 1920); bg.addColorStop(0, "#14213f"); bg.addColorStop(1, "#060912"); g.fillStyle = bg; g.fillRect(0, 0, 1080, 1920);
-      g.save(); g.globalAlpha = .14; g.strokeStyle = "#3DFFB0"; g.lineWidth = 5; g.beginPath(); for (let x = 0; x <= 1080; x += 12) { const y = 1180 + Math.sin(x / 80 + t * 2) * 26; x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.restore();
+      drawBg(g, t);
       // Dietro a Mister: la scritta WINPULSE e, per una partita, i loghi delle due squadre.
       g.save(); g.globalAlpha = .09; g.fillStyle = "#C8FF3D"; g.font = F(800, 210); g.textAlign = "center"; g.fillText("WIN", 540, 1010); g.fillText("PULSE", 540, 1215); g.restore();
       if (meta.home || meta.away) {
