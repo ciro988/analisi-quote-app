@@ -119,19 +119,22 @@ export function mountStudio(c) {
   const showMatch = () => { const v = $("#stTopic").value; $("#stMatch").style.display = v === "partita" ? "" : "none"; $("#stFocus").closest("label").style.display = v === "partita" ? "" : "none"; $("#stOwn").style.display = v === "testo" ? "" : "none"; $("#stNoteBox").style.display = v === "testo" ? "none" : ""; $("#stSecs").closest("label").style.display = v === "testo" ? "none" : ""; };
   showMatch();
   const read = () => { s.topic = $("#stTopic").value; s.seconds = +$("#stSecs").value; s.home = $("#stHome").value.trim(); s.away = $("#stAway").value.trim(); s.focus = $("#stFocus").value; s.note = $("#stNote").value.trim(); s.own = $("#stOwnText").value; save(s); };
-  c.addEventListener("change", e => { if (e.target.id === "stTopic") { showMatch(); read(); msg(""); drawScript(); return; } read(); });
-  c.addEventListener("input", e => { if (e.target.id === "stOwnText" || e.target.id === "stNote") read(); });
+  c.addEventListener("change", e => { if (e.target.id === "stTopic") { showMatch(); read(); msg(""); if (s.topic === "testo") buildOwn(); else drawScript(); return; } read(); });
+  c.addEventListener("input", e => { if (e.target.id === "stOwnText" || e.target.id === "stNote") read(); if (e.target.id === "stOwnText") { clearTimeout(ownT); ownT = setTimeout(buildOwn, 400); } });
+  // Testo mio: il riquadro 2 e il tasto Registra si aggiornano mentre scrivi, senza passaggi in più.
+  const buildOwn = () => {
+    const txt = (s.own || "").replace(/\s+/g, " ").trim();
+    if (txt.length < 10) { if (s.script?.topic === "testo") { s.script = null; save(s); drawScript(); } return false; }
+    const sent = txt.match(/[^.!?]+[.!?]*/g) || [txt], segs = [];
+    for (const x of sent.map(z => z.trim()).filter(Boolean)) { if (segs.length && (segs[segs.length - 1] + " " + x).length < 170) segs[segs.length - 1] += " " + x; else segs.push(x); }
+    s.script = { titolo: txt.split(" ").slice(0, 8).join(" "), segmenti: segs.map(x => ({ testo: x, schermo: "" })), descrizione: "", hashtag: ["#calcio", "#statistiche", "#WINPULSE"], meta: {}, topic: "testo" };
+    save(s); drawScript(); return true;
+  };
+  let ownT = 0;
   const msg = (t, warn) => { $("#stMsg").innerHTML = t ? '<div class="notice' + (warn ? " warn" : "") + '" style="margin-top:10px">' + t + '</div>' : ""; };
   $("#stWrite").addEventListener("click", async () => {
     read(); const b = $("#stWrite"); b.disabled = true; msg("Raccolgo i numeri…");
-    if (s.topic === "testo") {
-      const txt = (s.own || "").replace(/\s+/g, " ").trim();
-      if (txt.length < 10) { msg("Scrivi prima il testo che deve leggere Mister.", true); b.disabled = false; return; }
-      const sent = txt.match(/[^.!?]+[.!?]*/g) || [txt], segs = [];
-      for (const x of sent.map(z => z.trim()).filter(Boolean)) { if (segs.length && (segs[segs.length - 1] + " " + x).length < 170) segs[segs.length - 1] += " " + x; else segs.push(x); }
-      s.script = { titolo: txt.split(" ").slice(0, 8).join(" "), segmenti: segs.map(x => ({ testo: x, schermo: "" })), descrizione: "", hashtag: ["#calcio", "#statistiche", "#WINPULSE"], meta: {}, topic: "testo" };
-      save(s); msg(""); drawScript(); b.disabled = false; return;
-    }
+    if (s.topic === "testo") { const ok = buildOwn(); b.disabled = false; if (!ok) { msg("Scrivi prima il testo che deve leggere Mister.", true); return; } msg("✅ Testo pronto: tocca 🎬 Registra il video qui sotto."); $("#stScript").scrollIntoView({ behavior: "smooth", block: "start" }); return; }
     try {
       const d = await gatherData(s);
       if (s.topic === "partita") { d.focus = s.focus; }
@@ -155,7 +158,7 @@ export function mountStudio(c) {
     $("#stCopy").addEventListener("click", async () => { const txt = (j.titolo || "") + "\n\n" + (j.descrizione || "") + "\nContenuto creato con l'IA. Statistiche, non certezze. 18+\n\n" + (j.hashtag || []).join(" "); try { await navigator.clipboard.writeText(txt); $("#stCopy").textContent = "✅ Copiato"; } catch { prompt("Copia il testo:", txt); } });
     $("#stRec").addEventListener("click", () => record(j, $("#stRec"), $("#stRecMsg")));
   }
-  drawScript();
+  if (s.topic === "testo" && (s.own || "").trim().length >= 10) buildOwn(); else drawScript();
 }
 
 // ---------------- Registrazione ----------------
