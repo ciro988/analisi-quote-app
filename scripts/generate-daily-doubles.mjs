@@ -266,7 +266,9 @@ function teamTotalSide(row, fixture) {
   if (!TEAM_TOTAL_KEYS.includes(m)) return null;
   if (/^home|totalhome/.test(m)) return "casa";
   if (/^away|totalaway/.test(m)) return "ospite";
-  const side = norm(row.side || row.team_side || row.home_away || "");
+  const side = norm(row.side || row.team_side || row.home_away || row.scope || "");
+  if (side === "hometeam") return "casa";
+  if (side === "awayteam") return "ospite";
   if (side === "home" || side === "1") return "casa";
   if (side === "away" || side === "2") return "ospite";
   const team = norm(row.team || row.team_name || row.participant || "");
@@ -298,7 +300,7 @@ function bestPrice(fixture, market) {
     else if (!allowed.includes(rowMarket)) return false;
     const period = norm(row.period || row.time_period || "full_time");
     if (!["fulltime", "match", "90minutes", "ft", ""].includes(period)) return false;
-    if (row.scope && !["match", "game", "event"].includes(norm(row.scope))) return false;
+    if (!teamMarket && row.scope && !["match", "game", "event"].includes(norm(row.scope))) return false;
     return true;
   });
   const aliases = {

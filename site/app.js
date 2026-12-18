@@ -1485,8 +1485,10 @@ function quoteRowsFrom(rows,match){
 function bestPriceForMarket(match,label){
  const rows=quoteRowsForMatch(match),firstHalf=String(label).startsWith("1T ");
  const name=String(label).replace(/^1T /,"");
- let market="1x2",line=null,keys=[];
- if(["1","X","2"].includes(name))keys=[({"1":"HOME","X":"DRAW","2":"AWAY"})[name]];
+ let market="1x2",line=null,keys=[],teamScope=null,tm;
+ if((tm=name.match(/^(Over|Under) ([\d.]+) gol (casa|ospite)$/))){market="team_total";line=Number(tm[2]);keys=[tm[1].toUpperCase()];teamScope=tm[3]==="casa"?"hometeam":"awayteam"}
+ else if((tm=name.match(/^Multigol (\d+)-(\d+)$/))){market="multigol";keys=[tm[1]+"_"+tm[2]]}
+ else if(["1","X","2"].includes(name))keys=[({"1":"HOME","X":"DRAW","2":"AWAY"})[name]];
  else if(["1X","X2","12"].includes(name)){market="dc";keys=[name,({"1X":"HOME_DRAW","X2":"DRAW_AWAY","12":"HOME_AWAY"})[name]]}
  else if(name==="Goal"||name==="No Goal"){market="btts";keys=[name==="Goal"?"YES":"NO"]}
  else if(/^(Over|Under) \d+(?:\.\d+)?$/.test(name)){market="ou";line=Number(name.replace(/^(?:Over|Under) /,""));keys=[name.startsWith("Under")?"UNDER":"OVER",name.toUpperCase()]}
@@ -1505,6 +1507,8 @@ function bestPriceForMarket(match,label){
  const marketAliases={
   "1x2":["1x2","h2h","moneyline","matchresult","matchwinner","fulltimeresult"],
   "dc":["dc","doublechance","double_chance"],
+  "team_total":["teamtotal","teamtotals"],
+  "multigol":["multigol"],
   "btts":["btts","bothteamstoscore","bothteamstoscoreyesno"],
   "ou":["ou","totals","totalgoals","overunder","goalsou"],
   "corners_ou":["cornersou","cornerstotals","totalcorners","corners","corner","totalcorner"],
@@ -1534,7 +1538,8 @@ function bestPriceForMarket(match,label){
   const period=normMarket(row.period||row.time_period||"full_time");
   if(!periodAliases.includes(period))continue;
   if(line!==null&&!(Number.isFinite(Number(row.line))&&Math.abs(Number(row.line)-line)<0.011))continue;
-  if(row.scope&& !["match","game","event"].includes(normMarket(row.scope)))continue;
+  if(teamScope){if(normMarket(row.scope)!==teamScope)continue}
+  else if(row.scope&& !["match","game","event"].includes(normMarket(row.scope)))continue;
   for(const book of (row.bookmakers||[])){
    if(book.is_exchange===true)continue;
    const outcomes=book.outcomes||book.prices||{};

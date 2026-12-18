@@ -58,16 +58,36 @@ if (!meta || Date.now() - Date.parse(meta.savedAt || 0) > 14 * 864e5) {
   console.log("Campionati trovati:", Object.values(tmap).join(", "), "| mercati:", meta.markets.length);
   console.log("Esempi mercati:", JSON.stringify(meta.markets.filter(m => /over|under|total|both|double/i.test(m.name || "")).slice(0, 12)));
 }
-// Mercati riconosciuti: 1X2 (101), Over/Under e Goal/No Goal del tempo regolamentare.
+// Mercati riconosciuti (nomi esatti del catalogo OddsPapi) -> formato del feed ODSS usato dal sito.
+const OUTCOME_KEY = { "1": "HOME", "X": "DRAW", "2": "AWAY", "1X": "1X", "12": "12", "2X": "X2", "X2": "X2", Over: "OVER", Under: "UNDER", Yes: "YES", No: "NO", Odd: "ODD", Even: "EVEN" };
+const MARKET_MAP = {
+  "Full Time Result": { market: "1x2", period: "full_time" }, "1X2": { market: "1x2", period: "full_time" },
+  "First Half Result": { market: "1x2", period: "1st_half" }, "Second Half Result": { market: "1x2", period: "2nd_half" },
+  "Double Chance Full Time": { market: "dc", period: "full_time" }, "Double Chance First Half": { market: "dc", period: "1st_half" },
+  "Draw No Bet": { market: "dnb", period: "full_time" },
+  "Over Under Full Time": { market: "ou", period: "full_time", line: true }, "Over Under First Half": { market: "ou", period: "1st_half", line: true },
+  "Over Under Second Half": { market: "ou", period: "2nd_half", line: true },
+  "Over Under Team 1": { market: "team_total", period: "full_time", line: true, scope: "home_team" },
+  "Over Under Team 2": { market: "team_total", period: "full_time", line: true, scope: "away_team" },
+  "Over Under Team 1 First Half": { market: "team_total", period: "1st_half", line: true, scope: "home_team" },
+  "Over Under Team 2 First Half": { market: "team_total", period: "1st_half", line: true, scope: "away_team" },
+  "Both Teams To Score": { market: "btts", period: "full_time" }, "Both Teams To Score First Half": { market: "btts", period: "1st_half" },
+  "Odd Even Full Time": { market: "odd_even", period: "full_time" },
+  "Corners - Over Under Full Time": { market: "corners_ou", period: "full_time", line: true },
+  "Yellow Cards - Over Under": { market: "cards_ou", period: "full_time", line: true },
+  "Shots - Over Under Full Time": { market: "shots_ou", period: "full_time", line: true }
+};
 const marketDef = {};
 for (const m of meta.markets) {
-  const n = String(m.name || "").toLowerCase(), full = !m.period || /full|regular|match/i.test(String(m.period));
-  if (!full) continue;
-  const names = Array.isArray(m.outcomes) ? Object.fromEntries(m.outcomes.map(o => [String(o.outcomeId ?? o.id), o.outcomeName ?? o.name ?? ""])) : null;
-  if (m.marketId === "101") marketDef[m.marketId] = { type: "1x2" };
-  else if (/^(total|over ?\/? ?under|totals)/.test(n) && !/team|corner|card|asian|home|away/.test(n) && Number.isFinite(Number(m.handicap))) marketDef[m.marketId] = { type: "ou", line: Number(m.handicap), names };
-  else if (/both teams to score/.test(n) && !/half|and|&/.test(n)) marketDef[m.marketId] = { type: "btts", names };
+  const def = MARKET_MAP[m.name] || (m.marketId === "101" ? MARKET_MAP["1X2"] : null);
+  if (!def) continue;
+  const line = Number(m.handicap);
+  if (def.line && !(Number.isFinite(line) && Math.abs(line % 1 - 0.5) < 0.01)) continue; // solo linee .5
+  const names = Array.isArray(m.outcomes) ? Object.fromEntries(m.outcomes.map(o => [String(o.outcomeId), OUTCOME_KEY[o.outcomeName] || null])) : {};
+  if (m.marketId === "101" && !Object.keys(names).length) Object.assign(names, { "101": "HOME", "102": "DRAW", "103": "AWAY" });
+  marketDef[m.marketId] = { ...def, ...(def.line ? { line } : {}), names };
 }
+console.log("Mercati OddsPapi riconosciuti:", Object.keys(marketDef).length);
 
 // Contatore delle richieste nel periodo di 30 giorni
 const now = Date.now();
@@ -110,19 +130,12 @@ for (const f of pick) {
     if (b.suspended || b.bookmakerIsActive === false) continue;
     for (const [mid, m] of Object.entries(b.markets || {})) {
       const def = marketDef[mid]; if (!def) continue;
-      const ids = Object.keys(m.outcomes || {}).sort((x, y) => Number(x) - Number(y));
       const price = id => { const p = m.outcomes[id]?.players?.["0"]; return p && p.active !== false && Number(p.price) > 1 ? Number(p.price) : null; };
-      let outcomes = null;
-      if (def.type === "1x2" && ids.length >= 3) outcomes = { HOME: price(ids[0]), DRAW: price(ids[1]), AWAY: price(ids[2]) };
-      else if ((def.type === "ou" || def.type === "btts") && ids.length === 2) {
-        // Se il catalogo mercati dà i nomi degli esiti li usiamo; altrimenti ordine per ID (Over/Sì prima).
-        const names = def.names || {};
-        const isFirst = id => /over|yes|^s[iì]/i.test(names[id] || "");
-        const [a, b] = names[ids[0]] || names[ids[1]] ? (isFirst(ids[0]) ? [ids[0], ids[1]] : [ids[1], ids[0]]) : [ids[0], ids[1]];
-        outcomes = def.type === "ou" ? { OVER: price(a), UNDER: price(b) } : { YES: price(a), NO: price(b) };
-      }
-      if (!outcomes || Object.values(outcomes).some(v => !v)) continue;
-      const k = def.type + "|" + (def.line ?? "");
+      const outcomes = {};
+      for (const id of Object.keys(m.outcomes || {})) { const k = def.names[id]; const v = price(id); if (k && v) outcomes[k] = v; }
+      const need = { "1x2": ["HOME", "DRAW", "AWAY"], dc: ["1X", "12", "X2"], dnb: ["HOME", "AWAY"], btts: ["YES", "NO"], odd_even: ["ODD", "EVEN"] }[def.market] || ["OVER", "UNDER"];
+      if (!need.every(x => outcomes[x])) continue;
+      const k = [def.market, def.period, def.line ?? "", def.scope || ""].join("|");
       if (!byMarket.has(k)) byMarket.set(k, { def, books: [] });
       byMarket.get(k).books.push({ key: slug, name: slug, outcomes });
     }
@@ -130,7 +143,7 @@ for (const f of pick) {
   const league = meta.tournaments[f.tournamentId];
   for (const { def, books: list } of byMarket.values())
     rows.push({ event: f.participant1Name + " - " + f.participant2Name, league, home_team: f.participant1Name, away_team: f.participant2Name,
-      commence_time: f.startTime, source: "OddsPapi", market: def.type, ...(def.line != null ? { line: def.line } : {}), bookmakers: list });
+      commence_time: f.startTime, source: "OddsPapi", market: def.market, period: def.period, ...(def.line != null ? { line: def.line } : {}), ...(def.scope ? { scope: def.scope } : {}), bookmakers: list });
   report[f.participant1Name + " - " + f.participant2Name] = byMarket.size + " mercati, " + Object.keys(books).length + " bookmaker";
 }
 meta.usage.used += used - usedBefore;
