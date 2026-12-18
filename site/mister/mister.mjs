@@ -30,8 +30,8 @@ function buildUI() {
   $("#misterText").addEventListener("keydown", e => { if (e.key === "Enter") sendTyped(); });
   $("#misterWake").addEventListener("change", e => { M.wake = e.target.checked; store.set("mister-wake", M.wake); if (M.wake) startWake(); else stopWake(); });
   $("#misterReset").addEventListener("click", () => { M.contents = []; $("#misterLog").innerHTML = ""; say("Riparto da zero. Dimmi tutto!"); });
-  $("#misterHide").addEventListener("click", () => { store.set("mister-on", false); stage.hidden = true; panel.hidden = true; badge.hidden = false; stopWake(); });
-  badge.addEventListener("click", () => { store.set("mister-on", true); badge.hidden = true; stage.hidden = false; if (!M.head) startAvatar(); });
+  $("#misterHide").addEventListener("click", () => { store.set("mister-on", false); store.set("mister-3d", false); stage.hidden = true; panel.hidden = true; badge.hidden = false; stopWake(); });
+  badge.addEventListener("click", () => { store.set("mister-on", true); store.set("mister-3d", true); badge.hidden = true; stage.hidden = false; if (!M.head) startAvatar().then(() => idleLoop()); });
   // Torna nell'angolo quando si cambia pagina dal menu.
   document.addEventListener("click", e => { if (e.target.closest("[data-page]") && !e.target.closest("#misterPanel")) goHome(); }, true);
 }
@@ -350,7 +350,8 @@ async function ask(text) {
 // ---------------- Avvio ----------------
 function boot() {
   buildUI();
-  if (store.get("mister-on", true) === false) { $("#misterStage").hidden = true; $("#misterBadge").hidden = false; return; }
+  // Il personaggio 3D (modello da 5 MB animato di continuo) rallenta i telefoni: parte solo se lo accendi tu.
+  if (store.get("mister-3d", false) !== true) { $("#misterStage").hidden = true; $("#misterBadge").hidden = false; return; }
   startAvatar().then(() => {
     idleLoop();
     const forced = new URLSearchParams(location.search).get("misteridle");

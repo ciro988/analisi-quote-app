@@ -183,9 +183,11 @@ for (const f of pick) {
     playerRows.push({ event: f.participant1Name + " - " + f.participant2Name, league, home_team: f.participant1Name, away_team: f.participant2Name,
       commence_time: f.startTime, source: "OddsPapi", scope: "player", player: name, market: def.market, line: def.line, bookmakers: list });
   }
-  for (const { def, books: list } of byMarket.values())
+  for (const { def, books: all } of byMarket.values()) {
+    const list = all.sort((a, b) => Number(ITALIAN.test(b.key)) - Number(ITALIAN.test(a.key))).slice(0, 15);
     rows.push({ event: f.participant1Name + " - " + f.participant2Name, league, home_team: f.participant1Name, away_team: f.participant2Name,
       commence_time: f.startTime, source: "OddsPapi", market: def.market, period: def.period, ...(def.line != null ? { line: def.line } : {}), ...(def.scope ? { scope: def.scope } : {}), bookmakers: list });
+  }
   report[f.participant1Name + " - " + f.participant2Name] = byMarket.size + " mercati, " + Object.keys(books).length + " bookmaker";
 }
 meta.usage.used += used - usedBefore;
