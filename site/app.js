@@ -2100,7 +2100,9 @@ async function runAuto(){
   if(!exact.length)throw Error("Le quote reali trovate non permettono di raggiungere l’obiettivo con "+effectiveMax+" eventi. Modifica il numero di eventi o la quota obiettivo.");
   exact.sort((a,b)=>{
    const da=Math.abs(a.logOdds-Math.log(needed)),db=Math.abs(b.logOdds-Math.log(needed));
-   const withinA=da<=Math.log(1.05),withinB=db<=Math.log(1.05);
+   const withinA=da<=Math.log(1.10),withinB=db<=Math.log(1.10);
+   // Dentro il margine ±10% vince la combinazione più probabile, non quella con la quota più precisa.
+   if(withinA&&withinB)return b.score-a.score;
    return (withinB?1:0)-(withinA?1:0)||da-db||b.score-a.score;
   });
   const selected=exact[0].picks.filter(x=>isFutureFixture(x.r));if(selected.length!==effectiveMax)throw Error("Una o più partite hanno raggiunto l'orario d'inizio durante l'analisi. Rigenera la proposta.");const combinedOdds=selected.reduce((v,x)=>v*x.odd,1),grossReturn=stake*combinedOdds;
@@ -2108,14 +2110,14 @@ async function runAuto(){
   // come "schedina completa" una combinazione lontana dall'obiettivo.
   const targetDeviation=Math.abs(Math.log(combinedOdds/needed));
   const calendarWarning=(quoteExcluded.length?'<div class="notice">Escluse perché senza partite con quote abbinate: '+esc(quoteExcluded.join(' · '))+'.</div>':'')+(state.autoCalendarFailures?.length?'<div class="notice warn">Calendario non raggiungibile: '+esc(state.autoCalendarFailures.join(" · "))+'. Le altre competizioni sono state analizzate.</div>':'')+(state.autoCalendarEmpty?.length?'<div class="notice">Nessun calendario pubblicato nei prossimi giorni per: '+esc(state.autoCalendarEmpty.join(" · "))+'.</div>':'');
-  if(!Number.isFinite(combinedOdds)||combinedOdds<=1||targetDeviation>Math.log(1.05)){
+  if(!Number.isFinite(combinedOdds)||combinedOdds<=1||targetDeviation>Math.log(1.10)){
    state.autoCandidates=[];state.autoCrazyCandidates=[];state.autoSavedId=null;
    const gapPct=((combinedOdds/needed)-1)*100;
    const gapText=(gapPct<0?"sotto":"sopra")+" l'obiettivo del "+Math.abs(gapPct).toFixed(1)+"%";
    box.innerHTML=calendarWarning+
     '<div class="section-head"><div><h2>Obiettivo non raggiunto · schedina non generata</h2><p>WINPULSE non presenta una combinazione incompleta come se rispettasse la richiesta.</p></div></div>'+
     '<div class="panel"><div class="grid"><div class="card"><div class="metric-label">QUOTA OBIETTIVO</div><div class="metric-value">'+needed.toFixed(2)+'</div><div class="metric-foot">Ritorno richiesto €'+target.toFixed(2)+' su €'+stake.toFixed(2)+'</div></div><div class="card"><div class="metric-label">MIGLIORE COMBINAZIONE INDIVIDUATA</div><div class="metric-value">'+combinedOdds.toFixed(2)+'</div><div class="metric-foot">Ritorno indicativo €'+grossReturn.toFixed(2)+'</div></div></div>'+
-    '<div class="notice warn">La combinazione individuata è '+gapText+'. Sono disponibili '+optionsByMatch.length+' eventi con quote abbinate; ne erano richiesti '+max+'. La combinazione selezionata resta fuori dalla tolleranza del 5%, quindi non viene salvata né proposta come schedina completa.</div>'+
+    '<div class="notice warn">La combinazione individuata è '+gapText+'. Sono disponibili '+optionsByMatch.length+' eventi con quote abbinate; ne erano richiesti '+max+'. La combinazione selezionata resta fuori dal margine del 10%, quindi non viene salvata né proposta come schedina completa.</div>'+
     '<p class="small-note">WINPULSE ha utilizzato solo quote reali abbinate. Per rispettare l’obiettivo servono altri eventi con quote e dati statistici verificabili, oppure un orizzonte/numero massimo di eventi più ampio.</p></div>';
    return;
   }
@@ -2774,7 +2776,7 @@ function smartCandidates(fixture,history,opts){
  }
  return out.sort((x,y)=>y.prob-x.prob).slice(0,opts.all?999:14);
 }
-// Pick at most one market per match maximising the joint probability while the total odd hits the target (±8%).
+// Pick at most one market per match maximising the joint probability while the total odd stays within ±10% of the target.
 // Pareto: per ogni partita tengo solo le giocate "efficienti" (a parità di quota la più probabile), su tutta la gamma di quote.
 function slipFront(cands){
  const xs=cands.filter(c=>c.odd>=1.03&&c.prob>0).sort((a,b)=>a.odd-b.odd||b.prob-a.prob),out=[];let bestProb=-1;
@@ -2782,11 +2784,12 @@ function slipFront(cands){
  out.reverse();if(out.length<=10)return out;
  const keep=[];for(let i=0;i<10;i++)keep.push(out[Math.round(i*(out.length-1)/9)]);return [...new Set(keep)];
 }
-// Sceglie al massimo una giocata per partita: massima probabilità complessiva con quota totale da -3% a +12% dell'obiettivo.
+// Sceglie al massimo una giocata per partita: massima probabilità complessiva con quota totale entro ±10% dell'obiettivo
+// (non deve fare per forza la quota esatta: dentro il margine vince sempre la combinazione più probabile).
 // "events" numerico = numero esatto se possibile, altrimenti il più vicino (mai di più). Se l'obiettivo non è raggiungibile
 // restituisce comunque la combinazione con la quota più vicina, segnalata con approx.
 function optimiseSlip(byMatch,targetOdd,events){
- const STEP=0.01,LO=Math.log(0.97),HI=Math.log(1.12),TOL=HI,T=Math.log(targetOdd),B=Math.ceil((T+TOL)/STEP)+1;
+ const STEP=0.01,LO=Math.log(0.90),HI=Math.log(1.10),TOL=Math.max(-LO,HI),T=Math.log(targetOdd),B=Math.ceil((T+TOL)/STEP)+1;
  const auto=events==="auto",maxK=auto?30:Math.max(1,Number(events)||1);
  const matches=byMatch.map(slipFront).filter(x=>x.length).sort((a,b)=>Math.max(...b.map(c=>c.prob))-Math.max(...a.map(c=>c.prob))).slice(0,140);
  const W=B+1,S=(maxK+1)*W;
@@ -2879,7 +2882,7 @@ function renderSmartSlip(c){
  const compChip=x=>'<button class="'+(o.comps.includes(x)?"on":"")+'" data-sm-comp="'+esc(x)+'">'+esc(x)+'</button>';
  const compsBlock=o.scope!=="pick"?'':'<div class="event-filter-head" style="margin-top:12px"><b>Campionati scelti ('+o.comps.length+')</b><small><button class="linkish" data-sm-comps="top">tutti i principali</button> · <button class="linkish" data-sm-comps="none">nessuno</button></small></div><div class="sheet-chips">'+topC.map(compChip).join("")+'</div><details style="margin-top:8px"'+(o.comps.some(x=>otherC.includes(x))?" open":"")+'><summary>Altri campionati ('+otherC.length+')</summary><div class="sheet-chips" style="margin-top:8px">'+otherC.map(compChip).join("")+'</div></details>';
  const marketsBlock='<div class="event-filter-head" style="margin-top:12px"><b>Giocate da usare</b><small>Nessuna selezione = tutte · '+(o.markets.length?o.markets.length+' scelte · <button class="linkish" data-sm-mk-clear="1">azzera</button>':'es. solo Over, solo 1° tempo')+'</small></div><div class="sheet-chips">'+SMART_MARKET_FILTERS.map(([k,l])=>'<button class="'+(o.markets.includes(k)?"on":"")+'" data-sm-mk="'+esc(k)+'">'+esc(l)+'</button>').join("")+'</div>';
- c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / OTTIMIZZATORE</div><h2>Generatore schedina</h2><p>Scegli un importo simulato e un obiettivo: WINPULSE cerca la combinazione con la probabilità di vincita più alta che raggiunge il tuo obiettivo. Le probabilità partono dalle statistiche delle squadre (gol e xG in casa e in trasferta, forma recente, medie del campionato, corner, tiri e cartellini), al 100% e senza guardare le quote: anche le partite senza quote vengono valutate.</p></div></div>'+
+ c.innerHTML='<div class="section-head"><div><div class="auto-kicker">WINPULSE / OTTIMIZZATORE</div><h2>Generatore schedina</h2><p>Scegli un importo simulato e un obiettivo: WINPULSE cerca la combinazione con la probabilità di vincita più alta con una vincita entro ±10% del tuo obiettivo (non per forza la cifra esatta). Le probabilità partono dalle statistiche delle squadre (gol e xG in casa e in trasferta, forma recente, medie del campionato, corner, tiri e cartellini), al 100% e senza guardare le quote: anche le partite senza quote vengono valutate.</p></div></div>'+
  '<section class="panel smart-form"><div class="smart-grid">'+
  '<label>IMPORTO (€)<input id="smStake" type="number" min="1" step="1" value="'+o.stake+'"></label>'+
  '<label>VINCITA DESIDERATA (€, max 50.000)<input id="smWin" type="number" min="1.1" max="50000" step="1" value="'+o.win+'"></label>'+
@@ -2956,7 +2959,7 @@ async function runSmartSlip(){
     if(covers&&fav&&!covers.includes(fav[0])&&fav[1].prob>=34)extra.push("⚠️ Va contro il favorito: per il modello il segno più probabile è "+(fav[0]==="1"?p.fixture.home:fav[0]==="2"?p.fixture.away:"il pareggio")+" ("+fav[1].prob.toFixed(0)+"%). È una giocata di valore, non la più sicura.");
     try{const bz=bzPredictionFor(p.fixture),bp=bz&&({"1":bz.p1,"X":bz.px,"2":bz.p2,"Over 1.5":bz.o15,"Over 2.5":bz.o25,"Over 3.5":bz.o35,"Goal":bz.btts,"Under 2.5":bz.o25!=null?100-bz.o25:null,"No Goal":bz.btts!=null?100-bz.btts:null,"1X":bz.p1!=null?bz.p1+bz.px:null,"X2":bz.p2!=null?bz.p2+bz.px:null,"12":bz.p1!=null?bz.p1+bz.p2:null})[p.market];
      if(Number.isFinite(Number(bp))){const d=Math.abs(p.prob-bp);extra.push("🔎 Seconda opinione (Bzzoiro): "+Number(bp).toFixed(0)+"% · "+(d<=6?"d'accordo con WINPULSE":d<=12?"stima vicina":"stima diversa, più prudenza"))}}catch{}
-    if(safer)extra.push("Perché "+p.market+": "+p.prob.toFixed(0)+"% a quota "+p.odd.toFixed(2)+". L'alternativa più sicura è "+safer.market+" ("+safer.prob.toFixed(0)+"%) ma a quota "+safer.odd.toFixed(2)+": per arrivare alla quota "+target.toFixed(2)+" serviva una quota più alta. Se preferisci la sicurezza, alza la sicurezza minima o abbassa la vincita.");
+    if(safer)extra.push("Perché "+p.market+": "+p.prob.toFixed(0)+"% a quota "+p.odd.toFixed(2)+". L'alternativa più sicura è "+safer.market+" ("+safer.prob.toFixed(0)+"%) ma a quota "+safer.odd.toFixed(2)+": con quella la quota totale scendeva oltre il 10% sotto l'obiettivo ("+target.toFixed(2)+"). Se preferisci la sicurezza, alza la sicurezza minima o abbassa la vincita.");
     p.why=[...extra,...(p.why||[])];
    }catch{}
    try{
