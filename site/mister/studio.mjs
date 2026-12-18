@@ -165,6 +165,20 @@ function pcmToBuffer(ctx, b64, rate) {
   let x = raw; try { x = timeStretch(trimSilence(raw, rate), rate, SPEED); } catch { x = raw; }
   const buf = ctx.createBuffer(1, Math.max(1, x.length), rate); buf.getChannelData(0).set(x); return buf;
 }
+// Divide l'audio di un gruppo di frasi: punto stimato dalla lunghezza del testo, poi la pausa più silenziosa lì vicino.
+function splitBuffer(ctx, buf, texts) {
+  if (texts.length < 2) return [buf];
+  const x = buf.getChannelData(0), rate = buf.sampleRate, tot = texts.reduce((a, t) => a + t.length, 0), win = Math.round(rate * .02), cuts = [0];
+  let acc = 0;
+  for (let i = 0; i < texts.length - 1; i++) {
+    acc += texts[i].length; const est = Math.round(x.length * acc / tot), r = Math.round(rate * .6);
+    let best = est, bestE = Infinity;
+    for (let p = Math.max(cuts[cuts.length - 1] + win, est - r); p < Math.min(x.length - win, est + r); p += win >> 1) { let e = 0; for (let j = 0; j < win; j++) e += x[p + j] * x[p + j]; e += Math.abs(p - est) / r * 1e-3 * win; if (e < bestE) { bestE = e; best = p + (win >> 1); } }
+    cuts.push(best);
+  }
+  cuts.push(x.length);
+  return texts.map((_, i) => { const a = cuts[i], b = cuts[i + 1], out = ctx.createBuffer(1, Math.max(1, b - a), rate); out.getChannelData(0).set(x.subarray(a, b)); return out; });
+}
 async function voice(text) {
   for (let i = 0; i < 4; i++) {
     const r = await fetch("./api/mister", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ tts: text, voice: VOICE }) });
@@ -200,8 +214,10 @@ async function record(j, btn, out) {
     await head.showAvatar({ url: "./mister/mister.glb?v=suit2", body: "M", avatarMood: "happy", lipsyncLang: "it", retarget: { Neck: { z: -0.01, rx: -0.15 }, Neck1: { z: -0.01, rx: -0.15 }, Neck2: { z: -0.01, rx: -0.15 }, LeftShoulder: { rz: -0.3 }, RightShoulder: { rz: 0.3 }, scaleToEyesLevel: 1.0, origin: { y: -0.1 } }, baseline: { headRotateX: -0.04, eyeBlinkLeft: 0.05, eyeBlinkRight: 0.05 } });
     try { head.armature.traverse(o => { if (o.isMesh && /Head|Body/i.test(o.name) && o.material) { o.material.roughness = Math.max(0.72, o.material.roughness ?? 0); if ("specularIntensity" in o.material) o.material.specularIntensity = 0.25; o.material.needsUpdate = true; } }); } catch { /* */ }
     // 2. Voce di tutte le frasi prima di registrare
+    // Poche richieste a Google: le frasi vanno a gruppi (max 560 caratteri) e l'audio di ogni gruppo si divide per frase.
+    const groups = []; for (let i = 0; i < segs.length; i++) { const last = groups[groups.length - 1], t = segs[i].testo; if (last && (last.text + " " + t).length <= 560) { last.ids.push(i); last.text += " " + t; } else groups.push({ ids: [i], text: t }); }
     const bufs = [];
-    for (let i = 0; i < segs.length; i++) { if (cancelled) throw Error("annullato"); status("Preparo la voce " + (i + 1) + "/" + segs.length + "…"); const d = await voice(segs[i].testo); bufs.push(pcmToBuffer(head.audioCtx, d.audio, d.rate || 24000)); }
+    for (let k = 0; k < groups.length; k++) { if (cancelled) throw Error("annullato"); status("Preparo la voce " + (k + 1) + "/" + groups.length + "…"); const gr = groups[k], d = await voice(gr.text); splitBuffer(head.audioCtx, pcmToBuffer(head.audioCtx, d.audio, d.rate || 24000), gr.ids.map(i => segs[i].testo)).forEach(b => bufs.push(b)); }
     // 3. Composizione del fotogramma (dentro il disegno 3D, quando l'immagine del personaggio è pronta)
     const cv = overlay.querySelector("canvas"), g = cv.getContext("2d"), glc = box.querySelector("canvas");
     let logo = null; try { logo = new Image(); logo.src = "./icons/icon-512.png"; await logo.decode(); } catch { logo = null; }
