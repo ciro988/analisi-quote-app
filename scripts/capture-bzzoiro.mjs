@@ -3,7 +3,7 @@
 // mostrare nel proprio sito; vietato ridistribuire i dati grezzi come archivio o feed. Nessuna attribuzione richiesta.
 // Salva site/data/odds-backup-bzzoiro.json nello stesso formato delle altre riserve: 1X2, doppia chance,
 // Over/Under 0.5–3.5 e Goal/No Goal delle partite dei prossimi 3 giorni.
-import { writeFileSync } from "node:fs";
+import { writeFileSync, readFileSync } from "node:fs";
 
 const key = process.env.BZZOIRO_API_KEY;
 const OUT = "site/data/odds-backup-bzzoiro.json";
@@ -55,7 +55,9 @@ if (events[0]) console.log("Esempio evento:", JSON.stringify(events[0]).slice(0,
 const odds = await getAll("/odds/", { bookmaker_slug: "consensus", is_live: "false", updated_after: new Date(Date.now() - 2 * 864e5).toISOString() }, "odds");
 if (odds[0]) console.log("Esempio quota:", JSON.stringify(odds[0]).slice(0, 400));
 // 2b. Partite rimaste senza quote: richiesta per singola partita (al massimo BZZOIRO_MAX_EVENTS per giro)
-const MAX_EVENTS = Number(process.env.BZZOIRO_MAX_EVENTS || 400);
+// Giro completo (partite una per una) solo al mattino; a pranzo solo l'aggiornamento veloce.
+const morning = new Date().getUTCHours() < 9;
+const MAX_EVENTS = Number(process.env.BZZOIRO_MAX_EVENTS || (morning ? 400 : 0));
 const haveOdds = new Set(odds.map(o => o.event_id));
 const missing = [...byId.keys()].filter(id => !haveOdds.has(id)).sort((a, b) => Date.parse(byId.get(a).time) - Date.parse(byId.get(b).time)).slice(0, MAX_EVENTS);
 for (const id of missing) {
@@ -84,6 +86,12 @@ for (const g of grouped.values()) {
     source: "Bzzoiro (media)", market: g.market, ...(g.line != null ? { line: g.line } : {}),
     bookmakers: [{ key: "consensus", name: "Media mercato" + (g.books ? " (" + g.books + " bookmaker)" : ""), outcomes: g.outcomes, last_update: g.updated }] });
 }
+// Le partite non aggiornate in questo giro restano con le quote del giro precedente (se non ancora iniziate).
+try {
+  const fresh = new Set(rows.map(r => r.event));
+  const old = JSON.parse(readFileSync(OUT, "utf8")).odds || [];
+  for (const r of old) if (!fresh.has(r.event) && Date.parse(r.commence_time) > Date.now()) rows.push(r);
+} catch {}
 writeFileSync(OUT, JSON.stringify({ source: "Bzzoiro Sports Data", note: "Quote medie di mercato. Uso nel sito consentito dalla licenza; vietata la ridistribuzione dei dati grezzi.",
   generatedAt: new Date().toISOString(), requests, events: new Set(rows.map(r => r.event)).size, odds: rows }));
 console.log(JSON.stringify({ requests, oddsRowsRead: odds.length, savedRows: rows.length, matches: new Set(rows.map(r => r.event)).size }));

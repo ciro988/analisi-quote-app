@@ -1841,10 +1841,11 @@ function playerPropProb(player,metric,side,line){
 async function runPlayerMarketAnalysis(selectedCompetitions,box){
  box.innerHTML='<div class="empty">Incrocio statistiche individuali, calendario futuro e quote giocatore…</div>';
  const index=await loadPlayerIndex();
- const odds=state.marketOdds?.odds||[];
+ const backupPlayers=await fetch("./data/odds-backup-oddspapi-player.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>d?.odds||[]).catch(()=>[]);
+ const odds=[...(state.marketOdds?.content==="player"?state.marketOdds.odds||[]:[]),...backupPlayers];
  const selectedPlayerMarket=$("#playerPropsMarket")?.value||$("#autoPlayerMarket")?.value||"all";
  const playerOdds=odds.filter(row=>(row.player||String(row.scope||"").toLowerCase()==="player")&&(selectedPlayerMarket==="all"||playerMetricForProp(row)===({"goals":"Gol","shots":"Tiri","shots_on_target":"Tiri in porta","assists":"Assist","cards":"Ammonizioni","fouls":"Falli commessi"})[selectedPlayerMarket]||(selectedPlayerMarket==="shots"&&playerMetricForProp(row)==="Tiri in porta")));
- if(state.marketOdds?.content==='match'||!playerOdds.length){
+ if(!playerOdds.length){
   box.innerHTML='<div class="notice warn">Il feed quote ha restituito solo mercati partita o nessun mercato giocatore. Controlla che la chiave odss-api consenta content=player e che gli bookmaker stiano quotando i player props per le competizioni selezionate.</div><p class="small-note">Le statistiche Champions League sono presenti nell’archivio; senza una quota giocatore reale non viene creata una selezione fittizia.</p>';
   state.playerPropsRenderedHTML=box.innerHTML;
   return;

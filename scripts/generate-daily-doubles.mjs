@@ -366,6 +366,7 @@ try {
     pOdds.push(...(payload.odds || []).map(expandBooks).filter(row => row.player || String(row.scope || "").toLowerCase() === "player"));
     pc = payload.next_after || ""; if (!pc || pSeen.has(pc)) break; pSeen.add(pc);
   }
+  try { pOdds.push(...(JSON.parse(readFileSync("site/data/odds-backup-oddspapi-player.json", "utf8")).odds || [])); } catch {}
   playerRows = pOdds.length;
   const pIndex = JSON.parse(readFileSync("site/data/players/pitchapi-index.json", "utf8")).competitions || {};
   const feedCache = new Map();

@@ -88,6 +88,23 @@ for (const m of meta.markets) {
   marketDef[m.marketId] = { ...def, ...(def.line ? { line } : {}), names };
 }
 console.log("Mercati OddsPapi riconosciuti:", Object.keys(marketDef).length);
+// Mercati giocatori: stessa risposta della partita, i giocatori sono nel campo "players" (chiave = ID, con playerName "Cognome, Nome").
+const PLAYER_MAP = {
+  "Anytime Goal Scorer": "anytime_goalscorer", "Player To Be Carded Full Time": "player_cards",
+  "Over Under Player Goals Full Time": "player_goals", "Over Under Player Assists Full Time": "player_assists",
+  "Over Under Player Shots Full Time": "player_shots", "Over Under Player Shots On Goal Full Time": "player_shots_on_target",
+  "Over Under Player Fouls Committed Full Time": "player_fouls"
+};
+const playerDef = {};
+for (const m of meta.markets) {
+  const market = PLAYER_MAP[m.name]; if (!market) continue;
+  const line = Number(m.handicap) || 0;
+  if (line && !(Math.abs(line % 1 - 0.5) < 0.01 && line <= 2.5)) continue;
+  const names = Array.isArray(m.outcomes) ? Object.fromEntries(m.outcomes.map(o => [String(o.outcomeId), OUTCOME_KEY[o.outcomeName] || null])) : {};
+  playerDef[m.marketId] = { market, line: line || 0.5, names };
+}
+const playerRows = [];
+const ITALIAN = /\.it$|^pinnacle$|^bet365$|^betfair/;
 
 // Contatore delle richieste nel periodo di 30 giorni
 const now = Date.now();
@@ -141,6 +158,31 @@ for (const f of pick) {
     }
   }
   const league = meta.tournaments[f.tournamentId];
+  // Giocatori
+  const pMap = new Map();
+  for (const [slug, b] of Object.entries(books)) {
+    if (b.suspended || b.bookmakerIsActive === false) continue;
+    for (const [mid, m] of Object.entries(b.markets || {})) {
+      const def = playerDef[mid]; if (!def) continue;
+      for (const [oid, o] of Object.entries(m.outcomes || {})) {
+        const key = def.names[oid]; if (!key) continue;
+        for (const [pid, p] of Object.entries(o.players || {})) {
+          if (pid === "0" || p.active === false || !(Number(p.price) > 1)) continue;
+          const raw = String(p.playerName || ""); if (!raw) continue;
+          const name = raw.includes(",") ? raw.split(",").slice(1).join(",").trim() + " " + raw.split(",")[0].trim() : raw;
+          const k = [def.market, def.line, pid].join("|");
+          if (!pMap.has(k)) pMap.set(k, { def, name, books: new Map() });
+          const e = pMap.get(k); if (!e.books.has(slug)) e.books.set(slug, {}); e.books.get(slug)[key] = Number(p.price);
+        }
+      }
+    }
+  }
+  for (const { def, name, books: bm } of pMap.values()) {
+    // al massimo 12 bookmaker per riga (prima italiani, Pinnacle, bet365, Betfair) per tenere il file leggero
+    const list = [...bm.entries()].sort((a, b) => Number(ITALIAN.test(b[0])) - Number(ITALIAN.test(a[0]))).slice(0, 12).map(([slug, outcomes]) => ({ key: slug, name: slug, outcomes }));
+    playerRows.push({ event: f.participant1Name + " - " + f.participant2Name, league, home_team: f.participant1Name, away_team: f.participant2Name,
+      commence_time: f.startTime, source: "OddsPapi", scope: "player", player: name, market: def.market, line: def.line, bookmakers: list });
+  }
   for (const { def, books: list } of byMarket.values())
     rows.push({ event: f.participant1Name + " - " + f.participant2Name, league, home_team: f.participant1Name, away_team: f.participant2Name,
       commence_time: f.startTime, source: "OddsPapi", market: def.market, period: def.period, ...(def.line != null ? { line: def.line } : {}), ...(def.scope ? { scope: def.scope } : {}), bookmakers: list });
@@ -148,5 +190,8 @@ for (const f of pick) {
 }
 meta.usage.used += used - usedBefore;
 writeFileSync(META, JSON.stringify(meta));
+writeFileSync(OUT.replace(".json", "-player.json"), JSON.stringify({ source: "OddsPapi", generatedAt: new Date().toISOString(), odds: playerRows }));
+console.log("Quote giocatori:", playerRows.length, "righe");
+if (playerRows[0]) console.log("Esempio giocatore:", JSON.stringify(playerRows[0]).slice(0, 300));
 writeFileSync(OUT, JSON.stringify({ source: "OddsPapi", generatedAt: new Date().toISOString(), requests: used, odds: rows }));
 console.log(JSON.stringify({ requests: used, fixturesInTargets: fixtures.length, picked: pick.length, rows: rows.length, report }, null, 2));
