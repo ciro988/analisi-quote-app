@@ -3096,7 +3096,7 @@ function lineupsRomeTime(iso){const d=new Date(iso);return isNaN(d)?"":d.toLocal
 function lineupsAgo(iso){const t=Date.parse(iso||"");if(!t)return "N/D";const m=Math.round((Date.now()-t)/60000);return m<1?"adesso":m<60?m+" min fa":m<1440?Math.round(m/60)+" ore fa":new Date(t).toLocaleString("it-IT",{day:"2-digit",month:"short",hour:"2-digit",minute:"2-digit",timeZone:"Europe/Rome"})}
 async function loadUpcomingFresh(){
  if(state.lineupsLoading)return;state.lineupsLoading=true;
- try{const d=await fetch("./data/pitchapi/upcoming.json?t="+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null);if(d){state.upcoming=d.matches||[];state.upcomingMeta={generatedAt:d.generatedAt,lineupsCheckedAt:d.lineupsCheckedAt}}}
+ try{const d=await fetch("./data/pitchapi/upcoming.json",{cache:"no-cache"}).then(r=>r.ok?r.json():null);if(d){state.upcoming=d.matches||[];state.upcomingMeta={generatedAt:d.generatedAt,lineupsCheckedAt:d.lineupsCheckedAt}}}
  catch{}finally{state.lineupsLoading=false;state.lineupsLoadedAt=Date.now();if(state.page==="lineups")render()}
 }
 // Campo: il codice posizione PitchAPI indica la linea (decine) e il punto da sinistra a destra (unità).
@@ -3106,33 +3106,48 @@ function lineupPitch(lu,stats){
  if(!keys.length)return "";
  return '<div class="lu-pitch">'+keys.map(k=>'<div class="lu-row">'+rows[k].sort((a,b)=>(a.pos%10)-(b.pos%10)).map(p=>{const s=stats(p);return '<div class="lu-player"><span class="lu-shirt">'+esc(p.number||"")+'</span><b>'+esc(String(p.name||"").split(" ").slice(-1)[0])+(p.captain?' (C)':'')+'</b>'+(s?'<small>'+s+'</small>':'')+'</div>'}).join("")+'</div>').join("")+'</div>';
 }
+// Giocatori in versione leggera (pochi KB): nomi, minuti, gol, assist, cartellini. Evita di scaricare 8 MB per campionato.
+function loadLitePlayers(comp){
+ state.litePlayers=state.litePlayers||{};const key=PITCH_COMP_ALIAS[comp]||comp;
+ if(state.litePlayers[key])return state.litePlayers[key];
+ state.litePlayers[key]={loading:true};
+ (async()=>{try{
+  const idx=state.playerIndexLite||(state.playerIndexLite=await fetch("./data/players/pitchapi-index.json",{cache:"no-store"}).then(r=>r.json()));
+  const file=idx.competitions?.[key]?.file;if(!file)throw Error("nessun archivio");
+  const d=await fetch("./data/players/lite/"+encodeURIComponent(file),{cache:"no-store"}).then(r=>{if(!r.ok)throw Error("HTTP "+r.status);return r.json()});
+  const f=d.fields;state.litePlayers[key]={players:d.players.map(row=>Object.fromEntries(f.map((k,i)=>[k,row[i]])))};
+ }catch(e){state.litePlayers[key]={error:e.message,players:[]}}
+ if(state.page==="lineups")render()})();
+ return state.litePlayers[key];
+}
 function lineupsSide(m,key){
  const team=m[key],lu=m.lineups?.[key];
  if(!lu||!lu.starters?.length)return '<div class="lineup-col"><h4>'+teamBadge(team)+' '+esc(team)+'</h4><p class="small-note">Formazione non ancora disponibile.</p></div>';
- const entry=state.pitchPlayers?.[PITCH_COMP_ALIAS[m.competition]||m.competition],feed=entry?.data;
- const squad=feed?.players?pitchFindTeam(team,[...new Set(feed.players.map(p=>p.squadra))]):null;
- const roster=squad?feed.players.filter(p=>p.squadra===squad):[],byId=new Map(roster.map(p=>[p.id,p]));
- const tot=(p,k)=>Number(p?.stagione?.[k]?.totale)||0;
- const stats=p=>{const x=byId.get(p.id);if(!x)return "";const g=tot(x,"Gol"),a=tot(x,"Assist"),d=x.disciplina?.stato;return (d==="diffidato"?"🟨 diffidato · ":d==="squalificato"?"🟥 squalif.? · ":"")+([g?g+" gol":"",a?a+" ass":""].filter(Boolean).join(" · ")||x.presenze+" pres.")};
+ const lite=state.litePlayers?.[PITCH_COMP_ALIAS[m.competition]||m.competition],all=lite?.players||[];
+ if(lite&&!lite.squads)lite.squads=[...new Set(all.map(p=>p.squadra))];
+ const squad=all.length?pitchFindTeam(team,lite.squads):null;
+ const roster=squad?all.filter(p=>p.squadra===squad):[],byId=new Map(roster.map(p=>[p.id,p]));
+ const tot=(p,k)=>Number(k==="Gol"?p?.gol:k==="Assist"?p?.assist:0)||0;
+ const stats=p=>{const x=byId.get(p.id);if(!x)return "";const g=tot(x,"Gol"),a=tot(x,"Assist"),d=x.stato;return (d==="diffidato"?"🟨 diffidato · ":d==="squalificato"?"🟥 squalif.? · ":"")+([g?g+" gol":"",a?a+" ass":""].filter(Boolean).join(" · ")||x.presenze+" pres.")};
  const ids=new Set([...(lu.starters||[]),...(lu.subs||[])].map(p=>p.id)),bench=new Set((lu.subs||[]).map(p=>p.id));
  const regulars=roster.filter(p=>p.presenze>=5&&(p.minutiMedia||0)>=55);
  const out=regulars.filter(p=>!ids.has(p.id)).sort((a,b)=>b.minuti-a.minuti).slice(0,6);
  const onBench=regulars.filter(p=>bench.has(p.id)).sort((a,b)=>b.minuti-a.minuti).slice(0,6);
  return '<div class="lineup-col"><div class="lineup-head"><h4>'+teamBadge(team)+' '+esc(team)+'</h4><span class="tag '+(lu.confirmed?'tag-good':'tag-warn')+'">'+(lu.confirmed?'UFFICIALE':'PROBABILE')+'</span></div>'+
  '<div class="lineup-formation">'+esc(lu.formation||"")+(lu.coach?' · All. '+esc(lu.coach):'')+'</div>'+lineupPitch(lu,stats)+
- (out.length?'<div class="lineup-missing"><b>Probabili assenti</b><small>Titolari abituali non in distinta: '+out.map(p=>esc(p.nome)+' ('+(p.disciplina?.stato==="squalificato"?'probabile squalifica · ':'')+Math.round(p.minutiMedia)+'′ medi'+(tot(p,"Gol")?', '+tot(p,"Gol")+' gol':'')+')').join(", ")+'</small></div>':'')+
+ (out.length?'<div class="lineup-missing"><b>Probabili assenti</b><small>Titolari abituali non in distinta: '+out.map(p=>esc(p.nome)+' ('+(p.stato==="squalificato"?'probabile squalifica · ':'')+Math.round(p.minutiMedia)+'′ medi'+(tot(p,"Gol")?', '+tot(p,"Gol")+' gol':'')+')').join(", ")+'</small></div>':'')+
  (onBench.length?'<div class="lineup-bench-regulars"><b>Titolari abituali in panchina</b><small>'+onBench.map(p=>esc(p.nome)).join(", ")+'</small></div>':'')+
  (lu.subs?.length?'<details class="lu-subs"><summary>Panchina ('+lu.subs.length+')</summary><ol class="lineup-list">'+lu.subs.map(p=>'<li><span>'+esc(p.number||"")+'</span>'+esc(p.name)+(stats(p)?' <small>'+stats(p)+'</small>':'')+'</li>').join("")+'</ol></details>':'')+'</div>';
 }
 function renderLineupsPage(c){
  const crumb=document.getElementById("crumb");if(crumb)crumb.textContent="PROBABILI FORMAZIONI";
- if(!state.lineupsLoadedAt||Date.now()-state.lineupsLoadedAt>5*60000)loadUpcomingFresh();
+ if(!state.upcoming||!state.lineupsLoadedAt||Date.now()-state.lineupsLoadedAt>15*60000)loadUpcomingFresh();
  const all=(state.upcoming||[]).filter(m=>Date.parse(m.time_utc)>Date.now()-150*60000);
  const order=["Serie A","Champions League","Europa League","Conference League","Premier League","La Liga","Bundesliga","Ligue 1","Serie B"];
  const comps=[...new Set(all.map(m=>m.competition))].sort((a,b)=>{const x=order.indexOf(a),y=order.indexOf(b);return (x<0?99:x)-(y<0?99:y)||a.localeCompare(b,"it")});
  if(!state.lineupsComp||!comps.includes(state.lineupsComp))state.lineupsComp=comps[0]||"";
  const comp=state.lineupsComp,list=all.filter(m=>m.competition===comp).sort((a,b)=>String(a.time_utc).localeCompare(String(b.time_utc)));
- if(comp)loadPitchPlayers(comp);
+ if(comp)loadLitePlayers(comp);
  const meta=state.upcomingMeta||{},confirmed=list.filter(m=>m.lineups?.home?.confirmed&&m.lineups?.away?.confirmed).length;
  const head='<div class="section-head"><div><div class="auto-kicker">WINPULSE / FORMAZIONI</div><h2>Probabili formazioni</h2><p>Formazioni probabili e ufficiali delle partite dei prossimi giorni, con gli assenti rispetto ai titolari abituali. Aggiornamento automatico: elenco partite ogni 3 ore, formazioni delle gare vicine ogni 30 minuti.</p></div><button class="secondary" id="lineupsReload">'+(state.lineupsLoading?'Aggiorno…':'↻ Aggiorna')+'</button></div>';
  const chips='<div class="sheet-chips">'+comps.map(x=>'<button class="'+(x===comp?"on":"")+'" data-lu-comp="'+esc(x)+'">'+esc(x)+'</button>').join("")+'</div>';
@@ -3639,7 +3654,7 @@ fetch("./data/pitchapi/team-xg.json",{cache:"no-store"}).then(r=>r.ok?r.json():n
 // Self-calibrated model parameters (scripts/tune_model.mjs, refreshed with the PitchAPI archive).
 fetch("./data/pitchapi/model-params.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{if(d?.params){Object.assign(MODEL_PARAMS,d.params);state.modelTuning=d;if(["analysis","modelaccuracy"].includes(state.page))render()}}).catch(()=>{});
 // Upcoming matches: designated referees and predicted/confirmed line-ups (PitchAPI, refreshed by the archive job).
-fetch("./data/pitchapi/upcoming.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{state.upcoming=d?.matches||[];state.upcomingMeta={generatedAt:d?.generatedAt,lineupsCheckedAt:d?.lineupsCheckedAt};if(["analysis","lineups"].includes(state.page))render()}).catch(()=>{state.upcoming=[]});
+fetch("./data/pitchapi/upcoming.json",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(d=>{state.upcoming=d?.matches||[];state.lineupsLoadedAt=Date.now();state.upcomingMeta={generatedAt:d?.generatedAt,lineupsCheckedAt:d?.lineupsCheckedAt};if(["analysis","lineups"].includes(state.page))render()}).catch(()=>{state.upcoming=[]});
 // Deep links such as /#dailydoubles (used by notifications) open the right page.
 const openHashPage=()=>{const id=(location.hash||"").slice(1);if(/^[a-z0-9]+$/.test(id)&&(PAGE_ALIAS[id]||document.querySelector('#navigation [data-page="'+id+'"]')))setTimeout(()=>setPage(id),0)};openHashPage();window.addEventListener("hashchange",openHashPage);
 // Accesso per Mister (assistente vocale): stato e costanti del sito.

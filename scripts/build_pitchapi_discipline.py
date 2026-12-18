@@ -192,6 +192,39 @@ def main():
           "| cartellini", cards_total, "| richieste", arch.requests_used, "| tipi evento", dict(types.most_common(12)))
     apply_to_players(done)
     build_player_results(done)
+    build_lite_players()
+
+
+LITE_FIELDS = ["id", "nome", "squadra", "ruolo", "presenze", "minuti", "minutiMedia", "gol", "assist", "gialli", "rossi", "stato", "nota"]
+
+
+def build_lite_players():
+    """Versione leggera dei giocatori (pochi KB invece di MB) per le pagine che servono solo
+    a nomi, minuti, gol, assist e cartellini: es. Probabili formazioni."""
+    index_path = PLAYERS / "pitchapi-index.json"
+    if not index_path.exists():
+        return
+    index = json.loads(index_path.read_text(encoding="utf-8"))
+    out_dir = PLAYERS / "lite"
+    out_dir.mkdir(exist_ok=True)
+    total = 0
+    for comp, meta in (index.get("competitions") or {}).items():
+        path = PLAYERS / (meta.get("file") or "")
+        if not meta.get("file") or not path.exists():
+            continue
+        data = json.loads(path.read_text(encoding="utf-8"))
+        rows = []
+        for p in data.get("players") or []:
+            st = p.get("stagione") or {}
+            tot = lambda k: (st.get(k) or {}).get("totale") or 0
+            c = p.get("cartellini") or {}
+            d = p.get("disciplina") or {}
+            rows.append([p.get("id"), p.get("nome"), p.get("squadra"), p.get("ruolo"), p.get("presenze"), p.get("minuti"),
+                         p.get("minutiMedia"), tot("Gol"), tot("Assist"), c.get("gialli", 0), c.get("rossi", 0), d.get("stato"), d.get("nota")])
+        (out_dir / meta["file"]).write_text(json.dumps({"competition": comp, "fields": LITE_FIELDS, "players": rows},
+                                                       ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        total += 1
+    print("Giocatori in versione leggera:", total, "competizioni")
 
 
 def build_player_results(done):
