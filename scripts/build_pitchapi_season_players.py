@@ -337,6 +337,11 @@ def post_process():
     except Exception as error:  # never block the player feed
         print("xG di squadra non aggiornato:", error)
     try:
+        import build_stats_hub
+        build_stats_hub.main()
+    except Exception as error:  # never block the player feed
+        print("Numeri squadre e campionati non aggiornati:", error)
+    try:
         import build_pitchapi_upcoming
         build_pitchapi_upcoming.main()
     except Exception as error:

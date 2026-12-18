@@ -1,5 +1,5 @@
-const CACHE="winpulse-shell-v153";
-const SHELL=["./","./index.html","./styles.css","./app.js","./generator-worker.js","./manifest.webmanifest","./icon.svg","./icons/icon-192.png","./icons/icon-512.png","./icons/maskable-512.png","./icons/apple-touch-icon.png"];
+const CACHE="winpulse-shell-v154";
+const SHELL=["./","./index.html","./styles.css","./app.js","./nav-stats.js","./generator-worker.js","./manifest.webmanifest","./icon.svg","./icons/icon-192.png","./icons/icon-512.png","./icons/maskable-512.png","./icons/apple-touch-icon.png"];
 self.addEventListener("install",event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting())));
 self.addEventListener("activate",event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key!==CACHE).map(key=>caches.delete(key)))).then(()=>self.clients.claim())));
 self.addEventListener("fetch",event=>{
@@ -16,7 +16,7 @@ self.addEventListener("fetch",event=>{
   event.respondWith(fetch(request,{cache:"no-cache"}).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(isShell?"./index.html":request,copy))}return response}).catch(()=>caches.match(isShell?"./index.html":request).then(hit=>hit||caches.match("./index.html"))));
   return;
  }
- const coreAsset=url.pathname.endsWith(".mjs")||url.pathname.endsWith("/app.js")||url.pathname.endsWith("/generator-worker.js")||url.pathname.endsWith("/styles.css")||url.pathname.endsWith("/manifest.webmanifest");
+ const coreAsset=url.pathname.endsWith(".mjs")||url.pathname.endsWith("/app.js")||url.pathname.endsWith("/nav-stats.js")||url.pathname.endsWith("/generator-worker.js")||url.pathname.endsWith("/styles.css")||url.pathname.endsWith("/manifest.webmanifest");
  // File con versione nell'indirizzo (es. app.js?v=...): non cambiano mai, si aprono subito dalla memoria del telefono.
  if(coreAsset&&url.searchParams.has("v")){
   event.respondWith(caches.match(request).then(hit=>hit||fetch(request).then(response=>{if(response.ok){const copy=response.clone();caches.open(CACHE).then(cache=>cache.put(request,copy))}return response})));
