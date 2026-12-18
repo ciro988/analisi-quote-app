@@ -13,6 +13,7 @@ if (!key) { console.log("BZZOIRO_API_KEY assente: quote Bzzoiro non aggiornate."
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 let requests = 0;
+let limitHeaders = null; // intestazioni sul limite giornaliero del piano gratuito (per sapere quanto margine c'è)
 async function getAll(path, params, label) {
   const out = [];
   let url = API + path + "?" + new URLSearchParams({ limit: "200", ...params });
@@ -23,6 +24,8 @@ async function getAll(path, params, label) {
       if (r.status !== 429) break;
       await sleep(Math.min(30000, (Number(r.headers.get("retry-after")) || 5) * 1000));
     }
+    const lh = {}; r.headers.forEach((v, k) => { if (/limit|remaining|quota|allowance|reset/i.test(k)) lh[k] = v; });
+    if (Object.keys(lh).length) limitHeaders = lh;
     if (!r.ok) { console.log(label + ": HTTP " + r.status + " " + (await r.text()).slice(0, 200)); break; }
     const data = await r.json();
     const rows = Array.isArray(data) ? data : data.results || [];
@@ -50,6 +53,18 @@ for (const e of events) {
 }
 console.log("Partite in arrivo:", byId.size, "(eventi letti:", events.length + ")");
 if (events[0]) console.log("Esempio evento:", JSON.stringify(events[0]).slice(0, 400));
+
+// 1b. Previsioni del modello Bzzoiro ("seconda opinione"): 1X2, Over 1.5/2.5/3.5, Goal, gol attesi, risultato più probabile
+const preds = await getAll("/predictions/", { date_from: day(now), date_to: day(to) }, "predictions");
+const predictions = preds.filter(p => p.event && Date.parse(p.event.event_date) > Date.now() - 3600e3).map(p => {
+  const m = p.markets || {}, r = m.match_result || {}, ou = m.over_under || {};
+  return { home: p.event.home_team, away: p.event.away_team, league: p.event.league_name, time: p.event.event_date,
+    p1: r.prob_home, px: r.prob_draw, p2: r.prob_away, o15: ou.prob_over_15, o25: ou.prob_over_25, o35: ou.prob_over_35,
+    btts: m.btts?.prob_yes, xgH: m.expected_goals?.home, xgA: m.expected_goals?.away, score: m.score?.most_likely,
+    conf: p.model?.confidence, version: p.model?.version, updated: p.updated_at };
+});
+writeFileSync("site/data/predictions-bzzoiro.json", JSON.stringify({ source: "Bzzoiro Sports Data", generatedAt: new Date().toISOString(), predictions }));
+console.log("Previsioni Bzzoiro:", predictions.length);
 
 // 2. Quote di consenso pre-partita aggiornate negli ultimi 2 giorni
 const odds = await getAll("/odds/", { bookmaker_slug: "consensus", is_live: "false", updated_after: new Date(Date.now() - 2 * 864e5).toISOString() }, "odds");
@@ -94,4 +109,5 @@ try {
 } catch {}
 writeFileSync(OUT, JSON.stringify({ source: "Bzzoiro Sports Data", note: "Quote medie di mercato. Uso nel sito consentito dalla licenza; vietata la ridistribuzione dei dati grezzi.",
   generatedAt: new Date().toISOString(), requests, events: new Set(rows.map(r => r.event)).size, odds: rows }));
+console.log("Limite giornaliero (intestazioni):", JSON.stringify(limitHeaders));
 console.log(JSON.stringify({ requests, oddsRowsRead: odds.length, savedRows: rows.length, matches: new Set(rows.map(r => r.event)).size }));
