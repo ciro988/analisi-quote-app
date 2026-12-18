@@ -10,7 +10,9 @@ if (!token) throw new Error("Missing GitHub secret WINPULSE_AUTOMATION_TOKEN");
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Rome", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
 const clock = new Intl.DateTimeFormat("en-GB", { timeZone: "Europe/Rome", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date());
 const nowMinutes = Number(clock.slice(0, 2)) * 60 + Number(clock.slice(3, 5));
-const slot = nowMinutes < 12 * 60 ? "morning" : "afternoon";
+// Almeno 2 raddoppi al giorno: "morning" = raddoppio n.1, "afternoon" = raddoppio n.2 (nomi tenuti per l'archivio).
+const SLOTS = ["morning", "afternoon"];
+let slot = SLOTS[0];
 const kickoffMinutes = f => { const m=String(f.time||f.kickoff||f.start_time||"").match(/^([01]?\d|2[0-3]):([0-5]\d)$/); return m ? Number(m[1])*60+Number(m[2]) : null; };
 const dateKey = value => {
   const s = String(value ?? "").trim();
@@ -203,18 +205,20 @@ if (!archiveResponse.ok) throw new Error("Archivio raddoppi non disponibile: HTT
 const archivePayload = await archiveResponse.json();
 if (!Array.isArray(archivePayload.dailyDoubles)) throw new Error("Archivio raddoppi non valido.");
 const todayRows = archivePayload.dailyDoubles.filter(row => row.day === today);
-if (todayRows.some(row => row.slot === slot)) {
-  console.log(JSON.stringify({ day: today, slot, published: false, reason: "Raddoppio di questa fascia già pubblicato: non viene sostituito." }, null, 2));
+const missingSlots = SLOTS.filter(s => !todayRows.some(row => row.slot === s));
+if (!missingSlots.length) {
+  console.log(JSON.stringify({ day: today, published: false, reason: "I 2 raddoppi di oggi sono già pubblicati: non vengono sostituiti." }, null, 2));
   process.exit(0);
 }
+slot = missingSlots[0];
 const usedTeams = new Set(todayRows.flatMap(row => (row.selections || []).flatMap(p => [norm(p.home), norm(p.away)])));
 const upcomingFixtures = fixtures.filter(f => {
   const d = dateKey(f.date), kickoff = kickoffMinutes(f);
-  return d === today && !played(f) && kickoffIsFuture(f) && kickoff !== null &&
-    (slot === "morning" ? kickoff < 18 * 60 : kickoff >= 18 * 60);
+  // Tutte le partite di oggi non ancora iniziate: niente più divisione mattina/sera, così i 2 raddoppi escono sempre.
+  return d === today && !played(f) && kickoffIsFuture(f) && kickoff !== null;
 });
 if (!upcomingFixtures.length) {
-  console.log(JSON.stringify({ day: today, slot, published: false, fixturesRead: fixtures.length, reason: slot === "morning" ? "Nessuna partita diurna futura oggi." : "Nessuna partita serale futura oggi." }, null, 2));
+  console.log(JSON.stringify({ day: today, slot, published: false, fixturesRead: fixtures.length, reason: "Nessuna partita futura oggi." }, null, 2));
   process.exit(0);
 }
 
@@ -418,7 +422,7 @@ try {
 } catch (error) { console.log("Giocate giocatori non disponibili:", error.message); }
 console.log("Quote giocatori lette:", playerRows, "| giocate giocatori candidate:", playerCandidates);
 candidates.sort((a, b) => b.prob - a.prob || b.edge - a.edge);
-const pool = candidates.slice(0, 70);
+let pool = candidates.slice(0, 70);
 let best = null;
 function consider(picks) {
   const teams = picks.flatMap(p => [norm(p.home), norm(p.away)]);
@@ -448,6 +452,11 @@ function search(start, picks, odd, used) {
     search(i + 1, [...picks, c], next, u);
   }
 }
+let publishedNow = 0;
+for (const currentSlot of missingSlots) {
+slot = currentSlot;
+best = null;
+pool = candidates.filter(c => !pickTeams(c).some(t => usedTeams.has(t))).slice(0, 70);
 search(0, [], 1, new Set());
 if (!best) {
   console.log(JSON.stringify({
@@ -457,7 +466,7 @@ if (!best) {
     teamPricesFound,
     reason: "Nessuna combinazione 2-4 selezioni con quote reali tra 2.00 e 3.00 e campioni stagionali sufficienti."
   }, null, 2));
-  process.exit(0);
+  break;
 }
 const selections = best.picks.map(({ edge, ...pick }) => pick);
 const payload = { day: today, slot, modelVersion: "WINPULSE-Poisson-domestic-season-home-away-v4-team-goals", selections };
@@ -473,3 +482,6 @@ console.log(JSON.stringify({
   domesticLeaguesRead: usableFeeds.length, teamsWithSeasonProfile: profiles.size,
   record: result.record, created: result.ok
 }, null, 2));
+best.picks.forEach(p => pickTeams(p).forEach(t => usedTeams.add(t)));
+publishedNow++;
+}
