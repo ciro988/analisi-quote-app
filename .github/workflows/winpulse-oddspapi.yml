@@ -29,7 +29,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for f in site/data/odds-backup-oddspapi.json site/data/oddspapi-meta.json; do [ -f "$f" ] && git add "$f"; done
+          for f in site/data/odds-backup-oddspapi.json site/data/odds-backup-oddspapi-player.json site/data/oddspapi-meta.json; do [ -f "$f" ] && git add "$f"; done
           if git diff --cached --quiet; then echo "Nessuna novità."; exit 0; fi
           git commit -m "data: quote di riserva OddsPapi"
           for attempt in 1 2 3 4 5; do
