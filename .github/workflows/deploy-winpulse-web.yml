@@ -51,7 +51,7 @@ jobs:
           assert 'src="./app.js' in html
           assert 'generator-worker.js' in js
           assert 'generator-worker.js' in Path("site/sw.js").read_text()
-          assert 'href="./styles.css"' in html
+          assert 'href="./styles.css' in html
           assert 'href="./manifest.webmanifest"' in html
           assert manifest["display"] == "standalone"
           assert Path("site/icon.svg").exists()
