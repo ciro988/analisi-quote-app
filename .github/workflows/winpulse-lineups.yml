@@ -19,9 +19,15 @@ jobs:
       PITCHAPI_UPCOMING_MODE: lineups
       PITCHAPI_LINEUP_HOURS: "5"
     steps:
+      # Scarica solo i file che servono (il repository intero pesa centinaia di MB e a volte il download si interrompe).
       - uses: actions/checkout@v4
         with:
           ref: winpulse-web
+          sparse-checkout: |
+            scripts/
+            site/data/pitchapi/leagues.json
+            site/data/pitchapi/upcoming.json
+          sparse-checkout-cone-mode: false
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
