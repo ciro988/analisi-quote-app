@@ -28,8 +28,7 @@ jobs:
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          [ -f site/data/odds-backup-bzzoiro.json ] || exit 0
-          git add site/data/odds-backup-bzzoiro.json
+          for f in site/data/odds-backup-bzzoiro.json site/data/predictions-bzzoiro.json; do [ -f "$f" ] && git add "$f"; done
           if git diff --cached --quiet; then echo "Nessuna novità."; exit 0; fi
           git commit -m "data: quote medie Bzzoiro"
           for attempt in 1 2 3 4 5; do
