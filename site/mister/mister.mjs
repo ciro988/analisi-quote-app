@@ -53,7 +53,9 @@ async function startAvatar() {
     const { TalkingHead } = await import("./talkinghead.mjs");
     M.head = new TalkingHead(box, {
       ttsEndpoint: "", lipsyncModules: ["it"], lipsyncLang: "it", cameraView: "full", cameraRotateEnable: false, cameraPanEnable: false, cameraZoomEnable: false,
-      modelPixelRatio: Math.min(W.devicePixelRatio || 1, 2), modelFPS: 30, avatarMood: "happy", lightAmbientIntensity: 1.15, lightDirectColor: 0xffe8d2, lightDirectIntensity: 12, lightSpotIntensity: 4, lightSpotColor: 0xfff3e0, lightSpotPhi: 0.2, lightSpotTheta: 3.6
+      // La libreria moltiplica già per la densità dello schermo: prima risultava 2×3 = 6 volte la risoluzione sui telefoni (lentissimo).
+      // Ora al massimo 1,5× in totale e 24 fotogrammi al secondo: a quella misura la differenza non si vede, il telefono respira.
+      modelPixelRatio: Math.min(1, 1.5 / (W.devicePixelRatio || 1)), modelFPS: 24, avatarMood: "happy", lightAmbientIntensity: 1.15, lightDirectColor: 0xffe8d2, lightDirectIntensity: 12, lightSpotIntensity: 4, lightSpotColor: 0xfff3e0, lightSpotPhi: 0.2, lightSpotTheta: 3.6
     });
     await M.head.showAvatar({
       url: "./mister/mister.glb?v=suit2", body: "M", avatarMood: "happy", lipsyncLang: "it",
@@ -361,4 +363,6 @@ function boot() {
   if (!SR) return;
   if (M.wake) startWake(); else { const h = $("#misterHint"); if (h) h.hidden = false; }
 }
-if (document.readyState === "complete") setTimeout(boot, 1500); else W.addEventListener("load", () => setTimeout(boot, 1500));
+// Mister parte dopo che il sito ha caricato i dati, così i suoi 5 MB non rallentano la prima apertura.
+const bootLater = () => setTimeout(() => (W.requestIdleCallback || (f => f()))(boot, { timeout: 4000 }), 4000);
+if (document.readyState === "complete") bootLater(); else W.addEventListener("load", bootLater);

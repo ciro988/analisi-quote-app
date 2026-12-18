@@ -334,7 +334,8 @@ async function loadCompetition(){
 function setNotice(t,w=false){const n=$("#notice");n.textContent=t;n.className="notice"+(w?" warn":"")}
 function makeTable(rows){const t={};for(const r of rows){const h=r.home,a=r.away,hg=num(r.ft_home),ag=num(r.ft_away);if(!h||!a||hg===null||ag===null)continue;for(const team of [h,a])t[team]??={team,PG:0,V:0,N:0,P:0,GF:0,GS:0,Pt:0};const x=t[h],y=t[a];x.PG++;y.PG++;x.GF+=hg;x.GS+=ag;y.GF+=ag;y.GS+=hg;if(hg>ag){x.V++;y.P++;x.Pt+=3}else if(hg<ag){y.V++;x.P++;y.Pt+=3}else{x.N++;y.N++;x.Pt++;y.Pt++}}return Object.values(t).map(x=>({...x,DR:x.GF-x.GS})).sort((a,b)=>b.Pt-a.Pt||b.DR-a.DR||b.GF-a.GF||a.team.localeCompare(b.team))}
 function dateKey(value){const raw=String(value??"").trim();if(/^\d{4}-\d{2}-\d{2}/.test(raw))return raw.slice(0,10);const it=raw.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})$/);if(it)return it[3]+"-"+it[2].padStart(2,"0")+"-"+it[1].padStart(2,"0");const d=new Date(raw);return Number.isNaN(d.getTime())?raw.slice(0,10):d.toISOString().slice(0,10)}
-function romeClock(){const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date());return Object.fromEntries(parts.filter(p=>p.type!=="literal").map(p=>[p.type,p.value]))}
+const ROME_CLOCK_FMT=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+function romeClock(){const parts=ROME_CLOCK_FMT.formatToParts(new Date());return Object.fromEntries(parts.filter(p=>p.type!=="literal").map(p=>[p.type,p.value]))}
 function romeToday(){const n=romeClock();return n.year+"-"+n.month+"-"+n.day}
 function autoDateChoices(){
  const base=new Date(romeToday()+"T00:00:00Z");
@@ -1449,7 +1450,8 @@ function statSummary(rows,key){const vals=rows.map(r=>num(r[key])).filter(v=>v!=
 function rangeRate(rows,key,min,max){const vals=rows.map(r=>num(r[key])).filter(v=>v!==null);return vals.length?100*vals.filter(v=>v>=min&&v<=max).length/vals.length:null}
 function normTeamName(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/\b(fc|afc|cf|sc|ac)\b/g,"").replace(/[^a-z0-9]/g,"")}
 function normLeagueName(value){return String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/&/g,"and").replace(/[^a-z0-9]/g,"")}
-function quoteRomeDate(row){const raw=row.commence_time||row.start_time||row.startTime||row.date;if(!raw)return "";const d=new Date(raw);if(Number.isNaN(d.getTime()))return dateKey(raw);const parts=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(d);const p=Object.fromEntries(parts.filter(x=>x.type!=="literal").map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day}
+const ROME_DAY_FMT=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Rome",year:"numeric",month:"2-digit",day:"2-digit"});
+function quoteRomeDate(row){const raw=row.commence_time||row.start_time||row.startTime||row.date;if(!raw)return "";const d=new Date(raw);if(Number.isNaN(d.getTime()))return dateKey(raw);const parts=ROME_DAY_FMT.formatToParts(d);const p=Object.fromEntries(parts.filter(x=>x.type!=="literal").map(x=>[x.type,x.value]));return p.year+"-"+p.month+"-"+p.day}
 function quoteLeagueMatches(row,match){const expected=normLeagueName(match._competition||match.competition||match.league),actual=normLeagueName(row.league||row.competition||row.tournament);if(!expected||!actual)return false;if(expected===actual)return true;const aliases={seriea:["italianseriea","serieaitaly"],saudiproleague:["saudiprofessionalleague","saudiarabianproleague"],laliga:["spanishlaliga","primeraespana"],premierleague:["englishpremierleague"]};return (aliases[expected]||[]).includes(actual)||(aliases[actual]||[]).includes(expected)||(expected.length>8&&actual.length>8&&(expected.endsWith(actual)||actual.endsWith(expected)))}
 // Quote di riserva (The Odds API, una volta al giorno): usate solo se il feed principale non quota la partita.
 function loadOddsBackup(){
@@ -1462,26 +1464,36 @@ function quoteRowsForMatch(match){
  loadOddsBackup();
  return quoteRowsFrom(state.oddsBackup?.odds||[],match);
 }
-function quoteRowsFrom(rows,match){
- const home=normTeamName(match.home),away=normTeamName(match.away),matchDay=dateKey(match.date);
+// Velocità: nomi squadra e giorno di ogni riga quote vengono calcolati UNA volta per elenco (non a ogni partita e mercato),
+// e il risultato per partita viene memorizzato. Prima si rifaceva tutto per ogni mercato di ogni partita: secondi di blocco sul telefono.
+const QUOTE_INDEX=new WeakMap();
+function quoteIndexFor(rows){
+ let idx=QUOTE_INDEX.get(rows);if(idx)return idx;
  const dayNumber=value=>{const key=dateKey(value);if(!/^\d{4}-\d{2}-\d{2}$/.test(key))return NaN;return Date.parse(key+"T00:00:00Z")/86400000};
- const targetDay=dayNumber(matchDay);
- const same=(x,y)=>!!x&&!!y&&(x===y||(x.length>4&&y.length>4&&(x.includes(y)||y.includes(x))));
- return rows.filter(row=>{
-  // Il nome del campionato nel feed quote può differire dal calendario:
-  // l'abbinamento si basa su entrambe le squadre e sulla data, non sul testo della lega.
+ const list=[];
+ for(const row of rows){
+  if(!(row.bookmakers||[]).length)continue;
   let h=normTeamName(row.home_team||row.home),a=normTeamName(row.away_team||row.away);
   if((!h||!a)&&row.event){
    const parts=String(row.event).split(/\s+(?:[-–—]|vs\.?)\s+/i);
    if(parts.length>=2){h=normTeamName(parts[0]);a=normTeamName(parts.slice(1).join(" - "))}
   }
-  if(!same(h,home)||!same(a,away))return false;
-  const quoteDay=dayNumber(quoteRomeDate(row));
-  // Tolleranza di un giorno per differenze di fuso/orario tra feed,
-  // mantenendo obbligatoria la corrispondenza delle due squadre.
-  if(!Number.isFinite(targetDay)||!Number.isFinite(quoteDay)||Math.abs(quoteDay-targetDay)>1)return false;
-  return (row.bookmakers||[]).length>0;
- });
+  if(!h||!a)continue;
+  list.push({row,h,a,day:dayNumber(quoteRomeDate(row))});
+ }
+ idx={list,cache:new Map(),dayNumber};QUOTE_INDEX.set(rows,idx);return idx;
+}
+function quoteRowsFrom(rows,match){
+ const idx=quoteIndexFor(rows);
+ const home=normTeamName(match.home),away=normTeamName(match.away),matchDay=dateKey(match.date);
+ const key=home+"|"+away+"|"+matchDay;
+ const hit=idx.cache.get(key);if(hit)return hit;
+ const targetDay=idx.dayNumber(matchDay);
+ const same=(x,y)=>!!x&&!!y&&(x===y||(x.length>4&&y.length>4&&(x.includes(y)||y.includes(x))));
+  // Il nome del campionato nel feed quote può differire dal calendario:
+  // l'abbinamento si basa su entrambe le squadre e sulla data (tolleranza di un giorno per i fusi), non sul testo della lega.
+ const out=!Number.isFinite(targetDay)?[]:idx.list.filter(x=>same(x.h,home)&&same(x.a,away)&&Number.isFinite(x.day)&&Math.abs(x.day-targetDay)<=1).map(x=>x.row);
+ idx.cache.set(key,out);return out;
 }
 function bestPriceForMarket(match,label){
  const rows=quoteRowsForMatch(match),firstHalf=String(label).startsWith("1T ");
