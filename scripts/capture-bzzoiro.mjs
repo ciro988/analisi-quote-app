@@ -63,20 +63,22 @@ for (const id of missing) {
   odds.push(...rows);
 }
 console.log("Partite completate una per una:", missing.length);
-const OU = { over_under_05: 0.5, over_under_15: 1.5, over_under_25: 2.5, over_under_35: 3.5 };
+const OU = { over_under_05: 0.5, over_under_15: 1.5, over_under_25: 2.5, over_under_35: 3.5, over_under_45: 4.5 };
 const OUTCOME = { HOME: "HOME", DRAW: "DRAW", AWAY: "AWAY", over: "OVER", under: "UNDER", yes: "YES", no: "NO", "1X": "1X", "12": "12", X2: "X2" };
 const grouped = new Map();
 for (const o of odds) {
   const ev = byId.get(o.event_id); if (!ev) continue;
-  const market = o.market === "1x2" ? "1x2" : o.market in OU ? "ou" : o.market === "btts" ? "btts" : o.market === "double_chance" ? "dc" : null;
+  const market = o.market === "1x2" ? "1x2" : o.market in OU ? "ou" : o.market === "btts" ? "btts" : o.market === "double_chance" ? "dc"
+    : o.market === "draw_no_bet" ? "dnb" : o.market === "total_corners" && Number.isFinite(Number(o.line)) && Math.abs(Number(o.line) % 1 - 0.5) < 0.01 ? "corners_ou" : null;
   if (!market || !(Number(o.decimal_odds) > 1) || !OUTCOME[o.outcome]) continue;
-  const k = o.event_id + "|" + o.market;
-  if (!grouped.has(k)) grouped.set(k, { ev, market, line: OU[o.market], outcomes: {}, books: o.bookmaker_count || null, updated: o.updated_at || null });
+  const line = market === "corners_ou" ? Number(o.line) : OU[o.market];
+  const k = o.event_id + "|" + o.market + "|" + (line ?? "");
+  if (!grouped.has(k)) grouped.set(k, { ev, market, line, outcomes: {}, books: o.bookmaker_count || null, updated: o.updated_at || null });
   grouped.get(k).outcomes[OUTCOME[o.outcome]] = Number(o.decimal_odds);
 }
 const rows = [];
 for (const g of grouped.values()) {
-  const need = { "1x2": ["HOME", "DRAW", "AWAY"], ou: ["OVER", "UNDER"], btts: ["YES", "NO"], dc: ["1X", "X2", "12"] }[g.market];
+  const need = { "1x2": ["HOME", "DRAW", "AWAY"], ou: ["OVER", "UNDER"], corners_ou: ["OVER", "UNDER"], btts: ["YES", "NO"], dc: ["1X", "X2", "12"], dnb: ["HOME", "AWAY"] }[g.market];
   if (!need.every(x => g.outcomes[x])) continue;
   rows.push({ event: g.ev.home + " - " + g.ev.away, league: g.ev.league, home_team: g.ev.home, away_team: g.ev.away, commence_time: g.ev.time,
     source: "Bzzoiro (media)", market: g.market, ...(g.line != null ? { line: g.line } : {}),
