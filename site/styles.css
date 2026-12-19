@@ -1758,3 +1758,28 @@ body[data-view="chat"] .toolbar{display:none!important}
 @media(max-width:720px){.sh-kpis{grid-template-columns:repeat(4,1fr)}.sh-kpis b{font-size:14px}.sh-vs{grid-template-columns:1fr 96px 1fr;font-size:12.5px}.sh-bar{width:38px;margin:0 4px}}
 body[data-view="statteams"] .toolbar,body[data-view="statleagues"] .toolbar{display:none!important}
 .nav-hub summary,.nav-hub .nav-item{font-family:Inter,Manrope,system-ui,sans-serif}
+
+/* ===== Home più chiara su telefono (dicembre 2026) ===== */
+/* Le colonne della home non si allargano oltre lo schermo (prima le partite uscivano a destra). */
+.split>*{min-width:0}
+@media(max-width:720px){.split{grid-template-columns:minmax(0,1fr)}}
+/* Dati tecnici del campionato: chiusi in fondo alla home, si aprono con un tocco. */
+.home-more{margin-top:22px}
+.home-more>summary{cursor:pointer;font-weight:700;font-size:14px;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.home-more>summary::-webkit-details-marker{display:none}
+.home-more>summary::after{content:"▾";opacity:.7;transition:transform .2s}
+.home-more[open]>summary::after{transform:rotate(180deg)}
+.home-more[open]>summary{margin-bottom:6px}
+/* Intestazione compatta su telefono: le giocate di oggi arrivano subito sotto. */
+@media(max-width:720px){
+ body[data-view="home"] .hero-visual{display:none}
+ body[data-view="home"] .hero{padding:18px 18px!important;min-height:0}
+ body[data-view="home"] .hero h1{font-size:28px;margin:10px 0 6px}
+ body[data-view="home"] .hero p{font-size:13.5px;margin:0 0 10px}
+ body[data-view="home"] .hero-stats{gap:6px;margin:8px 0 12px}
+ body[data-view="home"] .hero-stats span{font-size:12px;padding:6px 9px}
+ body[data-view="home"] .hero-cta{display:flex;gap:8px;flex-wrap:nowrap}
+ body[data-view="home"] .hero-cta button{flex:1;min-height:44px;padding:10px 12px;font-size:14px}
+}
+/* Classifica "Prime posizioni": su telefono si vedono anche PG e punti senza scorrere di lato. */
+@media(max-width:720px){body[data-view="home"] .split .table-wrap table{min-width:0!important;width:100%}body[data-view="home"] .split .table-wrap th,body[data-view="home"] .split .table-wrap td{padding-left:6px;padding-right:6px}}
