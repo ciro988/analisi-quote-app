@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-19T09:24:45.372309+00:00",
+  "generatedAt": "2026-12-19T17:11:36.427582+00:00",
   "policy": "Audit in sola lettura; nessuna correzione automatica. Campionati brasiliani esclusi su richiesta.",
   "summary": {
     "checks": 4,
@@ -11,25 +11,25 @@
     {
       "source": "Open Matchday",
       "competitionsAudited": 82,
-      "sourceAgeDays": 0.2
+      "sourceAgeDays": 0.5
     },
     {
       "source": "11footy",
       "release": "11footy-2026-11-10",
-      "ageDays": 38.2,
+      "ageDays": 38.5,
       "players": 8787
     },
     {
       "source": "PitchAPI",
       "release": "pitchapi-20261219",
-      "players": 14299,
+      "players": 14320,
       "readyCompetitions": 23,
       "totalCompetitions": 26
     },
     {
       "source": "11footy matches",
       "release": "11footy-2026-11-10",
-      "ageDays": 38.4,
+      "ageDays": 38.7,
       "competitions": 8
     }
   ],
@@ -110,13 +110,13 @@
       "level": "warning",
       "source": "PitchAPI",
       "competition": "Brasileirão Série A",
-      "message": "Non pronta: copertura 100.0%, 342/342 gare con dati."
+      "message": "Non pronta: copertura 100.0%, 380/380 gare con dati."
     },
     {
       "level": "warning",
       "source": "11footy matches",
       "competition": "Archivio partite",
-      "message": "Release 11footy-2026-11-10 pubblicata 38.4 giorni fa."
+      "message": "Release 11footy-2026-11-10 pubblicata 38.7 giorni fa."
     }
   ]
 }
