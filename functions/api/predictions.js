@@ -1,3 +1,7 @@
+// Dati di site/data/ letti da GitHub (versione più recente), con la copia del sito come riserva.
+// Stessa logica di functions/_lib/site-data.js, scritta qui perché i test caricano questo file da solo.
+const DATA_RAW="https://raw.githubusercontent.com/ciro988/analisi-quote-app/winpulse-web/site/data/";
+async function fetchSiteData(path,request,init={}){const clean=String(path).replace(/^\.?\/?data\//,"").replace(/^\//,"");try{const remote=await fetch(DATA_RAW+clean,init);if(remote.ok)return remote}catch{}return fetch(new URL("/data/"+clean,request.url),init)}
 const json=(body,status=200)=>new Response(JSON.stringify(body),{status,headers:{"content-type":"application/json; charset=utf-8","cache-control":"no-store","access-control-allow-origin":"same-origin"}});
 const validText=(v,max=160)=>typeof v==="string"&&v.trim().length>0&&v.length<=max;
 const optionalProbability=value=>{if(value===null||value===undefined||value==="")return null;const n=Number(value);return Number.isFinite(n)&&n>=0&&n<=100?n:null};
@@ -129,7 +133,7 @@ async function loadSportScoreResults(records){
 }
 async function loadPredictionOverrides(request){
  try{
-  const response=await fetch(new URL("/data/daily-doubles-result-overrides.json",request.url),{cache:"no-store"});
+  const response=await fetchSiteData("/data/daily-doubles-result-overrides.json",request,{cache:"no-store"});
   if(!response.ok)return [];
   const data=await response.json();
   return Array.isArray(data.overrides)?data.overrides:[];
