@@ -1,3 +1,4 @@
+import { fetchSiteData } from "../_lib/site-data.js";
 import { pitchResults } from "../_lib/pitch-results.js";
 const notify=async(env,msg)=>{try{if(!env.WINPULSE_DB||typeof env.WINPULSE_DB.batch!=="function")return;const {broadcast}=await import("../../lib/push.js");await broadcast(env.WINPULSE_DB,msg)}catch{}};
 async function ensureSchema(env){
@@ -156,7 +157,7 @@ function playerFields(p){
  return {playerId:p.playerId,player:valid(p.player,100)?p.player.slice(0,100):null,metric:p.metric,side:p.side,line:Number.isFinite(line)?line:0.5};
 }
 async function loadPlayerResults(request){
- try{const r=await fetch(new URL("/data/pitchapi/player-results.json",request.url),{cache:"no-store"});return r.ok?await r.json():null}catch{return null}
+ try{const r=await fetchSiteData("/data/pitchapi/player-results.json",request,{cache:"no-store"});return r.ok?await r.json():null}catch{return null}
 }
 function settlePlayer(p,data){
  if(!data?.dates||!p.playerId)return null;
@@ -176,8 +177,7 @@ function settlePlayer(p,data){
 }
 async function loadManualOverrides(request){
  try{
-  const url=new URL("/data/daily-doubles-result-overrides.json",request.url);
-  const response=await fetch(url,{cache:"no-store"});
+  const response=await fetchSiteData("/data/daily-doubles-result-overrides.json",request,{cache:"no-store"});
   if(!response.ok)return [];
   const data=await response.json();
   return Array.isArray(data.overrides)?data.overrides:[];

@@ -1,3 +1,4 @@
+import { fetchSiteData } from "../_lib/site-data.js";
 const API = "https://odss-api.com/api/v1";
 const PAGE_SIZE = 5000;
 // One bounded page prevents large bookmaker feeds from exceeding the
@@ -14,7 +15,7 @@ const json = (body, status = 200, extra = {}) => new Response(JSON.stringify(bod
 async function serveSnapshot(request, url, content) {
   if (url.searchParams.get("after")) return json({ odds: [], next_after: null, returned: 0, provider: "odss-api", snapshot: true, content });
   try {
-    const r = await fetch(new URL("/data/odds-feed" + (content === "player" ? "-player" : "") + ".json", request.url), { cache: "no-store" });
+    const r = await fetchSiteData("/data/odds-feed" + (content === "player" ? "-player" : "") + ".json", request, { cache: "no-store" });
     if (!r.ok) return json({ error: "Quote non ancora disponibili: la prossima raccolta automatica le aggiornerà.", snapshot: true }, 503);
     const data = await r.json();
     let odds = Array.isArray(data.odds) ? data.odds : [];

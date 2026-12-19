@@ -1,3 +1,4 @@
+import { fetchSiteData } from "../_lib/site-data.js";
 import { pitchResults } from "../_lib/pitch-results.js";
 const SPORT_SCORE_COMPETITIONS={
  "Serie A":"italian-serie-a","Premier League":"english-premier-league","Bundesliga":"bundesliga",
@@ -94,7 +95,7 @@ async function espnConferenceResults(picks){
 }
 async function manualOverrides(request){
  try{
-  const response=await fetch(new URL("/data/daily-doubles-result-overrides.json",request.url),{cache:"no-store"});
+  const response=await fetchSiteData("/data/daily-doubles-result-overrides.json",request,{cache:"no-store"});
   if(!response.ok)return [];
   const data=await response.json();return Array.isArray(data.overrides)?data.overrides:[];
  }catch{return []}

@@ -6,6 +6,18 @@
   <meta name="theme-color" content="#060912">
   <title>WINPULSE — Football Intelligence</title>
   <meta name="description" content="Analisi calcistica basata su dati pubblici verificabili.">
+  <link rel="canonical" href="https://winpulse.pages.dev/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="WINPULSE">
+  <meta property="og:locale" content="it_IT">
+  <meta property="og:url" content="https://winpulse.pages.dev/">
+  <meta property="og:title" content="WINPULSE — Football Intelligence">
+  <meta property="og:description" content="Statistiche, probabilità e quote per oltre 80 competizioni di calcio, da dati pubblici verificabili.">
+  <meta property="og:image" content="https://winpulse.pages.dev/brand/og-image.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="WINPULSE · Leggi la partita. Prima che inizi.">
+  <meta name="twitter:card" content="summary_large_image">
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
@@ -17,6 +29,7 @@
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Sora:wght@600;700;800&display=swap" media="print" onload="this.media='all'">
   <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186/build/three.module.js/+esm","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.186/examples/jsm/"}}</script>
   <link rel="stylesheet" href="./styles.css?v=20261218-menu">
+  <script src="./data-source.js?v=20261219-data"></script>
 </head>
 <body data-view="home">
   <div class="shell">
@@ -95,7 +108,7 @@
           <div class="eyebrow">● FOOTBALL INTELLIGENCE · AI</div>
           <h1>Leggi la partita.<br><em>Prima che inizi.</em></h1>
           <p>Probabilità su oltre 150 mercati, xG, arbitri e giocatori. Un modello che si ricontrolla da solo su migliaia di partite reali.</p>
-          <div class="hero-stats"><span><b>3.400+</b> partite di verifica</span><span><b>87</b> competizioni</span><span><b>150+</b> mercati per partita</span></div>
+          <div class="hero-stats"><span><b id="heroMatches">3.400+</b> partite di verifica</span><span><b id="heroComps">87</b> competizioni</span><span><b>150+</b> mercati per partita</span></div>
           <div class="hero-cta"><button class="primary" type="button" data-page="analysis">Analizza una partita</button><button class="secondary" type="button" data-page="dailydoubles">Quota del giorno</button></div>
         </div>
         <div class="hero-visual" aria-hidden="true">
@@ -131,10 +144,10 @@
         <button type="button" data-page="leagues" data-section="stats"><span aria-hidden="true">📊</span>Statistiche</button>
         <button type="button" data-page="mystats" data-section="giocate"><span aria-hidden="true">🏅</span>Giocate</button>
       </nav>
-      <footer>WINPULSE · Analisi statistiche indicative · Fonti e copertura dichiarate · Nessuna previsione garantisce vincite. · Football data provided by the Football-Data.org API (quando il servizio di recupero è attivo). · <a href="https://sportscore.com/" rel="dofollow" title="Sports data by SportScore">Powered by SportScore</a></footer>
+      <footer>WINPULSE · Analisi statistiche indicative · Nessuna previsione garantisce vincite. · Fonti: Open Matchday, 11footy, PitchAPI, ODSS, Football-Data.org, SportScore, TheSportsDB (<a href="/legal/crediti">crediti e licenze</a>) · <a href="https://sportscore.com/" title="Sports data by SportScore">Powered by SportScore</a></footer>
     </main>
   </div>
-  <script src="./app.js?v=20261218-menu" defer></script>
+  <script src="./app.js?v=20261219-data" defer></script>
   <script src="./nav-stats.js?v=20261218-menu" defer></script>
   <script type="module" src="./mister/mister.mjs"></script>
 </body>
