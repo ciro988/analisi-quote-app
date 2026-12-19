@@ -1,35 +1,35 @@
 {
-  "generatedAt": "2026-12-19T00:39:55.294482+00:00",
+  "generatedAt": "2026-12-19T09:24:45.372309+00:00",
   "policy": "Audit in sola lettura; nessuna correzione automatica. Campionati brasiliani esclusi su richiesta.",
   "summary": {
     "checks": 4,
-    "issues": 15,
+    "issues": 14,
     "errors": 0,
-    "warnings": 15
+    "warnings": 14
   },
   "sources": [
     {
       "source": "Open Matchday",
       "competitionsAudited": 82,
-      "sourceAgeDays": 0.8
+      "sourceAgeDays": 0.2
     },
     {
       "source": "11footy",
       "release": "11footy-2026-11-10",
-      "ageDays": 37.9,
+      "ageDays": 38.2,
       "players": 8787
     },
     {
       "source": "PitchAPI",
-      "release": "pitchapi-20261218",
-      "players": 14296,
+      "release": "pitchapi-20261219",
+      "players": 14299,
       "readyCompetitions": 23,
       "totalCompetitions": 26
     },
     {
       "source": "11footy matches",
       "release": "11footy-2026-11-10",
-      "ageDays": 38.0,
+      "ageDays": 38.4,
       "competitions": 8
     }
   ],
@@ -56,12 +56,6 @@
       "level": "warning",
       "source": "Open Matchday",
       "competition": "Iceland · Besta deild",
-      "message": "Calendario assente o vuoto."
-    },
-    {
-      "level": "warning",
-      "source": "Open Matchday",
-      "competition": "Kazakhstan · Premier League",
       "message": "Calendario assente o vuoto."
     },
     {
@@ -122,7 +116,7 @@
       "level": "warning",
       "source": "11footy matches",
       "competition": "Archivio partite",
-      "message": "Release 11footy-2026-11-10 pubblicata 38.0 giorni fa."
+      "message": "Release 11footy-2026-11-10 pubblicata 38.4 giorni fa."
     }
   ]
 }
