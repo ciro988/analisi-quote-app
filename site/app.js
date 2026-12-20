@@ -358,6 +358,8 @@ function isWithinFixtureWindow(r){
  const last=limit.toISOString().slice(0,10);
  return day<=last;
 }
+// Minuti mancanti al calcio d'inizio di una partita di oggi (ora di Roma); null se l'orario non è noto.
+function minutesToKickoff(r){if(dateKey(r.date)!==romeToday())return null;const raw=String(r.time||r.kickoff||r.start_time||r.startTime||"").trim();const m=raw.match(/(?:^|T|\s)([01]?\d|2[0-3])[:.]([0-5]\d)/);if(!m)return null;const now=romeClock();return Number(m[1])*60+Number(m[2])-(Number(now.hour)*60+Number(now.minute))}
 function isFutureFixture(r){return !played(r)&&isWithinFixtureWindow(r)&&!fixtureKickoffPassed(r)}
 function populateMatches(){const playedKeys=new Set(state.results.map(r=>[dateKey(r.date),String(r.home||"").trim().toLocaleLowerCase(),String(r.away||"").trim().toLocaleLowerCase()].join("|")));const clock=romeClock(),today=clock.year+"-"+clock.month+"-"+clock.day;const rows=state.fixtures.filter(r=>{const k=[dateKey(r.date),String(r.home||"").trim().toLocaleLowerCase(),String(r.away||"").trim().toLocaleLowerCase()].join("|");return dateKey(r.date)>=today&&!playedKeys.has(k)&&isFutureFixture(r)}).map(r=>({...r,_played:false})).sort((a,b)=>dateKey(a.date).localeCompare(dateKey(b.date)));const s=$("#matchSelect");s.innerHTML='<option value="">Seleziona una partita</option>'+rows.map((r,i)=>`<option value="${i}">${fmtDate(r.date)} · ${esc(r.home)} – ${esc(r.away)}</option>`).join("");s.dataset.rows=JSON.stringify(rows);state.allMatches=rows}
 function matchOptions(){return (state.allMatches||[]).filter(isFutureFixture)}
@@ -2903,6 +2905,7 @@ function renderSmartSlip(c){
  '<label>CAMPIONATI<select id="smScope"><option value="top" '+(o.scope==="top"?"selected":"")+'>Principali + coppe europee</option><option value="all" '+(o.scope==="all"?"selected":"")+'>Tutti i '+Object.keys(COMPS).length+' disponibili</option><option value="pick" '+(o.scope==="pick"?"selected":"")+'>Scelgo io i campionati</option></select></label>'+
  '<label class="sheet-check"><input type="checkbox" id="smReal" '+(o.realOnly?"checked":"")+'> Solo eventi con quota reale del bookmaker</label>'+
  '</div>'+compsBlock+marketsBlock+'<div class="event-filter-head" style="margin-top:12px"><b>Giorni</b><small>Nessuna selezione = prossimi 3 giorni</small></div><div class="sheet-chips">'+days.map((d,i)=>'<button class="'+(o.days.includes(d)?"on":"")+'" data-sm-day="'+d+'">'+dayLabel(d,i)+'</button>').join("")+'</div>'+
+ (o.days.includes(today)?'<div class="event-filter-head" style="margin-top:12px"><b>Partite di oggi</b><small>'+(o.soon?'solo quelle che iniziano entro 3 ore':'tutte quelle non ancora iniziate')+'</small></div><div class="sheet-chips"><button class="'+(o.soon?"":"on")+'" data-sm-soon="0">📅 Tutta la giornata</button><button class="'+(o.soon?"on":"")+'" data-sm-soon="1">⏱ Si gioca a breve · prossime 3 ore</button></div>':'')+
  '<div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button class="primary" id="smartRun" '+(state.smartLoading?"disabled":"")+'>'+(state.smartLoading?esc(state.smartLoading):"⚡ Crea la schedina più probabile")+'</button><button class="secondary" id="smartBacktest" '+(state.smartBtLoading?"disabled":"")+'>'+(state.smartBtLoading?esc(state.smartBtLoading):"🧪 Come sarebbe andata nel passato?")+'</button><select id="smBtWeeks" aria-label="Settimane">'+[2,4,8].map(v=>'<option value="'+v+'" '+((o.btWeeks||4)===v?"selected":"")+'>ultime '+v+' settimane</option>').join("")+'</select></div></section>'+renderBacktest(state.smartBacktest,o)+slipHtml;
  const read=()=>{o.stake=Math.max(1,Number($("#smStake").value)||10);o.win=Math.min(50000,Math.max(o.stake*1.05,Number($("#smWin").value)||30));o.events=$("#smEvents").value;o.minProb=Number($("#smMin").value);o.scope=$("#smScope").value;o.realOnly=$("#smReal").checked};
  c.querySelectorAll("[data-sm-comp]").forEach(b=>b.addEventListener("click",()=>{read();const x=b.dataset.smComp;o.comps=o.comps.includes(x)?o.comps.filter(y=>y!==x):[...o.comps,x];render()}));
@@ -2910,6 +2913,7 @@ function renderSmartSlip(c){
  c.querySelectorAll("[data-sm-mk]").forEach(b=>b.addEventListener("click",()=>{read();const x=b.dataset.smMk;o.markets=o.markets.includes(x)?o.markets.filter(y=>y!==x):[...o.markets,x];render()}));
  c.querySelectorAll("[data-sm-mk-clear]").forEach(b=>b.addEventListener("click",()=>{read();o.markets=[];render()}));
  $("#smScope")?.addEventListener("change",()=>{read();if(o.scope==="pick"&&!o.comps.length)o.comps=[...topC];render()});
+ c.querySelectorAll("[data-sm-soon]").forEach(b=>b.addEventListener("click",()=>{read();o.soon=b.dataset.smSoon==="1";render()}));
  c.querySelectorAll("[data-sm-day]").forEach(b=>b.addEventListener("click",()=>{read();const d=b.dataset.smDay;o.days=o.days.includes(d)?o.days.filter(x=>x!==d):[...o.days,d];render()}));
  const run=()=>{read();runSmartSlip()};
  $("#smartRun")?.addEventListener("click",run);
@@ -2930,15 +2934,17 @@ async function runSmartSlip(){
   const comps=o.scope==="pick"?(o.comps||[]).filter(x=>COMPS[x]):o.scope==="top"?SMART_TOP_COMPS.filter(x=>COMPS[x]):Object.keys(COMPS);
   if(!comps.length)throw Error("Scegli almeno un campionato.");
   const today=romeToday(),days=o.days.length?o.days:[0,1,2].map(i=>new Date(new Date(today+"T12:00:00Z").getTime()+i*86400000).toISOString().slice(0,10));
-  const fixtures=(await getAllUpcomingForAuto(comps)).filter(r=>days.includes(dateKey(r.date))&&isFutureFixture(r));
-  if(!fixtures.length)throw Error("Nessuna partita nei giorni scelti.");
+  const soon=!!o.soon&&days.includes(today);
+  // "Si gioca a breve": delle partite di oggi tiene solo quelle che iniziano entro 3 ore (gli altri giorni scelti restano interi).
+  const fixtures=(await getAllUpcomingForAuto(comps)).filter(r=>days.includes(dateKey(r.date))&&isFutureFixture(r)&&(!soon||dateKey(r.date)!==today||(m=>m!==null&&m<=180)(minutesToKickoff(r))));
+  if(!fixtures.length)throw Error(soon?"Nessuna partita inizia nelle prossime 3 ore: scegli \"Tutta la giornata\" o aggiungi Domani.":"Nessuna partita nei giorni scelti.");
   if(o.realOnly&&!state.marketOdds){state.smartLoading="Carico le quote…";render();try{await loadOdds()}catch{}}
   state.smartLoading="Calcolo "+fixtures.length+" partite…";render();
   const byComp={};for(const f of fixtures)(byComp[f._competition]||(byComp[f._competition]=[])).push(f);
   const byMatch=[],maxProbs=[];
   // Quante partite resterebbero con una sicurezza più bassa: serve per suggerire cosa cambiare.
   const advice=()=>{const lv=[75,65,55,45,40,30].filter(v=>v<o.minProb).map(v=>[v,maxProbs.filter(p=>p>=v).length]).filter(([,n])=>n>byMatch.length);
-   const dayTxt=o.days.length===1&&o.days[0]===today?" Aggiungi anche Domani per avere più partite.":"";
+   const dayTxt=(soon?" Stai usando solo le partite delle prossime 3 ore: scegli \"Tutta la giornata\" per averne di più.":"")+(o.days.length===1&&o.days[0]===today?" Aggiungi anche Domani per avere più partite.":"");
    return "Partite che rispettano i filtri: "+byMatch.length+" su "+fixtures.length+" non ancora iniziate."+(lv.length?" Con sicurezza minima "+lv.slice(0,3).map(([v,n])=>v+"% sarebbero "+n).join(", ")+".":"")+(o.markets?.length?" Oppure aggiungi altre giocate.":"")+dayTxt};
   for(const [comp,list] of Object.entries(byComp)){
    const hist=(await loadResultsFor(comp)).filter(played);
