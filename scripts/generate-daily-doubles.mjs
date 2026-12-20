@@ -399,6 +399,9 @@ try {
         else if ((key === "UNDER" || key.startsWith("UNDER ")) && Number.isFinite(line)) side = "under";
         else if ((key === "YES" || key === "NO") && (metric === "Gol" || metric === "Assist")) { side = key === "YES" ? "yes" : "no"; ln = 0.5; }
         if (!side) continue;
+        // Solo giocate che si trovano davvero dai bookmaker: "segna", "fa assist", "almeno N tiri/falli/cartellini".
+        // "Non segna", "nessun assist" e gli Under sul giocatore non si possono giocare, quindi restano fuori dai raddoppi.
+        if (side === "no" || side === "under") continue;
         const k = [fixture.home, fixture.away, player.id, metric, side, ln].join("|");
         const prev = best.get(k);
         if (!prev || odd > prev.odd) best.set(k, { fixture, player, metric, side, line: ln, odd, bookmaker: book.name || book.key || "Bookmaker", updated: book.last_update || row.last_update || null });
