@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-20T19:24:21.849403+00:00",
+  "generatedAt": "2026-12-21T00:29:47.113258+00:00",
   "policy": "Audit in sola lettura; nessuna correzione automatica. Campionati brasiliani esclusi su richiesta.",
   "summary": {
     "checks": 4,
@@ -11,12 +11,12 @@
     {
       "source": "Open Matchday",
       "competitionsAudited": 82,
-      "sourceAgeDays": 0.6
+      "sourceAgeDays": 0.8
     },
     {
       "source": "11footy",
       "release": "11footy-2026-11-10",
-      "ageDays": 39.5,
+      "ageDays": 39.9,
       "players": 8787
     },
     {
@@ -29,7 +29,7 @@
     {
       "source": "11footy matches",
       "release": "11footy-2026-11-10",
-      "ageDays": 39.8,
+      "ageDays": 40.0,
       "competitions": 8
     }
   ],
@@ -86,13 +86,13 @@
       "level": "warning",
       "source": "11footy",
       "competition": "Champions League",
-      "message": "Ultima presenza 2026-11-04 (46 giorni fa); PitchAPI non disponibile per questa competizione."
+      "message": "Ultima presenza 2026-11-04 (47 giorni fa); PitchAPI non disponibile per questa competizione."
     },
     {
       "level": "warning",
       "source": "11footy",
       "competition": "Europa League",
-      "message": "Ultima presenza 2026-11-05 (45 giorni fa); PitchAPI non disponibile per questa competizione."
+      "message": "Ultima presenza 2026-11-05 (46 giorni fa); PitchAPI non disponibile per questa competizione."
     },
     {
       "level": "warning",
@@ -122,7 +122,7 @@
       "level": "warning",
       "source": "11footy matches",
       "competition": "Archivio partite",
-      "message": "Release 11footy-2026-11-10 pubblicata 39.8 giorni fa."
+      "message": "Release 11footy-2026-11-10 pubblicata 40.0 giorni fa."
     }
   ]
 }
