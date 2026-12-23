@@ -1,22 +1,22 @@
 {
-  "generatedAt": "2026-12-23T10:24:09.417546+00:00",
+  "generatedAt": "2026-12-23T19:07:55.036279+00:00",
   "policy": "Audit in sola lettura; nessuna correzione automatica. Campionati brasiliani esclusi su richiesta.",
   "summary": {
     "checks": 4,
-    "issues": 19,
+    "issues": 18,
     "errors": 0,
-    "warnings": 19
+    "warnings": 18
   },
   "sources": [
     {
       "source": "Open Matchday",
       "competitionsAudited": 82,
-      "sourceAgeDays": 1.2
+      "sourceAgeDays": 0.6
     },
     {
       "source": "11footy",
       "release": "11footy-2026-11-10",
-      "ageDays": 42.3,
+      "ageDays": 42.6,
       "players": 8787
     },
     {
@@ -29,7 +29,7 @@
     {
       "source": "11footy matches",
       "release": "11footy-2026-11-10",
-      "ageDays": 42.4,
+      "ageDays": 42.8,
       "competitions": 8
     }
   ],
@@ -62,12 +62,6 @@
       "level": "warning",
       "source": "Open Matchday",
       "competition": "Mexico · Liga de Expansión",
-      "message": "Calendario assente o vuoto."
-    },
-    {
-      "level": "warning",
-      "source": "Open Matchday",
-      "competition": "Sweden · Allsvenskan",
       "message": "Calendario assente o vuoto."
     },
     {
@@ -146,7 +140,7 @@
       "level": "warning",
       "source": "11footy matches",
       "competition": "Archivio partite",
-      "message": "Release 11footy-2026-11-10 pubblicata 42.4 giorni fa."
+      "message": "Release 11footy-2026-11-10 pubblicata 42.8 giorni fa."
     }
   ]
 }
