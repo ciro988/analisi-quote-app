@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-25T01:27:02.737034+00:00",
+  "generatedAt": "2026-12-25T10:47:23.512450+00:00",
   "policy": "Audit in sola lettura; nessuna correzione automatica. Campionati brasiliani esclusi su richiesta.",
   "summary": {
     "checks": 4,
-    "issues": 18,
+    "issues": 20,
     "errors": 0,
-    "warnings": 18
+    "warnings": 20
   },
   "sources": [
     {
@@ -16,20 +16,20 @@
     {
       "source": "11footy",
       "release": "11footy-2026-11-10",
-      "ageDays": 43.8,
+      "ageDays": 44.3,
       "players": 8787
     },
     {
       "source": "PitchAPI",
-      "release": "pitchapi-20261224",
+      "release": "pitchapi-20261225",
       "players": 14368,
-      "readyCompetitions": 19,
+      "readyCompetitions": 18,
       "totalCompetitions": 26
     },
     {
       "source": "11footy matches",
       "release": "11footy-2026-11-10",
-      "ageDays": 44.1,
+      "ageDays": 44.4,
       "competitions": 8
     }
   ],
@@ -96,6 +96,18 @@
     },
     {
       "level": "warning",
+      "source": "11footy",
+      "competition": "Conference League",
+      "message": "Ultima presenza 2026-11-05 (50 giorni fa); PitchAPI non disponibile per questa competizione."
+    },
+    {
+      "level": "warning",
+      "source": "PitchAPI",
+      "competition": "Conference League",
+      "message": "Non pronta: copertura 100.0%, 108/108 gare con dati."
+    },
+    {
+      "level": "warning",
       "source": "PitchAPI",
       "competition": "Ligue 2",
       "message": "Non pronta: copertura 100.0%, 135/135 gare con dati."
@@ -140,7 +152,7 @@
       "level": "warning",
       "source": "11footy matches",
       "competition": "Archivio partite",
-      "message": "Release 11footy-2026-11-10 pubblicata 44.1 giorni fa."
+      "message": "Release 11footy-2026-11-10 pubblicata 44.4 giorni fa."
     }
   ]
 }
