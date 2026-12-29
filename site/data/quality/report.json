@@ -1,35 +1,35 @@
 {
-  "generatedAt": "2026-12-28T22:41:19.388718+00:00",
+  "generatedAt": "2026-12-29T07:22:27.368009+00:00",
   "policy": "Audit in sola lettura; nessuna correzione automatica. Campionati brasiliani esclusi su richiesta.",
   "summary": {
     "checks": 4,
-    "issues": 29,
+    "issues": 34,
     "errors": 0,
-    "warnings": 29
+    "warnings": 34
   },
   "sources": [
     {
       "source": "Open Matchday",
       "competitionsAudited": 82,
-      "sourceAgeDays": 0.7
+      "sourceAgeDays": 1.1
     },
     {
       "source": "11footy",
       "release": "11footy-2026-11-10",
-      "ageDays": 47.6,
+      "ageDays": 48.2,
       "players": 8787
     },
     {
       "source": "PitchAPI",
-      "release": "pitchapi-20261228",
-      "players": 14390,
-      "readyCompetitions": 11,
+      "release": "pitchapi-20261229",
+      "players": 14391,
+      "readyCompetitions": 7,
       "totalCompetitions": 26
     },
     {
       "source": "11footy matches",
       "release": "11footy-2026-11-10",
-      "ageDays": 47.9,
+      "ageDays": 48.3,
       "competitions": 8
     }
   ],
@@ -80,37 +80,67 @@
       "level": "warning",
       "source": "11footy",
       "competition": "Serie A",
-      "message": "Ultima presenza 2026-11-08 (50 giorni fa); PitchAPI non disponibile per questa competizione."
+      "message": "Ultima presenza 2026-11-08 (51 giorni fa); PitchAPI non disponibile per questa competizione."
     },
     {
       "level": "warning",
       "source": "11footy",
       "competition": "Bundesliga",
-      "message": "Ultima presenza 2026-11-08 (50 giorni fa); PitchAPI non disponibile per questa competizione."
+      "message": "Ultima presenza 2026-11-08 (51 giorni fa); PitchAPI non disponibile per questa competizione."
+    },
+    {
+      "level": "warning",
+      "source": "11footy",
+      "competition": "La Liga",
+      "message": "Ultima presenza 2026-11-08 (51 giorni fa); PitchAPI non disponibile per questa competizione."
     },
     {
       "level": "warning",
       "source": "11footy",
       "competition": "Ligue 1",
-      "message": "Ultima presenza 2026-11-08 (50 giorni fa); PitchAPI non disponibile per questa competizione."
+      "message": "Ultima presenza 2026-11-08 (51 giorni fa); PitchAPI non disponibile per questa competizione."
     },
     {
       "level": "warning",
       "source": "11footy",
       "competition": "Champions League",
-      "message": "Ultima presenza 2026-11-04 (54 giorni fa); PitchAPI non disponibile per questa competizione."
+      "message": "Ultima presenza 2026-11-04 (55 giorni fa); PitchAPI non disponibile per questa competizione."
     },
     {
       "level": "warning",
       "source": "11footy",
       "competition": "Europa League",
-      "message": "Ultima presenza 2026-11-05 (53 giorni fa); PitchAPI non disponibile per questa competizione."
+      "message": "Ultima presenza 2026-11-05 (54 giorni fa); PitchAPI non disponibile per questa competizione."
     },
     {
       "level": "warning",
       "source": "11footy",
       "competition": "Conference League",
-      "message": "Ultima presenza 2026-11-05 (53 giorni fa); PitchAPI non disponibile per questa competizione."
+      "message": "Ultima presenza 2026-11-05 (54 giorni fa); PitchAPI non disponibile per questa competizione."
+    },
+    {
+      "level": "warning",
+      "source": "PitchAPI",
+      "competition": "Süper Lig",
+      "message": "Non pronta: copertura 100.0%, 144/144 gare con dati."
+    },
+    {
+      "level": "warning",
+      "source": "PitchAPI",
+      "competition": "Saudi Pro League",
+      "message": "Non pronta: copertura 100.0%, 144/144 gare con dati."
+    },
+    {
+      "level": "warning",
+      "source": "PitchAPI",
+      "competition": "Segunda División",
+      "message": "Non pronta: copertura 100.0%, 208/208 gare con dati."
+    },
+    {
+      "level": "warning",
+      "source": "PitchAPI",
+      "competition": "La Liga",
+      "message": "Non pronta: copertura 100.0%, 172/172 gare con dati."
     },
     {
       "level": "warning",
@@ -206,7 +236,7 @@
       "level": "warning",
       "source": "11footy matches",
       "competition": "Archivio partite",
-      "message": "Release 11footy-2026-11-10 pubblicata 47.9 giorni fa."
+      "message": "Release 11footy-2026-11-10 pubblicata 48.3 giorni fa."
     }
   ]
 }
