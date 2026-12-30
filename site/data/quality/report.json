@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-30T17:08:15.761356+00:00",
+  "generatedAt": "2026-12-30T23:45:13.984500+00:00",
   "policy": "Audit in sola lettura; nessuna correzione automatica. Campionati brasiliani esclusi su richiesta.",
   "summary": {
     "checks": 4,
@@ -11,12 +11,12 @@
     {
       "source": "Open Matchday",
       "competitionsAudited": 82,
-      "sourceAgeDays": 0.9
+      "sourceAgeDays": 1.2
     },
     {
       "source": "11footy",
       "release": "11footy-2026-11-10",
-      "ageDays": 49.5,
+      "ageDays": 49.8,
       "players": 8787
     },
     {
@@ -29,7 +29,7 @@
     {
       "source": "11footy matches",
       "release": "11footy-2026-11-10",
-      "ageDays": 49.7,
+      "ageDays": 50.0,
       "competitions": 8
     }
   ],
@@ -236,7 +236,7 @@
       "level": "warning",
       "source": "11footy matches",
       "competition": "Archivio partite",
-      "message": "Release 11footy-2026-11-10 pubblicata 49.7 giorni fa."
+      "message": "Release 11footy-2026-11-10 pubblicata 50.0 giorni fa."
     }
   ]
 }
