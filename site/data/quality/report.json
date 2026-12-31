@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-31T06:46:44.249971+00:00",
+  "generatedAt": "2026-12-31T17:20:37.098542+00:00",
   "policy": "Audit in sola lettura; nessuna correzione automatica. Campionati brasiliani esclusi su richiesta.",
   "summary": {
     "checks": 4,
@@ -11,12 +11,12 @@
     {
       "source": "Open Matchday",
       "competitionsAudited": 82,
-      "sourceAgeDays": 1.5
+      "sourceAgeDays": 0.2
     },
     {
       "source": "11footy",
       "release": "11footy-2026-11-10",
-      "ageDays": 50.2,
+      "ageDays": 50.5,
       "players": 8787
     },
     {
@@ -29,7 +29,7 @@
     {
       "source": "11footy matches",
       "release": "11footy-2026-11-10",
-      "ageDays": 50.3,
+      "ageDays": 50.7,
       "competitions": 8
     }
   ],
@@ -121,6 +121,12 @@
     {
       "level": "warning",
       "source": "PitchAPI",
+      "competition": "Saudi Pro League",
+      "message": "Non pronta: copertura 99.3%, 144/145 gare con dati."
+    },
+    {
+      "level": "warning",
+      "source": "PitchAPI",
       "competition": "Greek Super League",
       "message": "Non pronta: copertura 99.1%, 104/105 gare con dati."
     },
@@ -128,12 +134,6 @@
       "level": "warning",
       "source": "PitchAPI",
       "competition": "Süper Lig",
-      "message": "Non pronta: copertura 100.0%, 144/144 gare con dati."
-    },
-    {
-      "level": "warning",
-      "source": "PitchAPI",
-      "competition": "Saudi Pro League",
       "message": "Non pronta: copertura 100.0%, 144/144 gare con dati."
     },
     {
@@ -242,7 +242,7 @@
       "level": "warning",
       "source": "11footy matches",
       "competition": "Archivio partite",
-      "message": "Release 11footy-2026-11-10 pubblicata 50.3 giorni fa."
+      "message": "Release 11footy-2026-11-10 pubblicata 50.7 giorni fa."
     }
   ]
 }
